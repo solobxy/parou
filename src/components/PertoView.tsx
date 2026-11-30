@@ -3673,7 +3673,7 @@ const SemHorariosNaZona: React.FC<{ zona: 'madeira' | 'acores' }> = ({ zona }) =
     <p className="text-[13px] leading-relaxed text-[#6B6B6B] max-w-sm mx-auto">
       {zona === 'madeira'
         ? t('Na Madeira, a PAROU tem os autocarros dos Horários do Funchal, da SIGA Rodoeste e da CAM. Perto deste sítio não há paragens com horários.')
-        : t('Nos Açores, a PAROU tem os autocarros da AzoresBus em São Miguel, da Farias no Faial e da UTC no Pico. Nas outras ilhas, os operadores ainda não publicam os horários num formato que a app consiga ler.')}
+        : t('Nos Açores, a PAROU tem os autocarros de São Miguel (AzoresBus), Santa Maria (TSM), Faial (Farias) e Pico (UTC). Nas outras ilhas, os operadores ainda não publicam os horários num formato que a app consiga ler.')}
     </p>
     {zona === 'madeira' && (
       <a

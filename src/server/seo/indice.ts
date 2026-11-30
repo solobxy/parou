@@ -58,7 +58,7 @@ const SLUG_OPERADOR: Record<string, string> = {
   sit_coimbra: 'sit-regiao-de-coimbra', busway_aveiro: 'busway-regiao-de-aveiro', ave_mobilidade: 'ave-mobilidade', mov_cavado: 'mov-cavado',
   transdev_cavado: 'transdev-avic-cavado', flaviamobil: 'flaviamobil', cim_ttm: 'terras-de-tras-os-montes', tamega_sousa: 'tamega-e-sousa',
   barraqueiro_oeste: 'tut-torres-vedras', rodoviaria_lis: 'rodoviaria-do-lis', mobilis_leiria: 'mobilis-leiria', pombus: 'pombus',
-  azoresbus: 'azoresbus-sao-miguel', farias_faial: 'farias-faial', utc_pico: 'utc-pico',
+  azoresbus: 'azoresbus-sao-miguel', farias_faial: 'farias-faial', utc_pico: 'utc-pico', tsm_santa_maria: 'tsm-santa-maria',
 };
 
 const NOME_OPERADOR: Record<string, string> = {
@@ -72,7 +72,7 @@ const NOME_OPERADOR: Record<string, string> = {
   sit_coimbra: 'SIT Metropolitano (Região de Coimbra)', busway_aveiro: 'Busway (Região de Aveiro)', ave_mobilidade: 'Ave Mobilidade',
   mov_cavado: 'Mov Cávado', transdev_cavado: 'Transdev & Avic Cávado', flaviamobil: 'Flaviamobil', cim_ttm: 'Terras de Trás-os-Montes',
   tamega_sousa: 'Tâmega e Sousa', barraqueiro_oeste: 'TUT Torres Vedras', rodoviaria_lis: 'Rodoviária do Lis', mobilis_leiria: 'Mobilis',
-  pombus: 'Pombus', azoresbus: 'AzoresBus', farias_faial: 'Farias (Faial)', utc_pico: 'UTC Pico',
+  pombus: 'Pombus', azoresbus: 'AzoresBus', farias_faial: 'Farias (Faial)', utc_pico: 'UTC Pico', tsm_santa_maria: 'TSM (Santa Maria)',
 };
 
 export const REGIAO_OPERADOR: Record<string, string> = {
@@ -86,7 +86,7 @@ export const REGIAO_OPERADOR: Record<string, string> = {
   rodoviaria_lis: 'Leiria', mobilis_leiria: 'Leiria', pombus: 'Leiria', barraqueiro_oeste: 'Leiria',
   vamus: 'Algarve', proximo_faro: 'Algarve', giro: 'Algarve', sobe_desce_tavira: 'Algarve', 'tld-4319': 'Algarve',
   horarios_funchal: 'Madeira', siga_rodoeste: 'Madeira', cam_madeira: 'Madeira',
-  azoresbus: 'Açores', farias_faial: 'Açores', utc_pico: 'Açores',
+  azoresbus: 'Açores', farias_faial: 'Açores', utc_pico: 'Açores', tsm_santa_maria: 'Açores',
   cp: 'Todo o país',
 };
 

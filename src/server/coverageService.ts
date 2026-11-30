@@ -58,6 +58,7 @@ export const DIRECT_GTFS_ZIP_URLS: Record<string, string> = {
   azoresbus: 'https://azb.elevensystems.pt/api',
   farias_faial: 'https://www.farias.pt/network-and-schedules',
   utc_pico: 'https://www.utcpico.pt/Schedule',
+  tsm_santa_maria: 'https://transportesdesantamaria.com/Schedule',
   busway_aveiro: 'https://gtfs.itbusway.eu/GTFS_CIRA.zip',
   flaviamobil: 'https://go.tmlmobilidade.pt/hub/api/v1/QCY2N/plans/gtfs',
   cim_ttm: 'https://transporte-regular.cim-ttm.pt/MobilityHub.Api/api/Gtfs',

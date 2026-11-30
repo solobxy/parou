@@ -66,6 +66,7 @@ const OPERADORES: Record<string, string[]> = {
   pombus: ['pombus'],
   azoresbus: ['azoresbus', 'vale do ave acores', 'vale do ave açores'],
   farias_faial: ['farias lda', 'farias, lda', 'autocarros farias', 'farias (faial)'],
+  tsm_santa_maria: ['transportes de santa maria', 'tsm santa maria'],
   utc_pico: ['utc pico', 'uniao de transportes dos carvalhos'],
 };
 

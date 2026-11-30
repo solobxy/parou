@@ -259,7 +259,7 @@ const fusoPorFeed = new Map<string, string>();
 export function getFeedTimezone(feedId?: string): string {
   if (!feedId) return 'Europe/Lisbon';
   const clean = feedId.toLowerCase();
-  if (clean.includes('acores') || clean.includes('azores') || clean.includes('terceira') || clean.includes('saomiguel') || clean.includes('pico') || clean.includes('faial')) {
+  if (clean.includes('acores') || clean.includes('azores') || clean.includes('terceira') || clean.includes('saomiguel') || clean.includes('pico') || clean.includes('faial') || clean.includes('tsm_santa_maria')) {
     return 'Atlantic/Azores';
   }
   const guardado = fusoPorFeed.get(feedId);
