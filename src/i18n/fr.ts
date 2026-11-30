@@ -558,6 +558,7 @@ export const FR: Record<string, string> = {
   'Erro ao carregar linha.': 'Impossible de charger la ligne.',
   'Destino: {d}': 'Destination : {d}',
   'Sentido {n}': 'Sens {n}',
+  'Sentido': 'Sens',
   'Destino': 'Destination',
   'deste operador': 'de cet opérateur',
   'Sem partidas previstas.': 'Aucun départ prévu.',

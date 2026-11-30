@@ -8,6 +8,7 @@ import {
   Radio,
   AlertTriangle,
   RefreshCw,
+  ArrowRight,
 } from 'lucide-react';
 import {
   ApiLineDetail,
@@ -210,6 +211,41 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
           </div>
         </div>
 
+        {/* Sentido: fixo por baixo do nome (a lista abre já a descer até à paragem mais perto) */}
+        {!isLoading && !error && line && line.directions.length > 0 && (
+          <div className="px-4 py-3 border-b border-[#E6E6E3] bg-[#FFFFFF]" role="group" aria-label={t('Sentido')}>
+            <div className={`grid gap-1.5 ${line.directions.length === 2 ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
+              {line.directions.map((dir, idx) => (
+                <button
+                  key={idx}
+                  data-sentido={dir.direction_id}
+                  aria-pressed={activeDirectionIdx === idx}
+                  onClick={() => {
+                    setActiveDirectionIdx(idx);
+                    setSelectedStopIdx(null);
+                  }}
+                  className={`px-3 py-2 rounded-[8px] text-sm font-semibold text-left min-h-[44px] cursor-pointer transition-colors border ${
+                    activeDirectionIdx === idx
+                      ? 'bg-[#111111] text-[#FFFFFF] border-[#111111]'
+                      : 'bg-[#FFFFFF] text-[#111111] border-[#E6E6E3] hover:bg-[#F4F4F2]'
+                  }`}
+                >
+                  <span className="flex items-start gap-1.5 leading-snug">
+                    {porSentido && sentidoGuardado(dir.direction_id) ? (
+                      <Star className={`w-3.5 h-3.5 mt-[3px] shrink-0 stroke-[2] ${activeDirectionIdx === idx ? 'fill-[#FFFFFF] text-[#FFFFFF]' : 'fill-[#111111] text-[#111111]'}`} aria-label={t('Nos favoritos')} />
+                    ) : (
+                      <ArrowRight className="w-3.5 h-3.5 mt-[3px] shrink-0 stroke-[2]" aria-hidden="true" />
+                    )}
+                    <span className="min-w-0 break-words">
+                      {dir.headsign ? formatTransitName(dir.headsign) : t('Sentido {n}', { n: idx + 1 })}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {isLoading ? (
@@ -224,37 +260,6 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
             </div>
           ) : (
             <>
-              {/* Direction Tabs */}
-              {line.directions.length > 0 && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                    {line.directions.map((dir, idx) => (
-                      <button
-                        key={idx}
-                        data-sentido={dir.direction_id}
-                        aria-pressed={activeDirectionIdx === idx}
-                        onClick={() => {
-                          setActiveDirectionIdx(idx);
-                          setSelectedStopIdx(null);
-                        }}
-                        className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold whitespace-nowrap min-h-[36px] cursor-pointer transition-colors ${
-                          activeDirectionIdx === idx
-                            ? 'bg-[#111111] text-[#FFFFFF]'
-                            : 'bg-[#F4F4F2] text-[#6B6B6B] hover:text-[#111111]'
-                        }`}
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          {porSentido && sentidoGuardado(dir.direction_id) && (
-                            <Star className={`w-3 h-3 stroke-[2] ${activeDirectionIdx === idx ? 'fill-[#FFFFFF] text-[#FFFFFF]' : 'fill-[#111111] text-[#111111]'}`} aria-label={t('Nos favoritos')} />
-                          )}
-                          {dir.headsign ? t('Destino: {d}', { d: dir.headsign }) : t('Sentido {n}', { n: idx + 1 })}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               {/* Stops Timeline */}
               <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3]">
                 {activeDirection?.stops && activeDirection.stops.length > 0 ? (
