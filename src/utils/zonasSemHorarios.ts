@@ -1,5 +1,5 @@
 // Zonas de Portugal onde o Perto explica porque não há paragens, em vez de um «Sem paragens nesta área» que parece avaria:
-// nos Açores ainda não há horários; na Madeira há (Funchal, SIGA Rodoeste e CAM), mas não em todo o lado.
+// nos Açores só há horários em São Miguel, no Faial e no Pico; na Madeira há (Funchal, SIGA Rodoeste e CAM), mas não em todo o lado.
 
 export type ZonaSemHorarios = 'madeira' | 'acores';
 

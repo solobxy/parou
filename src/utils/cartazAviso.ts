@@ -28,7 +28,7 @@ const POR_OPERADOR: Array<[RegExp, ZonaCartaz]> = [
   [/\bmobiave\b/, Z('FAMALICÃO', 'norte')],
   [/\b(smtuc|metro mondego)\b/, Z('COIMBRA', 'coimbra')],
   [/\b(horarios do funchal|sam madeira|rodoeste)\b/, Z('MADEIRA', 'madeira')],
-  [/\b(azoresbus|crp|evt|transmacor)\b/, Z('AÇORES', 'acores')],
+  [/\b(azoresbus|crp|evt|transmacor|utc pico)\b/, Z('AÇORES', 'acores')],
   [/\b(vamus|proximo)\b/, Z('ALGARVE', 'algarve')],
 ];
 

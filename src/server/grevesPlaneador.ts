@@ -65,6 +65,8 @@ const OPERADORES: Record<string, string[]> = {
   rodoviaria_lis: ['rodoviaria do lis', 'rdl'],
   pombus: ['pombus'],
   azoresbus: ['azoresbus', 'vale do ave acores', 'vale do ave açores'],
+  farias_faial: ['farias lda', 'farias, lda', 'autocarros farias', 'farias (faial)'],
+  utc_pico: ['utc pico', 'uniao de transportes dos carvalhos'],
 };
 
 /** Nomes de um operador: os da lista acima ou, para um operador que ainda não está nela, o nome com que está na base
