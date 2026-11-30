@@ -1,9 +1,12 @@
 // Decide, sem base de dados e sem relógio próprio, que avisos graves a Comunidade deve publicar agora.
 // Fica à parte de avisos.ts para se poder testar com dados inventados. Regras (pedidas pelo Criador):
 //   • incêndios gravíssimos e avisos vermelhos do IPMA: a qualquer hora, com dicas de segurança;
-//   • greves e feriados nacionais: só de dia, com intervalo entre posts e um máximo por dia.
+//   • greves e feriados nacionais: só de dia, com intervalo entre posts e um máximo por dia;
+//   • festas e épocas do ano (Natal, Páscoa, 25 de Abril, Santos Populares…, ver src/utils/festas.ts): uma vez por ano,
+//     na janela de horas de cada uma, com imagem própria; depois das greves e antes do «Amanhã é feriado».
 import type { PostAviso, IncendioGrave } from './avisosTextos';
-import { postIncendios, postAvisoVermelho, postGreve, postFeriado } from './avisosTextos';
+import { postIncendios, postAvisoVermelho, postGreve, postFeriado, postFesta } from './avisosTextos';
+import type { Festa } from '../../utils/festas';
 
 export interface CandidatoLike {
   id: string;
@@ -49,7 +52,7 @@ export interface EstadoAvisos {
   ultimoFogoMs: number;
 }
 
-export type TipoProposta = 'fogo' | 'tempo' | 'greve' | 'feriado';
+export type TipoProposta = 'fogo' | 'tempo' | 'greve' | 'feriado' | 'festa';
 
 export interface Proposta {
   tipo: TipoProposta;
@@ -83,7 +86,7 @@ export function incendioGravissimo(i: IncidenteLike): boolean {
 }
 
 export function decidirAvisos(
-  e: { candidatos: CandidatoLike[]; incidentes: IncidenteLike[]; feriados: FeriadoLike[] },
+  e: { candidatos: CandidatoLike[]; incidentes: IncidenteLike[]; feriados: FeriadoLike[]; festas?: Festa[] },
   s: EstadoAvisos,
 ): Proposta[] {
   const propostas: Proposta[] = [];
@@ -124,8 +127,15 @@ export function decidirAvisos(
   if (podeNaoUrgente) {
     const dia = s.hora >= LIMITES.DIA_INICIO && s.hora < LIMITES.DIA_FIM;
     const greve = dia ? e.candidatos.find((c) => c.id.startsWith('oficial:') && c.categoria === 'greve' && novo(c)) : undefined;
+    const festa = greve ? undefined : (e.festas || []).find((f) => s.hora >= f.janela[0] && s.hora < f.janela[1] && !s.jaPublicados.has(`festa:${f.id}`));
     if (greve) {
       propostas.push({ tipo: 'greve', urgente: false, ids: [{ id: greve.id, grupo: grupoDe(greve) }], post: postGreve({ titulo: greve.titulo, corpo: greve.corpo, cartaz: greve.cartaz }) });
+    } else if (festa) {
+      propostas.push({
+        tipo: 'festa', urgente: false,
+        ids: [{ id: `festa:${festa.id}`, grupo: 'festa' }, ...(festa.cobreFeriado ? [{ id: `feriado:${festa.cobreFeriado}`, grupo: 'feriado' }] : [])],
+        post: postFesta(festa),
+      });
     } else if (s.hora >= LIMITES.FERIADO_DE && s.hora < LIMITES.FERIADO_ATE) {
       const f = e.feriados.find((x) => x.emDias === 1 && x.diaSemana !== 'sábado' && x.diaSemana !== 'domingo' && !s.jaPublicados.has(`feriado:${x.data}`));
       if (f) propostas.push({ tipo: 'feriado', urgente: false, ids: [{ id: `feriado:${f.data}`, grupo: 'feriado' }], post: postFeriado({ nome: f.nome, diaSemana: f.diaSemana, data: f.data }) });

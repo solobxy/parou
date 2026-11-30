@@ -404,4 +404,37 @@ parou.pt`,
     imagens: ['/novidades/horarios-proximos-dias-1.jpg'],
     comunidade: 'Já dá para ver os horários de amanhã e dos dias seguintes: abre a linha, toca numa paragem e escolhe o dia. Aparecem todas as partidas desse dia, arrumadas por hora. Foi um pedido de um utilizador, obrigado!',
   },
+  {
+    id: 'sem-rede',
+    data: '2026-11-30',
+    etiqueta: 'Novidade',
+    titulo: 'A PAROU funciona sem rede',
+    texto: `📶 *Sem rede? A PAROU abre na mesma*
+
+No metro, no comboio ou numa zona sem sinal, a app abre e mostra o que já viste: as próximas partidas, as paragens favoritas, as linhas e o mapa.
+
+Em baixo aparece quando foram guardados os horários. As partidas que já passaram saem sozinhas e, quando a rede volta, volta tudo ao tempo real.
+
+parou.pt`,
+    imagens: ['/novidades/sem-rede-1.jpg'],
+    comunidade: 'A PAROU já funciona sem rede: no metro ou numa zona sem sinal, a app abre e mostra as últimas partidas, as paragens favoritas, as linhas e o mapa que já viste, com a hora a que ficaram guardados. Quando a rede volta, volta tudo ao tempo real.',
+  },
+  {
+    id: 'temas-novos',
+    data: '2026-11-30',
+    etiqueta: 'Novidade',
+    titulo: '4 temas novos',
+    texto: `🎨 *4 temas novos*
+
+🔴 *Vermelho*, em carmim
+🟢 *Verde*, verde-garrafa
+💾 *XP*, à moda antiga do Windows XP
+🎄 *Natal*, que se liga sozinho a 1 de dezembro e sai no Dia de Reis
+
+Toca no menu, no topo da app, e escolhe em «Tema».
+
+parou.pt`,
+    imagens: ['/novidades/temas-novos-1.jpg'],
+    comunidade: 'Há 4 temas novos na app: Vermelho, Verde, XP (à moda antiga do Windows XP) e o de Natal, que se liga sozinho a 1 de dezembro e sai no Dia de Reis. Escolhe no menu, em «Tema».',
+  },
 ];

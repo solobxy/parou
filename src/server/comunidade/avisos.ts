@@ -7,6 +7,12 @@ import { contaDoCriador, horaEmLisboa } from './novidades';
 import { candidatosPush, feriadosNacionaisProximos } from '../alertasEngine';
 import { obterIncidentes } from '../fogosEngine';
 import { decidirAvisos, EstadoAvisos, Proposta } from './avisosDecisao';
+import { festasDoDia } from '../../utils/festas';
+
+/** Dia de hoje em Lisboa (aaaa-mm-dd) */
+export function diaEmLisboa(agoraMs = Date.now()): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(agoraMs));
+}
 
 let tabelaPronta = false;
 function garantirTabela() {
@@ -67,7 +73,7 @@ export async function publicarAvisosDaComunidade(agoraMs = Date.now()): Promise<
     if (!criador) return 0;
     const candidatos = await candidatosPush({ canal: true }).catch(() => []);
     const propostas = decidirAvisos(
-      { candidatos, incidentes: obterIncidentes().incidentes, feriados: feriadosNacionaisProximos(2) },
+      { candidatos, incidentes: obterIncidentes().incidentes, feriados: feriadosNacionaisProximos(2), festas: festasDoDia(diaEmLisboa(agoraMs)) },
       lerEstado(agoraMs),
     );
     for (const p of propostas) {

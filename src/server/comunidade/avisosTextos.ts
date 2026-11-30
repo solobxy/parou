@@ -2,6 +2,7 @@
 // para poderem ser testados à parte. Escrevem-se na voz do Criador: diretos, em português de Portugal, sem alarmismo
 // e sem inventar nada — só o que a fonte oficial (Proteção Civil, IPMA, operadores) diz, mais dicas de segurança conhecidas.
 import { TIPOS_COMUNIDADE, diaCurto, zonaDosLugares, type DadosCartaz } from '../../utils/cartazAviso';
+import type { Festa } from '../../utils/festas';
 
 export const MAX_TITULO = 90;
 export const MAX_TEXTO = 600;
@@ -120,4 +121,9 @@ export function postFeriado(o: { nome: string; diaSemana: string; data?: string 
     quando: o.data ? diaCurto(o.data) : '', titulo: o.nome, destaque: { etiqueta: 'TRANSPORTES', texto: 'Horário de domingos e feriados' },
   };
   return { titulo: cortar(`Amanhã é feriado · ${o.nome}`, MAX_TITULO), texto: cortar(texto, MAX_TEXTO), imagem: '/avisos/horario.jpg', cartaz };
+}
+
+// ------------------------------------------------------------------ festas e épocas do ano (textos em src/utils/festas.ts)
+export function postFesta(f: Pick<Festa, 'titulo' | 'texto' | 'cartaz'>): PostAviso {
+  return { titulo: cortar(f.titulo, MAX_TITULO), texto: cortar(f.texto, MAX_TEXTO), imagem: '/avisos/evento.jpg', cartaz: f.cartaz };
 }

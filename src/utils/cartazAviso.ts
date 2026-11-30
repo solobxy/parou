@@ -110,7 +110,9 @@ export function modoDoAviso(a: Pick<CentralAlert, 'operador'> & { 'título'?: st
 // Tipo do aviso: palavra, cor e ícone
 // ---------------------------------------------------------------------------------------------------------
 export type IconeCartaz = 'megafone' | 'chave' | 'triangulo' | 'relogio' | 'cone' | 'desvio' | 'proibido' | 'calendario'
-  | 'mais' | 'estrela' | 'chuva' | 'chama' | 'sismo' | 'info' | 'visto' | 'octogono' | 'raio';
+  | 'mais' | 'estrela' | 'chuva' | 'chama' | 'sismo' | 'info' | 'visto' | 'octogono' | 'raio'
+  // festas e épocas do ano (src/utils/festas.ts)
+  | 'arvore' | 'festa' | 'ovo' | 'mascara' | 'cravo' | 'martelo' | 'peixe' | 'bandeira' | 'coroa' | 'brilho' | 'edificio' | 'igreja' | 'sol';
 
 export interface TipoCartaz { rotulo: string; cor: string; icone: IconeCartaz }
 
@@ -218,6 +220,8 @@ export interface DadosCartaz {
   /** null: sem transporte desenhado (incêndio, mau tempo, feriado) — fica o ícone do tipo em grande */
   zona: ZonaCartaz; modo: ModoCartaz | null; tipo: TipoCartaz; operador: string; quando: string; titulo: string;
   destaque: { etiqueta: string; texto: string } | null;
+  /** Texto da faixa de baixo (sem isto: «Mais avisos em parou.pt/alertas») */
+  rodape?: string;
 }
 
 export function dadosDoCartaz(a: CentralAlert, categoria?: CategoriaAviso, agora: Date = new Date()): DadosCartaz {
@@ -256,6 +260,20 @@ const ICONES: Record<IconeCartaz, string[]> = {
   visto: [C(12, 12, 10), 'm9 12 2 2 4-4'],
   octogono: ['m15 9-6 6', 'M2.586 16.726A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2h6.624a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586z', 'm9 9 6 6'],
   raio: ['M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z'],
+  // festas (Lucide: tree-pine, party-popper, egg, drama, flower-2, hammer, fish, flag, crown, sparkles, landmark, church, sun)
+  arvore: ['m17 14 3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7H17Z', 'M12 22v-3'],
+  festa: ['M5.8 11.3 2 22l10.7-3.79', 'M4 3h.01', 'M22 8h.01', 'M15 2h.01', 'M22 20h.01', 'm22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10', 'm22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17', 'm11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7', 'M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z'],
+  ovo: ['M12 2C8 2 4 8 4 14a8 8 0 0 0 16 0c0-6-4-12-8-12'],
+  mascara: ['M10 11h.01', 'M14 6h.01', 'M18 6h.01', 'M6.5 13.1h.01', 'M22 5c0 9-4 12-6 12s-6-3-6-12c0-2 2-3 6-3s6 1 6 3', 'M17.4 9.9c-.8.8-2 .8-2.8 0', 'M10.1 7.1C9 7.2 7.7 7.7 6 8.6c-3.5 2-4.7 3.9-3.7 5.6 4.5 7.8 9.5 8.4 11.2 7.4.9-.5 1.9-2.1 1.9-4.7', 'M9.1 16.5c.3-1.1 1.4-1.7 2.4-1.4'],
+  cravo: ['M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1', C(12, 8, 2), 'M12 10v12', 'M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5Z', 'M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5Z'],
+  martelo: ['m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9', 'm18 15 4-4', 'm21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5'],
+  peixe: ['M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z', 'M18 12v.5', 'M16 17.93a9.77 9.77 0 0 1 0-11.86', 'M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33', 'M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4', 'm16.01 17.93-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98'],
+  bandeira: ['M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528'],
+  coroa: ['M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z', 'M5 21h14'],
+  brilho: ['M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z', 'M20 2v4', 'M22 4h-4', C(4, 20, 2)],
+  edificio: ['M10 18v-7', 'M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z', 'M14 18v-7', 'M18 18v-7', 'M3 22h18', 'M6 18v-7'],
+  igreja: ['M10 9h4', 'M12 7v5', 'M14 21v-3a2 2 0 0 0-4 0v3', 'm18 9 3.52 2.147a1 1 0 0 1 .48.854V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6.999a1 1 0 0 1 .48-.854L6 9', 'M6 21V7a1 1 0 0 1 .376-.782l5-3.999a1 1 0 0 1 1.249.001l5 4A1 1 0 0 1 18 7v14'],
+  sol: [C(12, 12, 4), 'M12 2v2', 'M12 20v2', 'm4.93 4.93 1.41 1.41', 'm17.66 17.66 1.41 1.41', 'M2 12h2', 'M20 12h2', 'm6.34 17.66-1.41 1.41', 'm19.07 4.93-1.41 1.41'],
 };
 
 // Transportes desenhados à mão, de frente (caixa 500×500), só com traço
@@ -561,7 +579,7 @@ export function desenharCartaz(ctx: Ctx, d: DadosCartaz): void {
   ctx.font = `600 36px ${FONTE}`;
   comEspaco(ctx, '0px');
   ctx.textAlign = 'center';
-  ctx.fillText('Mais avisos em parou.pt/alertas', W / 2, W - 38);
+  ctx.fillText(d.rodape || 'Mais avisos em parou.pt/alertas', W / 2, W - 38);
   ctx.restore();
 }
 
@@ -633,7 +651,7 @@ export function diaCurto(data: string): string {
 
 const SILHUETAS_VALIDAS = new Set<string>(['porto', 'lisboa', 'braga', 'coimbra', 'norte', 'centro', 'alentejo', 'algarve', 'acores', 'madeira', 'portugal']);
 const MODOS_VALIDOS = new Set<string>(['metro', 'autocarro', 'comboio', 'barco']);
-const ICONES_VALIDOS = new Set<string>(['megafone', 'chave', 'triangulo', 'relogio', 'cone', 'desvio', 'proibido', 'calendario', 'mais', 'estrela', 'chuva', 'chama', 'sismo', 'info', 'visto', 'octogono', 'raio']);
+const ICONES_VALIDOS = new Set<string>(Object.keys(ICONES));
 const txt = (x: unknown, max: number) => (typeof x === 'string' ? x.replace(/[\u0000-\u001f]/g, ' ').slice(0, max) : '');
 
 /** O que vem guardado numa publicação (ou de fora) só passa se tiver a forma certa; senão null. */
@@ -656,6 +674,7 @@ export function cartazValido(x: unknown): DadosCartaz | null {
   return {
     zona: { nome, silhueta: silhueta as Silhueta }, modo, tipo: { rotulo, cor, icone: icone as IconeCartaz },
     operador: txt(o.operador, 40).trim(), quando: txt(o.quando, 40).trim(), titulo: txt(o.titulo, 160).trim(), destaque,
+    ...(txt(o.rodape, 40).trim() ? { rodape: txt(o.rodape, 40).trim() } : {}),
   };
 }
 

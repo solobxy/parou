@@ -11,7 +11,8 @@ import type { CentralAlert } from '../types/alerts';
 import { avisoDoCanal, avisosImportantes, categoriaDoPainel, chaveDoAviso, eDoCanal, ordenarAvisos, quandoDoAviso, RASCUNHOS, semRepetidos, textoDeNovidade, textoDoAviso, TipoNovidade } from '../utils/whatsapp';
 import { CATEGORIAS_AVISO, imagemDaCategoria, nomeDaCategoria, type CategoriaAviso } from '../utils/imagemAviso';
 import { partilharComImagens, podePartilharFicheiros } from '../utils/partilhaImagem';
-import { dadosDoCartaz, gerarCartaz, nomeDoCartaz } from '../utils/cartazAviso';
+import { dadosDoCartaz, gerarCartaz, gerarCartazDeDados, nomeDoCartaz } from '../utils/cartazAviso';
+import { proximasFestas, type Festa } from '../utils/festas';
 
 // Painel só para o administrador. O WhatsApp não deixa programas publicarem em canais, por isso aqui
 // ficam os textos prontos para copiar e colar. Os avisos já publicados ficam lembrados neste telemóvel.
@@ -117,6 +118,15 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
     const novo = { ...publicados, [a.id]: { titulo: a['título'], em: Date.now(), chave: chaveDoAviso(a) } };
     setPublicados(novo); guardarPublicados(novo);
   };
+  // Festas e épocas do ano (utils/festas.ts): as de hoje e dos próximos 3 dias, para preparar com tempo; prefixo "festa:"
+  const festas = useMemo(() => {
+    const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    return proximasFestas(hoje, 3).filter((f) => !publicados[`festa:${f.id}`]);
+  }, [publicados]);
+  const marcarFesta = (f: Festa) => {
+    const novo = { ...publicados, [`festa:${f.id}`]: { titulo: f.titulo, em: Date.now() } };
+    setPublicados(novo); guardarPublicados(novo);
+  };
   // Novidades da app já escritas (config/novidades.ts): ficam lembradas com o prefixo "nov:"
   const pendentesNov = useMemo(() => NOVIDADES.filter((n) => !publicados[`nov:${n.id}`]), [publicados]);
   const marcarNovidade = (n: NovidadeCanal) => {
@@ -188,6 +198,21 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
             )}
             {avisos !== null && semCanal && !erro && (
               <p role="alert" className="text-[13px] font-semibold text-[#8A4B00] mb-2">Não consegui verificar as greves, o mau tempo e os incêndios. Carrega em atualizar.</p>
+            )}
+            {festas.length > 0 && (
+              <ul className="space-y-3 mb-3" data-teste="festas-canal">
+                {festas.map((f) => (
+                  <CartaoFesta
+                    key={f.id}
+                    f={f}
+                    valor={editados[`festa:${f.id}`] ?? f.whatsapp}
+                    onMudar={(v) => setEditados((e) => ({ ...e, [`festa:${f.id}`]: v }))}
+                    copiado={copiado === `festa:${f.id}`}
+                    onCopiar={(el) => void copiarTexto(`festa:${f.id}`, editados[`festa:${f.id}`] ?? f.whatsapp, el)}
+                    onPublicado={() => marcarFesta(f)}
+                  />
+                ))}
+              </ul>
             )}
             <ul className="space-y-3">
               {lista.map((a) => <CartaoAviso key={a.id} a={a} valor={editados[a.id] ?? textoDoAviso(a)} onMudar={(v) => setEditados((e) => ({ ...e, [a.id]: v }))} copiado={copiado === a.id} onCopiar={(el) => void copiarTexto(a.id, editados[a.id] ?? textoDoAviso(a), el)} onPublicado={() => marcarPublicado(a)} />)}
@@ -389,6 +414,68 @@ const CartaoNovidade: React.FC<{
           </button>
         )}
         <button type="button" onClick={onPublicado} className={`${botao} bg-[#F4F4F2] hover:bg-[#E6E6E3] text-[#111111] border border-[#E6E6E3]`} data-teste="ja-publiquei-novidade">Já publiquei</button>
+      </div>
+      {falhouPartilha && <p role="alert" className="mt-1.5 text-[13px] text-[#9F1D14]">Não deu para abrir a partilha. Guarda a imagem e copia o texto.</p>}
+    </li>
+  );
+};
+
+// Festa ou época do ano (Natal, Páscoa, Santos Populares…): imagem própria desenhada aqui, texto pronto e partilha com imagem
+const CartaoFesta: React.FC<{
+  f: Festa; valor: string; onMudar: (v: string) => void; copiado: boolean; onCopiar: (el: HTMLTextAreaElement | null) => void; onPublicado: () => void;
+}> = ({ f, valor, onMudar, copiado, onCopiar, onPublicado }) => {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+  const [img, setImg] = useState<{ url: string; ficheiro: File | null }>({ url: '', ficheiro: null });
+  const { aPartilhar, falhouPartilha, partilhar } = usePartilha();
+  useEffect(() => {
+    let vivo = true;
+    let url = '';
+    gerarCartazDeDados(f.cartaz)
+      .then((blob) => {
+        if (!vivo) return;
+        url = URL.createObjectURL(blob);
+        setImg({ url, ficheiro: new File([blob], `${f.id}.jpg`, { type: 'image/jpeg' }) });
+      })
+      .catch(() => { if (vivo) setImg({ url: '/avisos/evento.jpg', ficheiro: null }); });
+    return () => { vivo = false; if (url) URL.revokeObjectURL(url); };
+  }, [f.id, f.cartaz]);
+  const dia = f.data.split('-').reverse().slice(0, 2).join('/');
+  return (
+    <li className="rounded-[14px] border border-[#E6E6E3] bg-[#FFFFFF] p-3" data-teste="cartao-festa">
+      <div className="flex flex-wrap items-center gap-1.5 mb-2">
+        <span className="px-2 h-6 inline-flex items-center rounded-full text-[12px] font-bold bg-[#E7F3E3] text-[#14693A]">Festa</span>
+        <span className="text-[13.5px] font-semibold text-[#111111]">{f.nome}</span>
+        <span className="text-[12.5px] text-[#6B6B6B]">· {dia}</span>
+      </div>
+      <div className="mb-2 flex items-center gap-3">
+        {img.url ? (
+          <a href={img.url} download={`${f.id}.jpg`} className="shrink-0 block w-[88px] h-[88px] rounded-[12px] overflow-hidden border border-[#E6E6E3] bg-[#F4F4F2]" aria-label={`Guardar a imagem de ${f.nome}`}>
+            <img src={img.url} alt={`Imagem para ${f.nome}`} width={88} height={88} className="w-full h-full object-cover" />
+          </a>
+        ) : (
+          <div className="shrink-0 w-[88px] h-[88px] rounded-[12px] bg-[#F4F4F2] border border-[#E6E6E3]" aria-hidden="true" />
+        )}
+        <p className="text-[12.5px] text-[#6B6B6B]">Sai sozinho na Comunidade no dia. Toca na imagem para a guardar.</p>
+      </div>
+      <label className="sr-only" htmlFor={`wa-festa-${f.id}`}>Texto para o WhatsApp: {f.titulo}</label>
+      <textarea
+        id={`wa-festa-${f.id}`}
+        ref={ref}
+        value={valor}
+        onChange={(e) => onMudar(e.target.value)}
+        rows={Math.min(12, Math.max(5, valor.split('\n').length + Math.floor(valor.length / 46)))}
+        className="w-full px-3 py-2 rounded-[10px] border-2 border-[#E6E6E3] bg-[#FAFAF8] text-[15px] leading-snug text-[#111111] focus:border-[#111111] outline-none resize-none"
+      />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => onCopiar(ref.current)} className={`${botao} flex-1 min-w-[140px] bg-[#FF6B1A] text-[#111111] brand-chamfer`} data-teste="copiar-festa">
+          {copiado ? <><Check className="w-4 h-4 stroke-[3]" aria-hidden="true" />Copiado</> : <><Copy className="w-4 h-4 stroke-[2.4]" aria-hidden="true" />Copiar</>}
+        </button>
+        {podePartilharFicheiros() && (
+          <button type="button" onClick={() => void partilhar(valor, [img.ficheiro || '/avisos/evento.jpg'])} disabled={aPartilhar || !img.url} className={`${botao} bg-[#111111] text-[#FFFFFF] disabled:opacity-60`} data-teste="partilhar-festa">
+            <Share2 className="w-4 h-4 stroke-[2.4]" aria-hidden="true" />{aPartilhar ? 'A preparar…' : 'Partilhar com imagem'}
+          </button>
+        )}
+        <button type="button" onClick={onPublicado} className={`${botao} bg-[#F4F4F2] hover:bg-[#E6E6E3] text-[#111111] border border-[#E6E6E3]`} data-teste="ja-publiquei-festa">Já publiquei</button>
       </div>
       {falhouPartilha && <p role="alert" className="mt-1.5 text-[13px] text-[#9F1D14]">Não deu para abrir a partilha. Guarda a imagem e copia o texto.</p>}
     </li>
