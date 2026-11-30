@@ -90,10 +90,11 @@ export function reporCopiaDosAvisos(agora = Date.now()): number {
 export function computeAlertStatus(
   startDatetime: string, 
   endDatetime?: string | null,
-  isCancelled: boolean = false
+  isCancelled: boolean = false,
+  agoraMs: number = Date.now(),
 ): CentralAlertStatus {
   if (isCancelled) return 'Cancelado';
-  const now = Date.now();
+  const now = agoraMs;
   const start = new Date(startDatetime).getTime();
   const end = endDatetime ? new Date(endDatetime).getTime() : null;
 
@@ -1106,7 +1107,7 @@ export function avisoDaTub(item: any, agoraIso = new Date().toISOString()): Cent
     região: 'Braga', municípios: ['Braga'],
     start_datetime: start, end_datetime: end, published_datetime: start,
     source: FONTE_AVISOS_TUB, source_url: 'https://www.tub.pt/', last_update: agoraIso,
-    status: computeAlertStatus(start, end, false),
+    status: computeAlertStatus(start, end, false, Date.parse(agoraIso) || Date.now()),
     content_hash: generateContentHash(titulo, descricao, start, end),
     severity: tipo === 'greve' ? 'Grave' : 'Moderada',
   };
