@@ -36,14 +36,14 @@ if (typeof document !== 'undefined') {
     { passive: false }
   );
 
-  // Prevent double-tap zoom on mobile document (except inside form inputs or map)
+  // Bloqueia o zoom da página com duplo toque, menos nos campos e nos mapas (lá o duplo toque aproxima o mapa)
   let lastTouchEnd = 0;
   document.addEventListener(
     'touchend',
     (e) => {
       const now = Date.now();
       if (now - lastTouchEnd <= 300) {
-        if (!(e.target as HTMLElement)?.closest('.map-canvas-container, input, textarea, select')) {
+        if (!(e.target as HTMLElement)?.closest('.map-canvas-container, .leaflet-container, input, textarea, select')) {
           e.preventDefault();
         }
       }
