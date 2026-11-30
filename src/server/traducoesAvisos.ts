@@ -98,6 +98,7 @@ export function pedirTraducoes(textos: Array<string | undefined>, esperaMs = 120
 async function trabalhar(esperaMs: number): Promise<void> {
   if (aTrabalhar) return;
   aTrabalhar = true;
+  let novas = 0;
   try {
     while (fila.length) {
       const agora = Date.now();
@@ -111,6 +112,8 @@ async function trabalhar(esperaMs: number): Promise<void> {
         if (t) {
           (tabela[texto] ||= {})[lingua] = t;
           sujo = true;
+          // a fila pode levar horas (no máximo 60 por hora): guarda de 10 em 10, para um reinício não perder o feito
+          if (++novas % 10 === 0) guardar();
         }
       } catch {
         // serviço em baixo: tenta outra vez na próxima leitura dos avisos
