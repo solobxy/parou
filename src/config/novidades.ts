@@ -437,4 +437,38 @@ parou.pt`,
     imagens: ['/novidades/temas-novos-1.jpg'],
     comunidade: 'Há 4 temas novos na app: Vermelho, Verde, XP (à moda antiga do Windows XP) e o de Natal, que se liga sozinho a 1 de dezembro e sai no Dia de Reis. Escolhe no menu, em «Tema».',
   },
+{
+    id: 'acores-faial-pico',
+    data: '2026-11-30',
+    etiqueta: 'Novidade',
+    titulo: 'Faial e Pico na PAROU',
+    texto: `🏝️ *Faial e Pico na PAROU*
+
+🚌 *Faial*: as linhas 1 a 4 da Farias
+🚌 *Pico*: as linhas 1 e 2 da UTC Pico
+🕐 Tudo com as horas certas dos Açores
+
+Juntam-se a São Miguel (AzoresBus). Abre o Perto ou procura a paragem.
+
+parou.pt`,
+    imagens: ['/novidades/acores-faial-pico-1.jpg'],
+    comunidade: 'Os autocarros do Faial (Farias, linhas 1 a 4) e do Pico (UTC Pico, linhas 1 e 2) já estão na app, com as horas certas dos Açores. Juntam-se a São Miguel.',
+  },
+  {
+    id: 'pedidos-reddit',
+    data: '2026-11-30',
+    etiqueta: 'Novidade',
+    titulo: 'Feito a vosso pedido',
+    texto: `💬 *Feito a vosso pedido*
+
+⭐ *Sem localização*: a app abre logo nas tuas paragens favoritas, com as próximas partidas
+➡️ *Sentido à vista*: no horário da linha, os dois sentidos ficam sempre no topo
+🔍 *Duplo toque no mapa*: toca duas vezes para aproximar
+
+Obrigado a quem deixou as ideias no Reddit.
+
+parou.pt`,
+    imagens: ['/novidades/pedidos-reddit-1.jpg'],
+    comunidade: 'Três ideias do Reddit já na app: sem localização abre nas tuas paragens favoritas com as próximas partidas, os sentidos da linha ficam sempre no topo do horário e tocar duas vezes no mapa aproxima.',
+  },
 ];
