@@ -82,6 +82,7 @@ import {
 } from '../types/perto';
 import { CentralAlert } from '../types/alerts';
 import { LineChip } from './LineChip';
+import { FavoritasSemLocalizacao, paragensFavoritas, type ParagemFavorita } from './FavoritasSemLocalizacao';
 import { AvisoPartida } from './AvisoPartida';
 import { EtiquetaAtraso } from './EtiquetaAtraso';
 import { AvisoMesmaHora } from './AvisoMesmaHora';
@@ -669,11 +670,14 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const retryAttemptRef = useRef<number>(0);
 
   const [favoriteLineIds, setFavoriteLineIds] = useState<Set<string>>(() => getFavoriteLineIds());
+  // Sem localização: as paragens favoritas aparecem logo, com as próximas partidas, e o convite fica pequeno
+  const [favoritasSemLoc, setFavoritasSemLoc] = useState<ParagemFavorita[]>(() => paragensFavoritas());
+  const [conviteCompleto, setConviteCompleto] = useState(false);
   useEffect(() => {
     setFavoriteStopIds(getFavoriteStopIds());
     setFavoriteLineIds(getFavoriteLineIds());
     // Também quando os favoritos mudam noutro sítio ou são repostos da cópia no servidor
-    const reler = () => { setFavoriteStopIds(getFavoriteStopIds()); setFavoriteLineIds(getFavoriteLineIds()); };
+    const reler = () => { setFavoriteStopIds(getFavoriteStopIds()); setFavoriteLineIds(getFavoriteLineIds()); setFavoritasSemLoc(paragensFavoritas()); };
     window.addEventListener('parou_favorites_updated', reler);
     window.addEventListener('parou_dados_repostos', reler);
     return () => {
@@ -1957,7 +1961,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const raio = raioUsado || selectedRadius;
   const raioTexto = raio >= 1000 ? `${(raio / 1000).toLocaleString(LOCALE)} km` : textoMetros(raio);
   const subtitulo = !localizacaoPronta
-    ? (gpsStatus === 'requesting' ? t('A obter a tua localização…') : t('À espera da tua localização'))
+    ? (gpsStatus === 'requesting' ? t('A obter a tua localização…') : favoritasSemLoc.length > 0 ? t('Sem localização · as tuas paragens') : t('À espera da tua localização'))
     : isDbLoading && filteredStops.length === 0
       ? traduzirCarregamento(dbLoadingMessage || 'A carregar horários…')
       : userCoords?.isManual
@@ -2129,6 +2133,38 @@ export const PertoView: React.FC<PertoViewProps> = ({
         setGrupoExtra(lista.filter((st) => st.id !== alvo.id && metrosEntre(st, alvo) <= 30).map(comDistancia));
         setSelectedStop((atual) => (atual && atual.id === p.id ? comDistancia(alvo) : atual));
       })
+      .catch(() => {});
+  };
+
+  // Sem localização e sem vista guardada: o mapa mostra as paragens favoritas (em vez de Lisboa por omissão)
+  const centrouFavoritasRef = useRef(false);
+  useEffect(() => {
+    if (localizacaoPronta || userCoords || ultimaVistaMapa || centrouFavoritasRef.current) return;
+    const pts = favoritasSemLoc.filter((p) => typeof p.lat === 'number' && typeof p.lon === 'number') as Array<ParagemFavorita & { lat: number; lon: number }>;
+    if (!pts.length) return;
+    let n = 0;
+    const id = window.setInterval(() => {
+      const m = mapRef.current;
+      if (!m && ++n < 20) return;
+      window.clearInterval(id);
+      if (!m || centrouFavoritasRef.current) return;
+      centrouFavoritasRef.current = true;
+      if (pts.length === 1) m.setView([pts[0].lat, pts[0].lon], 16, { animate: false });
+      else m.fitBounds(L.latLngBounds(pts.map((p) => [p.lat, p.lon] as [number, number])), { padding: [40, 40], maxZoom: 16, animate: false });
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [favoritasSemLoc, localizacaoPronta, userCoords]);
+
+  // Paragem favorita aberta sem localização: abre o painel da paragem como um toque no mapa
+  const abrirFavoritaSemLoc = (p: ParagemFavorita) => {
+    const abrir = (lat: number, lon: number, nome: string) => abrirParagemLeveRef.current({
+      id: p.id, nome, lat, lon, modo: (['Autocarro', 'Metro', 'Comboio', 'Barco'].includes(p.modo || '') ? p.modo : 'Autocarro') as ParagemLeve['modo'], op: p.operador || '',
+    });
+    if (typeof p.lat === 'number' && typeof p.lon === 'number') { abrir(p.lat, p.lon, p.nome); return; }
+    // favorita guardada sem posição: pede-a à paragem
+    fetch(`/api/transit/stop/${encodeURIComponent(p.id)}`, { signal: AbortSignal.timeout(15000) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { const st = j?.stop; if (st && isValidCoordinate(st.lat, st.lon)) abrir(st.lat, st.lon, st.name || p.nome); })
       .catch(() => {});
   };
 
@@ -2689,8 +2725,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
         {!emRota && (
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pt-1 pb-4 lg:px-3 lg:pt-3 space-y-2">
           {!localizacaoPronta && gpsStatus !== 'requesting' ? (
-            // Sem localização: em vez de cartões vazios, pontos de partida reais (um toque e já se vê o que passa)
-            <div data-teste="pontos-partida">
+            // Sem localização: primeiro as paragens favoritas com as próximas partidas; depois pontos de partida reais
+            <>
+            {favoritasSemLoc.length > 0 && <FavoritasSemLocalizacao paragens={favoritasSemLoc} aoAbrir={abrirFavoritaSemLoc} />}
+            <div data-teste="pontos-partida" className={favoritasSemLoc.length > 0 ? 'pt-3' : undefined}>
               <p className="px-1 pt-1 pb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6B6B6B]">{t('Ou começa por uma estação')}</p>
               <div className="rounded-[14px] border border-[#E6E6E3] divide-y divide-[#E6E6E3] overflow-hidden">
                 {PONTOS_PARTIDA.map((p) => (
@@ -2712,6 +2750,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 ))}
               </div>
             </div>
+            </>
           ) : !localizacaoPronta ? (
             <div className="space-y-2" aria-hidden="true">
               {[0, 1, 2].map((i) => (
@@ -3564,11 +3603,41 @@ export const PertoView: React.FC<PertoViewProps> = ({
           <AvisoPrecisaoMapa nivel={qualidadeGps.nivel} precisao={qualidadeGps.precisao} aTentar={aAfinarGps} onTentar={tentarOutraVezGps} />
         )}
 
+        {/* Com paragens favoritas, sem localização: só um aviso pequeno; as favoritas estão na lista */}
+        {!localizacaoPronta && favoritasSemLoc.length > 0 && !conviteCompleto && !pesquisarLocal && gpsStatus !== 'requesting' && (
+          <div className="absolute top-3 left-3 right-3 z-[25] flex justify-center pointer-events-none">
+            <div data-teste="convite-localizacao-pequeno" className="pointer-events-auto max-w-full flex items-center gap-2 rounded-full bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_6px_20px_rgba(17,17,17,0.14)] pl-3 pr-1 py-1">
+              <MapPinOff className="w-4 h-4 shrink-0 text-[#6B6B6B] stroke-[2.25]" aria-hidden="true" />
+              <span className="text-[13px] text-[#111111] truncate">{t('Sem localização')}</span>
+              <button
+                type="button"
+                data-teste="ativar-localizacao-pequeno"
+                onClick={() => { activateLocation(true); setConviteCompleto(true); }}
+                className="h-9 px-3 rounded-full bg-[#111111] text-[#FFFFFF] text-[13px] font-semibold shrink-0 cursor-pointer"
+              >
+                {t('Ativar')}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Convite para ativar a localização (mapa desfocado por trás) */}
-        {!localizacaoPronta && (
+        {!localizacaoPronta && (favoritasSemLoc.length === 0 || conviteCompleto || pesquisarLocal || gpsStatus === 'requesting') && (
           <div className="absolute inset-0 z-[25] bg-[#FFFFFF]/35 flex flex-col items-center px-4 pb-8 pt-3 overflow-y-auto overscroll-contain">
             {/* my-auto: ao centro quando cabe; se não couber (passos de ajuda), desliza */}
-            <div className="my-auto w-full flex justify-center">{conviteLocalizacao()}</div>
+            <div className="my-auto w-full flex flex-col items-center">
+              {conviteLocalizacao()}
+              {conviteCompleto && favoritasSemLoc.length > 0 && !pesquisarLocal && (
+                <button
+                  type="button"
+                  data-teste="voltar-favoritas"
+                  onClick={() => setConviteCompleto(false)}
+                  className="mt-2 h-10 px-4 rounded-full bg-[#FFFFFF] border border-[#E6E6E3] text-[13px] font-semibold text-[#111111] cursor-pointer"
+                >
+                  {t('Ver as minhas paragens')}
+                </button>
+              )}
+            </div>
           </div>
         )}
       </section>
