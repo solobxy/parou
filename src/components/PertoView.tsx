@@ -113,6 +113,7 @@ import { descodificarPolilinha, trocosDoPercurso } from '../utils/caminho';
 import { AvisoPrecisaoMapa } from './AvisoPrecisaoMapa';
 import { useQualidadeGps } from '../utils/qualidadeGps';
 import { zonaSemHorarios, HORARIOS_SIGA } from '../utils/zonasSemHorarios';
+import { useSemRede } from '../hooks/useSemRede';
 
 // Pontos de partida para quem ainda não ativou a localização (os nomes portugueses nunca se traduzem)
 const PONTOS_PARTIDA: Array<{ nome: string; cidade: string; lat: number; lon: number; tipo: 'comboio' | 'metro' }> = [
@@ -497,6 +498,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
   }, [naAppPlay, gpsStatus]);
   // O Perto só mostra paragens quando há uma posição (GPS ou local escolhido)
   const localizacaoPronta = Boolean(userCoords) && gpsStatus === 'active';
+  // sem rede, as partidas vêm do que ficou guardado: nada de «Ao vivo»
+  const semRede = useSemRede();
   // Partilhar a viagem: a partilha em curso e o envio da posição (só enquanto a app está aberta)
   const partilhaViagem = usePartilha();
   usePartilhaPosicao(userCoords, partilhaViagem);
@@ -2473,9 +2476,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 </button>
               ) : (
                 // Indicador, não botão: sem pílula nem ponto a pulsar (46 toques em vão num mês quando parecia um botão)
-                <span className="shrink-0 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6B6B6B]">
-                  <span className="w-2 h-2 rounded-full bg-[#16A34A]" aria-hidden="true" />
-                  {t('Ao vivo')}
+                <span className="shrink-0 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6B6B6B]" data-estado-rede={semRede ? 'guardado' : 'ao-vivo'}>
+                  <span className={`w-2 h-2 rounded-full ${semRede ? 'bg-[#6B6B6B]' : 'bg-[#16A34A]'}`} aria-hidden="true" />
+                  {semRede ? t('Guardado') : t('Ao vivo')}
                 </span>
               ))}
             </div>

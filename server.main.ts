@@ -924,7 +924,8 @@ app.get('/api/stops/:id/departures', async (req: Request, res: Response) => {
         departures: [],
       });
     }
-    const limit = Number(req.query.n) || 5;
+    // entre 1 e 40 partidas (a app pede 5; para usar sem rede guarda até 40 das paragens favoritas)
+    const limit = Math.min(40, Math.max(1, Math.floor(Number(req.query.n)) || 5));
     const departures = await LinesEngine.getStopDepartures(req.params.id, limit);
     try { marcarGrevesPorOrigem(getDatabase(), departures.departures as any[], grevesAgora()); } catch (e) { console.error('[greves nas partidas da paragem]', e); }
     return res.json({ ...departures, departures: semRepetidas(departures.departures as any[]) });
@@ -2193,7 +2194,8 @@ async function startServer() {
         index: false,
         setHeaders: (res, ficheiro) => {
           if (ficheiro.includes(`${path.sep}assets${path.sep}`) || ficheiro.includes(`${path.sep}fontes${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-          else if (ficheiro.endsWith('sw.js') || ficheiro.endsWith('.html') || ficheiro.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache');
+          // (os scripts que o service worker importa também: senão a versão nova podia ficar 1 dia presa na cache do browser)
+          else if (/(^|[\\/])sw(-[\w-]+)?\.js$/.test(ficheiro) || ficheiro.endsWith('.html') || ficheiro.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache');
           else res.setHeader('Cache-Control', 'public, max-age=86400');
         },
       }));

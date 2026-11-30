@@ -172,10 +172,12 @@ export default defineConfig(async ({ command }) => {
         // O registo do service worker vai com "defer": como <script> normal no <head>, o browser parava de ler a página até
         // ele chegar (numa ligação lenta, atrás de ~300 KB de JavaScript) e o esqueleto só aparecia ~2 s depois
         injectRegister: 'script-defer',
-        includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png', 'sw-push-handler.js'],
+        // sw-offline.js: sem rede, a app usa as últimas partidas, paragens, linhas e mapa guardados (ver o ficheiro); as letras
+        // também ficam guardadas para a app abrir igual sem rede
+        includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png', 'sw-push-handler.js', 'sw-offline.js', 'fontes/*.woff'],
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          importScripts: ['/sw-push-handler.js'],
+          importScripts: ['/sw-push-handler.js', '/sw-offline.js'],
           // Versão nova entra logo (sem ficar presa na antiga) e a API nunca vem da cache
           skipWaiting: true,
           clientsClaim: true,

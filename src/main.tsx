@@ -6,6 +6,7 @@ import { ligarDiagnosticoGps } from './utils/diagGps';
 import './index.css';
 import { iniciarTema } from './utils/tema';
 import { iniciarSegurancaZoom } from './utils/zoomIos';
+import { iniciarGuardarSemRede } from './services/guardarSemRede';
 
 iniciarTema();
 iniciarSegurancaZoom();
@@ -117,6 +118,9 @@ void cssPronto().then(() => {
 });
 
 // O service worker (app instalável e rápida a abrir) é gerado e registado pelo vite-plugin-pwa
+
+// Sem rede: as próximas partidas das paragens favoritas ficam guardadas no telemóvel (ver services/guardarSemRede.ts)
+if (!viagemPartilhada) iniciarGuardarSemRede();
 
 // Versão nova: quando o service worker novo toma conta da página, recarrega para mostrar logo
 // a versão nova (sem isto, a primeira visita depois de uma atualização ainda mostrava a antiga).
