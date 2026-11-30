@@ -12,7 +12,7 @@
 
 const CHAVE = 'parou_bemvindo';
 // Chaves que podem existir logo na primeira visita (idioma por ?lang=, tema, aviso de instalar, chave de administração)
-const IGNORAR = new Set([CHAVE, 'parou_idioma', 'parou_tema', 'parou_aviso_instalar', 'parou_admin', 'parou_recarregou']);
+const IGNORAR = new Set([CHAVE, 'parou_idioma', 'parou_tema', 'parou_natal_recusado', 'parou_aviso_instalar', 'parou_admin', 'parou_recarregou']);
 
 export type EstadoBemVindo = { mostrar: false } | { mostrar: true; passo: number };
 

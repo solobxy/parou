@@ -1005,6 +1005,10 @@ export const FR: Record<string, string> = {
   'A posição do autocarro vem do operador e pode ter alguns segundos de atraso.': 'La position du bus vient de l’opérateur et peut avoir quelques secondes de retard.',
   'Perguntar se estou num autocarro': 'Demander si je suis dans un bus',
   'Só com a app aberta. A comparação com os autocarros faz-se no teu telemóvel.': 'Uniquement avec l’app ouverte. La comparaison avec les bus se fait sur votre téléphone.',
+  'Carmim e branco': 'Carmin et blanc',
+  'Verde-garrafa e branco': 'Vert bouteille et blanc',
+  'Windows XP, à moda antiga': 'Windows XP, à l’ancienne',
+  'Até ao Dia de Reis': 'Jusqu’à l’Épiphanie (6 janvier)',
   'Azul e branco, à moda do Porto': 'Bleu et blanc, à la façon de Porto',
   // Textes manquants (révision de la version anglaise)
   'Liga a localização': 'Activer la localisation',

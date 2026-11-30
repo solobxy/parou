@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronRight, Database, Menu, MessageSquare, Radio, X } from 'lucide-react';
 import { IDIOMAS, idioma, mudarIdioma, t } from '../i18n';
-import { EVENTO_TEMA, TEMAS, TemaId, mudarTema, temaAtual } from '../utils/tema';
+import { EVENTO_TEMA, TemaId, mudarTema, temaAtual, temasDisponiveis } from '../utils/tema';
 import { Bandeira } from './Bandeira';
 import { NOME_IDIOMA } from './SeletorIdioma';
 import { BotaoInstalarPagina } from './InstalarApp';
@@ -113,7 +113,7 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
             <section className="mt-5" aria-labelledby="menu-tema-titulo">
               <h3 id="menu-tema-titulo" className="text-[13px] font-semibold text-[#6B6B6B]">{t('Tema')}</h3>
               <div role="radiogroup" aria-labelledby="menu-tema-titulo" className="mt-2 grid grid-cols-4 gap-2" data-teste="menu-tema">
-                {TEMAS.map((x) => {
+                {temasDisponiveis().map((x) => {
                   const ativo = x.id === tema;
                   return (
                     <button
@@ -131,7 +131,7 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
                         <span className="absolute left-[5px] bottom-[5px] w-[40%] h-[5px] rounded-full" style={{ background: x.mini.texto, opacity: 0.8 }} />
                         <span className="absolute right-[5px] bottom-[4px] w-[10px] h-[8px] rounded-[2px]" style={{ background: x.mini.destaque }} />
                       </span>
-                      <span className="text-[13px] font-bold text-[#111111] leading-none">{t(x.nome)}</span>
+                      <span className="text-[13px] font-bold text-[#111111] leading-none">{(idioma !== 'pt' && x.nomes?.[idioma]) || t(x.nome)}</span>
                     </button>
                   );
                 })}

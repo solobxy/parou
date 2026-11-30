@@ -46,14 +46,19 @@
     <meta name="theme-color" content="#FFFFFF" />
     <meta name="color-scheme" content="light" />
     <script>
-      // Tema guardado neste aparelho (claro é o de todos): aplica já, antes de pintar, para não piscar
+      // Tema guardado neste aparelho (claro é o de todos): aplica já, antes de pintar, para não piscar.
+      // Natal: de 1/12 a 5/1, sozinho, para quem está no Claro (a mesma regra de escolherTema em src/utils/tema.ts)
       (function () {
         try {
           var t = localStorage.getItem('parou_tema');
-          if (t === 'escuro' || t === 'ambar' || t === 'porto') {
+          var d = new Date(), m = d.getMonth(), epoca = m === 11 || (m === 0 && d.getDate() < 6);
+          var ano = String(m === 11 ? d.getFullYear() : d.getFullYear() - 1);
+          var cores = { escuro: '#161618', ambar: '#FFE9D2', porto: '#FFFFFF', vermelho: '#FFFFFF', verde: '#FFFFFF', xp: '#0A55D6', natal: '#FFFFFF' };
+          if (t === 'natal') { if (!epoca) t = null; }
+          else if (t !== 'claro' && !cores[t]) t = epoca && localStorage.getItem('parou_natal_recusado') !== ano ? 'natal' : null;
+          if (t && t !== 'claro') {
             document.documentElement.setAttribute('data-tema', t);
-            var cores = { escuro: '#161618', ambar: '#FFE9D2', porto: '#FFFFFF' };
-            var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', cores[t]);
+            var mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.setAttribute('content', cores[t]);
             var c = document.querySelector('meta[name="color-scheme"]'); if (c) c.setAttribute('content', t === 'escuro' ? 'dark' : 'light');
           }
         } catch (e) {}

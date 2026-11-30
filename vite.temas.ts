@@ -1,3 +1,6 @@
+import { createHash } from 'crypto';
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
 // Temas da PAROU (Escuro, Âmbar e Azul), gerados no build a partir do CSS que o Tailwind já produziu.
 //
 // A app usa as cores da marca escritas nas próprias classes (bg-[#F4F4F2], text-[#6B6B6B], border-[#E6E6E3]…).
@@ -14,7 +17,7 @@ export type Papel = 'fundo' | 'texto' | 'borda';
 type Tabela = Record<string, string>;
 
 interface Tema {
-  id: 'escuro' | 'ambar' | 'porto';
+  id: 'escuro' | 'ambar' | 'porto' | 'vermelho' | 'verde' | 'xp' | 'natal';
   fundo: Tabela;
   texto: Tabela;
   borda: Tabela;
@@ -162,7 +165,121 @@ const PORTO: Tema = {
   },
 };
 
-export const TEMAS_GERADOS: Tema[] = [ESCURO, AMBAR, PORTO];
+// ---------------------------------------------------------------- Vermelho, Verde, XP e Natal ----------------------------------------------------------------
+// Temas claros com outra cor de destaque, feitos como o Azul: o laranja da marca passa à cor do tema (texto branco por cima,
+// sempre ≥ 6:1), os cinzentos ganham um pouco do tom do tema com a MESMA luminosidade (o contraste fica igual ao do Claro),
+// o preto dos botões passa a uma cor escura do tema. Os avisos (vermelho, verde, amarelo, laranja do fogo) ficam como estão.
+interface OpcoesClaro {
+  id: Tema['id'];
+  /** cor de destaque (era o laranja #FF6B1A) */
+  destaque: string;
+  /** o que era preto em fundos e bordas (botões, separadores ativos) */
+  escuro: string;
+  /** texto principal (era #111111) */
+  texto: string;
+  /** tom (OKLCH) e força dos cinzentos */
+  tom: number;
+  croma: number;
+  /** fundos claros do laranja (etiquetas, avisos suaves) */
+  suave: string;
+  fundo?: Tabela;
+  textoExtra?: Tabela;
+  bordaExtra?: Tabela;
+  /** cor do fundo do mapa enquanto carrega e filtro dos quadrados */
+  mapa: string;
+  filtroMapa?: string;
+  /** regras extra só deste tema (já com o prefixo) */
+  extra?: string;
+}
+
+function cssTemaClaro(o: OpcoesClaro): string {
+  const T = `html[data-tema="${o.id}"]`;
+  const filtro = o.filtroMapa ? `${T} .leaflet-tile-pane{filter:${o.filtroMapa};-webkit-filter:${o.filtroMapa}}` : '';
+  return `
+${T}{color-scheme:light;--cor-destaque:${o.destaque}}
+${T} ::selection{background:${o.destaque};color:#FFFFFF}
+${T} header.sticky{box-shadow:inset 0 3px 0 ${o.destaque}}
+${T} .bg-\\[\\#FF6B1A\\],${T} .bg-\\[\\#FF6B1A\\] .text-\\[\\#111111\\],${T} .bg-\\[\\#FF6B1A\\] .text-\\[\\#FFFFFF\\]{color:#FFFFFF!important}
+${T} .bg-\\[\\#D92D20\\],${T} .bg-\\[\\#1F7A3A\\],${T} .bg-\\[\\#16A34A\\],${T} .bg-\\[\\#1F9D55\\],${T} .bg-\\[\\#14693A\\]{color:#FFFFFF!important}
+${T} .bg-\\[\\#FFF1E8\\].text-\\[\\#C2410C\\]{background-color:#FFF1E8}
+${T} .bg-\\[\\#111111\\]{color:#FFFFFF}
+${T} .logo-ponto{fill:${o.destaque}}
+${T} .leaflet-container{background-color:${o.mapa}!important}
+${filtro}
+${T} path[stroke="#FF6B1A"]{stroke:${o.destaque}}
+${T} path[fill="#FF6B1A"]{fill:${o.destaque}}
+${T} .leaflet-tooltip{background:${o.escuro}!important;color:#FFFFFF!important}
+${T} .leaflet-tooltip-top:before{border-top-color:${o.escuro}!important}
+${T} .leaflet-tooltip-bottom:before{border-bottom-color:${o.escuro}!important}
+${T} .leaflet-tooltip-left:before{border-left-color:${o.escuro}!important}
+${T} .leaflet-tooltip-right:before{border-right-color:${o.escuro}!important}
+${T} .leaflet-control-attribution a{color:${o.destaque}!important}
+${T} .parou-esqueleto{background:linear-gradient(90deg,${deOklch(0.955, o.croma, o.tom)} 25%,${deOklch(0.915, o.croma, o.tom)} 40%,${deOklch(0.955, o.croma, o.tom)} 60%);background-size:300% 100%}
+${o.extra || ''}
+`;
+}
+
+function temaClaro(o: OpcoesClaro): Tema {
+  return {
+    id: o.id,
+    fundo: { FF6B1A: o.destaque, FFF1E8: o.suave, FFF4EC: o.suave, '111111': o.escuro, '1F1F1F': o.escuro, '2B2B2B': o.escuro, '000000': o.escuro, ...(o.fundo || {}) },
+    texto: { '111111': o.texto, '1F1F1F': o.texto, FF6B1A: o.destaque, ...(o.textoExtra || {}) },
+    borda: { '111111': o.escuro, '000000': o.escuro, FF6B1A: o.destaque, ...(o.bordaExtra || {}) },
+    alternativa(papel, r, g, b) {
+      const [L, C] = paraOklch(r, g, b);
+      if (C > 0.03) return null; // cores com tom próprio (avisos) ficam como estão
+      if (L > 0.985) return null; // branco continua branco
+      return deOklch(L, papel === 'texto' ? o.croma * 1.4 : o.croma, o.tom);
+    },
+    especiais: cssTemaClaro(o),
+  };
+}
+
+// Vermelho: carmim (#A3123A, 7,8:1 com branco), diferente do vermelho dos avisos (#D92D20)
+const VERMELHO = temaClaro({
+  id: 'vermelho', destaque: '#A3123A', escuro: '#4A0A1C', texto: '#1F0E12', tom: 15, croma: 0.012, suave: '#FBE7EC',
+  mapa: '#F6E4E6', filtroMapa: 'grayscale(0.7) sepia(0.25) hue-rotate(-25deg) saturate(1.3) brightness(1.03) contrast(0.95)',
+});
+
+// Verde: verde-garrafa (#17703F, 6,1:1 com branco)
+const VERDE = temaClaro({
+  id: 'verde', destaque: '#17703F', escuro: '#0B3320', texto: '#0E1C14', tom: 155, croma: 0.012, suave: '#E4F3E9',
+  mapa: '#E2EFE5', filtroMapa: 'grayscale(0.7) sepia(0.3) hue-rotate(60deg) saturate(1.2) brightness(1.03) contrast(0.95)',
+});
+
+// Windows XP: janelas bege (#ECE9D8), azul «Luna» (#0A55D6, 6,4:1 com branco; 5,2:1 sobre o bege), barra de título em
+// degradé azul por cima do cabeçalho, botões principais em vidro azul, letra Tahoma onde existir (no telemóvel fica a Barlow).
+const XP = temaClaro({
+  id: 'xp', destaque: '#0A55D6', escuro: '#0A246A', texto: '#000000', tom: 95, croma: 0.018, suave: '#E3ECFB',
+  fundo: { F4F4F2: '#ECE9D8', FAFAF8: '#F5F4EA', F9F9F7: '#F5F4EA', F1F1EE: '#E6E2CE', EFEFEC: '#E3DFCB', ECECE8: '#E0DCC6', E6E6E3: '#DCD8C2' },
+  // sobre o bege, o cinzento do texto secundário escurece para manter ≥ 4,5:1
+  textoExtra: { '6B6B6B': '#55534A', '4A4A4A': '#3D3B34' },
+  bordaExtra: { E6E6E3: '#CFCBB4', EFEFEC: '#D8D4BE', D5D5D0: '#ACA899', C9C9C4: '#ACA899' },
+  mapa: '#EAE8DA',
+  extra: `
+html[data-tema="xp"]{--font-sans:Tahoma,'Barlow',-apple-system,'Segoe UI',sans-serif}
+html[data-tema="xp"] body,html[data-tema="xp"] #root{background-color:#ECE9D8}
+html[data-tema="xp"] header.sticky{box-shadow:none;background-image:linear-gradient(180deg,#0058EE 0,#3A93FF 2px,#0A55D6 4px,#0058EE 5px,transparent 5px)}
+html[data-tema="xp"] button.bg-\\[\\#FF6B1A\\],html[data-tema="xp"] a.bg-\\[\\#FF6B1A\\]{background-image:linear-gradient(180deg,#3C8CFF 0%,#0A55D6 48%,#0846B8 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 1px 2px rgba(10,36,106,.35)}
+html[data-tema="xp"] ::-webkit-scrollbar-track{background:#ECE9D8}
+html[data-tema="xp"] ::-webkit-scrollbar-thumb{background:#B9CCF4;border:1px solid #7F9DB9}
+`,
+});
+
+// Natal (só de 1 de dezembro a 5 de janeiro; ver src/utils/tema.ts): vermelho de Natal (#B3122E, 6,9:1 com branco), verde-pinheiro
+// nos botões escuros, fundo creme e uma grinalda vermelha, verde e dourada no topo. Sem animações (poupa bateria).
+const NATAL = temaClaro({
+  id: 'natal', destaque: '#B3122E', escuro: '#0F4D2C', texto: '#1F1A17', tom: 70, croma: 0.014, suave: '#FBE6E9',
+  fundo: { F4F4F2: '#F8F1E7', FAFAF8: '#FCF8F1', F9F9F7: '#FCF8F1' },
+  mapa: '#F3EEE4', filtroMapa: 'grayscale(0.5) sepia(0.25) saturate(1.1) brightness(1.03) contrast(0.96)',
+  extra: `
+html[data-tema="natal"] body,html[data-tema="natal"] #root{background-color:#F8F1E7}
+html[data-tema="natal"] header.sticky{box-shadow:none;background-image:repeating-linear-gradient(90deg,#B3122E 0 18px,#0F4D2C 18px 36px,#C99A1E 36px 54px);background-size:100% 4px;background-repeat:no-repeat}
+html[data-tema="natal"] .logo-ponto{fill:#B3122E}
+`,
+});
+
+export const TEMAS_GERADOS: Tema[] = [ESCURO, AMBAR, PORTO, VERMELHO, VERDE, XP, NATAL];
 
 // ---------------------------------------------------------------- leitor de CSS (simples, serve para o CSS do Tailwind) ----------------------------------------------------------------
 interface Decl { prop: string; val: string }
@@ -378,7 +495,21 @@ export function gerarCssDosTemas(css: string): string {
  * todas as classes e o Vite já juntou e minimizou o CSS: é aí que se sabe quais as cores realmente usadas.
  */
 export function temasPlugin() {
-  return {
+  // As regras dos temas entram depois de o Vite dar o nome (com hash) ao CSS: sem isto, mudar só os temas deixava o mesmo nome
+  // de ficheiro e os telemóveis ficavam um ano com o CSS antigo na cache (ficheiros /assets/ são «immutable»). Uma marca com a
+  // versão deste ficheiro dentro do CSS muda o hash sempre que os temas mudam.
+  let versao = '';
+  try { versao = createHash('sha1').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12); } catch { versao = String(Date.now()); }
+  const marca = {
+    name: 'parou-temas-versao',
+    enforce: 'pre' as const,
+    apply: 'build' as const,
+    transform(codigo: string, id: string) {
+      if (!/[\\/]src[\\/]index\.css$/.test(id)) return null;
+      return { code: `${codigo}\n:root{--parou-temas:"${versao}"}\n`, map: null };
+    },
+  };
+  return [marca, {
     name: 'parou-temas',
     enforce: 'post' as const,
     apply: 'build' as const,
@@ -397,5 +528,5 @@ export function temasPlugin() {
         }
       }
     },
-  };
+  }];
 }
