@@ -563,6 +563,8 @@ export const DE: Record<string, string> = {
   'As tuas paragens': 'Deine Haltestellen',
   'Sem localização': 'Kein Standort',
   'Ativar': 'Aktivieren',
+  'Voltar ao mapa': 'Zurück zur Karte',
+  'Sem localização · toca numa paragem no mapa': 'Kein Standort · tippe auf eine Haltestelle auf der Karte',
   'Ver as minhas paragens': 'Meine Haltestellen zeigen',
   'Destino': 'Ziel',
   'deste operador': 'dieses Betreibers',

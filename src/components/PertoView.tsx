@@ -1961,7 +1961,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const raio = raioUsado || selectedRadius;
   const raioTexto = raio >= 1000 ? `${(raio / 1000).toLocaleString(LOCALE)} km` : textoMetros(raio);
   const subtitulo = !localizacaoPronta
-    ? (gpsStatus === 'requesting' ? t('A obter a tua localização…') : favoritasSemLoc.length > 0 ? t('Sem localização · as tuas paragens') : t('À espera da tua localização'))
+    ? (gpsStatus === 'requesting' ? t('A obter a tua localização…') : favoritasSemLoc.length > 0 ? t('Sem localização · as tuas paragens') : t('Sem localização · toca numa paragem no mapa'))
     : isDbLoading && filteredStops.length === 0
       ? traduzirCarregamento(dbLoadingMessage || 'A carregar horários…')
       : userCoords?.isManual
@@ -1985,7 +1985,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
   // Ao mexer no mapa carregam-se as paragens das zonas por onde se passa (células de ≈1 km, guardadas
   // em memória) e desenham-se por cima, sem tocar nas paragens de perto de ti. Só com zoom aproximado,
   // só com o mapa livre (não com a rota ou o percurso de uma linha) e com um teto de marcadores.
-  const extrasAtivos = !linhaNoMapa && !emRota && localizacaoPronta;
+  // Também sem localização: o mapa é para explorar (tocar numa paragem abre as partidas)
+  const extrasAtivos = !linhaNoMapa && !emRota;
 
   sincronizarExtrasRef.current = () => {
     const map = mapRef.current;
@@ -3485,7 +3486,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
       </aside>
 
       {/* Autocarros em direto e percurso do autocarro em que vais (desenham-se no mapa) */}
-      {localizacaoPronta && !emRota && (
+      {!emRota && (
         <VeiculosNoMapa
           mapa={mapaLeaflet}
           linhas={linhasVeiculos}
@@ -3541,19 +3542,19 @@ export const PertoView: React.FC<PertoViewProps> = ({
           </div>
         )}
 
-        {/* Mapa Leaflet. O desfoque fica num invólucro: a className do contentor do Leaflet não
-            pode mudar depois de criado (o React apagaria as classes "leaflet-*" e os mosaicos
-            ficavam com largura 0). */}
-        <div className={`absolute inset-0 z-0 transition-[filter] ${localizacaoPronta ? 'duration-200' : 'duration-500 blur-[5px] scale-[1.04]'}`}>
+        {/* Mapa Leaflet, nítido e para mexer também sem localização. Fica num invólucro: a className do
+            contentor do Leaflet não pode mudar depois de criado (o React apagaria as classes "leaflet-*"). */}
+        <div data-teste="mapa-involucro" className="absolute inset-0 z-0">
           <div 
             ref={mapContainerRef} 
             className="absolute inset-0 w-full h-full"
           />
         </div>
 
-        {/* Controlos do mapa */}
-        {localizacaoPronta && (
-          <div className="absolute top-3 right-3 z-20 flex flex-col gap-2">
+        {/* Controlos do mapa (sem localização: só o zoom, por baixo do aviso) */}
+        {(localizacaoPronta || (!conviteCompleto && !pesquisarLocal && gpsStatus !== 'requesting')) && (
+          <div className={`absolute right-3 z-20 flex flex-col gap-2 ${localizacaoPronta ? 'top-3' : 'top-[68px]'}`}>
+            {localizacaoPronta && (
             <button
               onClick={handleRecenterClick}
               className={`w-11 h-11 rounded-[12px] flex items-center justify-center shadow-[0_4px_14px_rgba(17,17,17,0.12)] cursor-pointer transition-colors ${
@@ -3564,6 +3565,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             >
               <LocateFixed className="w-[18px] h-[18px] stroke-[2.25]" />
             </button>
+            )}
             <div className="hidden sm:flex flex-col bg-[#FFFFFF] rounded-[12px] shadow-[0_4px_14px_rgba(17,17,17,0.12)] overflow-hidden">
               <button
                 onClick={() => mapRef.current?.zoomIn()}
@@ -3603,8 +3605,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
           <AvisoPrecisaoMapa nivel={qualidadeGps.nivel} precisao={qualidadeGps.precisao} aTentar={aAfinarGps} onTentar={tentarOutraVezGps} />
         )}
 
-        {/* Com paragens favoritas, sem localização: só um aviso pequeno; as favoritas estão na lista */}
-        {!localizacaoPronta && favoritasSemLoc.length > 0 && !conviteCompleto && !pesquisarLocal && gpsStatus !== 'requesting' && (
+        {/* Sem localização: só um aviso pequeno; o mapa continua nítido e para explorar, e a lista tem as favoritas */}
+        {!localizacaoPronta && !conviteCompleto && !pesquisarLocal && gpsStatus !== 'requesting' && (
           <div className="absolute top-3 left-3 right-3 z-[25] flex justify-center pointer-events-none">
             <div data-teste="convite-localizacao-pequeno" className="pointer-events-auto max-w-full flex items-center gap-2 rounded-full bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_6px_20px_rgba(17,17,17,0.14)] pl-3 pr-1 py-1">
               <MapPinOff className="w-4 h-4 shrink-0 text-[#6B6B6B] stroke-[2.25]" aria-hidden="true" />
@@ -3621,20 +3623,20 @@ export const PertoView: React.FC<PertoViewProps> = ({
           </div>
         )}
 
-        {/* Convite para ativar a localização (mapa desfocado por trás) */}
-        {!localizacaoPronta && (favoritasSemLoc.length === 0 || conviteCompleto || pesquisarLocal || gpsStatus === 'requesting') && (
+        {/* Convite completo para ativar a localização: depois de tocar em «Ativar», a pedir, ou a procurar um local */}
+        {!localizacaoPronta && (conviteCompleto || pesquisarLocal || gpsStatus === 'requesting') && (
           <div className="absolute inset-0 z-[25] bg-[#FFFFFF]/35 flex flex-col items-center px-4 pb-8 pt-3 overflow-y-auto overscroll-contain">
             {/* my-auto: ao centro quando cabe; se não couber (passos de ajuda), desliza */}
             <div className="my-auto w-full flex flex-col items-center">
               {conviteLocalizacao()}
-              {conviteCompleto && favoritasSemLoc.length > 0 && !pesquisarLocal && (
+              {conviteCompleto && !pesquisarLocal && gpsStatus !== 'requesting' && (
                 <button
                   type="button"
                   data-teste="voltar-favoritas"
                   onClick={() => setConviteCompleto(false)}
                   className="mt-2 h-10 px-4 rounded-full bg-[#FFFFFF] border border-[#E6E6E3] text-[13px] font-semibold text-[#111111] cursor-pointer"
                 >
-                  {t('Ver as minhas paragens')}
+                  {favoritasSemLoc.length > 0 ? t('Ver as minhas paragens') : t('Voltar ao mapa')}
                 </button>
               )}
             </div>

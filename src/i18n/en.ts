@@ -563,6 +563,8 @@ export const EN: Record<string, string> = {
   'As tuas paragens': 'Your stops',
   'Sem localização': 'No location',
   'Ativar': 'Turn on',
+  'Voltar ao mapa': 'Back to the map',
+  'Sem localização · toca numa paragem no mapa': 'No location · tap a stop on the map',
   'Ver as minhas paragens': 'Show my stops',
   'Destino': 'Destination',
   'deste operador': 'this operator',

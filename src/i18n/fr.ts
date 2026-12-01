@@ -563,6 +563,8 @@ export const FR: Record<string, string> = {
   'As tuas paragens': 'Tes arrêts',
   'Sem localização': 'Pas de localisation',
   'Ativar': 'Activer',
+  'Voltar ao mapa': 'Retour à la carte',
+  'Sem localização · toca numa paragem no mapa': 'Sans localisation · touche un arrêt sur la carte',
   'Ver as minhas paragens': 'Voir mes arrêts',
   'Destino': 'Destination',
   'deste operador': 'de cet opérateur',
