@@ -2234,7 +2234,24 @@ export const PertoView: React.FC<PertoViewProps> = ({
     </div>
   );
 
-  // Convite para ativar a localização (por cima do mapa desfocado)
+  // Estado da localização em palavras curtas, para o aviso pequeno por cima do mapa
+  const semSinalAgora = gpsStatus === 'unavailable' || (gpsStatus === 'requesting' && pedidoLento);
+  // a pedir a localização há pouco tempo (o telemóvel está a perguntar): aí o convite completo explica o que se passa
+  const aPedirLocalizacao = gpsStatus === 'requesting' && !pedidoLento;
+  const estadoCurto = semSinalAgora && semSinalGps && gpsStatus !== 'denied'
+    ? t('Sem sinal de GPS')
+    : (gpsStatus === 'denied' && motivoBloqueio === 'sistema') || (semSinalAgora && gpsStatus !== 'denied')
+      ? t('Localização desligada')
+      : t('Sem localização');
+  // App da Play que não recebe a localização: isto não se resolve a tentar outra vez, por isso o cartão com
+  // «Abrir no Chrome» abre sozinho (uma vez); «Voltar ao mapa» fecha-o
+  const problemaAppPlay = (gpsStatus === 'denied' || semSinalAgora) && naAppPlay && permGeo === 'prompt';
+  const mostrouAppPlayRef = useRef(false);
+  useEffect(() => {
+    if (problemaAppPlay && !mostrouAppPlayRef.current) { mostrouAppPlayRef.current = true; setConviteCompleto(true); }
+  }, [problemaAppPlay]);
+
+  // Convite completo para ativar a localização (por cima do mapa, depois de tocar em «Ativar»)
   const conviteLocalizacao = () => {
     if (pesquisarLocal) {
       return (
@@ -3552,7 +3569,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         </div>
 
         {/* Controlos do mapa (sem localização: só o zoom, por baixo do aviso) */}
-        {(localizacaoPronta || (!conviteCompleto && !pesquisarLocal && gpsStatus !== 'requesting')) && (
+        {(localizacaoPronta || (!conviteCompleto && !pesquisarLocal && !aPedirLocalizacao)) && (
           <div className={`absolute right-3 z-20 flex flex-col gap-2 ${localizacaoPronta ? 'top-3' : 'top-[68px]'}`}>
             {localizacaoPronta && (
             <button
@@ -3606,11 +3623,11 @@ export const PertoView: React.FC<PertoViewProps> = ({
         )}
 
         {/* Sem localização: só um aviso pequeno; o mapa continua nítido e para explorar, e a lista tem as favoritas */}
-        {!localizacaoPronta && !conviteCompleto && !pesquisarLocal && gpsStatus !== 'requesting' && (
+        {!localizacaoPronta && !conviteCompleto && !pesquisarLocal && !aPedirLocalizacao && (
           <div className="absolute top-3 left-3 right-3 z-[25] flex justify-center pointer-events-none">
             <div data-teste="convite-localizacao-pequeno" className="pointer-events-auto max-w-full flex items-center gap-2 rounded-full bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_6px_20px_rgba(17,17,17,0.14)] pl-3 pr-1 py-1">
               <MapPinOff className="w-4 h-4 shrink-0 text-[#6B6B6B] stroke-[2.25]" aria-hidden="true" />
-              <span className="text-[13px] text-[#111111] truncate">{t('Sem localização')}</span>
+              <span className="text-[13px] text-[#111111] truncate">{estadoCurto}</span>
               <button
                 type="button"
                 data-teste="ativar-localizacao-pequeno"
@@ -3624,12 +3641,12 @@ export const PertoView: React.FC<PertoViewProps> = ({
         )}
 
         {/* Convite completo para ativar a localização: depois de tocar em «Ativar», a pedir, ou a procurar um local */}
-        {!localizacaoPronta && (conviteCompleto || pesquisarLocal || gpsStatus === 'requesting') && (
+        {!localizacaoPronta && (conviteCompleto || pesquisarLocal || aPedirLocalizacao) && (
           <div className="absolute inset-0 z-[25] bg-[#FFFFFF]/35 flex flex-col items-center px-4 pb-8 pt-3 overflow-y-auto overscroll-contain">
             {/* my-auto: ao centro quando cabe; se não couber (passos de ajuda), desliza */}
             <div className="my-auto w-full flex flex-col items-center">
               {conviteLocalizacao()}
-              {conviteCompleto && !pesquisarLocal && gpsStatus !== 'requesting' && (
+              {conviteCompleto && !pesquisarLocal && !aPedirLocalizacao && (
                 <button
                   type="button"
                   data-teste="voltar-favoritas"
