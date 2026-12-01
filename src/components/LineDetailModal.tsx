@@ -388,8 +388,8 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
                     );
                   })
                 ) : (
-                  <div className="p-4 text-center text-xs text-[#6B6B6B]">
-                    {t('Sem paragens nesta direção.')}
+                  <div className="p-4 text-center text-xs text-[#6B6B6B]" data-teste="linha-sem-viagens">
+                    {line.directions.length === 0 ? t('Esta linha não tem viagens nos próximos dias.') : t('Sem paragens nesta direção.')}
                   </div>
                 )}
               </div>

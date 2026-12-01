@@ -567,6 +567,7 @@ export const DE: Record<string, string> = {
   'Destino': 'Ziel',
   'deste operador': 'dieses Betreibers',
   'Sem partidas previstas.': 'Keine Abfahrten geplant.',
+  'Esta linha não tem viagens nos próximos dias.': 'Diese Linie hat in den nächsten Tagen keine Fahrten.',
   'Sem paragens nesta direção.': 'Keine Haltestellen in dieser Richtung.',
   'Horário completo (dias úteis, sábados e domingos)': 'Vollständiger Fahrplan (Werktage, Samstage und Sonntage)',
   // Störungen, Beschwerden, Filter, Benachrichtigungen, Profil und anonyme Zählung

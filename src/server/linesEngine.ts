@@ -122,7 +122,7 @@ function paragensUnirDaLinha(db: ReturnType<typeof getDatabase>, routeId: string
 function paragemDasViagens(stopId: string): string {
   return stopId.startsWith('cm:') ? `cmh:${stopId.slice(3)}` : stopId;
 }
-const paragemDaApp = (stopId: string): string => (stopId.startsWith('cmh:') ? `cm:${stopId.slice(5)}` : stopId);
+const paragemDaApp = (stopId: string): string => (stopId.startsWith('cmh:') ? `cm:${stopId.slice(4)}` : stopId);
 /** Junção das viagens à sua linha (as da Carris Metropolitana "cmh:<id>" usam a linha "cm:<id>") */
 const JUNTAR_LINHA = `JOIN routes r ON r.route_id = CASE WHEN t.route_id LIKE 'cmh:%' THEN 'cm:' || substr(t.route_id, 5) ELSE t.route_id END`;
 
@@ -1199,7 +1199,10 @@ export class LinesEngine {
     const feedsAviso = getFeedsAvisoHorario(db);
     const offset = Math.max(0, (page - 1) * pageSize);
 
-    let whereClause = `WHERE 1=1`;
+    // Só linhas com viagens (as da Carris Metropolitana estão em "cmh:<id>") ou com percurso (UNIR):
+    // as outras abriam uma página vazia (variantes de eventos, linhas de época fora de época)
+    let whereClause = `WHERE (EXISTS (SELECT 1 FROM trips t WHERE t.route_id = CASE WHEN r.route_id LIKE 'cm:%' THEN 'cmh:' || substr(r.route_id, 4) ELSE r.route_id END)
+      OR EXISTS (SELECT 1 FROM stop_routes s WHERE s.route_id = r.route_id))`;
     const params: any[] = [];
 
     if (soEstasLinhas) {
@@ -1317,13 +1320,16 @@ export class LinesEngine {
     const lisbon = getLisbonTime();
     const currentSecs = lisbon.currentSeconds;
 
+    // As viagens da Carris Metropolitana estão em "cmh:<id>" (a linha da app é "cm:<id>")
+    const rotaDasViagens = lineId.startsWith('cm:') ? `cmh:${lineId.slice(3)}` : lineId;
+
     // Distinct directions and sample trips
     const directionRows = db.prepare(`
       SELECT DISTINCT direction_id, trip_headsign
       FROM trips
       WHERE route_id = ?
       GROUP BY direction_id
-    `).all(lineId) as Array<{ direction_id: number; trip_headsign: string }>;
+    `).all(rotaDasViagens) as Array<{ direction_id: number; trip_headsign: string }>;
 
     const directions: LineDetail['directions'] = [];
 
@@ -1337,7 +1343,7 @@ export class LinesEngine {
         GROUP BY t.trip_id
         ORDER BY stop_count DESC
         LIMIT 1
-      `).get(lineId, dir.direction_id) as { trip_id: string; stop_count: number } | undefined;
+      `).get(rotaDasViagens, dir.direction_id) as { trip_id: string; stop_count: number } | undefined;
 
       const stops: LineDetail['directions'][0]['stops'] = [];
 
@@ -1346,7 +1352,7 @@ export class LinesEngine {
           SELECT st.stop_id, st.stop_sequence, st.departure_secs,
                  s.stop_name, s.stop_lat, s.stop_lon
           FROM stop_times st
-          JOIN stops s ON st.stop_id = s.stop_id
+          JOIN stops s ON s.stop_id = CASE WHEN st.stop_id LIKE 'cmh:%' THEN 'cm:' || substr(st.stop_id, 5) ELSE st.stop_id END
           WHERE st.trip_id = ?
           ORDER BY st.stop_sequence ASC
         `).all(repTrip.trip_id) as Array<{
@@ -1365,29 +1371,25 @@ export class LinesEngine {
         for (const sr of stopRows) {
           // Look up next scheduled arrival at this stop for this route (janela de tempo + filtro em JS)
           const nextArrCandidates = db.prepare(`
-            SELECT st.departure_secs, t.service_id, f.id as feed_id
+            SELECT st.departure_secs, t.service_id, t.feed_id
             FROM stop_times st
             JOIN trips t ON st.trip_id = t.trip_id
-            JOIN routes r ON t.route_id = r.route_id
-            JOIN feeds f ON r.feed_id = f.id
             WHERE st.stop_id = ? AND t.route_id = ? AND st.departure_secs BETWEEN ? AND ?
             ORDER BY st.departure_secs ASC
             LIMIT 20
-          `).all(sr.stop_id, lineId, minArrSecs, maxArrSecs) as Array<{ departure_secs: number; service_id: string; feed_id: string }>;
+          `).all(sr.stop_id, rotaDasViagens, minArrSecs, maxArrSecs) as Array<{ departure_secs: number; service_id: string; feed_id: string }>;
 
           let nextArr = nextArrCandidates.find(a => isServiceActive(a.feed_id, a.service_id, activeToday));
 
           if (!nextArr) {
             const laterCandidates = db.prepare(`
-              SELECT st.departure_secs, t.service_id, f.id as feed_id
+              SELECT st.departure_secs, t.service_id, t.feed_id
               FROM stop_times st
               JOIN trips t ON st.trip_id = t.trip_id
-              JOIN routes r ON t.route_id = r.route_id
-              JOIN feeds f ON r.feed_id = f.id
               WHERE st.stop_id = ? AND t.route_id = ? AND st.departure_secs >= ?
               ORDER BY st.departure_secs ASC
               LIMIT 20
-            `).all(sr.stop_id, lineId, maxArrSecs) as Array<{ departure_secs: number; service_id: string; feed_id: string }>;
+            `).all(sr.stop_id, rotaDasViagens, maxArrSecs) as Array<{ departure_secs: number; service_id: string; feed_id: string }>;
             nextArr = laterCandidates.find(a => isServiceActive(a.feed_id, a.service_id, activeToday));
           }
 
@@ -1399,7 +1401,7 @@ export class LinesEngine {
           }
 
           stops.push({
-            id: sr.stop_id,
+            id: paragemDaApp(sr.stop_id),
             name: sr.stop_name,
             lat: sr.stop_lat,
             lon: sr.stop_lon,

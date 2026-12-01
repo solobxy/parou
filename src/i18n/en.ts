@@ -567,6 +567,7 @@ export const EN: Record<string, string> = {
   'Destino': 'Destination',
   'deste operador': 'this operator',
   'Sem partidas previstas.': 'No departures scheduled.',
+  'Esta linha não tem viagens nos próximos dias.': 'This line has no trips in the coming days.',
   'Sem paragens nesta direção.': 'No stops in this direction.',
   'Horário completo (dias úteis, sábados e domingos)': 'Full timetable (weekdays, Saturdays and Sundays)',
   // Ocorrências, reclamações, filtros, notificações, perfil e contagem anónima
