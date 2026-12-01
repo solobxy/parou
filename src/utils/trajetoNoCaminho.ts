@@ -10,7 +10,7 @@
 //   3. o marcador segue o alvo com uma mola (sem saltos), nunca para trás, e a seta aponta para onde a estrada vai.
 // Sem desenho (ou se o autocarro sair dele: desvio, garagem) fica o movimento antigo, como antes.
 // Matemática pura (sem mapa nem relógio), para se poder testar.
-import { MovimentoVeiculo, type Fix, type OperadorTrajeto, type PosicaoModelo, distanciaM, INTERVALO_INICIAL, VEL_MAX_MS } from './trajetoVeiculo';
+import { MovimentoVeiculo, type Fix, type OperadorTrajeto, type PosicaoModelo, distanciaM, intervaloInicial, VEL_MAX_MS } from './trajetoVeiculo';
 
 export interface Caminho {
   pts: Array<{ lat: number; lon: number }>;
@@ -104,7 +104,7 @@ export class MovimentoNoCaminho {
 
   constructor(private readonly op: OperadorTrajeto) {
     this.base = new MovimentoVeiculo(op);
-    this.intervalo = INTERVALO_INICIAL[op];
+    this.intervalo = intervaloInicial(op);
   }
 
   /** Desenhos da linha deste autocarro (um por sentido/variante); escolhe-se o que encaixa nas posições */

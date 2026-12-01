@@ -30,6 +30,8 @@ export type OperadorTrajeto = 'stcp' | 'cm' | 'tub';
 const MAX_FIXES = 4;
 /** Intervalo habitual de cada operador, até haver medidas deste autocarro (s) */
 export const INTERVALO_INICIAL: Record<OperadorTrajeto, number> = { stcp: 32, cm: 15, tub: 15 };
+/** O intervalo habitual de um operador; um operador que ainda não está na lista usa 15 s (sem isto a posição passava a NaN) */
+export const intervaloInicial = (op: string): number => INTERVALO_INICIAL[op as OperadorTrajeto] ?? 15;
 /** Mais depressa do que isto (m/s, ≈ 108 km/h) um autocarro urbano não anda: é erro de GPS */
 export const VEL_MAX_MS = 30;
 /** Passado este tempo sem posições (s), o autocarro volta de outro sítio: recomeça sem deslizar por cima do intervalo */
@@ -72,7 +74,7 @@ export function rumoEntre(a: { lat: number; lon: number }, b: { lat: number; lon
 }
 
 export function novoTrajeto(op: OperadorTrajeto, fix: Fix, idade: number): Trajeto {
-  return { fixes: [fix], intervalo: INTERVALO_INICIAL[op], idade: Math.min(60, Math.max(0, idade)), rejeitadas: 0 };
+  return { fixes: [fix], intervalo: intervaloInicial(op), idade: Math.min(60, Math.max(0, idade)), rejeitadas: 0 };
 }
 
 /**
@@ -86,7 +88,7 @@ export function juntarFix(tr: Trajeto, fix: Fix, idade: number, op: OperadorTraj
   if (dt > LACUNA_MAX_S) {
     tr.fixes = [fix];
     tr.rejeitadas = 0;
-    tr.intervalo = INTERVALO_INICIAL[op];
+    tr.intervalo = intervaloInicial(op);
     tr.idade = Math.min(60, Math.max(0, idade));
     return true;
   }
