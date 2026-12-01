@@ -2238,9 +2238,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const semSinalAgora = gpsStatus === 'unavailable' || (gpsStatus === 'requesting' && pedidoLento);
   // a pedir a localização há pouco tempo (o telemóvel está a perguntar): aí o convite completo explica o que se passa
   const aPedirLocalizacao = gpsStatus === 'requesting' && !pedidoLento;
-  const estadoCurto = semSinalAgora && semSinalGps && gpsStatus !== 'denied'
+  const estadoCurto = semSinalAgora && semSinalGps
     ? t('Sem sinal de GPS')
-    : (gpsStatus === 'denied' && motivoBloqueio === 'sistema') || (semSinalAgora && gpsStatus !== 'denied')
+    : (gpsStatus === 'denied' && motivoBloqueio === 'sistema') || semSinalAgora
       ? t('Localização desligada')
       : t('Sem localização');
   // App da Play que não recebe a localização: isto não se resolve a tentar outra vez, por isso o cartão com
