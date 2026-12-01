@@ -1250,11 +1250,19 @@ function reevaluateAllAlertStatuses(): void {
 }
 
 // Master Synchronization Function
-export async function runCentralAlertsSync(): Promise<{
-  total: number;
-  newImported: number;
-  duplicatesAvoided: number;
-}> {
+// Uma sincronização de cada vez: os pedidos que chegam enquanto uma está a correr esperam por essa. Sem isto, cada pedido a
+// /api/central-alerts com os avisos velhos (por exemplo logo a seguir a um reinício) começava outra, e o servidor chegou a
+// sincronizar as 8 fontes oficiais de 1,5 em 1,5 s (29/11/2026, registos), a carregar as fontes e o próprio servidor.
+type ResultadoSincronizacao = { total: number; newImported: number; duplicatesAvoided: number };
+let sincronizacaoEmCurso: Promise<ResultadoSincronizacao> | null = null;
+export function runCentralAlertsSync(): Promise<ResultadoSincronizacao> {
+  if (!sincronizacaoEmCurso) {
+    sincronizacaoEmCurso = sincronizarAlertas().finally(() => { sincronizacaoEmCurso = null; });
+  }
+  return sincronizacaoEmCurso;
+}
+
+async function sincronizarAlertas(): Promise<ResultadoSincronizacao> {
   console.log('[Central Alerts Engine] A sincronizar alertas oficiais de todas as fontes reais...');
   centralState.sourcesErrorList = [];
 
@@ -1310,7 +1318,8 @@ export interface CentralAlertQuery {
 // Se estão velhos, pede-se uma atualização em segundo plano, que serve os pedidos seguintes.
 let atualizacaoEmCurso: Promise<unknown> | null = null;
 export function avisosEmMemoria(): CentralAlert[] {
-  if ((Date.now() - centralState.lastSync > 60 * 1000 || centralState.alerts.size === 0) && !atualizacaoEmCurso) {
+  // (sem avisos não quer dizer «nunca sincronizado»: num dia calmo sincronizava-se a cada pedido)
+  if (Date.now() - centralState.lastSync > 60 * 1000 && !atualizacaoEmCurso) {
     atualizacaoEmCurso = runCentralAlertsSync().catch(() => {}).finally(() => { atualizacaoEmCurso = null; });
   }
   reevaluateAllAlertStatuses();
@@ -1319,8 +1328,8 @@ export function avisosEmMemoria(): CentralAlert[] {
 
 // Retrieve filtered central alerts
 export async function getCentralAlerts(query: CentralAlertQuery = {}): Promise<CentralAlert[]> {
-  // If never synced or older than 60s, trigger sync
-  if (Date.now() - centralState.lastSync > 60 * 1000 || centralState.alerts.size === 0) {
+  // Nunca sincronizado (lastSync 0) ou há mais de 60 s
+  if (Date.now() - centralState.lastSync > 60 * 1000) {
     await runCentralAlertsSync();
   } else {
     reevaluateAllAlertStatuses();
