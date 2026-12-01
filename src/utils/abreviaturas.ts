@@ -28,7 +28,8 @@ function santo(nome: string): string {
 const CODIGO_POSICAO = /\s+(?:[DS]\d{0,2}[AB]?|\d[AB])\s*(\((?:CF)?\d+[A-Z]{0,2}\))\s*$/;
 
 export function expandirAbreviaturas(nome: string): string {
-  let s = String(nome || '').replace(/\s+/g, ' ').trim();
+  // A STCP marca alguns destinos com um asterisco no fim («AV.ALIADOS*»): não diz nada a quem lê
+  let s = String(nome || '').replace(/\s+/g, ' ').replace(/\s*\*+$/, '').trim();
   if (!s || !/[a-zà-ÿ]/.test(s)) return s;
   s = s.replace(CODIGO_POSICAO, ' $1');
   // Sem lookbehind: os iPhones com iOS antes do 16.4 não o conhecem e a app inteira deixava de abrir

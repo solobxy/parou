@@ -1194,7 +1194,7 @@ ${respostaParagem({ nome: g.nome, local, op, palavra: tp.palavra, linhas: linhas
     const algumTempoReal = proximas.some((d) => d.tempoReal);
     corpo += `<ul class="lista partidas">${proximas.map((d) => {
       const c = d.linha ? chip(d.linha) : `<span class="chip">${html(d.codigo)}</span>`;
-      return `<li><a class="linha" href="${html(urlAppParagem(g))}">${c}<span class="t">${html(d.destino)}${d.tempoReal ? `<small>${L('tempo real', 'real time', 'Echtzeit', 'temps réel')}</small>` : ''}</span><span class="hora">${html(d.hora)}<small>${quandoChega(d.minutos)}</small></span></a></li>`;
+      return `<li><a class="linha" href="${html(urlAppParagem(g))}">${c}<span class="t">${html(nomeBonito(d.destino))}${d.tempoReal ? `<small>${L('tempo real', 'real time', 'Echtzeit', 'temps réel')}</small>` : ''}</span><span class="hora">${html(d.hora)}<small>${quandoChega(d.minutos)}</small></span></a></li>`;
     }).join('')}</ul><p class="nota">${L(
       `Calculado às ${agora.toFormat('HH:mm')} com o horário oficial${algumTempoReal ? ' e o tempo real do operador' : ''}. Para acompanhar ao minuto, abre a <a href="/">app PAROU</a>.`,
       `Calculated at ${agora.toFormat('HH:mm')} from the official timetable${algumTempoReal ? " and the operator's real-time data" : ''}. To follow it minute by minute, open the <a href="/">PAROU app</a>.`,

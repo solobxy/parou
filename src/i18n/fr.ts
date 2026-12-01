@@ -565,6 +565,8 @@ export const FR: Record<string, string> = {
   'Ativar': 'Activer',
   'Voltar ao mapa': 'Retour à la carte',
   'Sem localização · toca numa paragem no mapa': 'Sans localisation · touche un arrêt sur la carte',
+  'Fontes oficiais:': 'Sources officielles :',
+  'Outras fontes: Open-Meteo (tempo), operadores de transportes (perturbações), RTP, Público, Observador, Correio da Manhã, Diário de Notícias e SAPO 24 (notícias) e a comunidade PAROU. As notícias abrem no site de origem.': 'Autres sources : Open-Meteo (météo), opérateurs de transport (perturbations), RTP, Público, Observador, Correio da Manhã, Diário de Notícias et SAPO 24 (actualités) et la communauté PAROU. Les actualités s\'ouvrent sur le site d\'origine.',
   'Ver as minhas paragens': 'Voir mes arrêts',
   'Destino': 'Destination',
   'deste operador': 'de cet opérateur',

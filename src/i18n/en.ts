@@ -565,6 +565,8 @@ export const EN: Record<string, string> = {
   'Ativar': 'Turn on',
   'Voltar ao mapa': 'Back to the map',
   'Sem localização · toca numa paragem no mapa': 'No location · tap a stop on the map',
+  'Fontes oficiais:': 'Official sources:',
+  'Outras fontes: Open-Meteo (tempo), operadores de transportes (perturbações), RTP, Público, Observador, Correio da Manhã, Diário de Notícias e SAPO 24 (notícias) e a comunidade PAROU. As notícias abrem no site de origem.': 'Other sources: Open-Meteo (weather), transport operators (disruptions), RTP, Público, Observador, Correio da Manhã, Diário de Notícias and SAPO 24 (news) and the PAROU community. News open on the original website.',
   'Ver as minhas paragens': 'Show my stops',
   'Destino': 'Destination',
   'deste operador': 'this operator',
