@@ -59,7 +59,8 @@ const SLUG_OPERADOR: Record<string, string> = {
   transdev_cavado: 'transdev-avic-cavado', flaviamobil: 'flaviamobil', cim_ttm: 'terras-de-tras-os-montes', tamega_sousa: 'tamega-e-sousa',
   barraqueiro_oeste: 'tut-torres-vedras', rodoviaria_lis: 'rodoviaria-do-lis', mobilis_leiria: 'mobilis-leiria', pombus: 'pombus',
   azoresbus: 'azoresbus-sao-miguel', farias_faial: 'farias-faial', utc_pico: 'utc-pico', tsm_santa_maria: 'tsm-santa-maria',
-  mobi_vdl: 'mobi-viseu-dao-lafoes',
+  mobi_vdl: 'mobi-viseu-dao-lafoes', lamego: 'transportes-de-lamego', mobicab: 'mobicab-castelo-branco',
+  urbanos_vila_real: 'urbanos-de-vila-real',
 };
 
 const NOME_OPERADOR: Record<string, string> = {
@@ -74,7 +75,8 @@ const NOME_OPERADOR: Record<string, string> = {
   mov_cavado: 'Mov Cávado', transdev_cavado: 'Transdev & Avic Cávado', flaviamobil: 'Flaviamobil', cim_ttm: 'Terras de Trás-os-Montes',
   tamega_sousa: 'Tâmega e Sousa', barraqueiro_oeste: 'TUT Torres Vedras', rodoviaria_lis: 'Rodoviária do Lis', mobilis_leiria: 'Mobilis',
   pombus: 'Pombus', azoresbus: 'AzoresBus', farias_faial: 'Farias (Faial)', utc_pico: 'UTC Pico', tsm_santa_maria: 'TSM (Santa Maria)',
-  mobi_vdl: 'MobiViseuDãoLafões',
+  mobi_vdl: 'MobiViseuDãoLafões', lamego: 'Transportes de Lamego', mobicab: 'Mobicab (Castelo Branco)',
+  urbanos_vila_real: 'Urbanos de Vila Real',
 };
 
 export const REGIAO_OPERADOR: Record<string, string> = {
@@ -89,7 +91,7 @@ export const REGIAO_OPERADOR: Record<string, string> = {
   vamus: 'Algarve', proximo_faro: 'Algarve', giro: 'Algarve', sobe_desce_tavira: 'Algarve', 'tld-4319': 'Algarve',
   horarios_funchal: 'Madeira', siga_rodoeste: 'Madeira', cam_madeira: 'Madeira',
   azoresbus: 'Açores', farias_faial: 'Açores', utc_pico: 'Açores', tsm_santa_maria: 'Açores',
-  mobi_vdl: 'Viseu',
+  mobi_vdl: 'Viseu', mobicab: 'Castelo Branco', lamego: 'Norte', urbanos_vila_real: 'Norte',
   cp: 'Todo o país',
 };
 
@@ -100,8 +102,9 @@ export const NOME_REGIAO: Record<string, string> = {
   Coimbra: 'Coimbra e Região de Coimbra',
   Aveiro: 'Região de Aveiro',
   Viseu: 'Viseu e Dão Lafões',
+  'Castelo Branco': 'Castelo Branco',
   Leiria: 'Região de Leiria e Oeste',
-  Norte: 'Tâmega e Sousa, Alto Tâmega e Trás-os-Montes',
+  Norte: 'Tâmega e Sousa, Alto Tâmega, Trás-os-Montes, Vila Real e Douro',
   Algarve: 'Algarve',
   Madeira: 'Madeira',
   'Açores': 'Açores (São Miguel)',
@@ -247,7 +250,7 @@ function construir(): Indice {
     operadores.push(op);
     porSlugOperador.set(opSlug, op);
   }
-  const ordemRegiao = ['Lisboa', 'Porto', 'Todo o país', 'Minho', 'Norte', 'Aveiro', 'Viseu', 'Coimbra', 'Leiria', 'Algarve', 'Madeira', 'Açores', 'Outros'];
+  const ordemRegiao = ['Lisboa', 'Porto', 'Todo o país', 'Minho', 'Norte', 'Aveiro', 'Viseu', 'Coimbra', 'Castelo Branco', 'Leiria', 'Algarve', 'Madeira', 'Açores', 'Outros'];
   operadores.sort((a, b) => ordemRegiao.indexOf(a.regiao) - ordemRegiao.indexOf(b.regiao) || b.linhas.length - a.linhas.length);
   console.log(`[SEO] Índice: ${operadores.length} operadores, ${linhaPorRoute.size} linhas, ${paragemPorSlug.size} paragens (${Date.now() - t0} ms)`);
   return { versao: versaoAtual(), operadores, porSlugOperador, linhaPorSlug, linhaPorRoute, paragemPorSlug, grupoPorStop, grelha };

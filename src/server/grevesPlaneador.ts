@@ -69,6 +69,9 @@ const OPERADORES: Record<string, string[]> = {
   tsm_santa_maria: ['transportes de santa maria', 'tsm santa maria'],
   utc_pico: ['utc pico', 'uniao de transportes dos carvalhos'],
   mobi_vdl: ['mobiviseudaolafoes', 'mobi viseu dao lafoes', 'viseu dao lafoes'],
+  lamego: ['transportes de lamego', 'vale do ave lamego'],
+  mobicab: ['mobicab', 'rodonorte castelo branco'],
+  urbanos_vila_real: ['urbanos de vila real', 'tuvr'],
 };
 
 /** Nomes de um operador: os da lista acima ou, para um operador que ainda não está nela, o nome com que está na base
