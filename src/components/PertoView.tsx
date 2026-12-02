@@ -628,6 +628,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const haloRef = useRef<L.Circle | null>(null);
   const haloForteRef = useRef<boolean>(false);
   const rumoViagemRef = useRef<number | null>(null);
+  const emVeiculoRef = useRef(false);
   const seguirRef = useRef<boolean>(true);
   const rotaLayerRef = useRef<L.LayerGroup | null>(null);
   const linhaLayerRef = useRef<L.LayerGroup | null>(null);
@@ -1409,8 +1410,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
     const pintar = (bussola: number | null) => {
       const cone = userMarkerRef.current?.getElement()?.querySelector<SVGElement>('[data-cone]');
       if (!cone) return;
-      // Em andamento (autocarro, a pé depressa) manda o rumo da viagem; parado, a bússola do telemóvel
-      const graus = rumoViagemRef.current ?? bussola;
+      // De carro ou autocarro manda o rumo da viagem (o telemóvel pode apontar para qualquer lado); a pé ou parado manda
+      // a bússola, porque é para onde a pessoa está virada (a pé, o rumo do GPS é sobretudo ruído). Sem bússola, o rumo
+      // da viagem é melhor do que nada.
+      const graus = (emVeiculoRef.current && rumoViagemRef.current !== null) ? rumoViagemRef.current : (bussola ?? rumoViagemRef.current);
       if (graus === null) { cone.style.opacity = '0'; return; }
       cone.style.opacity = '1';
       cone.style.transform = `rotate(${graus.toFixed(1)}deg)`;
@@ -1431,8 +1434,12 @@ export const PertoView: React.FC<PertoViewProps> = ({
       if (!isValidCoordinate(q.lat, q.lon)) return;
       marcador.setLatLng([q.lat, q.lon]);
 
-      if (rumoViagemRef.current !== q.rumo) {
+      // Em veículo a partir de 4,5 m/s (16 km/h); volta a pé abaixo de 3 m/s (sem saltar de um para o outro)
+      const vel = q.velocidade ?? 0;
+      const emVeiculo = emVeiculoRef.current ? vel >= 3 : vel >= 4.5;
+      if (rumoViagemRef.current !== q.rumo || emVeiculoRef.current !== emVeiculo) {
         rumoViagemRef.current = q.rumo;
+        emVeiculoRef.current = emVeiculo;
         pintarRumoRef.current?.(rumoAtual());
       }
 
