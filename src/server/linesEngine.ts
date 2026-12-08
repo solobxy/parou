@@ -1624,28 +1624,28 @@ export class LinesEngine {
           const arrData = await arrRes.json();
           if (Array.isArray(arrData)) {
             // Sort arrivals by estimated or scheduled arrival
-            const liveArrivals = arrData.filter((a: any) => a.estimated_arrival);
-            for (const a of liveArrivals) {
+            // Todas as passagens: com autocarro localizado (hora estimada, «Tempo Real») e só com a hora do horário
+            // («Programado»). Antes ficavam só as com estimativa e a paragem mostrava 1 ou 2 partidas (8/12/2026).
+            const hora = (a: any): string => String(a.estimated_arrival || a.scheduled_arrival || '');
+            const hhmm = (t: string) => { const [h, m] = t.split(':').map(Number); return `${String((h || 0) % 24).padStart(2, '0')}:${String(m || 0).padStart(2, '0')}`; };
+            const passagens = arrData
+              .filter((a: any) => /^\d{1,2}:\d{2}/.test(hora(a)))
+              .map((a: any) => ({ a, secs: timeStringToSeconds(hora(a)) }))
+              .filter((x: any) => x.secs - currentSecs >= 0)
+              .sort((x: any, y: any) => x.secs - y.secs);
+            const cmAviso = (feedsAviso.has('carris_metropolitana') || feedsAviso.has('cm')) ? 'horário possivelmente desatualizado' : undefined;
+            for (const { a, secs: estSecs } of passagens) {
               if (departures.length >= limit) break;
-              const estTime = a.estimated_arrival.slice(0, 5); // "HH:MM"
-              const estSecs = timeStringToSeconds(a.estimated_arrival);
+              const comGps = Boolean(a.estimated_arrival);
               const diffSecs = estSecs - currentSecs;
-
-              // Partidas com tempo real: filtrar pela hora prevista (horário + atraso)
-              // Se a hora prevista já passou (diffSecs < 0), esconde a partida
-              if (diffSecs < 0) continue;
-
               let diffMins = Math.round(diffSecs / 60);
               let displayText = `daqui a ${diffMins} min`;
               if (diffSecs <= 60) {
                 diffMins = 0;
                 displayText = 'a chegar';
               }
-
               const schedSecs = a.scheduled_arrival ? timeStringToSeconds(a.scheduled_arrival) : estSecs;
-              const delayMins = Math.round((estSecs - schedSecs) / 60);
-
-              const cmAviso = (feedsAviso.has('carris_metropolitana') || feedsAviso.has('cm')) ? 'horário possivelmente desatualizado' : undefined;
+              const delayMins = comGps ? Math.round((estSecs - schedSecs) / 60) : 0;
               departures.push({
                 line_id: `cm:${a.line_id}`,
                 line_code: a.line_id,
@@ -1654,9 +1654,9 @@ export class LinesEngine {
                 mode: 'Autocarro',
                 operator: 'Carris Metropolitana',
                 destination: a.headsign || 'Destino',
-                scheduled_time: a.scheduled_arrival ? a.scheduled_arrival.slice(0, 5) : estTime,
-                actual_time: estTime,
-                state: 'Tempo Real',
+                scheduled_time: hhmm(a.scheduled_arrival || hora(a)),
+                actual_time: hhmm(hora(a)),
+                state: comGps ? 'Tempo Real' : 'Programado',
                 countdown_minutes: Math.max(0, diffMins),
                 delay_minutes: delayMins,
                 displayText,
