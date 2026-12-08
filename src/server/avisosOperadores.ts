@@ -118,8 +118,9 @@ export function ligacoesDeGreve(html: string, base: string, re: RegExp = RE_LIGA
     let caminho = url.pathname;
     try { caminho = decodeURIComponent(url.pathname); } catch { /* endereço mal codificado */ }
     if (!re.test(texto) && !re.test(semAc(caminho))) continue;
-    // páginas de listas («categoria», «avisos/») não são um aviso
+    // páginas de listas («categoria», «avisos/», a secção «noticias/comunicados/») não são um aviso
     if (/\/(category|categoria|tag|page)\//.test(url.pathname)) continue;
+    if (/^(noticias?|comunicados?|avisos?|novidades|imprensa|news|arquivo|blog)$/.test(semAc(caminho.replace(/\/+$/, '').split('/').pop() || ''))) continue;
     const s = url.toString();
     if (!out.includes(s) && s !== base) out.push(s);
     if (out.length >= maximo) break;
@@ -194,6 +195,9 @@ export function artigoGenerico(html: string): { titulo: string; publicada: strin
 export function avisoDoSite(site: SiteOperador, url: string, html: string, agora: Date = new Date()): CentralAlert | { anulada: string[] } | null {
   const a = artigoGenerico(html);
   if (!a) return null;
+  // sem título próprio (só o nome do site, como numa página de lista) não é um aviso: o texto juntava notícias do ano
+  // todo e uma delas com «greve» dava uma greve da Transtejo Soflusa de junho a maio (8/12/2026)
+  if (semAc(a.titulo).replace(/[^a-z0-9]+/g, ' ').trim() === semAc(site.operador).replace(/[^a-z0-9]+/g, ' ').trim()) return null;
   // o texto do aviso começa no título (os menus e rodapés já saíram); o título conta para os dias
   const i = a.texto.indexOf(a.titulo);
   let texto = semCategoriasNoInicio((i >= 0 ? a.texto.slice(i + a.titulo.length) : a.texto).trim());
