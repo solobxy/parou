@@ -1676,7 +1676,10 @@ export class LinesEngine {
 
       const rawStopId = stopId.includes(':') ? stopId.split(':')[1] : stopId;
       // Carris Metropolitana sem tempo real (API em baixo): as viagens do horário oficial estão em «cmh:<código>»
-      const idViagens = stopId.startsWith('cm:') && departures.length === 0 ? paragemDasViagens(stopId) : stopId;
+      // (com tempo real também: a API só traz as próximas horas; o resto do horário vem daqui, sem repetir as da API)
+      const idViagens = stopId.startsWith('cm:') ? paragemDasViagens(stopId) : stopId;
+      const daApi = departures.map((d: any) => ({ linha: String(d.line_code), s: timeStringToSeconds(`${d.scheduled_time}:00`) }));
+      const jaDaApi = (linha: string, secs: number) => daApi.some((d) => d.linha === linha && Math.abs(d.s - (secs % 86400)) <= 120);
 
       // A paragem e as suas filhas vão numa só lista (IN). Com "stop_id = ? OR stop_id IN (...)" o SQLite 3.51
       // (o do servidor) percorria o índice de todas as paragens: ~200 ms por consulta em vez de ~1 ms, e as páginas
@@ -1774,6 +1777,7 @@ export class LinesEngine {
         if (departures.length >= limit) break;
         if (seenTripIds.has(r.trip_id)) continue;
         seenTripIds.add(r.trip_id);
+        if (daApi.length && jaDaApi(String(r.route_short_name || ''), r.departure_secs)) continue;
 
         const norm = normalizeCpRoute(r);
         const dest = r.trip_headsign || norm.name || r.route_long_name || 'Destino';
@@ -1830,6 +1834,9 @@ export class LinesEngine {
         departures.push(partida);
       }
     }
+
+    // Carris Metropolitana: as da API e as do horário juntas, pela ordem da hora
+    if (stopId.startsWith('cm:')) departures.sort((a: any, b: any) => (a.countdown_minutes ?? 0) - (b.countdown_minutes ?? 0));
 
     const finalResult = {
       stop_id: stopId,
