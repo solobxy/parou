@@ -374,12 +374,15 @@ let ultimaLeitura = 0;
  * Lê os sites dos operadores (no máximo de 10 em 10 min). Devolve os avisos de greve, as greves anuladas e os operadores cujo
  * site não respondeu (para os erros das fontes).
  */
-export async function lerAvisosDosOperadores(agora: Date = new Date(), forcar = false): Promise<{ avisos: CentralAlert[]; anuladas: Array<{ operador: string; dias: string[] }>; falhas: string[] } | null> {
+/** Operador cuja página de avisos respondeu: as ligações que lá estavam e as páginas de aviso que se leram bem */
+export interface LeituraOperador { operador: string; ligacoes: string[]; lidas: string[] }
+export async function lerAvisosDosOperadores(agora: Date = new Date(), forcar = false): Promise<{ avisos: CentralAlert[]; anuladas: Array<{ operador: string; dias: string[] }>; falhas: string[]; lidos: LeituraOperador[] } | null> {
   if (!forcar && Date.now() - ultimaLeitura < 10 * 60_000) return null;
   ultimaLeitura = Date.now();
   const avisos: CentralAlert[] = [];
   const anuladas: Array<{ operador: string; dias: string[] }> = [];
   const falhas: string[] = [];
+  const lidos: LeituraOperador[] = [];
   await Promise.all(SITES_OPERADORES.map(async (site) => {
     let lista: string | null = null;
     let base = '';
@@ -388,10 +391,13 @@ export async function lerAvisosDosOperadores(agora: Date = new Date(), forcar = 
     }
     if (!lista) { falhas.push(site.operador); return; }
     const ligacoes = [...new Set([...ligacoesDeGreve(lista, base), ...ligacoesDeServico(lista, base)])];
+    const lidas: string[] = [];
+    lidos.push({ operador: site.operador, ligacoes, lidas });
     for (const url of ligacoes) {
       try {
         const html = await pagina(url, 30 * 60_000);
         if (!html) continue;
+        lidas.push(url);
         const a = avisoDoSite(site, url, html, agora);
         if (!a) continue;
         if ('anulada' in a) anuladas.push({ operador: site.operador, dias: a.anulada });
@@ -399,5 +405,5 @@ export async function lerAvisosDosOperadores(agora: Date = new Date(), forcar = 
       } catch { /* um aviso que falha não estraga os outros */ }
     }
   }));
-  return { avisos, anuladas, falhas };
+  return { avisos, anuladas, falhas, lidos };
 }

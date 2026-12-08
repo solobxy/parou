@@ -1157,6 +1157,17 @@ async function ingestAvisosOperadores(): Promise<number> {
     centralState.alerts.set(key, a);
     if (!existing) imported++;
   }
+  // O que o site deixou de mostrar sai (8/12/2026: uma «greve» falsa da Transtejo ficou na app depois de corrigido o leitor,
+  // porque estes avisos nunca saíam). Só se mexe nos operadores cuja página de avisos respondeu; um aviso sai se a ligação
+  // dele já não está lá, ou se a página dele foi lida e já não dá aviso. Se só a página do aviso falhou, fica.
+  const produzidos = new Set(r.avisos.map((a) => `${FONTE_AVISOS_OPERADORES}:${a.external_id}`));
+  const lidos = new Map((r.lidos || []).map((l) => [normOperador(l.operador), l]));
+  for (const [chave, a] of [...centralState.alerts.entries()]) {
+    if (!chave.startsWith(`${FONTE_AVISOS_OPERADORES}:`) || produzidos.has(chave)) continue;
+    const l = lidos.get(normOperador(a.operador));
+    if (!l) continue;
+    if (!l.ligacoes.includes(a.source_url) || l.lidas.includes(a.source_url)) centralState.alerts.delete(chave);
+  }
   // greve desconvocada no site do operador: a desse dia deixa de contar (de qualquer fonte)
   for (const an of r.anuladas) {
     for (const a of centralState.alerts.values()) {
