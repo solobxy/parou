@@ -9,6 +9,23 @@ import { origemDaPartida } from './grevesPartidas';
 // Um dia de serviço GTFS vai até ~30h (viagens depois da meia-noite contam no dia anterior)
 const JANELA_DIA_SERVICO_SECS = 30 * 3600;
 
+/**
+ * Lê partidas por páginas (pela ordem da hora) até juntar `quantas` que passem o filtro (dia de serviço que corre).
+ * Antes cada consulta lia um número fixo de horas (LIMIT 60) de TODOS os dias de serviço e só depois tirava as que não
+ * são de hoje: numa paragem com horários de inverno, verão, férias, sábados e feriados, as 60 eram quase todas de outros
+ * dias e faltavam partidas de hoje (às vezes aparecia já o horário de amanhã). Visto a 8/12/2026 na conferência das horas
+ * do país todo (STCP, Metro do Porto e de Lisboa, Carris, Funchal…). A consulta tem de acabar em «LIMIT ? OFFSET ?».
+ */
+export function lerAtivas<T>(consulta: { all: (...a: any[]) => unknown[] }, args: unknown[], ativa: (r: T) => boolean, quantas: number, pagina = 200, maxLinhas = 8000): T[] {
+  const out: T[] = [];
+  for (let desvio = 0; desvio < maxLinhas; desvio += pagina) {
+    const rows = consulta.all(...args, pagina, desvio) as T[];
+    for (const r of rows) if (ativa(r)) out.push(r);
+    if (out.length >= quantas || rows.length < pagina) break;
+  }
+  return out;
+}
+
 // Cache em memória de 30 segundos (Regra 4)
 interface CacheEntry<T> {
   data: T;
@@ -717,7 +734,7 @@ export class LinesEngine {
     // Query non-terminating departures for each nearby stop com janela de tempo e EXISTS
     for (const stop of nearbyStops) {
       const idViagens = paragemDasViagens(stop.stop_id);
-      const departuresRaw = db.prepare(`
+      const departuresRaw = lerAtivas(db.prepare(`
         SELECT st.departure_secs, t.trip_id, t.trip_headsign, t.direction_id, t.service_id, t.feed_id AS trip_feed,
                r.route_id, r.route_short_name, r.route_long_name, r.route_type, r.route_color,
                f.operator_name, f.mode as feed_mode, f.id as feed_id
@@ -730,8 +747,8 @@ export class LinesEngine {
           AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
           AND (t.trip_headsign IS NULL OR t.trip_headsign != ?)
         ORDER BY st.departure_secs ASC
-        LIMIT 60
-      `).all(idViagens, minSecs, maxSecs, stop.stop_name) as Array<{
+        LIMIT ? OFFSET ?
+      `), [idViagens, minSecs, maxSecs, stop.stop_name], (dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeToday), 60) as Array<{
         departure_secs: number;
         trip_id: string;
         trip_headsign: string;
@@ -752,7 +769,7 @@ export class LinesEngine {
       const todayDeps = departuresRaw.filter(dep => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeToday));
 
       // Viagens de madrugada do dia de serviço anterior (> 24:00:00)
-      const yesterdayLateQuery = db.prepare(`
+      const yesterdayLateQuery = lerAtivas(db.prepare(`
         SELECT st.departure_secs, t.trip_id, t.trip_headsign, t.direction_id, t.service_id, t.feed_id AS trip_feed,
                r.route_id, r.route_short_name, r.route_long_name, r.route_type, r.route_color,
                f.operator_name, f.mode as feed_mode, f.id as feed_id
@@ -765,8 +782,8 @@ export class LinesEngine {
           AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
           AND (t.trip_headsign IS NULL OR t.trip_headsign != ?)
         ORDER BY st.departure_secs ASC
-        LIMIT 30
-      `).all(idViagens, (currentSecs + 86400) - 120, 172800, stop.stop_name) as typeof departuresRaw;
+        LIMIT ? OFFSET ?
+      `), [idViagens, (currentSecs + 86400) - 120, 172800, stop.stop_name], (dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeYesterday), 30) as typeof departuresRaw;
 
       const yesterdayDeps = yesterdayLateQuery
         .filter(dep => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeYesterday))
@@ -904,15 +921,15 @@ export class LinesEngine {
       .sort((a, b) => (a.nearest_stop?.distance_meters ?? 99999) - (b.nearest_stop?.distance_meters ?? 99999));
     if (semPartidas.length > 0) {
       const activeTomorrow = getActiveServices(new Date(Date.now() + 24 * 3600 * 1000), 'Europe/Lisbon');
-      const consultaLinha = (paragens: string[], routeId: string, de: number) => db.prepare(`
+      const consultaLinha = (paragens: string[], routeId: string, de: number, ativos: any) => lerAtivas(db.prepare(`
         SELECT st.stop_id, st.departure_secs, t.trip_id, t.trip_headsign, t.direction_id, t.service_id, t.feed_id
         FROM stop_times st INDEXED BY idx_stop_times_stop
         CROSS JOIN trips t ON st.trip_id = t.trip_id
         WHERE st.stop_id IN (${paragens.map(() => '?').join(',')}) AND t.route_id = ? AND st.departure_secs BETWEEN ? AND 172800
           AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
         ORDER BY st.departure_secs ASC
-        LIMIT 80
-      `).all(...paragens.map(paragemDasViagens), routeId.startsWith('cm:') ? `cmh:${routeId.slice(3)}` : routeId, de).map((l: any) => ({ ...l, stop_id: paragemDaApp(String(l.stop_id)) })) as Array<{
+        LIMIT ? OFFSET ?
+      `), [...paragens.map(paragemDasViagens), routeId.startsWith('cm:') ? `cmh:${routeId.slice(3)}` : routeId, de], (l: any) => isServiceActive(l.feed_id, l.service_id, ativos), 40).map((l: any) => ({ ...l, stop_id: paragemDaApp(String(l.stop_id)) })) as Array<{
         stop_id: string; departure_secs: number; trip_id: string; trip_headsign: string; direction_id: number; service_id: string; feed_id: string;
       }>;
       // Serviços (dias de circulação) de cada linha: se nenhum corre hoje nem amanhã, nem se procura
@@ -944,10 +961,10 @@ export class LinesEngine {
             }
             return Array.from(porSentido.values());
           };
-          let escolhidas = escolher(consultaLinha(paragens, card.id, Math.max(0, currentSecs - 120)), activeToday, false);
+          let escolhidas = escolher(consultaLinha(paragens, card.id, Math.max(0, currentSecs - 120), activeToday), activeToday, false);
           let amanha = false;
           if (escolhidas.length === 0) {
-            escolhidas = escolher(consultaLinha(paragens, card.id, 0), activeTomorrow, true);
+            escolhidas = escolher(consultaLinha(paragens, card.id, 0, activeTomorrow), activeTomorrow, true);
             amanha = true;
           }
           for (const l of escolhidas) {
@@ -1370,26 +1387,26 @@ export class LinesEngine {
 
         for (const sr of stopRows) {
           // Look up next scheduled arrival at this stop for this route (janela de tempo + filtro em JS)
-          const nextArrCandidates = db.prepare(`
+          const nextArrCandidates = lerAtivas(db.prepare(`
             SELECT st.departure_secs, t.service_id, t.feed_id
             FROM stop_times st
             JOIN trips t ON st.trip_id = t.trip_id
             WHERE st.stop_id = ? AND t.route_id = ? AND st.departure_secs BETWEEN ? AND ?
             ORDER BY st.departure_secs ASC
-            LIMIT 20
-          `).all(sr.stop_id, rotaDasViagens, minArrSecs, maxArrSecs) as Array<{ departure_secs: number; service_id: string; feed_id: string }>;
+            LIMIT ? OFFSET ?
+          `), [sr.stop_id, rotaDasViagens, minArrSecs, maxArrSecs], (a: any) => isServiceActive(a.feed_id, a.service_id, activeToday), 1, 100) as Array<{ departure_secs: number; service_id: string; feed_id: string }>;
 
           let nextArr = nextArrCandidates.find(a => isServiceActive(a.feed_id, a.service_id, activeToday));
 
           if (!nextArr) {
-            const laterCandidates = db.prepare(`
+            const laterCandidates = lerAtivas(db.prepare(`
               SELECT st.departure_secs, t.service_id, t.feed_id
               FROM stop_times st
               JOIN trips t ON st.trip_id = t.trip_id
               WHERE st.stop_id = ? AND t.route_id = ? AND st.departure_secs >= ?
               ORDER BY st.departure_secs ASC
-              LIMIT 20
-            `).all(sr.stop_id, rotaDasViagens, maxArrSecs) as Array<{ departure_secs: number; service_id: string; feed_id: string }>;
+              LIMIT ? OFFSET ?
+            `), [sr.stop_id, rotaDasViagens, maxArrSecs], (a: any) => isServiceActive(a.feed_id, a.service_id, activeToday), 1, 100) as Array<{ departure_secs: number; service_id: string; feed_id: string }>;
             nextArr = laterCandidates.find(a => isServiceActive(a.feed_id, a.service_id, activeToday));
           }
 
@@ -1631,7 +1648,7 @@ export class LinesEngine {
       // (o do servidor) percorria o índice de todas as paragens: ~200 ms por consulta em vez de ~1 ms, e as páginas
       // das paragens demoravam segundos e bloqueavam o servidor quando o Google as visitava.
       // 4. Viagens de madrugada do dia de serviço anterior (> 24:00:00)
-      const yesterdayLateQuery = db.prepare(`
+      const yesterdayLateQuery = lerAtivas(db.prepare(`
         SELECT st.departure_secs - 86400 as departure_secs, t.trip_id, t.trip_headsign, t.service_id,
                r.route_id, r.route_short_name, r.route_long_name, r.route_type, r.route_color,
                f.operator_name, f.mode as feed_mode, f.id as feed_id,
@@ -1647,8 +1664,8 @@ export class LinesEngine {
           AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
           AND (t.trip_headsign IS NULL OR t.trip_headsign != ?)
         ORDER BY st.departure_secs ASC
-        LIMIT 60
-      `).all(stopId, stopId, rawStopId, (currentSecs + 86400) - 120, 172800, stopName) as Array<{
+        LIMIT ? OFFSET ?
+      `), [stopId, stopId, rawStopId, (currentSecs + 86400) - 120, 172800, stopName], (dep: any) => isServiceActive(dep.feed_id, dep.service_id, activeYesterday), remainingLimit + 30) as Array<{
         departure_secs: number;
         trip_id: string;
         trip_headsign: string;
@@ -1667,7 +1684,7 @@ export class LinesEngine {
       const yesterdayLateRows = yesterdayLateQuery.filter(dep => isServiceActive(dep.feed_id, dep.service_id, activeYesterday));
 
       // Viagens de hoje na janela de 3 horas (Regra 2)
-      const todayQuery = db.prepare(`
+      const todayQuery = lerAtivas(db.prepare(`
         SELECT st.departure_secs, t.trip_id, t.trip_headsign, t.service_id,
                r.route_id, r.route_short_name, r.route_long_name, r.route_type, r.route_color,
                f.operator_name, f.mode as feed_mode, f.id as feed_id,
@@ -1683,14 +1700,14 @@ export class LinesEngine {
           AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
           AND (t.trip_headsign IS NULL OR t.trip_headsign != ?)
         ORDER BY st.departure_secs ASC
-        LIMIT 60
-      `).all(stopId, stopId, rawStopId, minSecs, maxSecs, stopName) as typeof yesterdayLateQuery;
+        LIMIT ? OFFSET ?
+      `), [stopId, stopId, rawStopId, minSecs, maxSecs, stopName], (dep: any) => isServiceActive(dep.feed_id, dep.service_id, activeToday), remainingLimit + 30) as typeof yesterdayLateQuery;
 
       const rows = todayQuery.filter(dep => isServiceActive(dep.feed_id, dep.service_id, activeToday));
 
       let combinedRows = [...yesterdayLateRows, ...rows].sort((a, b) => a.departure_secs - b.departure_secs);
       if (combinedRows.length < remainingLimit) {
-        const morningQuery = db.prepare(`
+        const morningQuery = lerAtivas(db.prepare(`
           SELECT st.departure_secs, t.trip_id, t.trip_headsign, t.service_id,
                  r.route_id, r.route_short_name, r.route_long_name, r.route_type, r.route_color,
                  f.operator_name, f.mode as feed_mode, f.id as feed_id,
@@ -1706,8 +1723,8 @@ export class LinesEngine {
             AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
             AND (t.trip_headsign IS NULL OR t.trip_headsign != ?)
           ORDER BY st.departure_secs ASC
-          LIMIT 60
-        `).all(stopId, stopId, rawStopId, stopName) as typeof yesterdayLateQuery;
+          LIMIT ? OFFSET ?
+        `), [stopId, stopId, rawStopId, stopName], (dep: any) => isServiceActive(dep.feed_id, dep.service_id, activeTomorrow), remainingLimit + 30) as typeof yesterdayLateQuery;
 
         const morningRows = morningQuery.filter(dep => isServiceActive(dep.feed_id, dep.service_id, activeTomorrow));
         combinedRows = combinedRows.concat(morningRows);
