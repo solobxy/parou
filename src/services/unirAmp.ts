@@ -83,6 +83,13 @@ async function pedir(codigo: string, desvioDias: number): Promise<Entrada> {
       cache.set(chave, e);
       return e;
     } catch {
+      // A AMP não respondeu: o horário oficial da UNIR que a PAROU tem (GTFS da TMP). Antes ficava tudo vazio.
+      const reserva = await horarioDaPAROU(codigo, dia, meiaNoiteEpoch);
+      if (reserva) {
+        const e: Entrada = { t: Date.now(), ok: true, lista: reserva.lista, nome: reserva.nome };
+        cache.set(chave, e);
+        return e;
+      }
       const e: Entrada = { t: Date.now(), ok: false, lista: c?.lista || [] };
       cache.set(chave, e);
       return e;
@@ -92,6 +99,28 @@ async function pedir(codigo: string, desvioDias: number): Promise<Entrada> {
   })();
   aDecorrer.set(chave, p);
   return p;
+}
+
+/** Horário do dia da paragem no servidor da PAROU (mesmo formato da AMP), para quando a AMP não responde */
+async function horarioDaPAROU(codigo: string, dia: string, meiaNoiteEpoch: number): Promise<{ lista: PassagemUnir[]; nome?: string } | null> {
+  try {
+    const r = await fetch(`/api/unir/horarios?id=${encodeURIComponent(codigo)}&dia=${dia}`, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return null;
+    const d: any = await r.json();
+    const lista: PassagemUnir[] = (Array.isArray(d?.horarios) ? d.horarios : []).map((x: any) => {
+      const [hh, mm, ss] = String(x.chegada || '').split(':').map(Number);
+      const segundos = (hh || 0) * 3600 + (mm || 0) * 60 + (ss || 0);
+      return {
+        linha: limpar(x.linha), destino: limpar(x.destino), segundos, epoch: meiaNoiteEpoch + segundos, parcial: false,
+        sentido: limpar(x.sentido), viagem: limpar(x.trip_id), paragem: codigo, nomeParagem: limpar(d?.designa) || undefined,
+      };
+    }).filter((x: PassagemUnir) => x.linha && Number.isFinite(x.segundos));
+    if (!lista.length) return null;
+    lista.sort((a, b) => a.segundos - b.segundos);
+    return { lista, nome: limpar(d?.designa) || undefined };
+  } catch {
+    return null;
+  }
 }
 
 export interface ResultadoUnir { ok: boolean; passagens: PassagemUnir[] }

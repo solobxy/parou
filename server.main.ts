@@ -913,6 +913,23 @@ app.get('/api/lines/:id/dia', (req: Request, res: Response) => {
   }
 });
 
+// UNIR: horário do dia de uma paragem (código da AMP, ex. gon:155), no formato da AMP, a partir do GTFS oficial da TMP.
+// Reserva para o telemóvel quando a AMP não responde (antes a app ficava sem nenhuma partida da UNIR).
+app.get('/api/unir/horarios', async (req: Request, res: Response) => {
+  try {
+    const id = typeof req.query.id === 'string' ? req.query.id.slice(0, 20) : '';
+    const dia = typeof req.query.dia === 'string' ? req.query.dia.slice(0, 10) : undefined;
+    const { horarioUnirDoDia, codigoUnirValido } = await import('./src/server/horarioUnir');
+    if (!codigoUnirValido(id.replace(/^unir:/, ''))) return res.status(400).json({ error: 'Código de paragem inválido.' });
+    if (!isDadosProntosPronto()) return res.status(503).json({ error: 'A carregar horários.' });
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.json(horarioUnirDoDia(id, dia));
+  } catch (err: any) {
+    console.error('[API /api/unir/horarios] Erro:', err);
+    return res.status(500).json({ error: 'Erro ao obter o horário.' });
+  }
+});
+
 app.get('/api/stops/:id/departures', async (req: Request, res: Response) => {
   try {
     if (!isDadosProntosPronto()) {
