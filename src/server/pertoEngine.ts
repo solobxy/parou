@@ -208,14 +208,14 @@ export async function searchDestinationSuggestions(
   if (apiKey) {
     try {
       const placesUrl = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(query)}&components=country:pt&language=pt&key=${apiKey}${userLat && userLon ? `&location=${userLat},${userLon}&radius=30000` : ''}`;
-      const res = await fetch(placesUrl);
+      const res = await fetch(placesUrl, { signal: AbortSignal.timeout(8000) });
       if (res.ok) {
         const data = await res.json();
         if (data.predictions && Array.isArray(data.predictions)) {
           const suggestions: DestinationSuggestion[] = [];
           for (const pred of data.predictions.slice(0, 5)) {
             const geoUrl = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${pred.place_id}&fields=geometry&key=${apiKey}`;
-            const geoRes = await fetch(geoUrl);
+            const geoRes = await fetch(geoUrl, { signal: AbortSignal.timeout(8000) });
             if (geoRes.ok) {
               const geoData = await geoRes.json();
               if (geoData.result?.geometry?.location) {

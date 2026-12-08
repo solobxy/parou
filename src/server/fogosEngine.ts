@@ -164,6 +164,17 @@ async function atualizar(): Promise<void> {
   return emCurso;
 }
 
+// A fonte deixa algumas ocorrências «Em Curso» durante meses (8/12/2026: «Operações Nacionais de Assistência» de 31/03 em
+// Leiria e Coimbra). Para quem está na rua já não são notícia: saem as que começaram há mais de 7 dias, e os incêndios
+// (que podem durar mais) passados 21 dias. Sem data de início não se sabe a idade: ficam.
+const IDADE_MAX_MS = 7 * 86_400_000;
+const IDADE_MAX_INCENDIO_MS = 21 * 86_400_000;
+function recente(i: IncidenteProtecaoCivil, agoraMs: number): boolean {
+  const t = i.inicio ? Date.parse(i.inicio) : NaN;
+  if (!Number.isFinite(t)) return true;
+  return agoraMs - t <= (i.tipo === 'incendio' ? IDADE_MAX_INCENDIO_MS : IDADE_MAX_MS);
+}
+
 /** Ocorrências ativas da Proteção Civil (incêndios e outras), e há quanto tempo foram obtidas. */
 export function obterIncidentes(): { atualizado: string | null; incidentes: IncidenteProtecaoCivil[]; temChave: boolean } {
   // Pede em segundo plano se já for altura; responde logo com o que tem
@@ -173,7 +184,7 @@ export function obterIncidentes(): { atualizado: string | null; incidentes: Inci
     // Dados com mais de 3 h (o Fogos.pt deixou de responder): podem já estar apagados, não se mostram
     // (filtra outra vez o estado: dados guardados antes desta regra podem trazer incêndios já apagados)
     incidentes: estado && Date.now() - estado.atualizado < 3 * 3600_000
-      ? estado.incidentes.filter((i) => !/encerrad|conclusao|vigilancia|falso/.test(semAcentos(i.estado)))
+      ? estado.incidentes.filter((i) => !/encerrad|conclusao|vigilancia|falso/.test(semAcentos(i.estado)) && recente(i, Date.now()))
       : [],
     temChave: Boolean(CHAVE),
   };

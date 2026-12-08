@@ -422,6 +422,9 @@ export async function ingestTrafficNewsRSS(): Promise<{
 // ==========================================
 // 4. INGESTION: PROTEÇÃO CIVIL & ANEPC (API)
 // ==========================================
+// O mesmo nome nas ocorrências e no resumo da recolha: a limpeza só fecha as ocorrências das fontes que responderam,
+// reconhecidas pelo nome (com nomes diferentes, as da Proteção Civil nunca eram fechadas: 205 acidentes «Ativa» a 8/12/2026).
+export const FONTE_ANEPC = 'Proteção Civil (via Fogos.pt)';
 export async function ingestANEPC(): Promise<{
   occurrences: Occurrence[];
   statusCode: number;
@@ -452,7 +455,7 @@ export async function ingestANEPC(): Promise<{
       status: 'Ativa',
       isCommunityVerified: true,
       authorName: 'Proteção Civil (ANEPC)',
-      sourceName: 'Proteção Civil (via Fogos.pt)',
+      sourceName: FONTE_ANEPC,
       sourceType: 'API',
       sourceUrl: 'https://fogos.pt',
       sourceFetchedAt: atualizado ? Date.parse(atualizado) : now,
@@ -462,6 +465,8 @@ export async function ingestANEPC(): Promise<{
     } as Occurrence);
   }
   updateSourceHealth('anepc_prociv', atualizado ? 'online' : 'offline', atualizado ? 200 : 0, atualizado ? undefined : 'À espera da primeira leitura do Fogos.pt', occurrences.length);
+  // Sem nenhuma leitura ainda (logo ao arrancar) não se sabe o que acabou: não conta como resposta (a limpeza não fecha nada)
+  if (!atualizado) return { occurrences, statusCode: 0, error: 'À espera da primeira leitura do Fogos.pt' };
   return { occurrences, statusCode: 200 };
 }
 
@@ -592,7 +597,7 @@ export async function runAllPublicSourcesIngestion(): Promise<{
   allOccurrences.push(...anepcRes.occurrences);
   details.push({
     sourceId: 'anepc_prociv',
-    sourceName: 'Proteção Civil & ANEPC',
+    sourceName: FONTE_ANEPC,
     type: 'API',
     status: anepcRes.error ? 'error' : 'success',
     itemsFetched: anepcRes.occurrences.length,

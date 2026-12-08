@@ -117,6 +117,7 @@ export async function runAutoDiscovery(): Promise<DiscoveryResult> {
         'User-Agent': 'PAROU.PT/2.0 (National Feed Discovery Engine; Portugal)',
         'Accept': 'text/csv, text/plain',
       },
+      signal: AbortSignal.timeout(60_000),
     });
 
     httpStatus = res.status;

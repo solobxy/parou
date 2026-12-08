@@ -226,6 +226,10 @@ function setCache<T>(key: string, data: T, ttlMs: number): void {
 // mudou a plataforma GO. "Y4FLB" = Portugal: Carris Metropolitana, os outros operadores da AML, a UNIR e mais.
 export const ORGANIZACAO_TML = 'Y4FLB';
 const API_BASE = `https://go.tmlmobilidade.pt/hub/api/v1/${ORGANIZACAO_TML}`;
+// Prazo de cada pedido (cabeçalhos e corpo): a TML às vezes nem responde, e um pedido sem prazo pendurou a
+// sincronização dos avisos de 5 a 8/12/2026 (tudo o que esperava por ela ficou parado).
+const PRAZO_CURTO_MS = 10_000;
+const PRAZO_LONGO_MS = 20_000;
 const HEADERS = {
   'User-Agent': 'PAROU-PT/2.0 (Transport Audit & Monitoring)',
   'Accept': 'application/json',
@@ -261,7 +265,7 @@ export async function getTmlAgencies(): Promise<TmlAgency[]> {
   if (cached) return cached;
 
   try {
-    const res = await fetch(`${API_BASE}/agencies`, { headers: HEADERS });
+    const res = await fetch(`${API_BASE}/agencies`, { headers: HEADERS, signal: AbortSignal.timeout(PRAZO_CURTO_MS) });
     if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
     const json = await res.json();
     const agencies: TmlAgency[] = json.data || [];
@@ -281,7 +285,7 @@ export async function getTmlLines(): Promise<TmlLineRaw[]> {
   if (cached) return cached;
 
   try {
-    const res = await fetch(`${API_BASE}/network/lines`, { headers: HEADERS });
+    const res = await fetch(`${API_BASE}/network/lines`, { headers: HEADERS, signal: AbortSignal.timeout(PRAZO_LONGO_MS) });
     if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
     const json = await res.json();
     const lines: TmlLineRaw[] = json.data || [];
@@ -301,7 +305,7 @@ export async function getTmlStops(): Promise<TmlStopRaw[]> {
   if (cached) return cached;
 
   try {
-    const res = await fetch(`${API_BASE}/network/stops`, { headers: HEADERS });
+    const res = await fetch(`${API_BASE}/network/stops`, { headers: HEADERS, signal: AbortSignal.timeout(PRAZO_LONGO_MS) });
     if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
     const json = await res.json();
     const stops: TmlStopRaw[] = json.data || [];
@@ -321,7 +325,7 @@ export async function getTmlEtas(): Promise<TmlEtaRaw[]> {
   if (cached) return cached;
 
   try {
-    const res = await fetch(`${API_BASE}/eta`, { headers: HEADERS });
+    const res = await fetch(`${API_BASE}/eta`, { headers: HEADERS, signal: AbortSignal.timeout(PRAZO_CURTO_MS) });
     if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
     const json = await res.json();
     const etas: TmlEtaRaw[] = json.data || [];
@@ -405,7 +409,7 @@ export async function getTmlVehiclesAudited(): Promise<{
   // Now fetch live vehicle positions
   let rawVehicles: TmlVehicleRaw[] = [];
   try {
-    const res = await fetch(`${API_BASE}/vehicles/positions`, { headers: HEADERS });
+    const res = await fetch(`${API_BASE}/vehicles/positions`, { headers: HEADERS, signal: AbortSignal.timeout(PRAZO_CURTO_MS) });
     if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
     const json = await res.json();
     rawVehicles = json.data || [];
@@ -533,7 +537,7 @@ export async function getUnirDiagnosticReport(): Promise<UnirDiagnosticReport> {
 
   let rawVehicles: TmlVehicleRaw[] = [];
   try {
-    const res = await fetch(`${API_BASE}/vehicles/positions`, { headers: HEADERS });
+    const res = await fetch(`${API_BASE}/vehicles/positions`, { headers: HEADERS, signal: AbortSignal.timeout(PRAZO_CURTO_MS) });
     if (res.ok) {
       const json = await res.json();
       rawVehicles = json.data || [];

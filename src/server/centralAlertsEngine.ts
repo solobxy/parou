@@ -430,14 +430,12 @@ async function ingestCarrisMetropolitanaAlerts(): Promise<number> {
   const sourceUrl = 'https://www.carrismetropolitana.pt';
 
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
     // (o endereço antigo /alerts só redireciona para /v2/alerts; a plataforma GO da TML também os tem, mas lá saltam-se para não se repetirem)
+    // O prazo cobre também o corpo da resposta (antes acabava quando chegavam os cabeçalhos)
     const res = await fetch('https://api.carrismetropolitana.pt/v2/alerts', {
       headers: { 'User-Agent': 'PAROU.PT/AlertCenter/2.0' },
-      signal: controller.signal,
+      signal: AbortSignal.timeout(10_000),
     });
-    clearTimeout(timeout);
 
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}: ${res.statusText}`);
@@ -666,13 +664,10 @@ async function ingestIpmaAlerts(): Promise<number> {
   const sourceUrl = 'https://www.ipma.pt';
 
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
     const res = await fetch('https://api.ipma.pt/open-data/forecast/warnings/warnings_www.json', {
       headers: { 'User-Agent': 'PAROU.PT/AlertCenter/2.0' },
-      signal: controller.signal,
+      signal: AbortSignal.timeout(8000), // cabeçalhos e corpo
     });
-    clearTimeout(timeout);
 
     if (!res.ok) return 0;
     const json = await res.json();
@@ -1255,6 +1250,25 @@ function reevaluateAllAlertStatuses(): void {
 // sincronizar as 8 fontes oficiais de 1,5 em 1,5 s (29/11/2026, registos), a carregar as fontes e o próprio servidor.
 type ResultadoSincronizacao = { total: number; newImported: number; duplicatesAvoided: number };
 let sincronizacaoEmCurso: Promise<ResultadoSincronizacao> | null = null;
+// Prazo de cada fonte na sincronização. Mesmo com prazo em cada pedido, uma fonte que fique pendurada por outro motivo
+// não pode parar as outras: a 5/12/2026 uma sincronização nunca acabou e os avisos ficaram parados 3 dias.
+const PRAZO_FONTE_MS = Number(process.env.PAROU_PRAZO_FONTE_AVISOS_MS) || 45_000;
+function comPrazo(fonte: string, ler: () => Promise<number>): Promise<number> {
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  const prazo = new Promise<number>((resolve) => {
+    relogio = setTimeout(() => {
+      // conta como falha da fonte (e não toca nos avisos dela que já estão em memória)
+      centralState.sourcesErrorList.push({ source: fonte, error: `sem resposta em ${Math.round(PRAZO_FONTE_MS / 1000)} s`, last_attempt: new Date().toISOString() });
+      console.warn(`[Central Alerts Engine] ${fonte}: sem resposta em ${Math.round(PRAZO_FONTE_MS / 1000)} s; segue sem ela.`);
+      resolve(0);
+    }, PRAZO_FONTE_MS);
+  });
+  return Promise.race([ler().catch(() => 0), prazo]).finally(() => clearTimeout(relogio));
+}
+
+/** Hora (ms) da última sincronização acabada; 0 se ainda não houve nenhuma */
+export const ultimaSincronizacao = () => centralState.lastSync;
+
 export function runCentralAlertsSync(): Promise<ResultadoSincronizacao> {
   if (!sincronizacaoEmCurso) {
     sincronizacaoEmCurso = sincronizarAlertas().finally(() => { sincronizacaoEmCurso = null; });
@@ -1269,16 +1283,16 @@ async function sincronizarAlertas(): Promise<ResultadoSincronizacao> {
   const initialCount = centralState.alerts.size;
 
   await Promise.allSettled([
-    ingestTmlAlerts(),
-    ingestCarrisMetropolitanaAlerts(),
-    ingestMetroLisboaAlerts(),
-    ingestIpmaAlerts(),
-    ingestCpAlerts(),
-    ingestMetroPortoAlerts(),
-    ingestAvisosOperadores(),
-    ingestTubAlerts(),
+    comPrazo('TML GO Hub', ingestTmlAlerts),
+    comPrazo('Carris Metropolitana (GTFS-RT)', ingestCarrisMetropolitanaAlerts),
+    comPrazo('Metropolitano de Lisboa', ingestMetroLisboaAlerts),
+    comPrazo('IPMA - Instituto Português do Mar e da Atmosfera', ingestIpmaAlerts),
+    comPrazo('CP — avisos oficiais', ingestCpAlerts),
+    comPrazo('Metro do Porto — estado das linhas', ingestMetroPortoAlerts),
+    comPrazo(FONTE_AVISOS_OPERADORES, ingestAvisosOperadores),
+    comPrazo(FONTE_AVISOS_TUB, ingestTubAlerts),
   ]);
-  await ingestGrevesNoticias();
+  await comPrazo(FONTE_NOTICIAS, ingestGrevesNoticias);
 
   reevaluateAllAlertStatuses();
   // fontes que falharam nesta leitura (só se conta a fonte de cada aviso: as que têm avisos ou erros)
@@ -1328,12 +1342,13 @@ export function avisosEmMemoria(): CentralAlert[] {
 
 // Retrieve filtered central alerts
 export async function getCentralAlerts(query: CentralAlertQuery = {}): Promise<CentralAlert[]> {
-  // Nunca sincronizado (lastSync 0) ou há mais de 60 s
+  // Avisos com mais de 60 s: atualizam-se. Só se espera pela leitura se ainda não houve nenhuma; depois responde-se logo
+  // com os que estão em memória e a leitura nova serve os pedidos seguintes (as fontes podem demorar dezenas de segundos).
   if (Date.now() - centralState.lastSync > 60 * 1000) {
-    await runCentralAlertsSync();
-  } else {
-    reevaluateAllAlertStatuses();
+    if (centralState.lastSync === 0) await runCentralAlertsSync();
+    else void runCentralAlertsSync().catch(() => {});
   }
+  reevaluateAllAlertStatuses();
 
   let list = semAvisosRepetidos(Array.from(centralState.alerts.values()));
 

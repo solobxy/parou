@@ -81,6 +81,7 @@ export async function fetchLiveCarrisAlerts(): Promise<TransitOfficialAlert[]> {
   try {
     const res = await fetch('https://api.carrismetropolitana.pt/v2/alerts', {
       headers: { 'User-Agent': 'PAROU-PT/2.0' },
+      signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) {
       const alerts = await res.json();

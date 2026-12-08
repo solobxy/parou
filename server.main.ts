@@ -68,6 +68,7 @@ import {
   getCentralAlertsDiagnostic, 
   runCentralAlertsSync,
   saudeDasFontes,
+  ultimaSincronizacao,
   incrementNotificationCounter 
 } from './src/server/centralAlertsEngine';
 import { RealtimeEngine } from './src/server/realtimeEngine';
@@ -1135,6 +1136,8 @@ app.get('/api/central-alerts', async (req: Request, res: Response) => {
       alerts,
       total: alerts.length,
       timestamp: new Date().toISOString(),
+      // hora da última leitura das fontes (para a vigia ver que os avisos não pararam)
+      sincronizado_em: ultimaSincronizacao() ? new Date(ultimaSincronizacao()).toISOString() : null,
       // fontes oficiais que não estão a responder (para a vigia e para quem quiser saber se está tudo em dia)
       fontes_em_falha: saudeDasFontes(),
     });
