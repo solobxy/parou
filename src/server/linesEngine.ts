@@ -1743,7 +1743,9 @@ export class LinesEngine {
       const rows = todayQuery.filter((dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeToday));
 
       let combinedRows = [...yesterdayLateRows, ...rows].sort((a, b) => a.departure_secs - b.departure_secs);
-      if (combinedRows.length < remainingLimit) {
+      // Perto da meia-noite as primeiras viagens de amanhã (00:00, 00:15…) também contam, mesmo com muitas de hoje
+      // (antes só se liam quando hoje não chegava; às 23:30 faltavam as das 00:0x)
+      if (combinedRows.length < remainingLimit || currentSecs > 21 * 3600) {
         const morningQuery = lerAtivas(db.prepare(`
           SELECT st.departure_secs, t.trip_id, t.trip_headsign, t.service_id, t.feed_id AS trip_feed,
                  r.route_id, r.route_short_name, r.route_long_name, r.route_type, r.route_color,
@@ -1764,7 +1766,9 @@ export class LinesEngine {
         `), [idViagens, stopId, rawStopId, stopName], (dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeTomorrow), remainingLimit + 30) as typeof yesterdayLateQuery;
 
         const morningRows = morningQuery.filter((dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeTomorrow));
-        combinedRows = combinedRows.concat(morningRows);
+        // tudo na mesma linha do tempo (as de amanhã contam a partir da meia-noite)
+        combinedRows = combinedRows.concat(morningRows)
+          .sort((a, b) => (a.departure_secs + (a.is_tomorrow === 1 ? 86400 : 0)) - (b.departure_secs + (b.is_tomorrow === 1 ? 86400 : 0)));
       }
 
       // Deduplicate:
