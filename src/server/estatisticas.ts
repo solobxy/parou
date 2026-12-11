@@ -469,6 +469,24 @@ function origemPermitida(req: Request): boolean {
   const meu = String(req.headers['x-forwarded-host'] || req.headers.host || '');
   return host === meu || /(^|\.)parou\.pt$/.test(host) || /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) || /\.sslip\.io$/.test(host);
 }
+// Servidores de centros de dados que não são pessoas: a 10/12/2026 um robô com um Chrome normal no User-Agent, um IP
+// novo em cada visita (47.79.x, 47.82.x, Alibaba Cloud) e sem cookie fez ~21 000 «visitantes» num dia.
+// Blocos da Alibaba Cloud (AS45102 e AS37963) dentro de 47.0.0.0/8; as pessoas em Portugal não navegam a partir daqui.
+const CENTROS_DE_DADOS: Array<[number, number]> = [
+  '47.74.0.0/15', '47.76.0.0/14', '47.80.0.0/12', '47.96.0.0/11', '47.235.0.0/16', '47.236.0.0/14', '47.240.0.0/13',
+  '47.250.0.0/15', '47.252.0.0/14',
+].map((c) => {
+  const [ip, bits] = c.split('/');
+  const n = ip.split('.').reduce((a, x) => a * 256 + Number(x), 0);
+  const tam = 2 ** (32 - Number(bits));
+  return [n, n + tam - 1];
+});
+export function eCentroDeDados(ip: string): boolean {
+  const m = /^(?:::ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(ip || '').trim());
+  if (!m) return false;
+  const n = ((Number(m[1]) * 256 + Number(m[2])) * 256 + Number(m[3])) * 256 + Number(m[4]);
+  return CENTROS_DE_DADOS.some(([a, b]) => n >= a && n <= b);
+}
 function ipDe(req: Request): string {
   const remoto = req.socket.remoteAddress || '';
   const local = remoto === '127.0.0.1' || remoto === '::1' || remoto === '::ffff:127.0.0.1';
@@ -525,7 +543,7 @@ export function registarRotasEstatisticas(app: Express, opcoes: { eAdmin: (req: 
       if (!origemPermitida(req)) return res.status(204).end();
       if (lerCookie(req, COOKIE_SAIR) === '1') return res.status(204).end();
       const ua = String(req.headers['user-agent'] || '');
-      if (!ua || ROBOS.test(ua)) return res.status(204).end();
+      if (!ua || ROBOS.test(ua) || eCentroDeDados(ipDe(req))) return res.status(204).end();
       // Os browsers dizem de onde vem o pedido; um pedido de outro site (ou de um robô que finge ser browser) não conta
       const sitio = String(req.headers['sec-fetch-site'] || '');
       if (sitio && sitio !== 'same-origin' && sitio !== 'same-site') return res.status(204).end();
@@ -551,7 +569,7 @@ export function registarRotasEstatisticas(app: Express, opcoes: { eAdmin: (req: 
     try {
       if (!origemPermitida(req) || lerCookie(req, COOKIE_SAIR) === '1') return res.status(204).end();
       const ua = String(req.headers['user-agent'] || '');
-      if (!ua || ROBOS.test(ua)) return res.status(204).end();
+      if (!ua || ROBOS.test(ua) || eCentroDeDados(ipDe(req))) return res.status(204).end();
       const sitio = String(req.headers['sec-fetch-site'] || '');
       if (sitio && sitio !== 'same-origin' && sitio !== 'same-site') return res.status(204).end();
       const ip = ipDe(req);
