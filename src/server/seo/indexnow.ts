@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { todosOsEnderecos, enderecosNasLinguas, PAGINAS_APP, ENDERECOS_GREVES } from './paginas';
+import { HUBS_ATRASOS } from './pontualidade';
 import { obterIndice } from './indice';
 
 const PASTA = process.env.PAROU_DATA_DIR || '/tmp/parou-dados';
@@ -68,7 +69,7 @@ async function talvezEnviar(k: string) {
       if (await enviar(k, enderecosNasLinguas())) { e.linguas = agora; gravarEstado(e); }
     } else if (!e.principais || agora - e.principais > 7 * 24 * 3600_000) {
       const ix = obterIndice();
-      const principais = [...PAGINAS_APP.map((p) => p.loc), ...ENDERECOS_GREVES, ...(ix?.operadores || []).map((o) => `/linhas/${o.slug}`)];
+      const principais = [...PAGINAS_APP.map((p) => p.loc), ...HUBS_ATRASOS.map((h) => `/atrasos/${h.slug}`), ...ENDERECOS_GREVES, ...(ix?.operadores || []).map((o) => `/linhas/${o.slug}`)];
       if (await enviar(k, principais)) { e.principais = agora; gravarEstado(e); }
     }
   } finally {

@@ -4,6 +4,7 @@ import { DateTime } from 'luxon';
 import { getDatabase } from '../db/gtfsDatabase';
 import { getActiveServices, isServiceActive } from '../dadosProntos';
 import { nomeBonito } from './texto';
+import { intervaloPonta } from './titulos';
 import type { Linha } from './indice';
 
 const ZONA = 'Europe/Lisbon';
@@ -59,13 +60,12 @@ export function partidasNoDia(routeId: string, feedId: string, direcao: number, 
   return [];
 }
 
-function intervaloTipico(partidas: number[], deH: number, ateH: number): number | null {
-  const janela = partidas.filter((s) => s >= deH * 3600 && s < ateH * 3600);
-  if (janela.length < 3) return null;
-  const gaps: number[] = [];
-  for (let i = 1; i < janela.length; i++) gaps.push(janela[i] - janela[i - 1]);
-  gaps.sort((a, b) => a - b);
-  return Math.max(1, Math.round(gaps[Math.floor(gaps.length / 2)] / 60));
+/** O tipo de dia de serviço desta data (feriado nacional fixo conta como domingo) */
+export function tipoDeDia(d: DateTime): TipoDia {
+  const feriado = FERIADOS_FIXOS.has(d.toFormat('MM-dd'));
+  if (d.weekday === 7 || feriado) return 'domingo';
+  if (d.weekday === 6) return 'sabado';
+  return 'uteis';
 }
 
 const cacheLinhas = new Map<string, { t: number; v: HorarioLinha }>();
@@ -116,7 +116,7 @@ export function horarioDaLinha(linha: Linha): HorarioLinha {
   let hoje: HorarioLinha['hoje'] = { primeira: null, ultima: null, total: 0, intervaloPonta: null };
   if (sentidos[0]) {
     const p = partidasNoDia(linha.routeId, linha.feedId, sentidos[0].direcao, sentidos[0].paragens[0].stopId, hojeDt.startOf('day'));
-    if (p.length) hoje = { primeira: p[0], ultima: p[p.length - 1], total: p.length, intervaloPonta: intervaloTipico(p, 7, 10) };
+    if (p.length) hoje = { primeira: p[0], ultima: p[p.length - 1], total: p.length, intervaloPonta: intervaloPonta(p) };
   }
   const v = { sentidos, hoje };
   cacheLinhas.set(chave, { t: Date.now(), v });

@@ -29,6 +29,15 @@ export interface DadosTituloLinha {
   uteis?: number[];
   sabado?: number[];
   domingo?: number[];
+  /**
+   * O dia que a página resume em «hoje» (primeira, última, intervalo às horas de ponta).
+   * A descrição usa este intervalo — o mesmo número do corpo — e não o dos dias úteis quando o dia é outro.
+   */
+  resumo?: { primeira: number; ultima: number; total: number; intervalo: number | null; tipo: 'uteis' | 'sabado' | 'domingo' };
+  /** Há bloco de atrasos medidos: o título prefere "Linha N Porto: horário e atrasos | PAROU" se couber */
+  comAtrasos?: boolean;
+  /** Cidade curta desse título ("Porto", "Lisboa", "Braga") */
+  cidade?: string;
 }
 
 const PALAVRA_MODO: Record<string, string> = { Autocarro: 'autocarro', Metro: 'metro', Comboio: 'comboio', Barco: 'barco', 'Elétrico': 'elétrico' };
@@ -71,6 +80,13 @@ function cortarFrase(t: string, max: number): string {
 
 /** Título da página de uma linha: número e percurso primeiro, depois "horário" e o operador */
 export function tituloLinha(d: DadosTituloLinha): string {
+  if (d.comAtrasos) {
+    const nome = eCodigo(d.codigo) ? `Linha ${d.codigo}` : inicioTitulo(d.codigo);
+    const comCidade = d.cidade ? `${nome} ${d.cidade}: horário e atrasos | PAROU` : '';
+    const semCidade = `${nome}: horário e atrasos | PAROU`;
+    const escolhido = [comCidade, semCidade].find((c) => c && c.length <= MAX_TITULO);
+    if (escolhido) return escolhido;
+  }
   const base = inicioTitulo(d.codigo);
   const op = operadorCurto(d.operador);
   const percursos = Array.from(new Set([limpar(d.percurso), semVia(d.percurso), semParenteses(d.percurso)])).filter(Boolean);
@@ -97,13 +113,18 @@ export function hhmm(s: number): string {
   return `${String(Math.floor(x / 3600)).padStart(2, '0')}:${String(Math.floor((x % 3600) / 60)).padStart(2, '0')}`;
 }
 
-/** Intervalo típico (mediana) entre partidas das 7h às 10h, em minutos; null se houver menos de 3 */
+/**
+ * Intervalo típico (mediana) entre partidas das 7h às 10h, em minutos; null se houver menos de 3.
+ * Arredonda ao minuto e junta partidas no mesmo minuto: duas viagens a segundos de distância não são um intervalo de 1 min.
+ */
 export function intervaloPonta(partidas: number[]): number | null {
-  const ponta = partidas.filter((x) => x >= 7 * 3600 && x < 10 * 3600).sort((a, b) => a - b);
-  if (ponta.length < 3) return null;
-  const gaps = ponta.slice(1).map((x, i) => x - ponta[i]).filter((g) => g > 0).sort((a, b) => a - b);
+  const minutos = Array.from(new Set(
+    partidas.filter((x) => x >= 7 * 3600 && x < 10 * 3600).map((x) => Math.round(x / 60)),
+  )).sort((a, b) => a - b);
+  if (minutos.length < 3) return null;
+  const gaps = minutos.slice(1).map((x, i) => x - minutos[i]).filter((g) => g > 0).sort((a, b) => a - b);
   if (!gaps.length) return null;
-  return Math.max(1, Math.round(gaps[Math.floor(gaps.length / 2)] / 60));
+  return Math.max(1, gaps[Math.floor(gaps.length / 2)]);
 }
 
 /** Descrição: primeiro as horas (o que a pessoa procura), depois o resto do que a página tem */
@@ -116,13 +137,19 @@ export function descricaoLinha(d: DadosTituloLinha): string {
   const pedacos = [...(dias.length ? [`horário de ${dias.join(' e ')}`] : []), d.nParagens ? `${d.nParagens} paragens` : 'paragens'];
   const extras = `${pedacos.join(', ')}${d.tempoReal ? ' e tempo real' : ''}`;
   const u = (d.uteis || []).slice().sort((a, b) => a - b);
-  const intervalo = u.length ? intervaloPonta(u) : null;
-  const horas = u.length === 1
-    ? `Dias úteis: uma partida, às ${hhmm(u[0])}.`
+  // O número «de N em N min» é o mesmo do corpo da página (o intervalo de hoje). Sem serviço hoje, cai nos dias úteis.
+  const rotulo: Record<string, string> = { uteis: 'Dias úteis', sabado: 'Sábados', domingo: 'Domingos e feriados' };
+  const fonte = d.resumo && d.resumo.total > 0
+    ? { rotulo: rotulo[d.resumo.tipo] || 'Dias úteis', primeira: d.resumo.primeira, ultima: d.resumo.ultima, total: d.resumo.total, intervalo: d.resumo.intervalo }
     : u.length
-      ? `Dias úteis: 1.º ${palavra} às ${hhmm(u[0])}, último às ${hhmm(u[u.length - 1])}`
-        + (intervalo && intervalo <= 60 ? `, de ${intervalo} em ${intervalo} min na hora de ponta` : `, ${u.length} partidas por dia`) + '.'
-      : '';
+      ? { rotulo: 'Dias úteis', primeira: u[0], ultima: u[u.length - 1], total: u.length, intervalo: intervaloPonta(u) }
+      : null;
+  const horas = !fonte
+    ? ''
+    : fonte.total === 1
+      ? `${fonte.rotulo}: uma partida, às ${hhmm(fonte.primeira)}.`
+      : `${fonte.rotulo}: 1.º ${palavra} às ${hhmm(fonte.primeira)}, último às ${hhmm(fonte.ultima)}`
+        + (fonte.intervalo && fonte.intervalo <= 60 ? `, de ${fonte.intervalo} em ${fonte.intervalo} min na hora de ponta` : `, ${fonte.total} partidas por dia`) + '.';
   // Ordem: horas (o que se procura), a linha e o operador, o percurso e o resto (o fim é o que se corta)
   const montar = (percurso: string, comExtras = true) => {
     const p = percurso && percurso.toLowerCase() !== nome.toLowerCase() ? ` (${percurso})` : '';
