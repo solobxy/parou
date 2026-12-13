@@ -36,6 +36,14 @@ export interface EstatisticasAdmin {
   };
   instalacoes?: { ultimos7Dias: number; ultimos30Dias: number; percentagemDasNovas30Dias: number | null };
   flyer: { hoje: number; ultimos7Dias: number; ultimos30Dias: number; total: number; porLocal: Record<string, number> };
+  /** Vistas, aberturas e ocultações da linha patrocinada (só totais por dia e por id). */
+  patrocinios?: {
+    hoje: { impressoes: number; cliques: number; dispensas: number };
+    ultimos7Dias: { impressoes: number; cliques: number; dispensas: number };
+    ultimos30Dias: { impressoes: number; cliques: number; dispensas: number };
+    total: { impressoes: number; cliques: number; dispensas: number };
+    porPatrocinio: Array<{ id: string; impressoes: number; cliques: number; dispensas: number }>;
+  };
   comoChegamUltimos30Dias: { novasPelaApp: number; novasPorPaginasPublicas: number; pessoasQueUsaramPaginasPublicas: number };
   integridade: {
     verificadoEm: string;

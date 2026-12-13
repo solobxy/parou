@@ -1453,4 +1453,6 @@ export const EN: Record<string, string> = {
   'Confirma em Definições › Privacidade › Serviços de localização › Safari: «Durante a utilização» e «Localização exata».': 'Check Settings › Privacy › Location Services › Safari: “While Using” and “Precise Location”.',
   'Nas definições do telemóvel, em Localização, liga «Precisão da localização Google» (usa o Wi-Fi e a rede: funciona dentro de casa).': 'In your phone settings, under Location, turn on “Google Location Accuracy” (uses Wi-Fi and the network: works indoors).',
   'Confirma que o Chrome pode usar a localização exata: Definições › Aplicações › Chrome › Autorizações › Localização.': 'Check that Chrome may use your precise location: Settings › Apps › Chrome › Permissions › Location.',
+  'Patrocinado': 'Sponsored',
+  'Ocultar patrocínio': 'Hide sponsorship',
 };

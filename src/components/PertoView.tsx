@@ -32,6 +32,8 @@ import {
 } from 'lucide-react';
 import { useUserLocation } from '../hooks/useUserLocation';
 import FonteOperador from './FonteOperador';
+import { LinhaPatrocinio } from './LinhaPatrocinio';
+import { painelPermitePatrocinio } from '../utils/patrocinio';
 import { SeletorDias, proximosDias, HorarioDoDiaPainel } from './HorarioDoDia';
 import { AvisosGreve, EtiquetaGreve, HoraDeNEmN, type ResumoGreve } from './GreveNoHorario';
 
@@ -3498,6 +3500,21 @@ export const PertoView: React.FC<PertoViewProps> = ({
                         </div>
                       );
                     })}
+                    <LinhaPatrocinio
+                      lat={Number(selectedStop.latitude)}
+                      lon={Number(selectedStop.longitude)}
+                      paragemId={selectedStop.id}
+                      permitido={painelPermitePatrocinio({
+                        linhaAberta: Boolean(linhaAberta),
+                        aBordo: aBordo.fase === 'a-bordo',
+                        emRota,
+                        outraHora: false,
+                        aCarregar: !extra || Boolean(extra.aCarregar),
+                        conviteVisivel: false,
+                        temGreve: Boolean(extra?.greves?.length) || sorted.some((d: any) => d?.greve),
+                        ecraDeAlerta: false,
+                      })}
+                    />
                     <FonteOperador ids={[selectedStop.operatorId, ...sorted.map((d: any) => d.operatorId)]} className="pt-2.5" />
                   </>
                 );
