@@ -33,6 +33,7 @@ import {
 import { useUserLocation } from '../hooks/useUserLocation';
 import FonteOperador from './FonteOperador';
 import { SeletorDias, proximosDias, HorarioDoDiaPainel } from './HorarioDoDia';
+import { AutocarroNaoPassou } from './AutocarroNaoPassou';
 import { AvisosGreve, EtiquetaGreve, HoraDeNEmN, type ResumoGreve } from './GreveNoHorario';
 
 /** Rótulo do tipo de aviso (quando o título ainda não foi traduzido para a língua da app) */
@@ -3288,6 +3289,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                   )}
                 </div>
                 )}
+                {linhaAberta.paragemId && <div className="shrink-0 px-4 pb-3"><AutocarroNaoPassou stopId={linhaAberta.paragemId} linha={linhaAberta.linha} /></div>}
               </div>
             )}
 
@@ -3503,6 +3505,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 );
               })()}
             </div>
+            {!linhaAberta && <div className="shrink-0 px-4 pb-3"><AutocarroNaoPassou stopId={selectedStop.id} /></div>}
           </div>
         )}
         {/* A bordo: ocupa o painel enquanto vais num autocarro */}
