@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { SUPPORT_URL } from './config/ligacoes';
 import { 
   AlertTriangle, 
   MapPin, 
@@ -1338,6 +1339,7 @@ export default function App() {
           {t('Gratuita e sem fins lucrativos · Dados dos operadores, IPMA, Fogos.pt/ANEPC · Mapas © OpenStreetMap')}
           {' · '}
           <a href="https://dinissousa.pt" target="_blank" rel="noopener" className="hover:text-[#111111] transition-colors">{t('Feito por dinissousa.pt')}</a>
+          {SUPPORT_URL && (<>{' · '}<a href={SUPPORT_URL} target="_blank" rel="noopener" className="hover:text-[#111111] transition-colors">{t('☕ Apoiar a Parou')}</a></>)}
         </div>
       </footer>
 
