@@ -82,6 +82,14 @@ function bd(): DatabaseSync {
         n INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (dia, local)
       ) WITHOUT ROWID;
+      -- Linha patrocinada: só o dia, o patrocinador e o tipo (vista, abertura, ocultar). Sem IP, sem pessoa.
+      CREATE TABLE IF NOT EXISTS patrocinios_dia (
+        dia TEXT NOT NULL,
+        patrocinio TEXT NOT NULL,
+        tipo TEXT NOT NULL,
+        n INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (dia, patrocinio, tipo)
+      ) WITHOUT ROWID;
       -- Linhas e paragens mais procuradas: só o dia, o que foi aberto e quantas pessoas diferentes o abriram.
       -- Nunca quem abriu (sem número da pessoa, IP ou conta).
       CREATE TABLE IF NOT EXISTS procuras_dia (
@@ -125,6 +133,38 @@ function resumoDoFlyer(hoje: string) {
   const soma = (desde: string) => Number((b.prepare('SELECT COALESCE(SUM(n), 0) AS c FROM leituras_flyer WHERE dia >= ?').get(desde) as any)?.c || 0);
   const porLocal = Object.fromEntries((b.prepare('SELECT local AS k, SUM(n) AS c FROM leituras_flyer GROUP BY local ORDER BY c DESC LIMIT 20').all() as any[]).map((r) => [r.k, Number(r.c)]));
   return { hoje: soma(hoje), ultimos7Dias: soma(somarDias(hoje, -6)), ultimos30Dias: soma(somarDias(hoje, -29)), total: soma('0000-00-00'), porLocal };
+}
+
+const TIPOS_PATROCINIO = new Set(['impressao', 'clique', 'dispensa']);
+const ID_PATROCINIO = /^[a-z0-9](?:[a-z0-9-]{0,39})$/;
+/** Conta uma vista, uma abertura ou uma ocultação da linha patrocinada. Só o dia e o id; nunca a pessoa nem o IP. */
+export function registarPatrocinio(id: string, tipo: string, agora = Date.now()): void {
+  if (!ID_PATROCINIO.test(id) || !TIPOS_PATROCINIO.has(tipo)) return;
+  bd().prepare(`INSERT INTO patrocinios_dia (dia, patrocinio, tipo, n) VALUES (?, ?, ?, 1)
+    ON CONFLICT(dia, patrocinio, tipo) DO UPDATE SET n = n + 1`).run(diaDe(agora), id, tipo);
+}
+function resumoDosPatrocinios(hoje: string) {
+  const b = bd();
+  const soma = (desde: string, tipo: string) => Number((b.prepare('SELECT COALESCE(SUM(n), 0) AS c FROM patrocinios_dia WHERE dia >= ? AND tipo = ?').get(desde, tipo) as any)?.c || 0);
+  const bloco = (desde: string) => ({ impressoes: soma(desde, 'impressao'), cliques: soma(desde, 'clique'), dispensas: soma(desde, 'dispensa') });
+  const porId = new Map<string, { id: string; impressoes: number; cliques: number; dispensas: number }>();
+  for (const r of b.prepare('SELECT patrocinio AS id, tipo, SUM(n) AS c FROM patrocinios_dia GROUP BY patrocinio, tipo').all() as any[]) {
+    const id = String(r.id);
+    const item = porId.get(id) || { id, impressoes: 0, cliques: 0, dispensas: 0 };
+    const n = Number(r.c) || 0;
+    if (r.tipo === 'impressao') item.impressoes += n;
+    else if (r.tipo === 'clique') item.cliques += n;
+    else if (r.tipo === 'dispensa') item.dispensas += n;
+    porId.set(id, item);
+  }
+  const porPatrocinio = [...porId.values()].sort((a, b) => b.impressoes - a.impressoes || a.id.localeCompare(b.id)).slice(0, 20);
+  return {
+    hoje: bloco(hoje),
+    ultimos7Dias: bloco(somarDias(hoje, -6)),
+    ultimos30Dias: bloco(somarDias(hoje, -29)),
+    total: bloco('0000-00-00'),
+    porPatrocinio,
+  };
 }
 
 const resumirId = (idBruto: string) => crypto.createHash('sha256').update(idBruto).digest('hex').slice(0, 32);
@@ -386,6 +426,7 @@ export function resumoEstatisticas(agora = Date.now()) {
       percentagemDasNovas30Dias: pct(Number(um('SELECT COUNT(*) AS c FROM visitantes WHERE primeiro_dia >= ? AND instalou IS NOT NULL', desde30).c), p30.novas),
     },
     flyer: resumoDoFlyer(hoje),
+    patrocinios: resumoDosPatrocinios(hoje),
     // Pessoas diferentes que abriram cada linha/paragem (cada pessoa conta uma vez por dia)
     maisProcuradas30Dias: { linhas: maisProcuradas('linha', { agora, minimo: 1, max: 20 }), paragens: maisProcuradas('paragem', { agora, minimo: 1, max: 20 }) },
     porOrigemUltimos30Dias: por('origem'),
@@ -564,6 +605,25 @@ export function registarRotasEstatisticas(app: Express, opcoes: { eAdmin: (req: 
   });
 
   // A app avisa que uma linha ou paragem foi aberta (para as "mais procuradas"). Responde sempre 204.
+  // Linha patrocinada: vista, abertura ou ocultação. Só o dia e o id ficam guardados (sem IP, sem pessoa, sem cookie).
+  app.post('/api/estatisticas/patrocinio', (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      if (!origemPermitida(req)) return res.status(204).end();
+      const ua = String(req.headers['user-agent'] || '');
+      if (!ua || ROBOS.test(ua)) return res.status(204).end();
+      const sitio = String(req.headers['sec-fetch-site'] || '');
+      if (sitio && sitio !== 'same-origin' && sitio !== 'same-site') return res.status(204).end();
+      // Limite único, sem endereço: trava um ciclo que inchasse os totais. O número não fica associado a ninguém.
+      if (!dentroDoLimite('patrocinio', 3000, 3600_000)) return res.status(204).end();
+      const tipo = String(req.body?.tipo || '');
+      if (TIPOS_PATROCINIO.has(tipo)) registarPatrocinio(String(req.body?.id || ''), tipo);
+    } catch (err: any) {
+      console.warn('[Estatísticas] Patrocínio:', err?.message || err);
+    }
+    return res.status(204).end();
+  });
+
   app.post('/api/estatisticas/procura', (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     try {

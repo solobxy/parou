@@ -353,6 +353,29 @@ const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ 
         </Cartao>
       )}
 
+      {d.patrocinios && (d.patrocinios.total.impressoes + d.patrocinios.total.cliques + d.patrocinios.total.dispensas) > 0 && (
+        <Cartao
+          titulo="Patrocínios"
+          nota="Conta cada vez que a linha patrocinada no fim das partidas foi vista, aberta ou ocultada. Só o dia e o patrocinador: sem IP, sem identificador e sem cookies."
+        >
+          <div className="grid grid-cols-3 gap-2.5">
+            <Valor rotulo="Vistas hoje" valor={num(d.patrocinios.hoje.impressoes)} sub={`${num(d.patrocinios.hoje.cliques)} aberturas · ${num(d.patrocinios.hoje.dispensas)} ocultadas`} />
+            <Valor rotulo="Vistas em 7 dias" valor={num(d.patrocinios.ultimos7Dias.impressoes)} sub={`${num(d.patrocinios.ultimos7Dias.cliques)} aberturas · ${num(d.patrocinios.ultimos7Dias.dispensas)} ocultadas`} />
+            <Valor rotulo="Vistas no total" valor={num(d.patrocinios.total.impressoes)} sub={`${num(d.patrocinios.total.cliques)} aberturas · ${num(d.patrocinios.total.dispensas)} ocultadas`} />
+          </div>
+          {d.patrocinios.porPatrocinio.length > 0 && (
+            <ul className="mt-3 space-y-2">
+              {d.patrocinios.porPatrocinio.map((p) => (
+                <li key={p.id} className="text-[14px] text-[#111111]">
+                  <span className="font-semibold">{p.id}</span>
+                  <span className="text-[#6B6B6B]"> · {num(p.impressoes)} vistas · {num(p.cliques)} aberturas · {num(p.dispensas)} ocultadas</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Cartao>
+      )}
+
       {d.flyer && d.flyer.total > 0 && (
         <Cartao
           titulo="Flyer: leituras do código QR"
