@@ -10,7 +10,7 @@ import { CIDADES, naCidade } from '../../data/cidades';
 import { DateTime } from 'luxon';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { obterIndice, paragensPerto, modoDoTipo, NOME_REGIAO, type Linha, type GrupoParagem, type Operador } from './indice';
-import { horarioDaLinha, linhasDaParagem, NOME_TIPO_DIA, partidasNoDia, proximoDia, tipoDeDia, type HorarioLinha, type TipoDia } from './horarios';
+import { horarioDaLinha, linhasDaParagem, NOME_TIPO_DIA, partidasNoDia, proximoDia, type HorarioLinha, type TipoDia } from './horarios';
 import { linhasCM, paragensCM, padraoCM, partidasPadrao, passagensHojeCMComEstado } from './carrisMetropolitana';
 import { getDatabase } from '../db/gtfsDatabase';
 import { html, hora, cortar, slug, nomeBonito, descricaoInteira } from './texto';
@@ -21,8 +21,7 @@ import { obterIncidentes, type IncidenteProtecaoCivil } from '../fogosEngine';
 import { scriptVisita } from './scriptVisita';
 import { chipLegivel } from '../../utils/contraste';
 import { escolherLinhaAtual } from '../../utils/linhaAntiga';
-import { tituloLinha, descricaoLinha, intervaloPonta, type DadosTituloLinha } from './titulos';
-import { cidadeDoFeed, HUBS_ATRASOS, pontualidadeDaLinha, rankingPontualidade, type LinhaComPontualidade, type LinhaParaPontualidade, type ResumoFaixa, type ResumoPontualidade } from './pontualidade';
+import { tituloLinha, descricaoLinha, type DadosTituloLinha } from './titulos';
 import { maisProcuradas } from '../estatisticas';
 import { CacheLimitada } from '../cacheLimitada';
 import { atribuicaoNaLingua } from '../../utils/atribuicoes';
@@ -47,7 +46,7 @@ export function urlNoIdioma(caminho: string, l: Lang): string {
   return caminho === '/' ? PREFIXO[l] : `${PREFIXO[l]}${caminho}`;
 }
 /** Caminhos das páginas feitas aqui (têm versão em cada língua) */
-const ROTA_SEO = /^\/(linhas|linha|paragens|paragem|cidades|cidade|greves|incendios|pesquisa|atrasos)(?=[/?#]|$)/;
+const ROTA_SEO = /^\/(linhas|linha|paragens|paragem|cidades|cidade|greves|incendios|pesquisa)(?=[/?#]|$)/;
 /** Páginas da app (React): noutra língua abrem a app nessa língua (?lang=) */
 const ROTA_APP = /^\/(mapa|alertas|sobre|privacidade|termos|apagar-conta|contactar|comunidade|transportes|ocorrencias|favoritos|reclamacoes|cobertura|catalogo)(?=[?#]|$)/;
 /**
@@ -66,7 +65,7 @@ function localizarLigacoes(doc: string, l: Lang): string {
       if (ROTA_APP.test(url)) return `${attr}="${comLang(url)}"`;
       return m;
     })
-    .replace(/(["'])https:\/\/parou\.pt(\/(?:linhas|paragens|cidades?|greves|incendios|pesquisa|atrasos)(?=[/?#"']|$)[^"']*)\1/g, (_m, q: string, resto: string) => `${q}https://parou.pt${pre}${resto}${q}`);
+    .replace(/(["'])https:\/\/parou\.pt(\/(?:linhas|paragens|cidades?|greves|incendios|pesquisa)(?=[/?#"']|$)[^"']*)\1/g, (_m, q: string, resto: string) => `${q}https://parou.pt${pre}${resto}${q}`);
 }
 /** "Não é português": a base das outras versões é o inglês; o alemão e o francês traduzem por cima, e onde faltar fica o inglês */
 const emIngles = (): boolean => lang() !== 'pt';
@@ -174,7 +173,6 @@ ol.percurso{list-style:none;margin:0;padding:0 0 0 6px}ol.percurso li{position:r
 ol.percurso li:before{content:"";position:absolute;left:-7px;top:13px;width:11px;height:11px;border-radius:50%;background:#fff;border:3px solid #111}
 ol.percurso a{text-decoration:none;display:block;margin:-6px 0;padding:6px 0}ol.percurso a:hover{text-decoration:underline}ol.percurso small{color:#6B6B6B;margin-left:6px;font-variant-numeric:tabular-nums}
 table.horas{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}table.horas td{padding:5px 8px;border-top:1px solid #EEE;vertical-align:top}
-table.atrasos{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}table.atrasos th,table.atrasos td{padding:6px 8px;border-top:1px solid #EEE;text-align:right}table.atrasos th:first-child,table.atrasos td:first-child{text-align:left}table.atrasos th{font-size:12px;color:#6B6B6B;font-weight:600}
 table.horas td:first-child{font:700 17px/1.4 "Barlow Condensed",Barlow,sans-serif;width:44px;color:#111}table.horas td:last-child{color:#2B2B2B;word-spacing:6px}
 details{border:1px solid #E6E6E3;border-radius:14px;margin:10px 0;overflow:hidden}details>summary{cursor:pointer;padding:12px 14px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:8px}
 details>summary::-webkit-details-marker{display:none}details>summary:after{content:"+";color:#6B6B6B;font-weight:700}details[open]>summary:after{content:"–"}details .dentro{padding:0 14px 12px}
@@ -216,7 +214,6 @@ html[data-tema=escuro] ul.lista a:hover{background:#26262B}
 html[data-tema=escuro] .grelha a:hover{border-color:#F2F2F0}
 html[data-tema=escuro] ol.percurso li{border-color:#44444A}
 html[data-tema=escuro] ol.percurso li:before{background:#0F0F10;border-color:#F2F2F0}
-html[data-tema=escuro] table.atrasos th,html[data-tema=escuro] table.atrasos td{border-color:#2A2A2E;color:#D2D2D6}html[data-tema=escuro] table.atrasos th{color:#A9A9AF}
 html[data-tema=escuro] table.horas td{border-color:#2A2A2E}
 html[data-tema=escuro] table.horas td:first-child{color:#F2F2F0}
 html[data-tema=escuro] table.horas td:last-child{color:#D2D2D6}
@@ -242,7 +239,6 @@ html[data-tema=ambar] ul.lista a:hover{background:rgba(255,255,255,.55)}
 html[data-tema=ambar] .grelha a:hover{border-color:#FF6B1A}
 html[data-tema=ambar] ol.percurso li{border-color:rgba(190,110,50,.35)}
 html[data-tema=ambar] ol.percurso li:before{background:#FFF4E8;border-color:#FF6B1A}
-html[data-tema=ambar] table.atrasos th,html[data-tema=ambar] table.atrasos td{border-color:rgba(190,110,50,.2)}html[data-tema=ambar] table.atrasos th{color:#70513C}
 html[data-tema=ambar] table.horas td{border-color:rgba(190,110,50,.2)}
 html[data-tema=ambar] table.horas td:first-child{color:#2A170B}
 html[data-tema=ambar] table.horas td:last-child{color:#3A2415}
@@ -267,7 +263,6 @@ html[data-tema=porto] form.pesquisa input{border-color:#DAE3F1}
 html[data-tema=porto] ul.lista a:hover{background:#F7FAFE}
 html[data-tema=porto] .grelha a:hover{border-color:#0B46B0}
 html[data-tema=porto] ol.percurso li{border-color:#C5D2E6}
-html[data-tema=porto] table.atrasos th,html[data-tema=porto] table.atrasos td{border-color:#DAE3F1}html[data-tema=porto] table.atrasos th{color:#4F5C76}
 html[data-tema=porto] ol.percurso li:before{border-color:#0B46B0}
 html[data-tema=porto] .paginas span{background:#0B46B0;color:#fff}
 html[data-tema=porto] footer.rodape{background:#EDF2FA;border-color:#DAE3F1;color:#3C4B68}
@@ -302,7 +297,7 @@ function rodape(): string {
   const principais = (ix?.operadores || []).slice(0, 14).map((o) => `<a href="/linhas/${o.slug}">${html(o.nome)}</a>`).join('');
   return `<footer class="rodape"><div class="in">
 <div class="marca" style="font-size:20px">${LOGO_SVG}PAROU</div>
-<nav aria-label="PAROU"><a href="/">${L('Perto de mim', 'Nearby', 'In meiner Nähe', 'À proximité')}</a><a href="/linhas">${L('Linhas e horários', 'Lines and timetables', 'Linien und Fahrpläne', 'Lignes et horaires')}</a><a href="/atrasos">${L('Atrasos', 'Delays', 'Verspätungen', 'Retards')}</a><a href="/cidades">${L('Cidades', 'Cities', 'Städte', 'Villes')}</a><a href="/greves">${L('Greves', 'Strikes', 'Streiks', 'Grèves')}</a><a href="/incendios">${L('Incêndios', 'Fires', 'Brände', 'Incendies')}</a><a href="/alertas">${L('Alertas', 'Alerts', 'Warnungen', 'Alertes')}</a><a href="/mapa">${L('Mapa', 'Map', 'Karte', 'Carte')}</a><a href="/sobre">${L('Sobre', 'About', 'Über uns', 'À propos')}</a><a href="/privacidade">${L('Privacidade', 'Privacy', 'Datenschutz', 'Confidentialité')}</a><a href="/termos">${L('Termos', 'Terms', 'Nutzungsbedingungen', 'Conditions')}</a><a href="/apagar-conta">${L('Apagar conta', 'Delete account', 'Konto löschen', 'Supprimer le compte')}</a><a href="/contactar">${L('Contactar', 'Contact', 'Kontakt', 'Contact')}</a></nav>
+<nav aria-label="PAROU"><a href="/">${L('Perto de mim', 'Nearby', 'In meiner Nähe', 'À proximité')}</a><a href="/linhas">${L('Linhas e horários', 'Lines and timetables', 'Linien und Fahrpläne', 'Lignes et horaires')}</a><a href="/cidades">${L('Cidades', 'Cities', 'Städte', 'Villes')}</a><a href="/greves">${L('Greves', 'Strikes', 'Streiks', 'Grèves')}</a><a href="/incendios">${L('Incêndios', 'Fires', 'Brände', 'Incendies')}</a><a href="/alertas">${L('Alertas', 'Alerts', 'Warnungen', 'Alertes')}</a><a href="/mapa">${L('Mapa', 'Map', 'Karte', 'Carte')}</a><a href="/sobre">${L('Sobre', 'About', 'Über uns', 'À propos')}</a><a href="/privacidade">${L('Privacidade', 'Privacy', 'Datenschutz', 'Confidentialité')}</a><a href="/termos">${L('Termos', 'Terms', 'Nutzungsbedingungen', 'Conditions')}</a><a href="/apagar-conta">${L('Apagar conta', 'Delete account', 'Konto löschen', 'Supprimer le compte')}</a><a href="/contactar">${L('Contactar', 'Contact', 'Kontakt', 'Contact')}</a></nav>
 <nav aria-label="${L('Operadores', 'Operators', 'Verkehrsunternehmen', 'Opérateurs')}">${principais}</nav>
 <p class="nota">${L('Gratuita e sem fins lucrativos. Horários oficiais publicados pelos operadores (GTFS) e pelo IMT; podem mudar sem aviso — em caso de dúvida confirma junto do operador.', 'Free and non-profit. Official timetables published by the operators (GTFS) and by IMT; they can change without notice — if in doubt, check with the operator.', 'Kostenlos und gemeinnützig. Offizielle Fahrpläne der Verkehrsunternehmen (GTFS) und des IMT; sie können sich ohne Vorankündigung ändern — im Zweifel frag beim Verkehrsunternehmen nach.', 'Gratuite et à but non lucratif. Horaires officiels publiés par les opérateurs (GTFS) et par l\'IMT ; ils peuvent changer sans préavis — en cas de doute, vérifiez auprès de l\'opérateur.')}</p>
 <p class="nota">${L('Feito por', 'Made by', 'Erstellt von', 'Réalisé par')} <a href="https://dinissousa.pt" rel="noopener">dinissousa</a></p>
@@ -567,8 +562,7 @@ function paginaHub(): string {
     `Horaires de ${num(totalLinhas)} lignes de bus, métro, train et bateau et de ${num(totalParagens)} arrêts de ${ix.operadores.length} opérateurs — Carris Metropolitana, Carris, Metro de Lisboa, CP, STCP, Metro do Porto et bien d'autres. Choisissez un opérateur, une ligne ou recherchez un arrêt.`)}</p>
 <form class="pesquisa" action="/pesquisa" method="get" role="search"><input name="q" type="search" placeholder="${L('Linha ou paragem (ex.: 801, Marquês de Pombal)', 'Line or stop (e.g. 801, Marquês de Pombal)', 'Linie oder Haltestelle (z. B. 801, Marquês de Pombal)', 'Ligne ou arrêt (ex. : 801, Marquês de Pombal)')}" aria-label="${L('Pesquisar linha ou paragem', 'Search for a line or stop', 'Linie oder Haltestelle suchen', 'Rechercher une ligne ou un arrêt')}" required minlength="2"><button class="btn" type="submit">${L('Pesquisar', 'Search', 'Suchen', 'Rechercher')}</button></form>
 <div class="aviso">${L('Queres saber quando passa o próximo? <a href="/"><b>Abre a PAROU</b></a> e vê os transportes à tua volta em tempo real.', 'Want to know when the next one comes? <a href="/"><b>Open PAROU</b></a> and see the transport around you in real time.', 'Du willst wissen, wann der nächste kommt? <a href="/"><b>Öffne PAROU</b></a> und sieh die Verkehrsmittel in deiner Umgebung in Echtzeit.', 'Vous voulez savoir quand passe le prochain ? <a href="/"><b>Ouvrez PAROU</b></a> et voyez les transports autour de vous en temps réel.')}</div>
-<h2>${L('Por cidade', 'By city', 'Nach Stadt', 'Par ville')}</h2><p>${CIDADES.slice(0, 24).map((c) => `<a href="/cidade/${c.slug}">${html(c.nome)}</a>`).join(' · ')} · <a href="/cidades">${L('todas', 'all', 'alle', 'toutes')}</a></p>
-<p><a href="/atrasos">${L('Atrasos medidos nos últimos 14 dias', 'Delays measured over the last 14 days', 'Verspätungen der letzten 14 Tage', 'Retards mesurés sur les 14 derniers jours')}</a></p>`;
+<h2>${L('Por cidade', 'By city', 'Nach Stadt', 'Par ville')}</h2><p>${CIDADES.slice(0, 24).map((c) => `<a href="/cidade/${c.slug}">${html(c.nome)}</a>`).join(' · ')} · <a href="/cidades">${L('todas', 'all', 'alle', 'toutes')}</a></p>`;
   for (const [regiao, ops] of porRegiao) {
     corpo += `<h2>${html(nomeRegiao(regiao))}</h2><div class="grelha">${ops
       .map((o) => `<a href="/linhas/${o.slug}"><b>${html(o.nome)}</b><small>${html(nomeModo(o.modo))} · ${nLinhas(o.linhas.length)} · ${num(o.paragens.length)} ${L('paragens', 'stops', 'Haltestellen', 'arrêts')}</small></a>`)
@@ -713,7 +707,7 @@ function paginaOperador(op: Operador): string {
     `${html(op.nome)} has ${nLinhas(op.linhas.length)} and ${num(op.paragens.length)} stops on PAROU. Pick a line to see the weekday, Saturday and Sunday timetable and every stop on the route${tr ? ' — or open the app to see the next ' + plural + ' in real time' : ''}.`,
     `${html(op.nome)} hat ${nLinhas(op.linhas.length)} und ${num(op.paragens.length)} Haltestellen bei PAROU. Wähle eine Linie, um den Fahrplan für Werktage, Samstage und Sonntage sowie alle Haltestellen der Strecke zu sehen${tr ? ' — oder öffne die App, um die nächsten ' + plural + ' in Echtzeit zu sehen' : ''}.`,
     `${html(op.nome)} compte ${nLinhas(op.linhas.length)} et ${num(op.paragens.length)} arrêts sur PAROU. Choisissez une ligne pour voir l'horaire des jours ouvrables, des samedis et des dimanches et tous les arrêts du trajet${tr ? ' — ou ouvrez l\'application pour voir les prochains ' + plural + ' en temps réel' : ''}.`)}</p>
-<p><a class="btn laranja" href="/">${L(`Ver ${plural} perto de mim`, `See ${plural} near me`, `${plural} in meiner Nähe anzeigen`, `Voir les ${plural} près de moi`)}</a> <a class="btn claro" href="/paragens/${op.slug}">${L('Todas as paragens', 'All stops', 'Alle Haltestellen', 'Tous les arrêts')}</a>${op.slug === 'stcp' || op.slug === 'carris-metropolitana' || op.slug === 'tub-braga' ? ` <a class="btn claro" href="/atrasos/${op.slug}">${L('Atrasos medidos', 'Measured delays', 'Gemessene Verspätungen', 'Retards mesurés')}</a>` : ''}</p>
+<p><a class="btn laranja" href="/">${L(`Ver ${plural} perto de mim`, `See ${plural} near me`, `${plural} in meiner Nähe anzeigen`, `Voir les ${plural} près de moi`)}</a> <a class="btn claro" href="/paragens/${op.slug}">${L('Todas as paragens', 'All stops', 'Alle Haltestellen', 'Tous les arrêts')}</a></p>
 ${principais.length >= 4 && op.linhas.length > 8 ? `<h2>${L(`Linhas ${html(op.nome)} mais usadas`, `Most used ${html(op.nome)} lines`, `Meistgenutzte Linien ${html(op.nome)}`, `Lignes ${html(op.nome)} les plus utilisées`)}</h2>
 <ul class="lista">${principais.map((l) => `<li><a href="/linhas/${op.slug}/${l.slug}">${chip(l)}<span class="t">${html(nomeLinha(l))}${l.nome ? `<small>${html(l.nome)}</small>` : ''}</span></a></li>`).join('')}</ul>` : ''}
 <h2>${L(`Todas as linhas ${html(op.nome)}`, `All ${html(op.nome)} lines`, `Alle Linien ${html(op.nome)}`, `Toutes les lignes ${html(op.nome)}`)}</h2>
@@ -888,7 +882,13 @@ async function horarioLinhaCM(l: Linha): Promise<HorarioLinha> {
     const daApi = pads[0].dias.get(hoje.toFormat('yyyyMMdd')) || [];
     const lista = daApi.length ? daApi : doHorario(pads[0], hoje.startOf('day'));
     if (lista.length) {
-      resumo = { primeira: lista[0], ultima: lista[lista.length - 1], total: lista.length, intervaloPonta: intervaloPonta(lista) };
+      const ponta = lista.filter((x: number) => x >= 7 * 3600 && x < 10 * 3600);
+      let intervalo: number | null = null;
+      if (ponta.length >= 3) {
+        const gaps = ponta.slice(1).map((x: number, i: number) => x - ponta[i]).sort((a: number, b: number) => a - b);
+        intervalo = Math.max(1, Math.round(gaps[Math.floor(gaps.length / 2)] / 60));
+      }
+      resumo = { primeira: lista[0], ultima: lista[lista.length - 1], total: lista.length, intervaloPonta: intervalo };
     }
   }
   return { sentidos, hoje: resumo };
@@ -926,12 +926,10 @@ export function respostaLinha(o: { nome: string; op: Operador; percurso: string;
           `Aujourd'hui, le premier départ est à ${hora(h.primeira)} et le dernier à ${hora(h.ultima)} (${h.total} départs${ip}). `);
   } else if (o.uteis.length) {
     const u0 = hora(o.uteis[0]), u1 = hora(o.uteis[o.uteis.length - 1]);
-    const iv = intervaloPonta(o.uteis);
-    const ip = iv && iv <= 60 ? L(`, de ${iv} em ${iv} minutos às horas de ponta`, `, every ${iv} minutes at peak times`, `, zur Hauptverkehrszeit alle ${iv} Minuten`, `, toutes les ${iv} minutes aux heures de pointe`) : '';
-    t += L(`Hoje não há partidas${sentido ? ` no sentido ${html(sentido)}` : ''}. Nos dias úteis, a primeira é às ${u0} e a última às ${u1} (${o.uteis.length} partidas${ip}). `,
-      `There are no departures today${sentido ? ` towards ${html(sentido)}` : ''}. On weekdays the first is at ${u0} and the last at ${u1} (${o.uteis.length} departures${ip}). `,
-      `Heute gibt es keine Abfahrten${sentido ? ` Richtung ${html(sentido)}` : ''}. An Werktagen fährt der erste um ${u0} und der letzte um ${u1} Uhr (${o.uteis.length} Abfahrten${ip}). `,
-      `Pas de départ aujourd'hui${sentido ? ` direction ${html(sentido)}` : ''}. En semaine, le premier est à ${u0} et le dernier à ${u1} (${o.uteis.length} départs${ip}). `);
+    t += L(`Hoje não há partidas${sentido ? ` no sentido ${html(sentido)}` : ''}. Nos dias úteis, a primeira é às ${u0} e a última às ${u1} (${o.uteis.length} partidas). `,
+      `There are no departures today${sentido ? ` towards ${html(sentido)}` : ''}. On weekdays the first is at ${u0} and the last at ${u1} (${o.uteis.length} departures). `,
+      `Heute gibt es keine Abfahrten${sentido ? ` Richtung ${html(sentido)}` : ''}. An Werktagen fährt der erste um ${u0} und der letzte um ${u1} Uhr (${o.uteis.length} Abfahrten). `,
+      `Pas de départ aujourd'hui${sentido ? ` direction ${html(sentido)}` : ''}. En semaine, le premier est à ${u0} et le dernier à ${u1} (${o.uteis.length} départs). `);
   }
   if (o.data) t += L(`Horário oficial atualizado a ${html(o.data)}.`, `Official timetable updated on ${html(o.data)}.`, `Offizieller Fahrplan, Stand ${html(o.data)}.`, `Horaire officiel mis à jour le ${html(o.data)}.`);
   return `<p class="sub resposta">${t.trim()}</p>`;
@@ -967,101 +965,10 @@ export function respostaParagem(o: { nome: string; local: string; op: Operador; 
   return `<p class="sub resposta">${t.trim()}</p>`;
 }
 
-const HORARIO_VAZIO: HorarioLinha = { sentidos: [], hoje: { primeira: null, ultima: null, total: 0, intervaloPonta: null } };
-
-async function horarioParaPagina(l: Linha): Promise<{ h: HorarioLinha; degradado: boolean }> {
-  try {
-    return { h: l.feedId === CM ? await horarioLinhaCM(l) : horarioDaLinha(l), degradado: false };
-  } catch (e: any) {
-    console.warn('[SEO] Horário da linha indisponível:', e?.message || e);
-    return { h: HORARIO_VAZIO, degradado: true };
-  }
-}
-
-const NOME_FAIXA: Record<string, [string, string, string, string]> = {
-  manha: ['Manhã (7–10h)', 'Morning (7–10)', 'Morgen (7–10 Uhr)', 'Matin (7 h–10 h)'],
-  dia: ['Dia (10–16h)', 'Midday (10–16)', 'Tag (10–16 Uhr)', 'Journée (10 h–16 h)'],
-  tarde: ['Tarde (16–20h)', 'Afternoon (16–20)', 'Nachmittag (16–20 Uhr)', 'Après-midi (16 h–20 h)'],
-  noite: ['Noite (20–7h)', 'Night (20–7)', 'Nacht (20–7 Uhr)', 'Nuit (20 h–7 h)'],
-};
-
-function minAtraso(m: number): string {
-  if (m === 0) return '0 min';
-  return `${m > 0 ? '+' : '−'}${Math.abs(m)} min`;
-}
-function pct1(n: number): string {
-  return `${n.toLocaleString(LOCALE(), { maximumFractionDigits: 1 })}%`;
-}
-function notaMedicao(op: Operador, amostras: number): string {
-  return L(
-    `Medido pela PAROU a partir dos dados em tempo real da ${html(op.nome)}: a hora estimada de chegada comparada com o horário. ${num(amostras)} passagens nos últimos 14 dias. A horas é uma passagem entre 1 minuto adiantada e 5 minutos atrasada. Um atraso acima de 30 minutos fica registado como 30.`,
-    `Measured by PAROU from ${html(op.nome)} real-time data: estimated arrival compared with the timetable. ${num(amostras)} calls in the last 14 days. On time means between 1 minute early and 5 minutes late. A delay over 30 minutes is recorded as 30.`,
-    `Von PAROU aus den Echtzeitdaten von ${html(op.nome)} gemessen: geschätzte Ankunft gegen den Fahrplan. ${num(amostras)} Fahrten in den letzten 14 Tagen. Pünktlich heißt zwischen 1 Minute zu früh und 5 Minuten zu spät. Eine Verspätung über 30 Minuten zählt als 30.`,
-    `Mesuré par PAROU à partir des données en temps réel de ${html(op.nome)} : l'heure d'arrivée estimée comparée à l'horaire. ${num(amostras)} passages sur les 14 derniers jours. À l'heure signifie entre 1 minute d'avance et 5 minutes de retard. Un retard de plus de 30 minutes est enregistré comme 30.`,
-  );
-}
-function linhaTabelaAtraso(rotulo: string, r: ResumoFaixa): string {
-  return `<tr><td>${html(rotulo)}</td><td>${pct1(r.aHorasPct)}</td><td>${pct1(r.mais5Pct)}</td><td>${minAtraso(r.medianaMin)}</td><td>${minAtraso(r.p90Min)}</td></tr>`;
-}
-function tabelaAtrasos(r: ResumoPontualidade): string {
-  const tudo = L('Últimos 14 dias', 'Last 14 days', 'Letzte 14 Tage', '14 derniers jours');
-  const faixas = r.faixas.map((f) => {
-    const n = NOME_FAIXA[f.id];
-    return linhaTabelaAtraso(n ? L(n[0], n[1], n[2], n[3]) : f.id, f);
-  }).join('');
-  return `<table class="atrasos"><thead><tr><th>${L('Período', 'Period', 'Zeitraum', 'Période')}</th><th>${L('A horas', 'On time', 'Pünktlich', 'À l\'heure')}</th><th>${L('Mais de 5 min', 'Over 5 min late', 'Über 5 Min. zu spät', 'Plus de 5 min')}</th><th>${L('Mediana', 'Median', 'Median', 'Médiane')}</th><th>P90</th></tr></thead><tbody>${linhaTabelaAtraso(tudo, r)}${faixas}</tbody></table>`;
-}
-function textoFaqAtraso(codigo: string, r: ResumoPontualidade): { q: string; a: string } {
-  const curta = /^\d|^[A-Z0-9]{1,4}$/.test(codigo);
-  const q = curta
-    ? L(`A linha ${codigo} atrasa?`, `Does line ${codigo} run late?`, `Hat die Linie ${codigo} Verspätung?`, `La ligne ${codigo} a-t-elle du retard ?`)
-    : L(`A ${codigo} atrasa?`, `Does ${codigo} run late?`, `Hat ${codigo} Verspätung?`, `${codigo} a-t-elle du retard ?`);
-  const pt = curta ? `linha ${codigo}` : codigo;
-  const en = curta ? `line ${codigo}` : codigo;
-  const de = curta ? `Linie ${codigo}` : codigo;
-  const fr = curta ? `ligne ${codigo}` : codigo;
-  const a = L(
-    `Nos últimos 14 dias, a PAROU mediu ${num(r.amostras)} passagens da ${pt} (hora estimada de chegada do operador comparada com o horário): ${pct1(r.aHorasPct)} chegaram a horas (entre 1 min adiantado e 5 min atrasado) e ${pct1(r.mais5Pct)} atrasaram mais de 5 minutos. A mediana do atraso foi de ${minAtraso(r.medianaMin)} e o percentil 90 foi de ${minAtraso(r.p90Min)}.`,
-    `Over the last 14 days PAROU measured ${num(r.amostras)} calls on ${en} (the operator's estimated arrival compared with the timetable): ${pct1(r.aHorasPct)} were on time (between 1 minute early and 5 minutes late) and ${pct1(r.mais5Pct)} were more than 5 minutes late. The median delay was ${minAtraso(r.medianaMin)} and the 90th percentile was ${minAtraso(r.p90Min)}.`,
-    `In den letzten 14 Tagen hat PAROU ${num(r.amostras)} Fahrten der ${de} gemessen (geschätzte Ankunft des Verkehrsunternehmens gegen den Fahrplan): ${pct1(r.aHorasPct)} waren pünktlich (zwischen 1 Minute zu früh und 5 Minuten zu spät) und ${pct1(r.mais5Pct)} mehr als 5 Minuten verspätet. Der Median der Verspätung war ${minAtraso(r.medianaMin)} und das 90.-Perzentil ${minAtraso(r.p90Min)}.`,
-    `Ces 14 derniers jours, PAROU a mesuré ${num(r.amostras)} passages de la ${fr} (heure d'arrivée estimée de l'opérateur comparée à l'horaire) : ${pct1(r.aHorasPct)} à l'heure (entre 1 minute d'avance et 5 minutes de retard) et ${pct1(r.mais5Pct)} avec plus de 5 minutes de retard. La médiane du retard était de ${minAtraso(r.medianaMin)} et le 90e percentile de ${minAtraso(r.p90Min)}.`,
-  );
-  return { q, a };
-}
-function blocoAtrasosLinha(l: Linha, op: Operador, r: ResumoPontualidade): string {
-  const faq = textoFaqAtraso(l.codigo, r);
-  const rotulo = /^\d|^[A-Z0-9]{1,4}$/.test(l.codigo) ? `linha ${l.codigo}` : l.codigo;
-  return `<h2>${L(`Atrasos da ${html(rotulo)} (últimos 14 dias)`, `Delays on ${html(l.codigo)} (last 14 days)`, `Verspätungen der ${html(l.codigo)} (letzte 14 Tage)`, `Retards de la ${html(l.codigo)} (14 derniers jours)`)}</h2>
-<h3>${html(faq.q)}</h3>
-<p>${html(faq.a)}</p>
-${tabelaAtrasos(r)}
-<p class="nota">${notaMedicao(op, r.amostras)}</p>`;
-}
-function blocoAtrasosParagem(op: Operador, linhas: LinhaParagem[]): string {
-  if (op.feedId === UNIR) return '';
-  const com: Array<{ lp: LinhaParagem; r: ResumoPontualidade }> = [];
-  for (const lp of linhas) {
-    let r: ResumoPontualidade | null = null;
-    try { r = pontualidadeDaLinha({ feedId: lp.linha.feedId, routeId: lp.linha.routeId }); } catch { r = null; }
-    if (r) com.push({ lp, r });
-  }
-  com.sort((a, b) => b.r.mais5Pct - a.r.mais5Pct);
-  const top = com.slice(0, 6);
-  if (!top.length) return '';
-  return `<h2>${L('Linhas com mais atrasos nesta paragem', 'Lines with the most delays at this stop', 'Linien mit den meisten Verspätungen an dieser Haltestelle', 'Lignes avec le plus de retards à cet arrêt')}</h2>
-<p class="nota">${L(
-    `Medido pela PAROU em cada linha, a partir dos dados em tempo real da ${html(op.nome)} (hora estimada de chegada comparada com o horário), nos últimos 14 dias. Não são só as passagens nesta paragem. A horas: entre 1 minuto adiantado e 5 minutos atrasado.`,
-    `Measured by PAROU on each line, from ${html(op.nome)} real-time data (estimated arrival compared with the timetable), over the last 14 days. Not only the calls at this stop. On time: between 1 minute early and 5 minutes late.`,
-    `Von PAROU je Linie aus den Echtzeitdaten von ${html(op.nome)} gemessen (geschätzte Ankunft gegen den Fahrplan), letzte 14 Tage. Nicht nur die Fahrten an dieser Haltestelle. Pünktlich: zwischen 1 Minute zu früh und 5 Minuten zu spät.`,
-    `Mesuré par PAROU sur chaque ligne, à partir du temps réel de ${html(op.nome)} (arrivée estimée comparée à l'horaire), sur 14 jours. Pas seulement les passages à cet arrêt. À l'heure : entre 1 minute d'avance et 5 minutes de retard.`,
-  )}</p>
-<ul class="lista">${top.map(({ lp, r }) => `<li><a href="/linhas/${op.slug}/${lp.linha.slug}">${chip(lp.linha)}<span class="t">${html(nomeLinha(lp.linha))}<small>${L(`${pct1(r.mais5Pct)} com mais de 5 min · ${pct1(r.aHorasPct)} a horas · mediana ${minAtraso(r.medianaMin)}`, `${pct1(r.mais5Pct)} over 5 min late · ${pct1(r.aHorasPct)} on time · median ${minAtraso(r.medianaMin)}`, `${pct1(r.mais5Pct)} über 5 Min. · ${pct1(r.aHorasPct)} pünktlich · Median ${minAtraso(r.medianaMin)}`, `${pct1(r.mais5Pct)} à plus de 5 min · ${pct1(r.aHorasPct)} à l'heure · médiane ${minAtraso(r.medianaMin)}`)}</small></span></a></li>`).join('')}</ul>`;
-}
-
 async function paginaLinha(op: Operador, l: Linha): Promise<string> {
   if (l.feedId === UNIR) return paginaLinhaUnir(op, l);
   const ix = obterIndice()!;
-  const { h, degradado } = await horarioParaPagina(l);
+  const h = l.feedId === CM ? await horarioLinhaCM(l) : horarioDaLinha(l);
   const nome = nomeLinha(l);
   const modo = op.modo !== 'Autocarro' ? op.modo : modoDoTipo(l.tipo);
   const plural = pluralModo(modo);
@@ -1078,15 +985,6 @@ ${respostaLinha({ nome, op, percurso, nParagens, destino: h.sentidos[0]?.destino
 ${h.hoje.intervaloPonta ? `<div><b>${h.hoje.intervaloPonta} min</b><span>${L('Intervalo às horas de ponta', 'Interval at peak hours', 'Takt zur Hauptverkehrszeit', 'Intervalle aux heures de pointe')}</span></div>` : ''}
 </div>
 <p><a class="btn laranja" href="/transportes?linha=${encodeURIComponent(l.routeId)}">${L('Ver em tempo real', 'See in real time', 'In Echtzeit ansehen', 'Voir en temps réel')}</a></p>`;
-  let pont: ResumoPontualidade | null = null;
-  try { pont = pontualidadeDaLinha({ feedId: l.feedId, routeId: l.routeId }); } catch { pont = null; }
-  if (pont) corpo += blocoAtrasosLinha(l, op, pont);
-  if (degradado) corpo += `<p class="nota" data-degradado="1">${L(
-    'O horário desta linha está temporariamente indisponível. O nome da linha e a ligação para a app continuam aqui.',
-    'This line\'s timetable is temporarily unavailable. The line name and the link to the app are still here.',
-    'Der Fahrplan dieser Linie ist vorübergehend nicht verfügbar. Name und Link zur App bleiben hier.',
-    'L\'horaire de cette ligne est temporairement indisponible. Le nom de la ligne et le lien vers l\'application restent ici.',
-  )}</p>`;
   for (const s of h.sentidos) {
     corpo += `<h2>${html(tituloSentido(s.destino))}</h2>
 <p class="nota">${L('Partidas de', 'Departures from', 'Abfahrten ab', 'Départs depuis')} ${html(s.paragens[0]?.nome || '')}.</p>`;
@@ -1121,13 +1019,7 @@ ${h.hoje.intervaloPonta ? `<div><b>${h.hoje.intervaloPonta} min</b><span>${L('In
   const dadosTitulo: DadosTituloLinha = {
     codigo: l.codigo, percurso, operador: op.nome, modo, nParagens, tempoReal: COM_TEMPO_REAL.has(op.slug),
     uteis: partidasDe('uteis'), sabado: partidasDe('sabado'), domingo: partidasDe('domingo'),
-    resumo: h.hoje.total && h.hoje.primeira != null && h.hoje.ultima != null
-      ? { primeira: h.hoje.primeira, ultima: h.hoje.ultima, total: h.hoje.total, intervalo: h.hoje.intervaloPonta, tipo: tipoDeDia(DateTime.now().setZone(ZONA)) }
-      : undefined,
-    comAtrasos: !!pont,
-    cidade: cidadeDoFeed(l.feedId),
   };
-  const faqAtraso = pont ? textoFaqAtraso(l.codigo, pont) : null;
   // Descrição inteira noutras línguas: se não couber com o percurso, sai o percurso (nunca a frase cortada a meio)
   const descLinhaLingua = ((): [string, string, string] => {
     const com = (p: string) => [
@@ -1150,7 +1042,6 @@ ${h.hoje.intervaloPonta ? `<div><b>${h.hoje.intervaloPonta} min</b><span>${L('In
     caminho: `/linhas/${op.slug}/${l.slug}`,
     corpo,
     migalhas: [{ nome: L('Início', 'Home', 'Start', 'Accueil'), url: '/' }, { nome: L('Linhas', 'Lines', 'Linien', 'Lignes'), url: '/linhas' }, { nome: op.nome, url: `/linhas/${op.slug}` }, { nome, url: `/linhas/${op.slug}/${l.slug}` }],
-    jsonld: faqAtraso ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [{ '@type': 'Question', name: faqAtraso.q, acceptedAnswer: { '@type': 'Answer', text: faqAtraso.a } }] }] : undefined,
   });
 }
 
@@ -1288,15 +1179,7 @@ function urlAppParagem(g: GrupoParagem): string {
 
 async function paginaParagem(op: Operador, g: GrupoParagem): Promise<string> {
   const ix = obterIndice()!;
-  let dados: Awaited<ReturnType<typeof dadosParagem>>;
-  let degradado = false;
-  try {
-    dados = await dadosParagem(g);
-  } catch (e: any) {
-    console.warn('[SEO] Paragem sem dados:', e?.message || e);
-    dados = { linhas: [], proximas: [], concelho: '', semResposta: true };
-    degradado = true;
-  }
+  const dados = await dadosParagem(g);
   const linhas = dados.linhas.sort((a, b) => a.linha.codigo.localeCompare(b.linha.codigo, 'pt', { numeric: true }));
   const modo = op.modo !== 'Autocarro' ? op.modo : linhas[0]?.linha ? modoDoTipo(linhas[0].linha.tipo) : op.modo;
   const plural = pluralModo(modo);
@@ -1307,23 +1190,9 @@ async function paginaParagem(op: Operador, g: GrupoParagem): Promise<string> {
   const local = dados.concelho ? `, ${dados.concelho}` : '';
   const destinos = Array.from(new Set(linhas.flatMap((x) => x.destinos))).slice(0, 4);
   const nomeH1 = lang() === 'en' ? `${html(g.nome)} ${html(tp.palavra)}` : `${tp.palavra} ${html(g.nome)}`;
-  let corpo = `<h1>${nomeH1}${dados.concelho ? ` <span style="font-weight:500;color:#6B6B6B">· ${html(dados.concelho)}</span>` : ''}</h1>`;
-  if (degradado) {
-    corpo += `<p class="sub resposta">${L(
-      `${tp.palavra} ${html(g.nome)}${local ? html(local) : ''}, da rede ${html(op.nome)}. As próximas partidas estão temporariamente indisponíveis.`,
-      `${html(g.nome)} (${html(op.nome)}). The next departures are temporarily unavailable.`,
-      `${tp.palavra} ${html(g.nome)} (${html(op.nome)}). Die nächsten Abfahrten sind vorübergehend nicht verfügbar.`,
-      `${tp.palavra} ${html(g.nome)} (${html(op.nome)}). Les prochains départs sont temporairement indisponibles.`,
-    )}</p><p class="nota" data-degradado="1">${L(
-      'Os horários não puderam ser lidos agora. Abre a app para ver as partidas quando a fonte voltar.',
-      'The timetables could not be read just now. Open the app to see departures when the source is back.',
-      'Die Fahrpläne konnten gerade nicht gelesen werden. Öffne die App, um die Abfahrten zu sehen, sobald die Quelle wieder da ist.',
-      'Les horaires n\'ont pas pu être lus pour le moment. Ouvrez l\'application pour voir les départs quand la source revient.',
-    )}</p>`;
-  } else {
-    corpo += respostaParagem({ nome: g.nome, local, op, palavra: tp.palavra, linhas: linhas.map((x) => ({ codigo: x.linha.codigo, primeira: x.primeira, ultima: x.ultima })), destinos });
-  }
-  corpo += `<p><a class="btn laranja" href="${html(urlAppParagem(g))}">${L('Ver em tempo real', 'See in real time', 'In Echtzeit ansehen', 'Voir en temps réel')}</a></p>
+  let corpo = `<h1>${nomeH1}${dados.concelho ? ` <span style="font-weight:500;color:#6B6B6B">· ${html(dados.concelho)}</span>` : ''}</h1>
+${respostaParagem({ nome: g.nome, local, op, palavra: tp.palavra, linhas: linhas.map((x) => ({ codigo: x.linha.codigo, primeira: x.primeira, ultima: x.ultima })), destinos })}
+<p><a class="btn laranja" href="${html(urlAppParagem(g))}">${L('Ver em tempo real', 'See in real time', 'In Echtzeit ansehen', 'Voir en temps réel')}</a></p>
 <h2>${L('Próximas partidas', 'Next departures', 'Nächste Abfahrten', 'Prochains départs')}</h2>`;
   if (g.feedId === UNIR) {
     corpo += `<div data-unir="proximas" data-app="${html(urlAppParagem(g))}" data-cods="${html(g.stopIds.slice(0, 3).map((x) => x.replace(/^unir:/, '')).join(','))}"><p class="nota">${L('A carregar as próximas partidas (horário da AMP)…', 'Loading the next departures (AMP timetable)…', 'Nächste Abfahrten werden geladen (AMP-Fahrplan) …', 'Chargement des prochains départs (horaire de l\'AMP)…')}</p></div>`;
@@ -1355,7 +1224,6 @@ async function paginaParagem(op: Operador, g: GrupoParagem): Promise<string> {
       const l = x.linha;
       return `<li><a href="/linhas/${op.slug}/${l.slug}">${chip(l)}<span class="t">${html(nomeLinha(l))}<small>${x.destinos.length ? `${L('para', 'to', 'nach', 'vers')} ${html(x.destinos.join(' · '))}` : html(l.nome)}</small></span><span class="dir">${x.primeira != null ? `${hora(x.primeira)}–${hora(x.ultima!)}` : (g.feedId === CM || g.feedId === UNIR ? '' : L('hoje sem serviço', 'no service today', 'heute kein Betrieb', 'pas de service aujourd\'hui'))}</span></a></li>`;
     }).join('')}</ul>${g.feedId === UNIR ? '' : `<p class="nota">${L('Horas: primeira e última passagem de hoje.', 'Times: first and last departure today.', 'Uhrzeiten: erste und letzte Abfahrt von heute.', 'Heures : premier et dernier passage d\'aujourd\'hui.')}</p>`}`;
-    corpo += blocoAtrasosParagem(op, linhas);
   }
   const perto = paragensPerto(g.lat, g.lon, 450, 14).filter((p) => p.g !== g);
   if (perto.length) {
@@ -1382,7 +1250,7 @@ async function paginaParagem(op: Operador, g: GrupoParagem): Promise<string> {
       `Prochains départs – ${tp.palavra.toLowerCase()} ${g.nome}${local} (${op.nome})${codigos.length ? ` : lignes ${codigos.join(', ')}` : ''}${destinos.length ? ` vers ${destinos.join(', ')}` : ''}. Premier et dernier départ d'aujourd'hui et temps réel sur PAROU.`),
     caminho: `/paragens/${op.slug}/${g.slug}`,
     // Sem nenhuma linha (paragem desativada ou sem horário publicado): a página fica para quem lá chega, mas não se indexa (o Google tratava-as como «soft 404»)
-    indexar: linhas.length > 0 || dados.semResposta === true || degradado,
+    indexar: linhas.length > 0 || dados.semResposta === true,
     outrasLinguas: false, // dezenas de milhares de paragens: noutras línguas existem para quem lá chega, mas não se indexam
     corpo,
     script: g.feedId === UNIR ? scriptUnir(Object.fromEntries(linhas.map((x) => [x.linha.codigo, `/linhas/${op.slug}/${x.linha.slug}`]))) : undefined,
@@ -2223,7 +2091,7 @@ function paginaCidade(c: (typeof CIDADES)[number]): string {
         `Fahrpläne von ${listaOps} ${html(emC)} — ${num(totalParagens)} Haltestellen, mit den nächsten Abfahrten und Echtzeit, wenn verfügbar.`,
         `Horaires de ${listaOps} ${html(emC)} — ${num(totalParagens)} arrêts, avec les prochains départs et le temps réel quand il est disponible.`)
     : L(`Transportes perto de ti ${html(emC)}.`, `Transport near you ${html(emC)}.`, `Verkehrsmittel in deiner Nähe ${html(emC)}.`, `Transports près de vous ${html(emC)}.`)} ${L('Gratuito e sem anúncios.', 'Free and ad-free.', 'Kostenlos und werbefrei.', 'Gratuit et sans publicité.')}</p>
-<p><a class="btn laranja" href="/">${L('Ver o que passa perto de mim', "See what's running near me", 'Sieh, was in meiner Nähe fährt', 'Voir ce qui passe près de moi')}</a> <a class="btn claro" href="/greves">${L('Greves hoje', 'Strikes today', 'Streiks heute', 'Grèves aujourd\'hui')}</a>${c.slug === 'porto' || c.slug === 'lisboa' || c.slug === 'braga' ? ` <a class="btn claro" href="/atrasos/${c.slug}">${L('Atrasos', 'Delays', 'Verspätungen', 'Retards')}</a>` : ''}</p>`;
+<p><a class="btn laranja" href="/">${L('Ver o que passa perto de mim', "See what's running near me", 'Sieh, was in meiner Nähe fährt', 'Voir ce qui passe près de moi')}</a> <a class="btn claro" href="/greves">${L('Greves hoje', 'Strikes today', 'Streiks heute', 'Grèves aujourd\'hui')}</a></p>`;
   for (const x of porOperador.slice(0, 8)) {
     corpo += `<h2>${html(x.op.nome)} ${html(emC)}</h2>
 <p>${L(
@@ -2276,7 +2144,6 @@ function paginaCidades(): string {
 export const PAGINAS_APP: Array<{ loc: string; freq: string; pri: string }> = [
   { loc: '/', freq: 'daily', pri: '1.0' },
   { loc: '/linhas', freq: 'weekly', pri: '0.9' },
-  { loc: '/atrasos', freq: 'daily', pri: '0.8' },
   { loc: '/cidades', freq: 'weekly', pri: '0.8' },
   { loc: '/greves', freq: 'hourly', pri: '0.9' },
   { loc: '/incendios', freq: 'hourly', pri: '0.9' },
@@ -2295,7 +2162,7 @@ export const PAGINAS_APP: Array<{ loc: string; freq: string; pri: string }> = [
 
 export function todosOsEnderecos(): string[] {
   const ix = obterIndice();
-  const out = [...PAGINAS_APP.map((p) => p.loc), ...HUBS_ATRASOS.map((h) => `/atrasos/${h.slug}`), ...ENDERECOS_GREVES, ...DISTRITOS.map((d) => `/incendios/${d.slug}`), ...CIDADES.map((c) => `/cidade/${c.slug}`)];
+  const out = [...PAGINAS_APP.map((p) => p.loc), ...ENDERECOS_GREVES, ...DISTRITOS.map((d) => `/incendios/${d.slug}`), ...CIDADES.map((c) => `/cidade/${c.slug}`)];
   if (!ix) return out;
   for (const o of ix.operadores) {
     out.push(`/linhas/${o.slug}`, `/paragens/${o.slug}`);
@@ -2313,7 +2180,6 @@ export function enderecosNasLinguas(): string[] {
     ...OPERADORES_GREVE.map((o) => `/greves/${o.slug}`),
     ...DISTRITOS.map((d) => `/incendios/${d.slug}`),
     ...CIDADES.map((c) => `/cidade/${c.slug}`),
-    ...HUBS_ATRASOS.map((h) => `/atrasos/${h.slug}`),
   ];
   if (ix) for (const o of ix.operadores) {
     base.push(`/linhas/${o.slug}`);
@@ -2347,47 +2213,6 @@ function aCarregar(res: Response) {
     corpo: `<h1>${L('A atualizar os horários…', 'Updating the timetables…', 'Fahrpläne werden aktualisiert …', 'Mise à jour des horaires…')}</h1><p>${L('Tenta outra vez daqui a um minuto.', 'Try again in a minute.', 'Versuch es in einer Minute erneut.', 'Réessayez dans une minute.')}</p>`,
     indexar: false,
   }));
-}
-
-function paginaMinimaLinha(op: Operador, l: Linha): string {
-  const nome = nomeLinha(l);
-  const corpo = `<h1>${chip(l)} ${html(nome)}</h1><p class="nota" data-degradado="1">${L(
-    `O horário da ${html(nome)} (${html(op.nome)}) está temporariamente indisponível. Abre a app para as próximas partidas.`,
-    `The ${html(nome)} (${html(op.nome)}) timetable is temporarily unavailable. Open the app for the next departures.`,
-    `Der Fahrplan der ${html(nome)} (${html(op.nome)}) ist vorübergehend nicht verfügbar. Öffne die App für die nächsten Abfahrten.`,
-    `L'horaire de ${html(nome)} (${html(op.nome)}) est temporairement indisponible. Ouvrez l'application pour les prochains départs.`,
-  )}</p><p><a class="btn laranja" href="/transportes?linha=${encodeURIComponent(l.routeId)}">${L('Ver na app', 'See in the app', 'In der App ansehen', 'Voir dans l\'application')}</a></p>`;
-  try {
-    return pagina({
-      titulo: L(`${nome} ${op.nome}: horário | PAROU`, `${nome} ${op.nome}: timetable | PAROU`, `${nome} ${op.nome}: Fahrplan | PAROU`, `${nome} ${op.nome} : horaire | PAROU`),
-      descricao: L(`Horário da ${nome} (${op.nome}).`, `Timetable for ${nome} (${op.nome}).`, `Fahrplan der ${nome} (${op.nome}).`, `Horaire de ${nome} (${op.nome}).`),
-      caminho: `/linhas/${op.slug}/${l.slug}`,
-      corpo,
-      migalhas: [{ nome: L('Início', 'Home', 'Start', 'Accueil'), url: '/' }, { nome: op.nome, url: `/linhas/${op.slug}` }, { nome, url: `/linhas/${op.slug}/${l.slug}` }],
-    });
-  } catch {
-    return `<!doctype html><html lang="pt"><meta charset="utf-8"><title>${html(nome)} | PAROU</title><body>${corpo}</body></html>`;
-  }
-}
-
-function paginaMinimaParagem(op: Operador, g: GrupoParagem): string {
-  const corpo = `<h1>${html(g.nome)}</h1><p class="nota" data-degradado="1">${L(
-    `As partidas em ${html(g.nome)} (${html(op.nome)}) estão temporariamente indisponíveis.`,
-    `Departures at ${html(g.nome)} (${html(op.nome)}) are temporarily unavailable.`,
-    `Abfahrten an ${html(g.nome)} (${html(op.nome)}) sind vorübergehend nicht verfügbar.`,
-    `Les départs à ${html(g.nome)} (${html(op.nome)}) sont temporairement indisponibles.`,
-  )}</p><p><a class="btn laranja" href="${html(urlAppParagem(g))}">${L('Ver na app', 'See in the app', 'In der App ansehen', 'Voir dans l\'application')}</a></p>`;
-  try {
-    return pagina({
-      titulo: L(`${g.nome} (${op.nome}): próximas partidas | PAROU`, `${g.nome} (${op.nome}): next departures | PAROU`, `${g.nome} (${op.nome}): nächste Abfahrten | PAROU`, `${g.nome} (${op.nome}) : prochains départs | PAROU`),
-      descricao: L(`Próximas partidas em ${g.nome} (${op.nome}).`, `Next departures at ${g.nome} (${op.nome}).`, `Nächste Abfahrten an ${g.nome} (${op.nome}).`, `Prochains départs à ${g.nome} (${op.nome}).`),
-      caminho: `/paragens/${op.slug}/${g.slug}`,
-      corpo,
-      migalhas: [{ nome: L('Início', 'Home', 'Start', 'Accueil'), url: '/' }, { nome: op.nome, url: `/linhas/${op.slug}` }, { nome: g.nome, url: `/paragens/${op.slug}/${g.slug}` }],
-    });
-  } catch {
-    return `<!doctype html><html lang="pt"><meta charset="utf-8"><title>${html(g.nome)} | PAROU</title><body>${corpo}</body></html>`;
-  }
 }
 
 function naoEncontrado(res: Response, o?: Operador) {
@@ -2425,7 +2250,6 @@ function textoLlms(): string {
     '',
     '- [App: transportes perto de ti](https://parou.pt/): próximos autocarros, metro, comboios e barcos à tua volta, em tempo real onde existir',
     '- [Linhas e horários](https://parou.pt/linhas): todos os operadores, linhas e paragens que a PAROU tem',
-    '- [Atrasos medidos](https://parou.pt/atrasos): pontualidade por linha nos últimos 14 dias, medida pela PAROU a partir do tempo real dos operadores (hora estimada contra o horário)',
     '- [Greves](https://parou.pt/greves): greves de transportes em curso e anunciadas',
     '- [Incêndios ativos hoje](https://parou.pt/incendios): lista dos incêndios ativos em Portugal por distrito, com local, estado e meios no terreno (dados do Fogos.pt e da Proteção Civil)',
     '- [Alertas](https://parou.pt/alertas): greves, avisos do IPMA, incêndios, perturbações e feriados',
@@ -2456,129 +2280,6 @@ function textoLlms(): string {
   L1.push(CIDADES.map((c) => `[${c.nome}](${SITE}/cidade/${c.slug})`).join(' · '));
   L1.push('', '- [Política de privacidade](https://parou.pt/privacidade)', '- [Termos de utilização](https://parou.pt/termos)', '');
   return L1.join('\n');
-}
-
-function linhasMediveis(feeds?: string[]): LinhaParaPontualidade[] {
-  const ix = obterIndice();
-  if (!ix) return [];
-  const out: LinhaParaPontualidade[] = [];
-  for (const o of ix.operadores) {
-    if (o.feedId === UNIR) continue;
-    if (feeds && !feeds.includes(o.feedId)) continue;
-    for (const l of o.linhas) out.push({ feedId: o.feedId, routeId: l.routeId, codigo: l.codigo, nome: l.nome, slugOperador: o.slug, slugLinha: l.slug });
-  }
-  return out;
-}
-
-function rankingSeguro(feeds?: string[]): LinhaComPontualidade[] {
-  try { return rankingPontualidade(linhasMediveis(feeds)); } catch (e: any) {
-    console.warn('[SEO] Pontualidade indisponível:', e?.message || e);
-    return [];
-  }
-}
-
-function listaRanking(linhas: LinhaComPontualidade[]): string {
-  const ix = obterIndice();
-  return `<ul class="lista">${linhas.map((l) => {
-    const linha = ix?.porSlugOperador.get(l.slugOperador)?.linhas.find((x) => x.slug === l.slugLinha);
-    const marca = linha ? chip(linha) : `<span class="chip">${html(l.codigo)}</span>`;
-    return `<li><a href="/linhas/${l.slugOperador}/${l.slugLinha}">${marca}<span class="t">${html(nomeLinha(linha || { codigo: l.codigo, nome: l.nome } as Linha))}${l.nome ? `<small>${html(l.nome)}</small>` : ''}<small>${L(
-      `${pct1(l.resumo.mais5Pct)} com mais de 5 min · ${pct1(l.resumo.aHorasPct)} a horas · mediana ${minAtraso(l.resumo.medianaMin)} · ${num(l.resumo.amostras)} passagens`,
-      `${pct1(l.resumo.mais5Pct)} over 5 min late · ${pct1(l.resumo.aHorasPct)} on time · median ${minAtraso(l.resumo.medianaMin)} · ${num(l.resumo.amostras)} calls`,
-      `${pct1(l.resumo.mais5Pct)} über 5 Min. · ${pct1(l.resumo.aHorasPct)} pünktlich · Median ${minAtraso(l.resumo.medianaMin)} · ${num(l.resumo.amostras)} Fahrten`,
-      `${pct1(l.resumo.mais5Pct)} à plus de 5 min · ${pct1(l.resumo.aHorasPct)} à l'heure · médiane ${minAtraso(l.resumo.medianaMin)} · ${num(l.resumo.amostras)} passages`,
-    )}</small></span></a></li>`;
-  }).join('')}</ul>`;
-}
-
-const NOME_HUB: Record<string, [string, string, string, string]> = {
-  porto: ['Porto', 'Porto', 'Porto', 'Porto'],
-  stcp: ['STCP', 'STCP', 'STCP', 'STCP'],
-  lisboa: ['Lisboa', 'Lisbon', 'Lissabon', 'Lisbonne'],
-  'carris-metropolitana': ['Carris Metropolitana', 'Carris Metropolitana', 'Carris Metropolitana', 'Carris Metropolitana'],
-  braga: ['Braga', 'Braga', 'Braga', 'Braga'],
-  'tub-braga': ['TUB (Braga)', 'TUB (Braga)', 'TUB (Braga)', 'TUB (Braga)'],
-};
-
-function notaSemLinha(slug: string): string {
-  const onde = NOME_HUB[slug] ? L(NOME_HUB[slug][0], NOME_HUB[slug][1], NOME_HUB[slug][2], NOME_HUB[slug][3]) : slug;
-  return L(
-    `A PAROU ainda não tem, para ${html(onde)}, amostras suficientes por linha nos últimos 14 dias. O histórico por linha que está guardado vem das previsões em tempo real da Carris Metropolitana e da TUB (Braga). Cada página de linha continua com o horário.`,
-    `PAROU does not yet have enough per-line samples for ${html(onde)} over the last 14 days. The stored per-line history comes from Carris Metropolitana and TUB (Braga) real-time predictions. Each line page still has the timetable.`,
-    `PAROU hat für ${html(onde)} in den letzten 14 Tagen noch nicht genug Messungen pro Linie. Die gespeicherte Historie pro Linie kommt von den Echtzeitprognosen der Carris Metropolitana und der TUB (Braga). Jede Linienseite hat weiter den Fahrplan.`,
-    `PAROU n'a pas encore, pour ${html(onde)}, assez de mesures par ligne sur les 14 derniers jours. L'historique par ligne conservé vient des prévisions en temps réel de la Carris Metropolitana et de TUB (Braga). Chaque page de ligne garde l'horaire.`,
-  );
-}
-
-function paginaAtrasos(slug?: string): string {
-  const hub = slug ? HUBS_ATRASOS.find((h) => h.slug === slug) : undefined;
-  const linhas = rankingSeguro(hub?.feeds);
-  const nome = hub && NOME_HUB[hub.slug] ? L(NOME_HUB[hub.slug][0], NOME_HUB[hub.slug][1], NOME_HUB[hub.slug][2], NOME_HUB[hub.slug][3]) : '';
-  const intro = L(
-    'A PAROU mede, de 5 em 5 minutos, a diferença entre a hora estimada de chegada (tempo real do operador) e o horário. Aqui estão as linhas com pelo menos 300 passagens nos últimos 14 dias, da que mais atrasou para a mais pontual. A horas: entre 1 minuto adiantado e 5 minutos atrasado.',
-    'Every 5 minutes PAROU measures the gap between the operator\'s estimated arrival and the timetable. These are the lines with at least 300 calls in the last 14 days, from the most delayed to the most punctual. On time: between 1 minute early and 5 minutes late.',
-    'Alle 5 Minuten misst PAROU den Abstand zwischen der geschätzten Ankunft des Verkehrsunternehmens und dem Fahrplan. Hier die Linien mit mindestens 300 Fahrten in den letzten 14 Tagen, von der unpünktlichsten zur pünktlichsten. Pünktlich: zwischen 1 Minute zu früh und 5 Minuten zu spät.',
-    'Toutes les 5 minutes, PAROU mesure l\'écart entre l\'arrivée estimée de l\'opérateur et l\'horaire. Voici les lignes avec au moins 300 passages sur les 14 derniers jours, de la plus en retard à la plus ponctuelle. À l\'heure : entre 1 minute d\'avance et 5 minutes de retard.',
-  );
-  let corpo = `<h1>${hub
-    ? L(`Atrasos ${html(nome)} (últimos 14 dias)`, `${html(nome)} delays (last 14 days)`, `Verspätungen ${html(nome)} (letzte 14 Tage)`, `Retards ${html(nome)} (14 derniers jours)`)
-    : L('Atrasos dos autocarros (últimos 14 dias)', 'Bus delays (last 14 days)', 'Busverspätungen (letzte 14 Tage)', 'Retards des bus (14 derniers jours)')}</h1>
-<p class="sub">${intro}</p>
-<p>${HUBS_ATRASOS.map((h) => `<a href="/atrasos/${h.slug}">${html(NOME_HUB[h.slug] ? L(NOME_HUB[h.slug][0], NOME_HUB[h.slug][1], NOME_HUB[h.slug][2], NOME_HUB[h.slug][3]) : h.slug)}</a>`).join(' · ')}</p>`;
-  const perguntas: Array<{ q: string; r: string }> = [];
-  if (!hub) {
-    const grupos: Array<{ slug: string; feeds: string[] }> = [
-      { slug: 'lisboa', feeds: ['carris_metropolitana'] },
-      { slug: 'braga', feeds: ['tub_braga'] },
-      { slug: 'porto', feeds: ['stcp'] },
-    ];
-    for (const g of grupos) {
-      const top = rankingSeguro(g.feeds).slice(0, 8);
-      const titulo = NOME_HUB[g.slug];
-      corpo += `<h2>${html(L(titulo[0], titulo[1], titulo[2], titulo[3]))}</h2>`;
-      corpo += top.length ? listaRanking(top) + `<p><a href="/atrasos/${g.slug}">${L('Ver todas ›', 'See all ›', 'Alle ansehen ›', 'Tout voir ›')}</a></p>` : `<p class="nota">${notaSemLinha(g.slug)}</p>`;
-    }
-  } else if (linhas.length) {
-    corpo += listaRanking(linhas.slice(0, 40));
-    const top3 = linhas.slice(0, 3).map((l) => l.codigo).join(', ');
-    const ondePt = nome === 'Porto' ? 'no Porto' : nome === 'Lisboa' || nome === 'Braga' ? `em ${nome}` : `da ${nome}`;
-    perguntas.push({
-      q: L(`Quais as linhas ${ondePt} que mais atrasam?`, `Which ${nome} lines are delayed the most?`, `Welche Linien von ${nome} haben die meisten Verspätungen?`, `Quelles lignes ${nome} ont le plus de retard ?`),
-      r: L(
-        `Nos últimos 14 dias, as linhas ${ondePt} com maior percentagem de passagens com mais de 5 minutos de atraso foram ${top3}. Os números vêm das previsões em tempo real do operador, medidas pela PAROU.`,
-        `Over the last 14 days the ${nome} lines with the highest share of calls more than 5 minutes late were ${top3}. The figures come from the operator's real-time predictions, measured by PAROU.`,
-        `In den letzten 14 Tagen waren ${top3} die Linien von ${nome} mit dem höchsten Anteil an Fahrten mit mehr als 5 Minuten Verspätung. Die Zahlen kommen aus den Echtzeitprognosen, gemessen von PAROU.`,
-        `Ces 14 derniers jours, les lignes ${nome} avec la plus forte part de passages à plus de 5 minutes de retard étaient ${top3}. Les chiffres viennent des prévisions en temps réel, mesurées par PAROU.`,
-      ),
-    });
-  } else {
-    corpo += `<p class="nota">${notaSemLinha(hub.slug)}</p>`;
-    perguntas.push({
-      q: L(`A PAROU mede os atrasos ${nome}?`, `Does PAROU measure ${nome} delays?`, `Misst PAROU die Verspätungen von ${nome}?`, `PAROU mesure-t-elle les retards ${nome} ?`),
-      r: L(
-        `A PAROU mede atrasos a partir do tempo real dos operadores e só publica o detalhe por linha quando há pelo menos 300 passagens nos últimos 14 dias. ${nome} ainda não tem esse histórico por linha. O horário de cada linha está na página da linha.`,
-        `PAROU measures delays from the operators' real-time data and only publishes per-line detail when there are at least 300 calls in the last 14 days. ${nome} does not have that per-line history yet. Each line's timetable is on its line page.`,
-        `PAROU misst Verspätungen aus den Echtzeitdaten und veröffentlicht das Detail pro Linie erst ab 300 Fahrten in 14 Tagen. ${nome} hat diese Historie pro Linie noch nicht. Der Fahrplan steht auf der Linienseite.`,
-        `PAROU mesure les retards à partir du temps réel et ne publie le détail par ligne qu'à partir de 300 passages en 14 jours. ${nome} n'a pas encore cet historique par ligne. L'horaire est sur la page de la ligne.`,
-      ),
-    });
-  }
-  if (perguntas.length) {
-    corpo += `<h2>${L('Perguntas frequentes', 'Frequently asked questions', 'Häufige Fragen', 'Questions fréquentes')}</h2>${perguntas.map((q) => `<h3>${html(q.q)}</h3><p>${html(q.r)}</p>`).join('')}`;
-  }
-  const caminho = hub ? `/atrasos/${hub.slug}` : '/atrasos';
-  return pagina({
-    titulo: hub
-      ? L(`Atrasos ${nome}: pontualidade dos autocarros | PAROU`, `${nome} delays: bus punctuality | PAROU`, `Verspätungen ${nome}: Pünktlichkeit der Busse | PAROU`, `Retards ${nome} : ponctualité des bus | PAROU`)
-      : L('Atrasos dos autocarros em Portugal: pontualidade | PAROU', 'Bus delays in Portugal: punctuality | PAROU', 'Busverspätungen in Portugal: Pünktlichkeit | PAROU', 'Retards des bus au Portugal : ponctualité | PAROU'),
-    descricao: hub
-      ? L(`Atrasos medidos pela PAROU ${nome === 'Porto' ? 'no Porto' : nome === 'Lisboa' || nome === 'Braga' ? `em ${nome}` : `na ${nome}`}: percentagem a horas, mais de 5 minutos, mediana e percentil 90, últimos 14 dias.`, `Delays measured by PAROU for ${nome}: share on time, over 5 minutes late, median and 90th percentile, last 14 days.`, `Von PAROU gemessene Verspätungen für ${nome}: Anteil pünktlich, über 5 Minuten, Median und 90.-Perzentil, letzte 14 Tage.`, `Retards mesurés par PAROU pour ${nome} : part à l'heure, plus de 5 minutes, médiane et 90e percentile, 14 derniers jours.`)
-      : L('Atrasos medidos pela PAROU nos autocarros: linhas com mais atrasos em Lisboa, Porto e Braga, últimos 14 dias.', 'Bus delays measured by PAROU: the lines running latest in Lisbon, Porto and Braga, last 14 days.', 'Von PAROU gemessene Busverspätungen: die unpünktlichsten Linien in Lissabon, Porto und Braga, letzte 14 Tage.', 'Retards de bus mesurés par PAROU : les lignes les plus en retard à Lisbonne, Porto et Braga, 14 derniers jours.'),
-    caminho,
-    corpo,
-    migalhas: [{ nome: L('Início', 'Home', 'Start', 'Accueil'), url: '/' }, { nome: L('Atrasos', 'Delays', 'Verspätungen', 'Retards'), url: '/atrasos' }, ...(hub ? [{ nome, url: caminho }] : [])],
-    jsonld: perguntas.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: perguntas.map((q) => ({ '@type': 'Question', name: q.q, acceptedAnswer: { '@type': 'Answer', text: q.r } })) }] : undefined,
-  });
 }
 
 export function registarPaginasSeo(app: Express) {
@@ -2620,16 +2321,6 @@ export function registarPaginasSeo(app: Express) {
   });
 
   app.get('/linhas', comIdioma, pronto, (_req, res) => enviar(res, emCache('hub', 30 * 60_000, paginaHub), 900));
-  app.get('/atrasos', comIdioma, pronto, (_req, res) => {
-    const dia = DateTime.now().setZone(ZONA).toISODate() || '';
-    enviar(res, emCache(`atrasos:${dia}`, 6 * 3600_000, () => paginaAtrasos()), 3600);
-  });
-  app.get('/atrasos/:hub', comIdioma, pronto, (req, res) => {
-    const hub = HUBS_ATRASOS.find((h) => h.slug === req.params.hub);
-    if (!hub) return naoEncontrado(res);
-    const dia = DateTime.now().setZone(ZONA).toISODate() || '';
-    enviar(res, emCache(`atrasos:${hub.slug}:${dia}`, 6 * 3600_000, () => paginaAtrasos(hub.slug)), 3600);
-  });
   app.get('/cidades', comIdioma, pronto, (_req, res) => enviar(res, emCache('cidades', 6 * 3600_000, paginaCidades), 3600));
   app.get('/cidade/:c', comIdioma, pronto, (req, res) => {
     const c = CIDADES.find((x) => x.slug === req.params.c);
@@ -2658,17 +2349,8 @@ export function registarPaginasSeo(app: Express) {
     const c = cache.getBuffer(chave);
     if (c) return enviar(res, c, 600);
     paginaLinha(op, l)
-      .then((v) => {
-        const curto = v.includes('data-degradado');
-        cache.set(chave, v, curto ? 15_000 : 20 * 60_000);
-        enviar(res, v, curto ? 30 : 600);
-      })
-      .catch((err) => {
-        console.warn('[SEO] Linha falhou:', err?.message || err);
-        const v = paginaMinimaLinha(op, l);
-        cache.set(chave, v, 15_000);
-        enviar(res, v, 30);
-      });
+      .then((v) => { cache.set(chave, v, 20 * 60_000); enviar(res, v, 600); })
+      .catch((err) => { console.warn('[SEO] Linha falhou:', err?.message || err); res.status(500).send('Erro'); });
   });
 
   app.get('/paragens/:op', comIdioma, pronto, (req, res) => {
@@ -2693,9 +2375,7 @@ export function registarPaginasSeo(app: Express) {
       enviar(res, v, 60);
     } catch (err: any) {
       console.warn('[SEO] Paragem falhou:', err?.message || err);
-      const v = paginaMinimaParagem(op, g);
-      cache.set(chave, v, 15_000);
-      enviar(res, v, 30);
+      res.status(500).send('Erro');
     }
   });
 
@@ -2800,7 +2480,6 @@ export function registarPaginasSeo(app: Express) {
     ...OPERADORES_GREVE.map((o) => ({ loc: `/greves/${o.slug}`, lastmod: hoje, freq: 'hourly', pri: '0.8' })),
     ...DISTRITOS.map((d) => ({ loc: `/incendios/${d.slug}`, lastmod: hoje, freq: 'hourly', pri: '0.6' })),
     ...CIDADES.map((c) => ({ loc: `/cidade/${c.slug}`, freq: 'weekly', pri: '0.8' })),
-    ...HUBS_ATRASOS.map((h) => ({ loc: `/atrasos/${h.slug}`, lastmod: hoje, freq: 'daily', pri: '0.7' })),
   ];
   const linhasDoSitemap = () => {
     const ix = obterIndice()!;
@@ -2861,4 +2540,4 @@ export function registarPaginasSeo(app: Express) {
 function semearGreves(greves: GreveResumo[], completo = true) {
   grevesMemo = { t: Date.now() + 365 * 24 * 3600_000, v: Promise.resolve({ atualizado: new Date().toISOString(), greves, completo }) };
 }
-export const _paginas = { paginaHub, paginaOperador, paginaLinha, paginaParagem, paginaGreves, paginaGrevesOperador, paginaPesquisa, paginaListaParagens, paginaIncendios, paginaAtrasos, semearGreves };
+export const _paginas = { paginaHub, paginaOperador, paginaLinha, paginaParagem, paginaGreves, paginaGrevesOperador, paginaPesquisa, paginaListaParagens, paginaIncendios, semearGreves };
