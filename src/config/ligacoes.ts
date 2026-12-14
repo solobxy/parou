@@ -8,6 +8,6 @@ export const SUPPORT_URL = 'https://ko-fi.com/dinissousa';
 
 /** IBAN para donativos por transferência (separador «Transferência» da pré-visualização ?preview=donate).
  *  O Dinis cola aqui o IBAN quando o enviar por formulário seguro. Vazio = mostra «IBAN em breve». */
-export const DONATION_IBAN = '';
+export const DONATION_IBAN = 'DE12 1001 1001 2025 1142 85';
 /** Nome do titular da conta do IBAN acima. Vazio = não mostra o titular. */
-export const DONATION_TITULAR = '';
+export const DONATION_TITULAR = 'Dinis Sousa Ramos';
