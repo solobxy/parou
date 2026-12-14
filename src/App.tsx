@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { SUPPORT_URL } from './config/ligacoes';
+import { ApoioPrevia } from './components/ApoioPrevia';
 import { 
   AlertTriangle, 
   MapPin, 
@@ -1344,6 +1345,8 @@ export default function App() {
       </footer>
 
       {/* Modals & Dialogs */}
+      {/* Apoio: só em pré-visualização (?preview=donate), ver ApoioPrevia.tsx */}
+      <ApoioPrevia />
       {/* Ponto diário: o primeiro aviso quando se abre a app com sessão iniciada */}
       <PontoDiario user={currentUserProfile} />
 
