@@ -6,8 +6,19 @@ import { t } from '../i18n';
  *  Nenhum visitante normal a vê e não há nada automático nem temporizado.
  *  FUTURO: quando se decidir mostrar a janela aos utilizadores (por exemplo, a regra dos sete dias),
  *  a condição automática entra aqui, em modoPrevia(), e nunca antes de o Dinis aprovar. */
+// Lido já quando o código carrega, antes de qualquer efeito da app poder mexer no endereço.
+const PEDIDO_INICIAL = typeof window !== 'undefined' ? { search: window.location.search, hash: window.location.hash } : { search: '', hash: '' };
+
+/** Pré-visualização pedida por ?preview=donate, ?doar ou #doar (no endereço atual ou no de abertura). */
 function modoPrevia(): boolean {
-  try { return new URLSearchParams(window.location.search).get('preview') === 'donate'; } catch { return false; }
+  try {
+    for (const { search, hash } of [PEDIDO_INICIAL, { search: window.location.search, hash: window.location.hash }]) {
+      const q = new URLSearchParams(search);
+      if (q.get('preview') === 'donate' || q.has('doar')) return true;
+      if (/^#doar\b/i.test(hash)) return true;
+    }
+  } catch { /* sem URL válido */ }
+  return false;
 }
 
 export const ApoioPrevia: React.FC = () => {
@@ -52,11 +63,13 @@ export const ApoioPrevia: React.FC = () => {
           <div className="mt-4 space-y-3">
             {DONATION_IBAN ? (
               <>
-                {DONATION_TITULAR && <p className="text-[13px] text-[#6B6B6B]">{t('Titular')}: <span className="font-semibold text-[#111111] break-words">{DONATION_TITULAR}</span></p>}
-                <p className="text-[15px] font-semibold tabular-nums break-words">{DONATION_IBAN}</p>
-                <button type="button" onClick={copiar} className="w-full min-h-[44px] rounded-full bg-[#111111] text-[#FFFFFF] text-[14px] font-semibold cursor-pointer">
-                  {copiado ? t('Copiado') : t('Copiar IBAN')}
+                {/* O próprio IBAN é o botão de copiar (copia sem espaços); o titular fica por baixo */}
+                <button type="button" onClick={copiar} aria-label={t('Copiar IBAN')}
+                  className="w-full min-h-[44px] px-4 py-2.5 rounded-[14px] bg-[#F4F4F2] active:bg-[#E6E6E3] text-[#111111] flex items-center justify-between gap-3 cursor-pointer text-left">
+                  <span className="text-[15px] font-semibold tabular-nums break-words">{DONATION_IBAN}</span>
+                  <span className="shrink-0 text-[13px] font-semibold text-[#6B6B6B]">{copiado ? t('Copiado') : t('Copiar IBAN')}</span>
                 </button>
+                {DONATION_TITULAR && <p className="text-[13px] text-[#6B6B6B]">{t('Titular')}: <span className="font-semibold text-[#111111] break-words">{DONATION_TITULAR}</span></p>}
               </>
             ) : (
               <p className="text-[14px] text-[#6B6B6B]">{t('IBAN em breve')}</p>
