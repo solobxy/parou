@@ -43,7 +43,21 @@ function bd(): DatabaseSync {
       n INTEGER NOT NULL,
       PRIMARY KEY (dia, feed, linha, hora, minuto)
     ) WITHOUT ROWID;
+    -- o mesmo sem a linha, para a janela do planeador: lia-se 14 dias de «atrasos» (~1 milhão de linhas, 150 ms a 1 s
+    -- com o servidor parado à espera) a cada pedido; aqui são ~160 linhas por dia
+    CREATE TABLE IF NOT EXISTS atrasos_resumo (
+      feed TEXT NOT NULL,
+      hora INTEGER NOT NULL,
+      dia TEXT NOT NULL,
+      minuto INTEGER NOT NULL,
+      n INTEGER NOT NULL,
+      PRIMARY KEY (feed, hora, dia, minuto)
+    ) WITHOUT ROWID;
   `);
+  // primeira vez (base com dados de antes do resumo): junta o que já há, uma só vez
+  if (!b.prepare('SELECT 1 FROM atrasos_resumo LIMIT 1').get() && b.prepare('SELECT 1 FROM atrasos LIMIT 1').get()) {
+    b.exec('INSERT INTO atrasos_resumo (feed, hora, dia, minuto, n) SELECT feed, hora, dia, minuto, SUM(n) FROM atrasos GROUP BY feed, hora, dia, minuto');
+  }
   _bd = b;
   return b;
 }
@@ -57,11 +71,13 @@ export function registarAmostras(amostras: Amostra[], quando: DateTime = DateTim
   const dia = l.toFormat('yyyyMMdd'), hora = l.hour;
   const b = bd();
   const ins = b.prepare('INSERT INTO atrasos (dia, feed, linha, hora, minuto, n) VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT (dia, feed, linha, hora, minuto) DO UPDATE SET n = n + 1');
+  const insResumo = b.prepare('INSERT INTO atrasos_resumo (feed, hora, dia, minuto, n) VALUES (?, ?, ?, ?, 1) ON CONFLICT (feed, hora, dia, minuto) DO UPDATE SET n = n + 1');
   b.exec('BEGIN');
   try {
     for (const a of amostras) {
       const minuto = Math.max(-10, Math.min(30, Math.floor(a.atrasoS / 60)));
       ins.run(dia, a.feed, a.linha, hora, minuto);
+      insResumo.run(a.feed, hora, dia, minuto);
     }
     b.exec('COMMIT');
   } catch (e) {
@@ -113,7 +129,7 @@ export function janelaTalvez(feed: string, agora: DateTime = DateTime.now().setZ
     // a hora e as vizinhas (as 7:59 e as 8:01 são a mesma hora de ponta)
     const horas = [(h + 23) % 24, h, (h + 1) % 24];
     const q = (soFeed: boolean) => bd().prepare(
-      `SELECT minuto, SUM(n) AS n FROM atrasos WHERE dia >= ? AND hora IN (?, ?, ?) ${soFeed ? 'AND feed = ?' : ''} GROUP BY minuto`,
+      `SELECT minuto, SUM(n) AS n FROM atrasos_resumo WHERE dia >= ? AND hora IN (?, ?, ?) ${soFeed ? 'AND feed = ?' : ''} GROUP BY minuto`,
     ).all(...(soFeed ? [desde, ...horas, feed] : [desde, ...horas])) as Array<{ minuto: number; n: number }>;
     let linhas = q(true);
     if (soma(linhas) < MIN_AMOSTRAS) linhas = q(false); // operador sem previsões (STCP, Vamus…): o que se mede nos outros
@@ -141,7 +157,7 @@ export function janelaDe(linhas: Array<{ minuto: number; n: number }>): number {
 /** Resumo para o servidor: atrasos por feed nos últimos dias (para ver se a medição anda) */
 export function resumoAtrasos(dias = 7): Array<{ feed: string; amostras: number; janelaAgora: number }> {
   const desde = DateTime.now().setZone(ZONA).minus({ days: dias }).toFormat('yyyyMMdd');
-  const linhas = bd().prepare('SELECT feed, SUM(n) AS n FROM atrasos WHERE dia >= ? GROUP BY feed').all(desde) as Array<{ feed: string; n: number }>;
+  const linhas = bd().prepare('SELECT feed, SUM(n) AS n FROM atrasos_resumo WHERE dia >= ? GROUP BY feed').all(desde) as Array<{ feed: string; n: number }>;
   return linhas.map((x) => ({ feed: x.feed, amostras: Number(x.n), janelaAgora: janelaTalvez(x.feed) }));
 }
 
@@ -163,7 +179,11 @@ export function iniciarMedicaoAtrasos(): void {
   const t = setInterval(() => { void medir(); }, INTERVALO_MS);
   t.unref?.();
   const limpar = () => {
-    try { bd().prepare('DELETE FROM atrasos WHERE dia < ?').run(DateTime.now().setZone(ZONA).minus({ days: RETENCAO_DIAS }).toFormat('yyyyMMdd')); } catch { /* fica para amanhã */ }
+    try {
+      const limite = DateTime.now().setZone(ZONA).minus({ days: RETENCAO_DIAS }).toFormat('yyyyMMdd');
+      bd().prepare('DELETE FROM atrasos WHERE dia < ?').run(limite);
+      bd().prepare('DELETE FROM atrasos_resumo WHERE dia < ?').run(limite);
+    } catch { /* fica para amanhã */ }
   };
   const tl = setInterval(limpar, 24 * 3600 * 1000);
   tl.unref?.();
