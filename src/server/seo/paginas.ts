@@ -609,6 +609,10 @@ function viagensPorLinha(): Map<string, number> {
 // e ligadas a partir da principal. Percursos de eventos (provas, festas, recolhas) não se indexam.
 // ------------------------------------------------------------------------------------
 export const PERCURSO_EVENTO = /\b(ironman|maratona|meia[- ]maratona|especial|recolha|desvio|obras|festas?|concerto|futebol)\b/i;
+/** O nome mostrado pode já não dizer «Ironman» (vem das paragens das pontas); o endereço ainda diz */
+export function ehPercursoEvento(l: { nome?: string; slug?: string }): boolean {
+  return PERCURSO_EVENTO.test(`${l.nome || ''} ${String(l.slug || '').replace(/-/g, ' ')}`);
+}
 export function chaveVariante(l: Pick<Linha, 'codigo' | 'nome'>): string {
   // Todas as partes do nome, sem ordem: o sentido contrário dá a mesma chave mesmo quando um nome de estação
   // leva o mesmo traço («Lisboa Rossio – Mira Sintra – Meleças» e «Mira Sintra – Meleças – Lisboa Rossio»)
@@ -618,7 +622,7 @@ export function chaveVariante(l: Pick<Linha, 'codigo' | 'nome'>): string {
 export function escolherVariantes<T extends Pick<Linha, 'codigo' | 'nome' | 'routeId'>>(linhas: T[], viagens: Map<string, number>): Set<T> {
   const melhor = new Map<string, T>();
   for (const l of linhas) {
-    if (PERCURSO_EVENTO.test(l.nome || '')) continue;
+    if (ehPercursoEvento(l)) continue;
     const k = chaveVariante(l);
     const atual = melhor.get(k);
     if (!atual || (viagens.get(l.routeId) || 0) > (viagens.get(atual.routeId) || 0)) melhor.set(k, l);
@@ -1038,7 +1042,7 @@ ${h.hoje.intervaloPonta ? `<div><b>${h.hoje.intervaloPonta} min</b><span>${L('In
   return pagina({
     titulo: lang() === 'pt' ? tituloLinha(dadosTitulo) : cortar(L(`${tituloBase}: horários e paragens${percurso ? ` (${percurso})` : ''}`, `${tituloBase}: timetable and stops${percurso ? ` (${percurso})` : ''}`, `${tituloBase}: Fahrplan und Haltestellen${percurso ? ` (${percurso})` : ''}`, `${tituloBase} : horaires et arrêts${percurso ? ` (${percurso})` : ''}`), 64) + ' | PAROU',
     descricao: L(descricaoLinha(dadosTitulo), descLinhaLingua[0], descLinhaLingua[1], descLinhaLingua[2]),
-    indexar: !PERCURSO_EVENTO.test(l.nome || ''),
+    indexar: !ehPercursoEvento(l),
     caminho: `/linhas/${op.slug}/${l.slug}`,
     corpo,
     migalhas: [{ nome: L('Início', 'Home', 'Start', 'Accueil'), url: '/' }, { nome: L('Linhas', 'Lines', 'Linien', 'Lignes'), url: '/linhas' }, { nome: op.nome, url: `/linhas/${op.slug}` }, { nome, url: `/linhas/${op.slug}/${l.slug}` }],
