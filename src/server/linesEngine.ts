@@ -1774,13 +1774,17 @@ export class LinesEngine {
       // Deduplicate:
       // 1. By trip_id
       // 2. If two trips have identical departure time and destination at this stop, show one.
-      const seenTripIds = new Set<string>();
+      // Uma viagem pode passar duas vezes na mesma paragem (linhas circulares e em laço: Faro 3, Leiria 7, Tavira
+      // Circular). Antes ficava só a 1.ª passagem e a da volta desaparecia (conferência das horas, 15/12/2026).
+      // Passagens da mesma viagem a menos de 5 min uma da outra (autocarro parado na paragem) contam como uma.
+      const passagensDaViagem = new Map<string, number[]>();
       const seenTimeAndDest = new Set<string>();
 
       for (const r of combinedRows) {
         if (departures.length >= limit) break;
-        if (seenTripIds.has(r.trip_id)) continue;
-        seenTripIds.add(r.trip_id);
+        const absSecs = r.departure_secs + (r.is_tomorrow === 1 ? 86400 : 0);
+        const vistas = passagensDaViagem.get(r.trip_id);
+        if (vistas?.some((s) => Math.abs(s - absSecs) < 300)) continue;
         if (daApi.length && jaDaApi(String(r.route_short_name || ''), r.departure_secs)) continue;
 
         const norm = normalizeCpRoute(r);
@@ -1836,6 +1840,8 @@ export class LinesEngine {
           partidaMs: Date.now() - currentSecs * 1000 + (r.departure_secs + (r.is_tomorrow === 1 ? 86400 : 0)) * 1000,
         });
         departures.push(partida);
+        // só conta a passagem mostrada (uma que já passou não esconde a seguinte da mesma viagem)
+        if (vistas) vistas.push(absSecs); else passagensDaViagem.set(r.trip_id, [absSecs]);
       }
     }
 
