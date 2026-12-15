@@ -35,6 +35,7 @@ import { registarRotasPush } from './src/server/avisosPush';
 import { registarRotasPartilha } from './src/server/partilhaViagem';
 import { registarRotasAutocarroEmFalta } from './src/server/autocarroEmFalta';
 import { planearViagem } from './src/server/planeador';
+import { registarProcura } from './src/server/procuraPlaneador';
 import { registarPaginasSeo, registarPrefixosIdioma } from './src/server/seo/paginas';
 import { paginaDaApp } from './src/server/seo/spa';
 import { registarIndexNow } from './src/server/seo/indexnow';
@@ -1728,6 +1729,11 @@ app.get('/api/transit/plan-route', async (req: Request, res: Response) => {
     const chavePlano = [originLat, originLon, destLat, destLon].map((n) => n.toFixed(5)).join(',') + `|${destName}|${quandoTxt || Math.floor(Date.now() / 20_000)}|${String(req.query.ponte)}|${nv ?? '-'}`;
     const routeData = await planosRecentes(chavePlano, () => planearViagem(originLat, originLon, destLat, destLon, destName, quando, { ponte: String(req.query.ponte) !== '0', nivel: nv }));
     console.log(`[Planeador] ${routeData.routes.length} percursos + ${routeData.unir.length} UNIR + ${routeData.hibridas?.length || 0}/${routeData.pontes?.length || 0} híbridas + ${routeData.ligacoes?.length ?? '-'} gerais em ${Date.now() - t0} ms`);
+    // procura (privado, agregado em zonas de ~1 km): só o pedido da pessoa, não as continuações da UNIR (ponte=0 / nv)
+    if (String(req.query.ponte) !== '0' && nv === undefined) {
+      registarProcura({ oLat: originLat, oLon: originLon, dLat: destLat, dLon: destLon, quando, agente: String(req.headers['user-agent'] || ''),
+        rotas: routeData.routes as any, extras: (routeData.unir?.length || 0) + (routeData.hibridas?.length || 0) + (routeData.pontes?.length || 0) });
+    }
     return res.json(routeData);
   } catch (err: any) {
     console.error('[Plan Route API] Erro:', err);
