@@ -283,6 +283,31 @@ function escaparHtmlMapa(t: string): string {
 }
 
 /** Desenha no mapa os troços de uma opção de viagem: a pé a tracejado, transporte a laranja com as paragens e o número da linha */
+/** Etiquetas fixas do percurso que se tapam umas às outras: fica a primeira (embarque antes de chegada), as outras
+ *  escondem-se até haver espaço (volta a ver depois de cada zoom ou deslocação). Tocar no ponto mostra-a na mesma. */
+function desobstruirEtiquetas(map: L.Map) {
+  const m = map as L.Map & { __desobstruir?: boolean };
+  if (m.__desobstruir) { requestAnimationFrame(() => verEtiquetas(map)); return; }
+  m.__desobstruir = true;
+  let pendente = 0;
+  const agendar = () => { cancelAnimationFrame(pendente); pendente = requestAnimationFrame(() => verEtiquetas(map)); };
+  map.on('zoomend moveend layeradd', agendar);
+  agendar();
+}
+function verEtiquetas(map: L.Map) {
+  let caixas: DOMRect[] = [];
+  try {
+    const els = Array.from(map.getContainer().querySelectorAll<HTMLElement>('.leaflet-tooltip.parou-rota-tip'));
+    for (const el of els) el.style.visibility = '';
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (!r.width) continue;
+      const tapa = caixas.some((c) => r.left < c.right + 2 && r.right > c.left - 2 && r.top < c.bottom + 2 && r.bottom > c.top - 2);
+      if (tapa) el.style.visibility = 'hidden'; else caixas.push(r);
+    }
+  } catch { caixas = []; }
+}
+
 function desenharPercurso(grupo: L.LayerGroup, legs: TransitRouteOption['legs'], limites: L.LatLngTuple[], etiquetas: boolean) {
   const nomeTip = (nome: string, extra?: string) =>
     `<span style="font:600 12px/1.2 Inter,system-ui,sans-serif">${escaparHtmlMapa(formatTransitName(nome))}${extra ? `<span style="font-weight:500;opacity:.75"> · ${escaparHtmlMapa(extra)}</span>` : ''}</span>`;
@@ -1746,6 +1771,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
     const grupo = L.layerGroup();
     const limites: L.LatLngTuple[] = [];
     desenharPercurso(grupo, selectedRoute.legs, limites, true);
+    desobstruirEtiquetas(map);
 
     // Destino
     if (selectedDestination && isValidCoordinate(selectedDestination.latitude, selectedDestination.longitude)) {
@@ -1802,6 +1828,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
       lim.forEach((p) => todos.push(p));
       if (mv.foco === i) lim.forEach((p) => doFoco.push(p));
     });
+    desobstruirEtiquetas(map);
 
     mv.destinos.forEach((d, i) => {
       const { latitude, longitude, title } = d.dest;
@@ -1912,6 +1939,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filteredStops, unirPorParagem, tiqueUnir]);
   const paragensVisiveis = useMemo(() => paragensPorHora.slice(0, maxParagens), [paragensPorHora, maxParagens]);
+  // «Ao vivo» só quando alguma partida à vista vem mesmo do tempo real (Faro e Funchal só têm horário)
+  const haTempoReal = useMemo(() => paragensVisiveis.some((st: any) => (st.nextDepartures || []).some((d: any) =>
+    d?.isRealtime || d?.is_realtime || d?.state === 'Tempo Real' || d?.state === 'REALTIME' || d?.state === 'TEMPO REAL')), [paragensVisiveis]);
 
   // Render Stops on Map — só se mexe no que mudou (novo, saiu, mudou de estado), não em todos
   useEffect(() => {
@@ -2022,6 +2052,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
     ? (gpsStatus === 'requesting' ? t('A obter a tua localização…') : favoritasSemLoc.length > 0 ? t('Sem localização · as tuas paragens') : t('Sem localização · toca numa paragem no mapa'))
     : isDbLoading && filteredStops.length === 0
       ? traduzirCarregamento(dbLoadingMessage || 'A carregar horários…')
+      : semRede && filteredStops.length === 0
+        ? t('Sem rede · nenhuma paragem guardada aqui')
       : userCoords?.isManual
         ? t('Perto de {local}', { local: userCoords.locationLabel || t('local escolhido') })
         : `${tn(filteredStops.length, '{n} paragem até {d}', '{n} paragens até {d}', { d: raioTexto })}${
@@ -2625,9 +2657,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 </button>
               ) : (
                 // Indicador, não botão: sem pílula nem ponto a pulsar (46 toques em vão num mês quando parecia um botão)
-                <span className="shrink-0 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6B6B6B]" data-estado-rede={semRede ? 'guardado' : 'ao-vivo'}>
-                  <span className={`w-2 h-2 rounded-full ${semRede ? 'bg-[#6B6B6B]' : 'bg-[#16A34A]'}`} aria-hidden="true" />
-                  {semRede ? t('Guardado') : t('Ao vivo')}
+                <span className="shrink-0 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6B6B6B]" data-estado-rede={semRede ? 'guardado' : haTempoReal ? 'ao-vivo' : 'horario'}>
+                  <span className={`w-2 h-2 rounded-full ${semRede || !haTempoReal ? 'bg-[#6B6B6B]' : 'bg-[#16A34A]'}`} aria-hidden="true" />
+                  {semRede ? t('Guardado') : haTempoReal ? t('Ao vivo') : t('Horário')}
                 </span>
               ))}
             </div>

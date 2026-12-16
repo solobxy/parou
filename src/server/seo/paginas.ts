@@ -1343,7 +1343,7 @@ ${respostaParagem({ nome: g.nome, local, op, palavra: tp.palavra, linhas: linhas
     corpo += `<h2>${L('Paragens perto', 'Stops nearby', 'Haltestellen in der Nähe', 'Arrêts à proximité')}</h2><ul class="lista">${perto.map(({ g: p, d }) => {
       const o2 = ix.operadores.find((o) => o.feedId === p.feedId);
       if (!o2) return '';
-      return `<li><a href="/paragens/${o2.slug}/${p.slug}"><span class="t">${html(p.nome)}<small>${html(o2.nome)}</small></span><span class="dir">${Math.round(d / 10) * 10} ${L('metros', 'meters', 'Meter', 'mètres')}</span></a></li>`;
+      return `<li><a href="/paragens/${o2.slug}/${p.slug}"><span class="t">${html(p.nome)}<small>${html(o2.nome)}</small></span><span class="dir">${Math.round(d / 10) * 10} ${L('metros', 'metres', 'Meter', 'mètres')}</span></a></li>`;
     }).join('')}</ul>`;
   }
   corpo += g.feedId === UNIR

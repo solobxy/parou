@@ -639,7 +639,9 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
   const destaquesFiltrados = filtro === 'tudo' ? destaques : destaques.filter((d) => d.filtro === filtro);
   const noticiasFiltradas = filtro === 'tudo' ? noticias : noticias.filter((n) => CATEGORIAS_NOTICIA[n.categoria]?.filtro === filtro);
   const contagem = (f: Filtro) =>
-    f === 'tudo' ? 0 : f === 'incendios' ? (incendios?.total || 0) : destaques.filter((d) => d.filtro === f).length + noticias.filter((n) => CATEGORIAS_NOTICIA[n.categoria]?.filtro === f).length;
+    f === 'tudo' ? 0 : f === 'incendios' ? (incendios?.total || 0) : destaques.filter((d) => d.filtro === f).length + noticias.filter((n) => CATEGORIAS_NOTICIA[n.categoria]?.filtro === f).length
+      // os avisos do IPMA daqui aparecem no cartão do tempo, mas também contam em «Tempo»
+      + (f === 'tempo' ? avisosLocais.length : 0);
 
   const avisosLocais = (dados?.avisosMeteo || []).filter((a) => a.local && !(a.fim && Date.parse(a.fim) < agoraMs));
   const feriado = dados?.feriados?.[0];
@@ -1047,7 +1049,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
           {FONTES_OFICIAIS.map((f, i) => (
             <span key={f.url}>
               {i > 0 && ' · '}
-              <a href={f.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#111111] underline">{f.nome}</a>
+              <a href={f.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#111111] underline">{t(f.nome)}</a>
             </span>
           ))}
         </p>

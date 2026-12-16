@@ -209,7 +209,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
         <p className="mt-2 text-[12px] text-[#6B6B6B]" data-teste="comprovativo-registadas">{t('O horário desse dia já não está na PAROU: mostramos os autocarros que ficaram registados.')}</p>
       )}
       {partidas && partidas.length === 0 && estado !== 'a-carregar' && (
-        <p className="mt-2 text-[13px] text-[#6B6B6B]">{dia === 0 ? t('Hoje ainda não chegou a hora de nenhuma partida desta linha.') : t('Nenhuma partida desta linha nesse dia.')}</p>
+        <p className="mt-2 text-[13px] text-[#6B6B6B]">{dia === 0 ? t('Hoje ainda não chegou a hora de nenhuma partida desta linha.') : registadas ? t('O horário desse dia já não está na PAROU e não ficou nenhum autocarro desta linha registado: não dá para fazer o comprovativo desse dia.') : t('Nenhuma partida desta linha nesse dia.')}</p>
       )}
       {partidas && partidas.length > 0 && (
         <div ref={listaRef} className="mt-2 max-h-[148px] overflow-y-auto overscroll-contain flex flex-wrap gap-2 content-start">

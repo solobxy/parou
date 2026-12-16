@@ -538,7 +538,10 @@ async function ocorrenciasOficiais(regiao: Regiao, distrito: string): Promise<Oc
     Number(y.categoria === 'greve') - Number(x.categoria === 'greve') ||
     Number(y.estado === 'Ativo') - Number(x.estado === 'Ativo') ||
     (pesoGrav[y.gravidade] ?? 0) - (pesoGrav[x.gravidade] ?? 0) ||
-    String(y.inicio).localeCompare(String(x.inicio)),
+    // as que já estão a decorrer: a mais recente primeiro; as que vêm aí: a mais próxima primeiro
+    (x.estado === 'Ativo' && y.estado === 'Ativo'
+      ? String(y.inicio).localeCompare(String(x.inicio))
+      : String(x.inicio).localeCompare(String(y.inicio))),
   );
   return lista.slice(0, 40);
 }
