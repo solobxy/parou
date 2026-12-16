@@ -25,11 +25,11 @@ export interface Trajeto {
   rejeitadas: number;
 }
 
-export type OperadorTrajeto = 'stcp' | 'cm' | 'tub';
+export type OperadorTrajeto = 'stcp' | 'cm' | 'tub' | 'unir';
 
 const MAX_FIXES = 4;
 /** Intervalo habitual de cada operador, até haver medidas deste autocarro (s) */
-export const INTERVALO_INICIAL: Record<OperadorTrajeto, number> = { stcp: 32, cm: 15, tub: 15 };
+export const INTERVALO_INICIAL: Record<OperadorTrajeto, number> = { stcp: 32, cm: 15, tub: 15, unir: 20 };
 /** O intervalo habitual de um operador; um operador que ainda não está na lista usa 15 s (sem isto a posição passava a NaN) */
 export const intervaloInicial = (op: string): number => INTERVALO_INICIAL[op as OperadorTrajeto] ?? 15;
 /** Mais depressa do que isto (m/s, ≈ 108 km/h) um autocarro urbano não anda: é erro de GPS */

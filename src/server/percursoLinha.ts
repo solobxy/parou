@@ -48,8 +48,8 @@ function normalizar(t: string): string {
 // O tempo real da Carris Metropolitana traz a linha como "cm:[A2L1N]4436" e a viagem como "[ZLLEW][A2L1N]4436_0_1|1400|1520"
 // (com o código do padrão entre parênteses retos); no horário a linha é "cmh:4436" e a viagem "cmh:[ZLLEW][A2L1N]4436_0_1|1400|1520".
 const paraViagens = (id: string): string => (id.startsWith('cm:') ? `cmh:${id.slice(3).replace(/\[[^\]]*\]/g, '')}` : id);
-const PARAGEM_DA_APP = `CASE WHEN st.stop_id LIKE 'cmh:%' THEN 'cm:' || substr(st.stop_id, 5) ELSE st.stop_id END`;
-const LINHA_DA_APP = `CASE WHEN t.route_id LIKE 'cmh:%' THEN 'cm:' || substr(t.route_id, 5) ELSE t.route_id END`;
+const PARAGEM_DA_APP = `CASE WHEN st.stop_id LIKE 'cmh:%' THEN 'cm:' || substr(st.stop_id, 5) WHEN st.stop_id LIKE 'unirh:%' THEN 'unir:' || substr(st.stop_id, 7) ELSE st.stop_id END`;
+const LINHA_DA_APP = `CASE WHEN t.route_id LIKE 'cmh:%' THEN 'cm:' || substr(t.route_id, 5) WHEN t.route_id LIKE 'unirh:%' THEN 'unir:' || substr(t.route_id, 7) ELSE t.route_id END`;
 
 /** Percurso de uma viagem (partida com trip_id) */
 export function percursoDeViagem(tripIdPedido: string, paragemId?: string): PercursoLinha | null {
@@ -190,6 +190,9 @@ export function rotasDaLinha(op: OperadorVeiculos, linha: string, rotaDoOperador
   const ids = new Set<string>();
   if (op === 'cm') {
     ids.add(`cm:${linha}`);
+  } else if (op === 'unir') {
+    // UNIR: as viagens do horário estão em "unirh:<linha>" (a linha da app é "unir:<linha>")
+    ids.add(`unirh:${linha}`);
   } else if (op === 'tub') {
     if (rotaDoOperador) ids.add(`tub_braga:${rotaDoOperador}`);
     const rows = db.prepare("SELECT route_id AS id FROM routes WHERE route_id LIKE 'tub_braga:%' AND UPPER(route_short_name) = ? LIMIT 8").all(linha.toUpperCase()) as Array<{ id: string }>;
@@ -226,7 +229,7 @@ export function percursoPorVeiculo(
   const mover = (v.vel ?? 0) >= 3;
   const ponto = { lat: v.lat, lon: v.lon };
   if (v.viagem) {
-    const ids = v.op === 'stcp' ? [`stcp:${v.viagem}`, v.viagem] : v.op === 'tub' ? [`tub_braga:${v.viagem}`, v.viagem] : [v.viagem, `cmh:${v.viagem}`];
+    const ids = v.op === 'stcp' ? [`stcp:${v.viagem}`, v.viagem] : v.op === 'tub' ? [`tub_braga:${v.viagem}`, v.viagem] : v.op === 'unir' ? [`unirh:${v.viagem}`, v.viagem] : [v.viagem, `cmh:${v.viagem}`];
     for (const id of ids) {
       const p = percursoDeViagemEmCache(id);
       if (p) return { percurso: p, origem: 'viagem' };

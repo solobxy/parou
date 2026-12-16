@@ -317,6 +317,7 @@ h1, h2, h3, h4 {
 .bus-pin { --bus-fundo: #1553C9; --bus-texto: #FFFFFF; --bus-borda: #FFFFFF; position: relative; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; }
 .bus-pin--cm { --bus-fundo: #FFC400; --bus-texto: #111111; }
 .bus-pin--tub { --bus-fundo: #C8102E; --bus-texto: #FFFFFF; }
+.bus-pin--unir { --bus-fundo: #CE9926; --bus-texto: #111111; }
 html[data-tema="porto"] .bus-pin--stcp { --bus-fundo: #0B46B0; }
 .bus-pin__seta { position: absolute; inset: 0; pointer-events: none; }
 /* A ponta existe sempre; fica escondida até se saber para onde o autocarro vai, e roda suavemente (sem refazer o ícone) */

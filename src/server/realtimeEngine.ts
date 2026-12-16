@@ -144,7 +144,7 @@ export class RealtimeEngine {
     const validVehicles: LiveVehicle[] = [];
 
     // Parallel execution of all operators with complete fault tolerance (Requirement 3 & 4)
-    const [cmResult, stcpResult, tubResult] = await Promise.allSettled([
+    const [cmResult, stcpResult, tubResult, unirResult] = await Promise.allSettled([
       // 1. Carris Metropolitana
       (async () => {
         const res = await fetch('https://api.carrismetropolitana.pt/v2/vehicles', {
@@ -181,6 +181,41 @@ export class RealtimeEngine {
 
       // 3. TUB (Braga): GTFS-Realtime cedido pela TUB, pedido partilhado e com cache (tubTempoReal.ts)
       posicoesTub(4000),
+
+      // 4. UNIR (Grande Porto): posições da plataforma GO da TML (organização 53JAZ, a mesma das previsões).
+      // Antes a UNIR não aparecia no mapa: só se lia o ficheiro das previsões (15/12/2026).
+      (async () => {
+        const res = await fetch('https://go.tmlmobilidade.pt/hub/api/v1/53JAZ/vehicles/positions', {
+          headers: { 'User-Agent': 'PAROU.PT/2.0', Accept: 'application/json' },
+          signal: AbortSignal.timeout(5000),
+        });
+        if (!res.ok) return [];
+        const corpo = (await res.json()) as { data?: any[] } | any[];
+        const lista = Array.isArray(corpo) ? corpo : Array.isArray(corpo?.data) ? corpo.data : [];
+        const saida: LiveVehicle[] = [];
+        for (const v of lista) {
+          const lat = Number(v?.latitude), lon = Number(v?.longitude);
+          if (!Number.isFinite(lat) || !Number.isFinite(lon) || !lat || !lon) continue;
+          const ms = Number(v.created_at || v.received_at || 0);
+          const t = ms > 1e11 ? ms / 1000 : ms || now / 1000;
+          if (now / 1000 - t > MAX_STALE_AGE_SECS) continue;
+          const linha = String(v.route_short_name || '').trim();
+          if (!linha) continue;
+          saida.push({
+            id: `unir:${String(v.vehicle_id || v._id).replace(/\[[^\]]*\]/g, '')}`,
+            line_id: linha,
+            operator: 'UNIR',
+            lat,
+            lon,
+            ...(Number.isFinite(Number(v.bearing)) ? { bearing: Number(v.bearing) } : {}),
+            ...(Number.isFinite(Number(v.speed)) ? { speed: Number(v.speed) } : {}),
+            timestamp: Math.round(t),
+            ...(v.trip_id ? { trip_id: String(v.trip_id) } : {}),
+            ...(v.route_id ? { route_id: String(v.route_id) } : {}),
+          });
+        }
+        return saida;
+      })(),
     ]);
 
     if (cmResult.status === 'fulfilled' && Array.isArray(cmResult.value)) {
@@ -220,6 +255,10 @@ export class RealtimeEngine {
           route_id: p.routeId,
         });
       }
+    }
+
+    if (unirResult.status === 'fulfilled' && Array.isArray(unirResult.value)) {
+      validVehicles.push(...unirResult.value);
     }
 
     if (validVehicles.length > 0) {

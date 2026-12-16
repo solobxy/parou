@@ -308,7 +308,7 @@ export const PerguntaABordo: React.FC<{ controlo: ControloABordo }> = ({ control
 export const CartaoAutocarro: React.FC<{ veiculo: VeiculoLeve; agoraS: number; aoConfirmar: () => void; aoFechar: () => void }> = ({ veiculo, agoraS, aoConfirmar, aoFechar }) => {
   const idade = Math.max(0, Math.round(agoraS - veiculo.t));
   // A cor da roda no mapa já diz o operador; aqui diz-se por extenso (a cor não é a única pista)
-  const operador = veiculo.op === 'cm' ? 'Carris Metropolitana' : veiculo.op === 'tub' ? 'TUB' : 'STCP';
+  const operador = veiculo.op === 'cm' ? 'Carris Metropolitana' : veiculo.op === 'tub' ? 'TUB' : veiculo.op === 'unir' ? 'UNIR' : 'STCP';
   return (
     <div
       role="group"
