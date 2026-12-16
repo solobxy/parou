@@ -21,15 +21,16 @@ export interface Caminho {
 
 /** Mais longe do que isto (m) do desenho, a posição não é desta estrada */
 export const DIST_MAX_ENCAIXE_M = 45;
-/** Fração da idade da posição que fica de atraso (o resto anda-se pela estrada, à velocidade medida) */
-export const FATOR_IDADE = 0.5;
+/** Fração da idade da posição que fica de atraso (o resto anda-se pela estrada, à velocidade medida).
+ *  16/12/2026: o Dinis via os autocarros na rua ~10 s à frente do mapa; com 0,5 e 0,25 o atraso era ~11 s, agora ~5,6 s */
+export const FATOR_IDADE = 0.05;
 /** Fração do intervalo entre posições que fica de atraso */
-export const FATOR_INTERVALO = 0.25;
+export const FATOR_INTERVALO = 0.05;
 /** Depois da última posição, continua pela estrada no máximo isto (s) e depois abranda */
-export const HORIZONTE_S = 22;
+export const HORIZONTE_S = 18;
 export const TRAVAGEM_S = 8;
 /** Mola que leva o marcador ao alvo (rad/s): mais rápida do que a antiga (0,6), por isso não fica para trás */
-export const OMEGA_CAMINHO = 1.1;
+export const OMEGA_CAMINHO = 1.6;
 /** Nunca mais depressa do que isto vezes a velocidade medida (nem do que 6 m/s) */
 export const TETO_FATOR = 1.7;
 export const TETO_MIN_MS = 6;
