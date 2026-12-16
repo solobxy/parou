@@ -5,6 +5,7 @@
 // /greves, /pesquisa e os sitemaps. Cada página tem conteúdo próprio e útil (horários reais,
 // próximas partidas, paragens perto), dados estruturados (schema.org) e liga às outras e à app.
 // =====================================================================================
+import { paragemComVisitas } from './paragensVisitadas';
 import type { Express, Request, Response, NextFunction } from 'express';
 import { CIDADES, naCidade } from '../../data/cidades';
 import { DateTime } from 'luxon';
@@ -1357,7 +1358,8 @@ ${respostaParagem({ nome: g.nome, local, op, palavra: tp.palavra, linhas: linhas
       `Prochains départs – ${tp.palavra.toLowerCase()} ${g.nome}${local} (${op.nome})${codigos.length ? ` : lignes ${codigos.join(', ')}` : ''}${destinos.length ? ` vers ${destinos.join(', ')}` : ''}. Premier et dernier départ d'aujourd'hui et temps réel sur PAROU.`),
     caminho: `/paragens/${op.slug}/${g.slug}`,
     // Sem nenhuma linha (paragem desativada ou sem horário publicado): a página fica para quem lá chega, mas não se indexa (o Google tratava-as como «soft 404»)
-    indexar: linhas.length > 0 || dados.semResposta === true,
+    // e só as paragens com visitas reais nos últimos 30 dias (paragensVisitadas.ts); as outras ficam abertas, com noindex
+    indexar: (linhas.length > 0 || dados.semResposta === true) && paragemComVisitas(op.slug, g.slug),
     outrasLinguas: false, // dezenas de milhares de paragens: noutras línguas existem para quem lá chega, mas não se indexam
     corpo,
     script: g.feedId === UNIR ? scriptUnir(Object.fromEntries(linhas.map((x) => [x.linha.codigo, `/linhas/${op.slug}/${x.linha.slug}`]))) : undefined,
@@ -2105,6 +2107,12 @@ function paginaPesquisa(q: string): string {
 // Sitemaps
 // ------------------------------------------------------------------------------------
 const POR_SITEMAP = 40000;
+/** Paragens no sitemap: as mesmas que a página deixa indexar por visitas (paragensVisitadas.ts) */
+function paragensDoSitemap(ix: NonNullable<ReturnType<typeof obterIndice>>): string[] {
+  const r: string[] = [];
+  for (const o of ix.operadores) for (const g of o.paragens) if (paragemComVisitas(o.slug, g.slug)) r.push(`/paragens/${o.slug}/${g.slug}`);
+  return r;
+}
 /**
  * Sitemap. Com `linguas`, cada endereço leva as versões nas quatro línguas (hreflang) e sai na língua pedida
  * (`l`): /en/linhas/… para o sitemap inglês. Sem `linguas` (as paragens), sai só o endereço em português.
@@ -2799,7 +2807,7 @@ export function registarPaginasSeo(app: Express) {
   // Sitemaps: um índice e vários ficheiros (máx. 40 000 endereços cada)
   app.get('/sitemap.xml', (_req, res) => {
     const ix = isDadosProntosPronto() ? obterIndice() : null;
-    const n = ix ? Math.max(1, Math.ceil(ix.paragemPorSlug.size / POR_SITEMAP)) : 0;
+    const n = ix ? Math.max(1, Math.ceil(paragensDoSitemap(ix).length / POR_SITEMAP)) : 0;
     const hoje = DateTime.now().toISODate();
     const dd = dataDados();
     const mapas = [`<sitemap><loc>${SITE}/sitemap-paginas.xml</loc><lastmod>${hoje}</lastmod></sitemap>`];
@@ -2870,7 +2878,7 @@ export function registarPaginasSeo(app: Express) {
     const n = Number(req.params.n) || 1;
     const dd = dataDados();
     const todas: Array<{ loc: string; lastmod?: string; freq?: string; pri?: string }> = [];
-    for (const o of ix.operadores) for (const g of o.paragens) todas.push({ loc: `/paragens/${o.slug}/${g.slug}`, lastmod: dd, freq: 'daily', pri: '0.6' });
+    for (const loc of paragensDoSitemap(ix)) todas.push({ loc, lastmod: dd, freq: 'daily', pri: '0.6' });
     const fatia = todas.slice((n - 1) * POR_SITEMAP, n * POR_SITEMAP);
     if (fatia.length === 0) return res.status(404).send('');
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
