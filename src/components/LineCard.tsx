@@ -55,7 +55,7 @@ export const LineCard: React.FC<LineCardProps> = ({
       onClick={onClick}
       data-linha={line.id}
       data-sentido={sentido}
-      className="p-3.5 bg-[#FFFFFF] hover:bg-[#F4F4F2] border-b border-[#E6E6E3] transition-colors cursor-pointer flex items-center justify-between gap-3 min-h-[44px]"
+      className="p-3.5 bg-[#FFFFFF] hover:bg-[#F4F4F2] active:bg-[#E6E6E3] border-b border-[#E6E6E3] transition-colors cursor-pointer flex items-center justify-between gap-3 min-h-[44px]"
     >
       {/* Left: Line Chip + Details */}
       <div className="flex items-center gap-3 min-w-0">

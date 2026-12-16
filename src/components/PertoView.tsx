@@ -30,7 +30,7 @@ import {
   Plus,
   RotateCcw
 } from 'lucide-react';
-import { useUserLocation } from '../hooks/useUserLocation';
+import { useUserLocation, jaDeuLocalizacao } from '../hooks/useUserLocation';
 import FonteOperador from './FonteOperador';
 import { SeletorDias, proximosDias, HorarioDoDiaPainel } from './HorarioDoDia';
 import { AutocarroNaoPassou } from './AutocarroNaoPassou';
@@ -500,6 +500,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
   }, [naAppPlay, gpsStatus]);
   // O Perto só mostra paragens quando há uma posição (GPS ou local escolhido)
   const localizacaoPronta = Boolean(userCoords) && gpsStatus === 'active';
+  // Quem já deu a localização noutra visita: o mapa abre logo no tamanho final. Antes abria a 52% e encolhia para 42%
+  // com animação quando chegava a posição, e a lista por baixo saltava 4 vezes (CLS medido a 16/12/2026).
+  const [localizacaoJaDada] = useState(() => jaDeuLocalizacao());
   // sem rede, as partidas vêm do que ficou guardado: nada de «Ao vivo»
   const semRede = useSemRede();
   // Partilhar a viagem: a partilha em curso e o envio da posição (só enquanto a app está aberta)
@@ -2823,7 +2826,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 <div
                   key={stop.id}
                   data-teste="paragem-perto"
-                  className={`rounded-[14px] border p-3.5 transition-colors cursor-pointer ${
+                  className={`rounded-[14px] border p-3.5 transition-[background-color,border-color,transform] duration-150 active:scale-[0.985] cursor-pointer ${
                     isSelected ? 'border-[#111111] bg-[#F4F4F2]/60' : 'border-[#E6E6E3] bg-[#FFFFFF] active:bg-[#F4F4F2]'
                   }`}
                   onClick={() => {
@@ -3530,7 +3533,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         aria-label={t('Mapa')}
         ref={mapaElRef}
         className={`perto-mapa relative order-first lg:order-none w-full shrink-0 lg:shrink lg:flex-1 lg:h-full lg:max-h-none bg-[#F4F4F2] overflow-hidden select-none transition-[height] duration-300 ${
-          !localizacaoPronta
+          !localizacaoPronta && !(localizacaoJaDada && gpsStatus !== 'denied' && gpsStatus !== 'unavailable' && !pedidoLento)
             ? (gpsStatus === 'denied' || gpsStatus === 'unavailable' || pedidoLento
                 ? (ajudaLocalizacao ? 'h-[84%]' : 'h-[62%] min-h-[340px]')
                 : 'h-[52%] min-h-[320px] max-h-[460px]')

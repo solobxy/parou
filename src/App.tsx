@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback, startTransition } from 'react';
 import { SUPPORT_URL } from './config/ligacoes';
 import { ApoioPrevia } from './components/ApoioPrevia';
 import { 
@@ -132,6 +132,22 @@ export default function App() {
   // O separador certo logo na primeira imagem (sem passar pelo "Perto" e saltar): o resto da rota é resolvido antes de pintar
   const [activeNavTab, setActiveNavTab] = useState<'mapa' | 'reports' | 'perto' | 'horarios' | 'favoritos' | 'catalogo' | 'reclamacoes' | 'comunidade' | 'alertas' | 'coverage'>(abaDoEndereco);
   const [activeMobileView, setActiveMobileView] = useState<MobileTab>(() => (abaDoEndereco() === 'coverage' ? 'catalogo' : abaDoEndereco()) as MobileTab);
+  // O separador tocado acende logo na barra de baixo; o ecrã novo prepara-se em segundo plano (startTransition), sem
+  // prender o toque. Antes, voltar ao Perto refazia o mapa todo antes de responder (336 ms com o CPU de um telemóvel médio).
+  const [vistaNaBarra, setVistaNaBarra] = useState<MobileTab>(activeMobileView);
+  useEffect(() => { setVistaNaBarra(activeMobileView); }, [activeMobileView]);
+  // Ao trocar de separador, o ecrã novo aparece com um fade curto (160 ms, só opacidade: nada muda de sítio nem conta como
+  // salto). Sem animação com «reduzir movimento» ligado ou no primeiro desenho.
+  const vistaMovelRef = useRef<HTMLDivElement>(null);
+  const vistaAnteriorRef = useRef(activeMobileView);
+  useLayoutEffect(() => {
+    if (vistaAnteriorRef.current === activeMobileView) return;
+    vistaAnteriorRef.current = activeMobileView;
+    const el = vistaMovelRef.current;
+    if (!el || typeof el.animate !== 'function') return;
+    try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch { /* sem matchMedia */ }
+    el.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 160, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+  }, [activeMobileView]);
   // Ecrã grande (computador) ou telemóvel: só um dos dois layouts é montado
   const [ecraGrande, setEcraGrande] = useState<boolean>(() => {
     try { return window.matchMedia('(min-width: 1024px)').matches; } catch { return false; }
@@ -668,16 +684,10 @@ export default function App() {
     setIsNotFound(false);
     setPaginaInfo(null);
     setActiveNavTab(tab);
-    if (tab === 'reports') setActiveMobileView('reports');
-    else if (tab === 'perto') setActiveMobileView('perto');
-    else if (tab === 'horarios') setActiveMobileView('horarios');
-    else if (tab === 'favoritos') setActiveMobileView('favoritos');
-    else if (tab === 'alertas') setActiveMobileView('alertas');
-    else if (tab === 'catalogo') setActiveMobileView('catalogo');
-    else if (tab === 'reclamacoes') setActiveMobileView('reclamacoes');
-    else if (tab === 'comunidade') setActiveMobileView('comunidade');
-    else if (tab === 'coverage') setActiveMobileView('catalogo');
-    else setActiveMobileView('mapa');
+    const vista: MobileTab = (tab === 'coverage' ? 'catalogo'
+      : (['reports', 'perto', 'horarios', 'favoritos', 'alertas', 'catalogo', 'reclamacoes', 'comunidade'] as string[]).includes(tab) ? tab : 'mapa') as MobileTab;
+    setVistaNaBarra(vista);
+    startTransition(() => setActiveMobileView(vista));
 
     const pathMap: Record<string, string> = {
       perto: '/',
@@ -1068,7 +1078,7 @@ export default function App() {
 
         {/* Mobile View with Bottom Tab Navigation (Mapa, Alertas, Perto, Horários, Favoritos) */}
         {!ecraGrande && (
-        <div className={`lg:hidden ${activeMobileView === 'perto' ? 'p-0 pb-16' : 'space-y-3.5 pb-28'}`}>
+        <div ref={vistaMovelRef} className={`lg:hidden ${activeMobileView === 'perto' ? 'p-0 pb-16' : 'space-y-3.5 pb-28'}`}>
           {/* 1. Tab Mapa */}
           {activeMobileView === 'mapa' && (
             <div className="space-y-3.5">
@@ -1438,7 +1448,7 @@ export default function App() {
 
       {/* Mobile Bottom Navigation Bar: MAPA | REPORTS | PERTO | HORÁRIOS | FAVORITOS */}
       <MobileNav
-        activeMobileView={paginaInfo || isNotFound ? ('' as any) : activeMobileView}
+        activeMobileView={paginaInfo || isNotFound ? ('' as any) : vistaNaBarra}
         activeFiltersCount={countActiveFilters(filters)}
         favoritesCount={favoritesTotalCount}
         onMobileViewChange={(tab) => {

@@ -38,7 +38,7 @@ function desligadaPelaPessoa(): boolean {
   try { return localStorage.getItem(CHAVE_DESLIGADA) === '1'; } catch { return false; }
 }
 
-function jaDeuLocalizacao(): boolean {
+export function jaDeuLocalizacao(): boolean {
   try { return localStorage.getItem(CHAVE_LOCALIZACAO_OK) === '1'; } catch { return false; }
 }
 

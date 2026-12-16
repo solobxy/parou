@@ -95,6 +95,17 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
     const id = setTimeout(() => setAguardarPerto(false), 2500);
     return () => clearTimeout(id);
   }, [aguardarPerto]);
+  // A posição pode chegar depois do 1.º desenho (o telemóvel ainda a perguntar ou o GPS a afinar). Nesse momento esconde-se
+  // «Todas as linhas» até chegarem as linhas perto: a secção «Perto de ti» crescia por cima e empurrava a lista
+  // (CLS 0,21 no /transportes nos telemóveis, medido a 16/12/2026). Remover o que está em baixo não conta como salto.
+  const tinhaPosicaoRef = useRef(false);
+  useEffect(() => {
+    if (!userCoords) { tinhaPosicaoRef.current = false; return; }
+    if (tinhaPosicaoRef.current) return;
+    tinhaPosicaoRef.current = true;
+    if (!nearPronto) setAguardarPerto(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userCoords]);
 
   // Favorites
   const [favoriteLineIds, setFavoriteLineIds] = useState<string[]>(() => {
@@ -563,6 +574,8 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
   // Enquanto chegam, o lugar fica reservado (6 linhas-esqueleto): sem isto a secção aparecia por cima de tudo depois de
   // carregar e empurrava a página ~480 px para baixo (CLS 0,264 no separador Horários, medido a 10/11/2026).
   const [maisProcuradasPronto, setMaisProcuradasPronto] = useState(false);
+  // Quantas linhas vieram da última vez: o esqueleto reserva só essas (com 0, nenhuma), para não sobrar um buraco que fecha
+  const [esqueletoMaisProcuradas] = useState(() => { try { const n = Number(localStorage.getItem('parou_mais_procuradas_n')); return Number.isFinite(n) && localStorage.getItem('parou_mais_procuradas_n') !== null ? Math.max(0, Math.min(6, n)) : 6; } catch { return 6; } });
   // A estrela destas linhas também guarda o operador e o código (avisos da linha, separador Favoritos)
   useEffect(() => { for (const l of maisProcuradas) linhasConhecidasRef.current.set(l.id, l); }, [maisProcuradas]);
   const chaveCidades = cidadesEfetivas.join(',');
@@ -575,7 +588,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
         const ordem = new Map(ids.map((id, i) => [id, i]));
         return [...lines].sort((a, b) => (ordem.get(a.id) ?? 99) - (ordem.get(b.id) ?? 99));
       }) : []))
-      .then((lines) => { if (!cancelado) setMaisProcuradas(lines.slice(0, 6)); })
+      .then((lines) => { if (!cancelado) { setMaisProcuradas(lines.slice(0, 6)); try { localStorage.setItem('parou_mais_procuradas_n', String(Math.min(6, lines.length))); } catch { /* sem armazenamento */ } } })
       .catch(() => {})
       .finally(() => { if (!cancelado) setMaisProcuradasPronto(true); });
     return () => { cancelado = true; };
@@ -647,14 +660,14 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
       {/* Main Content Area */}
       <div className="max-w-4xl mx-auto w-full p-4 sm:p-6 space-y-6 flex-1">
         {/* Mais procuradas na PAROU (só para quem ainda não tem as suas linhas) */}
-        {!aPesquisar && eNovo && !maisProcuradasPronto && (
+        {!aPesquisar && eNovo && !maisProcuradasPronto && esqueletoMaisProcuradas > 0 && (
           <section className="space-y-2" data-teste="mais-procuradas-a-carregar" aria-hidden="true">
             <div className="flex items-center justify-between">
               <h2 className="text-[18px] font-semibold text-[#111111]">{t('Mais procuradas')}</h2>
               <span className="text-xs text-[#6B6B6B]">{t('Na PAROU, últimos 30 dias')}</span>
             </div>
             <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
-              {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="h-[73px] parou-esqueleto rounded-none" />)}
+              {Array.from({ length: esqueletoMaisProcuradas }, (_, i) => <div key={i} className="h-[73px] parou-esqueleto rounded-none" />)}
             </div>
           </section>
         )}

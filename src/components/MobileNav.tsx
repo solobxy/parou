@@ -43,7 +43,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
             <button
               key={tab.id}
               onClick={() => onMobileViewChange(tab.id)}
-              className={`min-h-[56px] min-w-0 flex flex-col items-center justify-center transition-colors relative cursor-pointer py-1 ${
+              className={`min-h-[56px] min-w-0 flex flex-col items-center justify-center transition-[color,transform] duration-150 active:scale-[0.94] relative cursor-pointer py-1 ${
                 isActive ? 'text-[#111111]' : 'text-[#6B6B6B] hover:text-[#111111]'
               }`}
               aria-label={t(tab.label)}
