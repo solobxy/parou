@@ -5,7 +5,7 @@ import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import { DateTime } from 'luxon';
 import { CoverageReport, NetworkChecklistItem, FeedItem, TestResult } from '../types/coverage';
-import { getAllFeeds, getFeedCalendarBounds, logFetch, getAppState } from './db/gtfsDatabase';
+import { getAllFeeds, getFeedCalendarBounds, logFetch, getAppState, getDatabase } from './db/gtfsDatabase';
 import { EXPECTED_NETWORKS } from './gtfsSeedRegistry';
 import { isIngestionRunning } from './gtfsIngestionService';
 import { getManifestFeedsMap, getManifestData, getEstadoDadosProntos } from './dadosProntos';
@@ -248,6 +248,17 @@ export async function testFeedConnection(feedId: string, customUrl?: string): Pr
   }
 }
 
+const viagensCache = new Map<string, { n: number; em: number }>();
+/** Viagens de um feed de horários (cmh, unirh), contadas na base uma vez por hora */
+function viagensDoFeed(feed: string): number {
+  const c = viagensCache.get(feed);
+  if (c && Date.now() - c.em < 3_600_000) return c.n;
+  let n = 0;
+  try { n = Number((getDatabase().prepare('SELECT COUNT(*) AS n FROM trips WHERE feed_id = ?').get(feed) as { n?: number } | undefined)?.n || 0); } catch { n = 0; }
+  viagensCache.set(feed, { n, em: Date.now() });
+  return n;
+}
+
 export function getCoverageReport(): CoverageReport {
   const rawFeeds = getAllFeeds();
   const calendarBounds = getFeedCalendarBounds();
@@ -271,8 +282,9 @@ export function getCoverageReport(): CoverageReport {
       || manifestFeeds.get(f.id.replace(/-/g, '_'));
 
     const bounds = calendarBounds.get(f.id);
-    const validFrom = mFeed?.valid_from || bounds?.firstDay || f.valid_from || undefined;
-    let validUntil = mFeed?.valid_until || bounds?.lastDay || f.valid_until || undefined;
+    const boundsH = f.id === 'carris_metropolitana' ? calendarBounds.get('cmh') : f.id === 'unir' ? calendarBounds.get('unirh') : undefined;
+    const validFrom = mFeed?.valid_from || bounds?.firstDay || boundsH?.firstDay || f.valid_from || undefined;
+    let validUntil = mFeed?.valid_until || bounds?.lastDay || boundsH?.lastDay || f.valid_until || undefined;
 
     // Fallbacks para operadores cuja validade expirada está documentada
     if (!validUntil && f.id === 'tuba_barcelos') validUntil = '2024-12-31';
@@ -285,8 +297,8 @@ export function getCoverageReport(): CoverageReport {
     const linesCount = mFeed?.lines ?? f.lines_count;
     const stopsCount = mFeed?.stops ?? f.stops_count;
     // Carris Metropolitana e UNIR: as viagens estão nos horários à parte (cmh, unirh)
-    const horarios = f.id === 'carris_metropolitana' ? manifestFeeds.get('cmh') : f.id === 'unir' ? manifestFeeds.get('unirh') : undefined;
-    const tripsCount = (horarios?.trips || 0) > 0 ? horarios!.trips : (mFeed?.trips ?? f.trips_count);
+    const feedHorarios = f.id === 'carris_metropolitana' ? 'cmh' : f.id === 'unir' ? 'unirh' : '';
+    const tripsCount = feedHorarios ? (viagensDoFeed(feedHorarios) || (mFeed?.trips ?? f.trips_count)) : (mFeed?.trips ?? f.trips_count);
 
     // 3. Aviso "Desatualizado" quando a validade (último dia com serviço) já passou - aplica-se a qualquer feed
     const validUntilClean = validUntil ? validUntil.replace(/\D/g, '').slice(0, 8) : '';
@@ -339,12 +351,16 @@ export function getCoverageReport(): CoverageReport {
   // Entradas antigas do catálogo, vazias, do mesmo operador de outra que tem dados (mobicascais / mdb-1272,
   // smtuc_coimbra / smtuc, sobe_e_desce_tavira / sobe_desce_tavira…): saem da lista
   const semAcento = (x: string) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const chaveId = (x: string) => semAcento(x).replace(/[^a-z0-9]/g, '').replace(/e(?=desce)/, '');
-  const chaveNome = (x: string) => semAcento(x).replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '');
+  const palavras = (x: string) => semAcento(x).split(/[^a-z0-9]+/).filter(Boolean);
+  const chaveId = (x: string) => palavras(x).filter((w) => !['e', 'de', 'do', 'da'].includes(w)).join('');
   const comDados = feeds.filter((f) => f.lines_count > 0);
-  const repetida = (f: FeedItem) => f.lines_count === 0 && comDados.some((o) => o.id !== f.id && (
-    (chaveNome(o.operator_name) && chaveNome(o.operator_name) === chaveNome(f.operator_name)) ||
-    (chaveId(o.id).length >= 4 && chaveId(f.id).length >= 4 && (chaveId(f.id).startsWith(chaveId(o.id)) || chaveId(o.id).startsWith(chaveId(f.id))))));
+  const repetida = (f: FeedItem) => {
+    if (f.lines_count > 0) return false;
+    const marca = palavras(f.id)[0] || '';
+    return comDados.some((o) => o.id !== f.id && (
+      (marca.length >= 3 && palavras(o.operator_name).includes(marca)) ||
+      (chaveId(o.id).length >= 4 && chaveId(f.id).length >= 4 && (chaveId(f.id).startsWith(chaveId(o.id)) || chaveId(o.id).startsWith(chaveId(f.id))))));
+  };
   for (let i = feeds.length - 1; i >= 0; i--) if (repetida(feeds[i])) feeds.splice(i, 1);
 
   // 5. Os totais do topo contam estes estados reais
