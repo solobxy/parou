@@ -17,21 +17,25 @@ export function dentroDePortugal(lat: number, lon: number): boolean {
 const norm = (s: string) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const POVOACOES = ['cidade', 'vila', 'aldeia', 'localidade', 'bairro', 'freguesia', 'lugar'];
 const memo = new Map<string, PosicaoOcorrencia | null>();
+// O que não se encontra também fica guardado, mas só 30 min (no arranque a base de locais pode ainda não estar pronta).
+// Antes não ficava: cada pedido da lista da Comunidade voltava a procurar todas as ocorrências sem sítio (16/12/2026:
+// 25% do CPU do servidor e pedidos parados até 2,6 s).
+const semSitio = new Map<string, number>();
+const SEM_SITIO_MS = 30 * 60_000;
 
-/** Localidade pelo nome (exato, sem acentos), de preferência no concelho dado; a mais importante */
+/** Localidade pelo nome (sem acentos nem maiúsculas), de preferência no concelho dado; a mais importante.
+ *  Procura pelo índice de texto (locais_fts): "nome = ? COLLATE NOCASE" não tem índice e lia a tabela toda (150–600 ms). */
 function localidade(db: any, nome: string, concelho: string): { lat: number; lon: number } | null {
   if (!nome || nome.length < 2) return null;
-  const q = `SELECT nome, cat, sitio, lat, lon, imp FROM locais WHERE nome = ? COLLATE NOCASE AND cat IN (${POVOACOES.map(() => '?').join(',')}) ORDER BY imp DESC LIMIT 20`;
+  const alvo = norm(nome);
+  const fts = alvo.split(' ').filter((p) => p.length >= 2).map((p) => `"${p}"*`).join(' ');
+  if (!fts) return null;
   let linhas: any[] = [];
-  try { linhas = db.prepare(q).all(nome, ...POVOACOES) as any[]; } catch { return null; }
-  if (!linhas.length) {
-    // nome com acentos diferentes («Sao Joao» / «São João»): procura no índice de texto e confere sem acentos
-    try {
-      const fts = norm(nome).split(' ').filter((p) => p.length >= 2).map((p) => `"${p}"*`).join(' ');
-      if (fts) linhas = (db.prepare(`SELECT nome, cat, sitio, lat, lon, imp FROM locais WHERE id IN (SELECT rowid FROM locais_fts WHERE locais_fts MATCH ? LIMIT 200)`).all(fts) as any[])
-        .filter((l) => norm(l.nome) === norm(nome) && POVOACOES.includes(l.cat)).sort((a, b) => b.imp - a.imp);
-    } catch { /* sem índice */ }
-  }
+  try {
+    // o rowid é a ordem de importância: os primeiros são os mais importantes
+    linhas = (db.prepare('SELECT nome, cat, sitio, lat, lon, imp FROM locais WHERE id IN (SELECT rowid FROM locais_fts WHERE locais_fts MATCH ? LIMIT 2000)').all(fts) as any[])
+      .filter((l) => POVOACOES.includes(l.cat) && norm(l.nome) === alvo).sort((a, b) => b.imp - a.imp);
+  } catch { return null; /* sem índice de locais */ }
   const c = norm(concelho);
   const noConcelho = linhas.filter((l) => dentroDePortugal(l.lat, l.lon) && (!c || norm(l.sitio) === c || (!l.sitio && norm(l.nome) === c)));
   const l = noConcelho[0] || (c ? null : linhas.find((x) => dentroDePortugal(x.lat, x.lon)));
@@ -46,6 +50,8 @@ export function posicaoDaOcorrencia(d: any): PosicaoOcorrencia | null {
   const local = String(d?.locationDetails || '').trim();
   const chave = `${norm(local)}|${norm(concelho)}`;
   if (memo.has(chave)) return memo.get(chave)!;
+  const falhou = semSitio.get(chave);
+  if (falhou && Date.now() - falhou < SEM_SITIO_MS) return null;
   let db: any;
   try { db = getDatabase(); } catch { return null; }
   let r: PosicaoOcorrencia | null = null;
@@ -60,6 +66,7 @@ export function posicaoDaOcorrencia(d: any): PosicaoOcorrencia | null {
     if (p) r = { ...p, aproximada: true };
   }
   // só se guarda o que se encontrou (no arranque a base de locais pode ainda não estar pronta)
-  if (r) { memo.set(chave, r); if (memo.size > 5000) memo.clear(); }
+  if (r) { memo.set(chave, r); if (memo.size > 5000) memo.clear(); semSitio.delete(chave); }
+  else { semSitio.set(chave, Date.now()); if (semSitio.size > 5000) semSitio.clear(); }
   return r;
 }
