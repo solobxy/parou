@@ -98,13 +98,19 @@ export function reloadDatabaseConnection(): void {
     let nextDb: DatabaseSync | null = null;
     let nextIsUsingBackup = false;
 
-    if (fs.existsSync(DB_FILE) && checkFileIntegrity(DB_FILE)) {
+    // Sem PRAGMA quick_check aqui: lê o ficheiro todo (~1 GB) e bloqueava o servidor 17 a 45 s a cada base nova
+    // (14/12/2026: 44998 ms, "/health sem resposta"). A base nova já é verificada noutro processo antes da troca
+    // (dadosProntos.baseValidaNoutroProcesso); aqui basta confirmar que abre e se lê.
+    if (fs.existsSync(DB_FILE)) {
       try {
         nextDb = new DatabaseSync(DB_FILE, { readOnly: true });
         nextDb.exec('PRAGMA busy_timeout = 10000;');
+        nextDb.prepare('SELECT 1 FROM stops LIMIT 1').get();
         nextIsUsingBackup = false;
         try { lastLoadedDbMtime = fs.statSync(DB_FILE).mtimeMs; } catch {}
       } catch (err: any) {
+        try { nextDb?.close(); } catch {}
+        nextDb = null;
         console.warn('[SQLite DB] Não foi possível abrir nova ligação em gtfs.db, a manter atual:', err?.message || err);
       }
     }
