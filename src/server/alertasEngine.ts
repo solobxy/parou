@@ -525,7 +525,8 @@ async function ocorrenciasOficiais(regiao: Regiao, distrito: string): Promise<Oc
   const unicos = new Map<string, OcorrenciaOficial>();
   for (const o of lista) {
     o.linhas = Array.from(new Set(o.linhas.map((l) => l.replace(/_\d+$/, '')))).slice(0, 6);
-    const chave = `${semAcentos(o.operador)}|${semAcentos(o.titulo).replace(/[^a-z0-9]/g, '')}`;
+    // (com o dia de início: o mesmo título com dois períodos, como a greve da MTS de 22–23/12 e da passagem de ano, são dois avisos)
+    const chave = `${semAcentos(o.operador)}|${semAcentos(o.titulo).replace(/[^a-z0-9]/g, '')}|${String(o.inicio).slice(0, 10)}`;
     const atual = unicos.get(chave);
     if (!atual || (o.resumo.length > atual.resumo.length)) unicos.set(chave, atual ? { ...o, linhas: Array.from(new Set([...atual.linhas, ...o.linhas])).slice(0, 6) } : o);
   }

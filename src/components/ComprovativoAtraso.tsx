@@ -102,7 +102,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
         setEstado('idle');
       } else {
         setEstado('erro');
-        setErro(j?.semDados ? (j.erro || t('Não há dados em direto suficientes para essa hora.')) : t('Não foi possível fazer o comprovativo agora. Tenta outra vez.'));
+        setErro(j?.semDados ? (j.erro ? t(j.erro) : t('Não há dados em direto suficientes para essa hora.')) : r.status === 400 && j?.erro ? t(j.erro) : t('Não foi possível fazer o comprovativo agora. Tenta outra vez.'));
       }
     } catch { setEstado('erro'); setErro(t('Não foi possível fazer o comprovativo agora. Tenta outra vez.')); }
   };
@@ -209,7 +209,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
         <p className="mt-2 text-[12px] text-[#6B6B6B]" data-teste="comprovativo-registadas">{t('O horário desse dia já não está na PAROU: mostramos os autocarros que ficaram registados.')}</p>
       )}
       {partidas && partidas.length === 0 && estado !== 'a-carregar' && (
-        <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('Nenhuma partida desta linha nesse dia.')}</p>
+        <p className="mt-2 text-[13px] text-[#6B6B6B]">{dia === 0 ? t('Hoje ainda não chegou a hora de nenhuma partida desta linha.') : t('Nenhuma partida desta linha nesse dia.')}</p>
       )}
       {partidas && partidas.length > 0 && (
         <div ref={listaRef} className="mt-2 max-h-[148px] overflow-y-auto overscroll-contain flex flex-wrap gap-2 content-start">

@@ -58,6 +58,10 @@ function partesDuracao(minutos: number): { grande: string; pequena: string } {
  * Uma opção de viagem, no modo calmo: duração, horas de saída e chegada, a cadeia de linhas e uma única linha de apoio.
  * O passo a passo e o "Avisar-me" só aparecem quando se toca na opção (detalhes).
  */
+/** «linha 205», «Linha de Cascais» (sem repetir «linha»), «comboio CP / IC» (CP é o operador, não a linha) */
+const rotuloDaLinha = (c: string): string =>
+  /^linha\b/i.test(c) ? c : /^(cp|r|ir|ic|ap|u)$/i.test(c) ? `${t('comboio')} ${c}` : `${t('linha')} ${c}`.trim();
+
 export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, avisar = true, onSelecionar, partilha }: Props) {
   const aPe = route.id === 'a-pe';
   const podeAbrir = !aPe;
@@ -78,13 +82,13 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
     : primeira && route.possivelAtraso
       // o autocarro passou na hora há 1–2 min, sem previsão em direto: diz-se isso, não "apanha às 12:23"
       ? t('Pode ainda não ter passado: {l} das {h} em {p}', {
-          l: `${t('linha')} ${primeira.lineCode || ''}`.trim(),
+          l: rotuloDaLinha(primeira.lineCode || ''),
           h: primeira.departureTime || route.departureTime,
           p: formatTransitName(primeira.fromStopName || ''),
         })
     : primeira
       ? t('Apanha {l} às {h} em {p}', {
-          l: `${t('linha')} ${primeira.lineCode || ''}`.trim(),
+          l: rotuloDaLinha(primeira.lineCode || ''),
           h: primeira.departureTime || route.departureTime,
           p: formatTransitName(primeira.fromStopName || ''),
         })

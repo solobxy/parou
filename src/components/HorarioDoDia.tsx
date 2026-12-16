@@ -1,7 +1,7 @@
 // Horários dos próximos dias numa paragem de uma linha (pedido de um passageiro, 20/11/2026: «não consigo ver os
 // horários de amanhã»). Uma fila de dias (Hoje, Amanhã e os 5 seguintes) e, para os outros dias, o horário completo
 // agrupado por hora, como nas tabelas das paragens. Destinos diferentes na mesma linha levam uma letra e uma legenda.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { fetchHorarioDoDia, HorarioDoDia } from '../services/transitApi';
 import { destinoLegivel } from '../utils/transitFormatter';
@@ -52,6 +52,14 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
   const [estado, setEstado] = useState<'a-carregar' | 'pronto' | 'erro'>('a-carregar');
   const [horario, setHorario] = useState<HorarioDoDia | null>(null);
   const [tentativa, setTentativa] = useState(0);
+  // Hoje: as partidas que já passaram ficam mais apagadas e o painel abre na próxima (às 20:47 não começa nas 06:00)
+  const proximaRef = useRef<HTMLDivElement>(null);
+  const agoraS = useMemo(() => {
+    const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+    const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    if (hoje !== data) return -1;
+    return Number(p.find((x) => x.type === 'hour')?.value || 0) * 3600 + Number(p.find((x) => x.type === 'minute')?.value || 0) * 60;
+  }, [data, horario]);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -63,7 +71,7 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
   }, [lineId, stopId, sentido, data, tentativa, viagem]);
 
   // Horas com os minutos de cada partida; os destinos que não são o principal levam uma letra
-  const { grupos, legenda, marcas } = useMemo(() => {
+  const { grupos, legenda, marcas, proxima } = useMemo(() => {
     const partidas = horario?.partidas || [];
     const contagem = new Map<string, number>();
     for (const p of partidas) contagem.set(p.destino, (contagem.get(p.destino) || 0) + 1);
@@ -89,10 +97,18 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
     }
     return {
       grupos: [...porHora.entries()].sort((x, y) => x[0] - y[0]),
+      proxima: agoraS >= 0 ? partidas.find((p) => p.s >= agoraS)?.s : undefined,
       legenda: [...letra.entries()].map(([d, l]) => [l, d] as const),
       marcas,
     };
-  }, [horario]);
+  }, [horario, agoraS]);
+  useEffect(() => {
+    const el = proximaRef.current;
+    if (estado !== 'pronto' || !el) return;
+    // só a lista do painel desliza (nunca a página inteira)
+    const caixa = el.closest('.overflow-y-auto') as HTMLElement | null;
+    if (caixa) caixa.scrollTop += el.getBoundingClientRect().top - caixa.getBoundingClientRect().top - caixa.clientHeight / 3;
+  }, [estado, proxima]);
 
   if (estado === 'a-carregar') {
     return (
@@ -157,18 +173,19 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
       )}
       <div className="space-y-1">
         {grupos.map(([h, mins]) => (
-          <div key={h} className="flex items-baseline gap-3">
+          <div key={h} ref={mins.some((m) => m.s === proxima) ? proximaRef : undefined} className="flex items-baseline gap-3">
             <span className="font-condensada text-[15px] text-[#6B6B6B] tabular-nums w-6 shrink-0">{String(h % 24).padStart(2, '0')}</span>
             <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-condensada text-[15px] font-semibold text-[#111111] tabular-nums">
               {mins.map((m) => (
                 <span
                   key={`${m.s}-${m.letra || ''}`}
                   data-greve={m.greve || undefined}
-                  className={m.greve === 'sem-servico'
+                  data-teste={m.s === proxima ? 'proxima-partida' : undefined}
+                  className={`${agoraS >= 0 && m.s < agoraS ? 'text-[#6B6B6B] font-medium ' : ''}${m.s === proxima ? 'rounded-[4px] bg-[#111111] text-[#FFFFFF] px-1 -mx-1 ' : ''}${m.greve === 'sem-servico'
                     ? 'text-[#6B6B6B] font-medium line-through decoration-[1.5px]'
                     : m.greve === 'incerta' ? 'underline decoration-dotted decoration-[1.5px] underline-offset-[3px]'
                       : m.greve === 'garantido' ? 'font-bold underline decoration-2 underline-offset-[3px]'
-                      : m.greve === 'desvio' ? 'underline decoration-dashed decoration-[1.5px] underline-offset-[3px]' : undefined}
+                      : m.greve === 'desvio' ? 'underline decoration-dashed decoration-[1.5px] underline-offset-[3px]' : ''}`}
                 >
                   {m.min}
                   {m.letra && <sup className="ml-px text-[10px] font-semibold text-[#6B6B6B]">{m.letra}</sup>}

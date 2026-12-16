@@ -2,7 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { t } from '../i18n';
 
 /** Botão discreto na paragem: o passageiro avisa que um autocarro não passou. */
-export const AutocarroNaoPassou: React.FC<{ stopId: string; linha?: string }> = ({ stopId, linha }) => {
+/** O botão diz o meio de transporte da linha (na CP, «Comboio não passou?»; nos elétricos da Carris, «Elétrico…») */
+export function rotuloNaoPassou(lineId?: string, codigo?: string): string {
+  const feed = String(lineId || '').split(':')[0];
+  if (feed === 'cp' || feed === 'fertagus') return 'Comboio não passou?';
+  if (/^metro_(porto|lisboa)$/.test(feed)) return 'Metro não passou?';
+  if (feed === 'mts' || feed === 'metro_sul_do_tejo' || (feed === 'carris' && /^\d+E$/i.test(String(codigo || '')))) return 'Elétrico não passou?';
+  return 'Autocarro não passou?';
+}
+
+export const AutocarroNaoPassou: React.FC<{ stopId: string; linha?: string; rotulo?: string }> = ({ stopId, linha, rotulo }) => {
   const [aberto, setAberto] = useState(false);
   const [l, setL] = useState(linha || '');
   const [nota, setNota] = useState('');
@@ -12,7 +21,7 @@ export const AutocarroNaoPassou: React.FC<{ stopId: string; linha?: string }> = 
   if (!aberto) return (
     <button type="button" onClick={() => setAberto(true)} data-teste="autocarro-nao-passou"
       className="mt-3 h-9 px-3 rounded-full bg-[#F4F4F2] text-[#111111] text-[13px] font-semibold active:bg-[#E6E6E3] cursor-pointer">
-      {t('Autocarro não passou?')}
+      {t(rotulo || 'Autocarro não passou?')}
     </button>
   );
   const enviar = async (e: React.FormEvent) => {

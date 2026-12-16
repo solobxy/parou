@@ -600,7 +600,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
       itens.push({
         id: `c:${o.id}`,
         filtro: filtroDaComunidade(o),
-        etiqueta: `${t(ROTULOS_COMUNIDADE[o.type] || 'Ocorrência')} · ${t('comunidade')}`,
+        etiqueta: `${t(/^IPMA\b/.test(String(o.companyOrService || '')) ? 'Tempo' : ROTULOS_COMUNIDADE[o.type] || 'Ocorrência')} · ${t('comunidade')}`,
         cor: o.severity === 'Grave' ? '#D92D20' : '#111111',
         titulo: o.title,
         resumo: [o.locationDetails, o.concelho].filter(Boolean).join(', ') || undefined,
@@ -922,7 +922,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
         <div className="flex items-center justify-between">
           <h2 className="font-condensada text-[19px] leading-tight font-bold text-[#111111]">{t('Na rede e na estrada')}</h2>
           {onVerMapa && (
-            <button onClick={onVerMapa} className="text-[13px] font-semibold text-[#6B6B6B] cursor-pointer">{t('Ver no mapa')}</button>
+            <button onClick={onVerMapa} className="text-[13px] font-semibold text-[#6B6B6B] cursor-pointer min-h-[32px] px-1">{t('Ver no mapa')}</button>
           )}
         </div>
         {!dados && aCarregar ? (

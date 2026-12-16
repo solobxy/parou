@@ -33,7 +33,7 @@ import {
 import { useUserLocation, jaDeuLocalizacao, ultimaPosicaoDoAparelho } from '../hooks/useUserLocation';
 import FonteOperador from './FonteOperador';
 import { SeletorDias, proximosDias, HorarioDoDiaPainel } from './HorarioDoDia';
-import { AutocarroNaoPassou } from './AutocarroNaoPassou';
+import { AutocarroNaoPassou, rotuloNaoPassou } from './AutocarroNaoPassou';
 import { ComprovativoAtraso, temComprovativo } from './ComprovativoAtraso';
 import { AvisosGreve, EtiquetaGreve, HoraDeNEmN, type ResumoGreve } from './GreveNoHorario';
 
@@ -451,6 +451,10 @@ let ultimoFiltro: 'todos' | 'autocarro' | 'metro' | 'comboio' | 'barco' | 'favor
 // Vista do mapa e se segue o utilizador: ao voltar ao Perto fica tudo como estava
 let ultimaVistaMapa: { lat: number; lon: number; zoom: number; t: number } | null = null;
 let ultimoSeguir = true;
+
+/** Rótulo do botão de uma partida (leitores de ecrã), na língua da app; «Linha de Braga» não fica «linha Linha de Braga» */
+const rotuloPercurso = (codigo: string, destino: string): string =>
+  /^linha\b/i.test(codigo) ? t('Ver o percurso da {l} para {d}', { l: codigo, d: destino }) : t('Ver o percurso da linha {l} para {d}', { l: codigo, d: destino });
 
 export const PertoView: React.FC<PertoViewProps> = ({
   initialDestination,
@@ -1072,6 +1076,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
       setFollowMode(true);
       return;
     }
+    planearAte(sug);
+  };
+  const planearAte = (sug: DestinationSuggestion) => {
     setSelectedDestination(sug);
     tituloEscolhidoRef.current = sug.title;
     setDestinationQuery(sug.title);
@@ -1079,12 +1086,15 @@ export const PertoView: React.FC<PertoViewProps> = ({
     setSearchFocused(false);
     calculateRoutesToDestination(sug.latitude, sug.longitude, sug.title);
   };
-  // Destino escolhido sem localização: assim que há um ponto de partida (a última posição ou o local escolhido), calcula
+  // Destino escolhido sem localização: assim que há um ponto de partida (a última posição, o local escolhido ou uma estação
+  // da lista), calcula até ao destino. Direto ao cálculo: o estado «a escolher um local» ainda pode estar ligado neste render
+  // e usava o destino como ponto de partida (auditoria de 16/12/2026)
   useEffect(() => {
     const d = destinoPendenteRef.current;
     if (!d || !localizacaoPronta || !userCoords) return;
     destinoPendenteRef.current = null;
-    handleSelectDestination(d);
+    setPesquisarLocal(false);
+    planearAte(d);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [localizacaoPronta, userCoords]);
 
@@ -1991,7 +2001,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
     const hora = (ms: number) => Number(new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', hour12: false }));
     const ini = Date.parse(a.start_datetime);
     const vesp = a.vespera_desde ? Date.parse(a.vespera_desde) : NaN;
-    const tipo = a.tipo === 'greve' ? t('Greve') : (a.severity || '');
+    const tipo = a.tipo === 'greve' ? t('Greve') : (a.severity ? t(a.severity) : '');
     if (a.status === 'Ativo' || !Number.isFinite(ini) || ini <= agora) return tipo;
     // véspera com serviço reduzido (ex.: o metro acaba mais cedo na noite antes da greve)
     if (Number.isFinite(vesp) && vesp < ini) {
@@ -2336,7 +2346,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
       return (
         <div className="w-full max-w-[360px] rounded-[18px] bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_16px_40px_rgba(17,17,17,0.18)] p-3.5 text-left">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[13px] font-bold text-[#111111]">{destinoPendenteRef.current ? t('De onde partes?') : t('Procurar um local')}</span>
+            <span className="min-w-0 text-[13px] font-bold text-[#111111]">
+              {destinoPendenteRef.current ? t('De onde partes?') : t('Procurar um local')}
+              {destinoPendenteRef.current && <span className="block truncate text-[12px] font-medium text-[#6B6B6B]" data-teste="destino-pendente">{t('Para {d}', { d: destinoPendenteRef.current.title })}</span>}
+            </span>
             <button
               onClick={() => { setPesquisarLocal(false); setDestinationQuery(''); }}
               className="text-[12px] font-semibold text-[#6B6B6B] cursor-pointer px-1 py-1"
@@ -2832,7 +2845,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                   <button
                     key={p.nome}
                     type="button"
-                    onClick={() => { setManualLocation(p.lat, p.lon, p.nome); setFollowMode(true); }}
+                    onClick={() => { setPesquisarLocal(false); setManualLocation(p.lat, p.lon, p.nome); setFollowMode(true); }}
                     className="w-full flex items-center gap-3 px-3.5 py-3 text-left bg-[#FFFFFF] active:bg-[#F4F4F2] hover:bg-[#FAFAF8] transition-colors cursor-pointer"
                   >
                     <span className="w-9 h-9 shrink-0 rounded-[10px] bg-[#F4F4F2] text-[#111111] flex items-center justify-center">
@@ -2959,7 +2972,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                             tabIndex={podeAbrir ? 0 : undefined}
                             onClick={podeAbrir ? (e) => { e.stopPropagation(); abrir(); } : undefined}
                             onKeyDown={podeAbrir ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); abrir(); } } : undefined}
-                            aria-label={podeAbrir ? `Ver o percurso da linha ${lineCode} para ${destination}` : undefined}
+                            aria-label={podeAbrir ? rotuloPercurso(lineCode, destination) : undefined}
                             className={`py-2 flex items-center justify-between gap-3 ${podeAbrir ? 'cursor-pointer active:bg-[#F4F4F2]' : ''}`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
@@ -3363,7 +3376,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 {linhaAberta.paragemId && (
                   <div className="shrink-0 px-4 pb-3">
                     {linhaAberta.id && temComprovativo(linhaAberta.id) && <ComprovativoAtraso lineId={linhaAberta.id} stopId={linhaAberta.paragemId} viagem={linhaAberta.viagem} />}
-                    <AutocarroNaoPassou stopId={linhaAberta.paragemId} linha={linhaAberta.linha} />
+                    <AutocarroNaoPassou stopId={linhaAberta.paragemId} linha={linhaAberta.linha} rotulo={rotuloNaoPassou(linhaAberta.id, linhaAberta.linha)} />
                   </div>
                 )}
               </div>
@@ -3436,7 +3449,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                             tabIndex={podeAbrir ? 0 : undefined}
                             onClick={podeAbrir ? () => abrirLinha(dep) : undefined}
                             onKeyDown={podeAbrir ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirLinha(dep); } } : undefined}
-                            aria-label={podeAbrir ? `Ver o percurso da linha ${dep.lineCode || ''} para ${destination}` : undefined}
+                            aria-label={podeAbrir ? rotuloPercurso(dep.lineCode || '', destination) : undefined}
                             data-teste="partida-hora"
                             className={`py-2.5 flex items-center justify-between gap-2 ${podeAbrir ? 'cursor-pointer active:bg-[#F4F4F2]' : ''}`}
                           >
@@ -3530,7 +3543,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                           tabIndex={podeAbrir ? 0 : undefined}
                           onClick={podeAbrir ? () => abrirLinha(dep) : undefined}
                           onKeyDown={podeAbrir ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirLinha(dep); } } : undefined}
-                          aria-label={podeAbrir ? `Ver o percurso da linha ${dep.lineCode || ''} para ${destination}` : undefined}
+                          aria-label={podeAbrir ? rotuloPercurso(dep.lineCode || '', destination) : undefined}
                           className={`py-2.5 flex items-center justify-between gap-2 ${podeAbrir ? 'cursor-pointer active:bg-[#F4F4F2]' : ''}`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">

@@ -89,7 +89,7 @@ export const ReportDetailPage: React.FC<ReportDetailPageProps> = ({
           <div className="flex items-center justify-between gap-2 text-xs text-[#6B6B6B] border-b border-[#E6E6E3] pb-3">
             <div className="flex items-center gap-2">
               {isSevere && <AlertTriangle className="w-4 h-4 text-[#D92D20] stroke-[2]" />}
-              <span className="font-semibold text-[#111111]">{rotuloTipoOcorrencia(occurrence.type)}</span>
+              <span className="font-semibold text-[#111111]">{rotuloTipoOcorrencia(occurrence.type, occurrence.companyOrService)}</span>
               <span>·</span>
               <span>{t(occurrence.severity)}</span>
             </div>

@@ -17,7 +17,8 @@ export const usaModo = (o: Pick<TransitRouteOption, 'legs'>, modo: ModoTransport
 export const autocarrosDe = (o: Pick<TransitRouteOption, 'legs'>): number =>
   o.legs.filter((l) => l.mode === 'TRANSIT' && (!l.transportMode || l.transportMode === 'Autocarro')).length;
 
-type ParaCusto = Pick<TransitRouteOption, 'id' | 'legs' | 'totalDurationMinutes' | 'walkingMinutes' | 'transfersCount'>;
+type ParaCusto = Pick<TransitRouteOption, 'id' | 'legs' | 'totalDurationMinutes' | 'walkingMinutes' | 'transfersCount'>
+  & Partial<Pick<TransitRouteOption, 'departureTime' | 'arrivalTime' | 'departureDayOffset' | 'arrivalDayOffset'>>;
 
 /**
  * "Minutos sentidos" de uma opção, para pôr a melhor em primeiro: o tempo até chegar mais o esforço. Cada minuto a pé conta
@@ -26,7 +27,9 @@ type ParaCusto = Pick<TransitRouteOption, 'id' | 'legs' | 'totalDurationMinutes'
  * 21 min a pé" (55 min). Um autocarro direto 8 min mais rápido continua à frente de um metro com transbordo.
  */
 export function custoDaOpcao(o: ParaCusto): number {
-  if (o.id === 'a-pe') return o.totalDurationMinutes;
+  // Ir a pé: depois dos 15 min cada minuto pesa a dobrar, como a parte a pé das outras opções (44 min a pé a subir ao Monte,
+  // no Funchal, ficava à frente do autocarro que chega antes; auditoria de 16/12/2026)
+  if (o.id === 'a-pe') return o.totalDurationMinutes + Math.max(0, o.totalDurationMinutes - A_PE_SEM_CASTIGO);
   return o.totalDurationMinutes + o.walkingMinutes + Math.max(0, o.walkingMinutes - A_PE_SEM_CASTIGO) + 5 * o.transfersCount + 2 * autocarrosDe(o) + castigoGreve(o);
 }
 /** A partir daqui cada minuto a pé pesa mais uma vez: 28 min a pé para chegar 18 min antes não é a melhor opção (S. Pedro da
@@ -68,9 +71,14 @@ export function minutosDaViagem(o: Pick<TransitRouteOption, 'id' | 'departureTim
 }
 
 /** Ordem da lista: a melhor primeiro; com o mesmo custo, a que chega antes, depois menos transbordos e menos a pé */
+/** Minutos de viagem (sem a espera em casa), quando a opção traz as horas; senão o tempo até chegar */
+const duracao = (o: ParaCusto): number => (o.departureTime && o.arrivalTime ? minutosDaViagem(o as Parameters<typeof minutosDaViagem>[0]) : o.totalDurationMinutes);
+
+/** Ordem da lista: a melhor primeiro; com o mesmo custo, a que chega antes, depois a que demora menos (sai mais tarde com a mesma
+ *  chegada: Baixa → Aeroporto, 33 min ficava atrás de 38 min), menos transbordos e menos a pé */
 export const ordemDasOpcoes = (a: ParaCusto, b: ParaCusto): number =>
   custoDaOpcao(a) - custoDaOpcao(b) || a.totalDurationMinutes - b.totalDurationMinutes
-  || a.transfersCount - b.transfersCount || a.walkingMinutes - b.walkingMinutes;
+  || duracao(a) - duracao(b) || a.transfersCount - b.transfersCount || a.walkingMinutes - b.walkingMinutes;
 
 /** A que chega primeiro (sem contar ir a pé); com a mesma chegada, a com menos transbordos e menos a pé */
 export function maisRapidaDe<T extends ParaCusto>(lista: T[]): T | undefined {
@@ -81,8 +89,9 @@ export function maisRapidaDe<T extends ParaCusto>(lista: T[]): T | undefined {
   for (const o of semGreve.length ? semGreve : lista) {
     if (o.id === 'a-pe') continue;
     if (!m || o.totalDurationMinutes < m.totalDurationMinutes
-      || (o.totalDurationMinutes === m.totalDurationMinutes && (o.transfersCount < m.transfersCount
-        || (o.transfersCount === m.transfersCount && o.walkingMinutes < m.walkingMinutes)))) m = o;
+      || (o.totalDurationMinutes === m.totalDurationMinutes && (duracao(o) < duracao(m)
+        || (duracao(o) === duracao(m) && (o.transfersCount < m.transfersCount
+          || (o.transfersCount === m.transfersCount && o.walkingMinutes < m.walkingMinutes)))))) m = o;
   }
   return m;
 }

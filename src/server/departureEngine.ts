@@ -18,6 +18,22 @@ import { getUnirStopDepartures } from './unirQiHorasService';
 import { getFeedTimezone } from './dadosProntos';
 import { podarMapa } from './cacheLimitada';
 
+/** Sem destino no horário do operador (Próximo em Faro, Carris 51E): o nome da última paragem da viagem, em vez de «Destino terminal» */
+const destinoPorViagem = new Map<string, string>();
+function destinoDaViagem(tripId: string, headsign?: string | null): string {
+  if (headsign && String(headsign).trim()) return String(headsign);
+  const c = destinoPorViagem.get(tripId);
+  if (c !== undefined) return c || 'Destino terminal';
+  let nome = '';
+  try {
+    nome = String((getDatabase().prepare(`SELECT s.stop_name AS n FROM stop_times st JOIN stops s ON s.stop_id = st.stop_id
+      WHERE st.trip_id = ? ORDER BY st.stop_sequence DESC LIMIT 1`).get(tripId) as { n?: string } | undefined)?.n || '').trim();
+  } catch { nome = ''; }
+  destinoPorViagem.set(tripId, nome);
+  podarMapa(destinoPorViagem, 5000);
+  return nome || 'Destino terminal';
+}
+
 /**
  * Na paragem aberta queremos ver TODAS as linhas que lá passam: a primeira partida de cada linha
  * (e destino) mais as partidas seguintes, por ordem de hora, até `seguintes`.
@@ -253,7 +269,7 @@ export class DepartureEngine {
           route_short_name: row.route_short_name || row.route_id,
           route_long_name: row.route_long_name || '',
           route_color: row.route_color || '#2563eb',
-          headsign: row.trip_headsign || 'Destino terminal',
+          headsign: destinoDaViagem(row.trip_id, row.trip_headsign),
           operator_name: feed?.operator_name || feedId.toUpperCase(),
           feed_id: row.feed_id,
           stop_id: row.stop_id,
@@ -553,7 +569,7 @@ export class DepartureEngine {
           route_long_name: c.raw.route_long_name || '',
           route_type: c.raw.route_type,
           route_color: c.raw.route_color || '#2563eb',
-          headsign: c.raw.trip_headsign || 'Destino terminal',
+          headsign: destinoDaViagem(c.raw.trip_id, c.raw.trip_headsign),
           operator_name: opName,
           feed_id: c.raw.feed_id,
           stop_id: c.raw.stop_id,

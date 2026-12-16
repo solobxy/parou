@@ -11,4 +11,6 @@ const ROTULOS_TIPO: Record<string, string> = {
   SERVICO_PUBLICO: 'Outro',
 };
 
-export const rotuloTipoOcorrencia = (tipo: string): string => t(ROTULOS_TIPO[tipo] || tipo);
+/** Os avisos meteorológicos do IPMA vêm guardados como «AVARIA» (tipo antigo): mostram-se como «Tempo» */
+export const rotuloTipoOcorrencia = (tipo: string, fonte?: string): string =>
+  t(/^IPMA\b/.test(String(fonte || '')) ? 'Tempo' : ROTULOS_TIPO[tipo] || tipo);

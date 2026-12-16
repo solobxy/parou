@@ -34,6 +34,18 @@ export interface HorarioDoDia {
   greves?: ResumoGreve[];
 }
 
+/** Feriados nacionais (fixos e os da Páscoa: Sexta-feira Santa, Páscoa e Corpo de Deus) */
+export function feriadoNacional(d: DateTime): boolean {
+  const md = d.toFormat('MM-dd');
+  if (['01-01', '04-25', '05-01', '06-10', '08-15', '10-05', '11-01', '12-01', '12-08', '12-25'].includes(md)) return true;
+  const y = d.year, a = y % 19, b = Math.floor(y / 100), c = y % 100, dd = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - dd - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const pascoa = DateTime.fromObject({ year: y, month: Math.floor((h + l - 7 * m + 114) / 31), day: ((h + l - 7 * m + 114) % 31) + 1 }, { zone: d.zone });
+  const dia = d.startOf('day');
+  return [-2, 0, 60].some((k) => pascoa.plus({ days: k }).hasSame(dia, 'day'));
+}
+
 /** Data pedida (AAAA-MM-DD), só de ontem até MAX_DIAS_A_FRENTE dias à frente; senão null */
 export function lerDataPedida(texto: unknown, hoje: DateTime = DateTime.now().setZone(ZONA)): DateTime | null {
   if (typeof texto !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(texto)) return null;
@@ -143,6 +155,9 @@ export function horarioDoDia(routeId: string, stopId: string, sentido: number, d
   `).get(feedId, feedId) as { ini: string | null; fim: string | null } | undefined;
   const publicado = (d: DateTime) => {
     const ymd = d.toFormat('yyyyMMdd');
+    // Carris Metropolitana: só os próximos 8 dias têm todas as viagens (o GTFS deles é enorme); depois disso o dia viria
+    // com só parte das viagens, por isso conta como ainda não publicado (mostra-se o previsto, avisado)
+    if (feedId === 'cmh' && d.startOf('day').diff(DateTime.now().setZone(ZONA).startOf('day'), 'days').days > 7) return false;
     return Boolean(limites?.ini && limites?.fim && ymd >= limites.ini && ymd <= limites.fim);
   };
   // Greves: as horas são as do dia pedido (o dia de referência só dá o horário)
@@ -182,7 +197,11 @@ export function horarioDoDia(routeId: string, stopId: string, sentido: number, d
     return comGreves({ ...base, estado: partidas.length ? 'ok' : 'sem-partidas', partidas });
   }
   // Ainda não publicado (ou já acabou): o mesmo dia da semana mais perto que esteja publicado
-  for (const delta of [-7, -14, -21, -28, 7, 14, 21, 28]) {
+  // feriado nacional: vale o horário de domingos e feriados (o domingo publicado mais perto); senão o mesmo dia da semana
+  const deltas = feriadoNacional(data)
+    ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12, -13].filter((k) => data.plus({ days: k }).weekday === 7)
+    : [-7, -14, -21, -28, 7, 14, 21, 28];
+  for (const delta of deltas) {
     const ref = data.plus({ days: delta });
     if (!publicado(ref)) continue;
     const partidas = doDia(ref);
