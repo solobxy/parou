@@ -1432,6 +1432,15 @@ export interface GreveResumo {
   perturbacoes: string[];
 }
 
+/** Greve geral = de todos os transportes. «Greve geral no Metro do Porto» (como alguns jornais dizem de uma greve
+ *  total num só operador) não é: com um operador nomeado no aviso ou no título, a greve é só desse operador.
+ *  A 16/12/2026 uma notícia assim pôs a greve do Metro do Porto em todos os operadores do país. */
+export function eGreveGeral(texto: string, operadoresNomeados: string[]): boolean {
+  if (operadoresNomeados.length > 0) return false;
+  const t = semAcentos(texto);
+  return /greve geral/.test(t) && !/greve geral (no|na|nos|nas|da|do|dos|das) (metro|comboio|cp\b|carris|stcp|fertagus|transtejo|soflusa|unir|metro sul|mts)/.test(t);
+}
+
 export async function obterGreves(): Promise<{ atualizado: string; greves: GreveResumo[]; completo: boolean }> {
   const agora = Date.now();
   const greves: GreveResumo[] = [];
@@ -1457,7 +1466,7 @@ export async function obterGreves(): Promise<{ atualizado: string; greves: Greve
     greves.push({
       id: `oficial:${a.id}`,
       chaves: chavesOf.length ? chavesOf : operadoresNoTexto(`${tituloOf} ${resumo}`),
-      geral: /greve geral/.test(semAcentos(`${tituloOf} ${resumo}`)),
+      geral: eGreveGeral(`${tituloOf} ${resumo}`, chavesOf),
       titulo: tituloOf,
       resumo: resumo.length > 300 ? `${resumo.slice(0, 297).trimEnd()}…` : resumo,
       operador: String(a.operador || ''),
@@ -1489,7 +1498,7 @@ export async function obterGreves(): Promise<{ atualizado: string; greves: Greve
       id: `noticia:${n.url}`,
       // Primeiro pelo título (diz de que greve se trata); só se não disser nada, pelo texto todo
       chaves: chavesNot.length ? chavesNot : operadoresNoTexto(n.texto).slice(0, 1),
-      geral: /greve geral/.test(semAcentos(n.titulo)),
+      geral: eGreveGeral(n.titulo, chavesNot),
       titulo: n.titulo,
       resumo: n.resumo || '',
       operador: op?.nome || '',

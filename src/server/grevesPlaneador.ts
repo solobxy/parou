@@ -47,6 +47,8 @@ const OPERADORES: Record<string, string[]> = {
   sobe_e_desce_tavira: ['sobe e desce', 'sobe e desce tavira'],
   horarios_funchal: ['horarios do funchal'],
   siga_rodoeste: ['rodoeste', 'siga rodoeste'],
+  atlantic_ferries: ['atlantic ferries', 'atlantic ferries (setubal - troia)'],
+  porto_santo_line: ['porto santo line', 'lobo marinho'],
   cam_madeira: ['cam', 'companhia de autocarros da madeira', 'cam - companhia de autocarros da madeira'],
   barraqueiro_oeste: ['tut torres vedras', 'barraqueiro oeste', 'barraqueiro oeste (tut torres vedras)'],
   tut_torres_vedras: ['tut torres vedras', 'tut - transportes urbanos de torres vedras'],
