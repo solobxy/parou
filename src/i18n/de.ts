@@ -86,6 +86,7 @@ export const DE: Record<string, string> = {
   'Não foi possível carregar os transportes.': 'Die Verkehrsmittel konnten nicht geladen werden.',
   'Verifica a ligação à internet e tenta outra vez.': 'Prüfe deine Internetverbindung und versuche es erneut.',
   'Tentar outra vez': 'Erneut versuchen',
+  'Nenhum autocarro desta linha está a enviar a posição agora. Os horários previstos continuam a valer.': 'Kein Bus dieser Linie sendet gerade seine Position. Die geplanten Zeiten gelten weiterhin.',
   'Toca para ver as próximas partidas.': 'Tippe, um die nächsten Abfahrten zu sehen.',
   'Sem partidas previstas nos próximos 90 minutos.': 'Keine Abfahrten in den nächsten 90 Minuten.',
   'A carregar partidas…': 'Abfahrten werden geladen …',

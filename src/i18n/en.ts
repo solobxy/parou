@@ -86,6 +86,7 @@ export const EN: Record<string, string> = {
   'Não foi possível carregar os transportes.': 'Could not load nearby transport.',
   'Verifica a ligação à internet e tenta outra vez.': 'Check your internet connection and try again.',
   'Tentar outra vez': 'Try again',
+  'Nenhum autocarro desta linha está a enviar a posição agora. Os horários previstos continuam a valer.': 'No bus on this line is sending its position right now. The scheduled times still apply.',
   'Toca para ver as próximas partidas.': 'Tap to see the next departures.',
   'Sem partidas previstas nos próximos 90 minutos.': 'No departures in the next 90 minutes.',
   'A carregar partidas…': 'Loading departures…',

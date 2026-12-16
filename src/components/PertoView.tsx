@@ -1670,6 +1670,14 @@ export const PertoView: React.FC<PertoViewProps> = ({
     return { linhasVeiculos: [] as string[], caixaVeiculos: undefined, todosVeiculos: true };
   }, [aBordo.fase, aBordo.chaveLinha, linhaAberta]);
 
+  // 8007 (16/12/2026): com uma linha aberta e nenhum autocarro dela a enviar a posição, o mapa ficava só vazio. Agora diz porquê
+  // (o operador não está a mandar a posição desses autocarros) e que os horários previstos continuam a valer.
+  const [veiculosDaLinha, setVeiculosDaLinha] = useState<number | null>(null);
+  const chaveLinhasVeiculos = linhasVeiculos.join(',');
+  useEffect(() => { setVeiculosDaLinha(null); }, [chaveLinhasVeiculos]);
+  const linhaComDireto = !todosVeiculos && aBordo.fase !== 'a-bordo' && linhasVeiculos.length > 0 && linhasVeiculos.every((c) => /^(stcp|cm|tub|unir):/.test(c));
+  const semPosicaoDaLinha = linhaComDireto && veiculosDaLinha === 0;
+
   // Ao abrir o percurso, a lista fica na paragem onde estou
   const paragemAquiRef = useRef<HTMLLIElement | null>(null);
   useEffect(() => {
@@ -3524,6 +3532,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
           todos={todosVeiculos}
           meu={aBordo.alvo?.id ?? null}
           aoTocar={(v, agora) => setBusTocado({ v, agora })}
+          aoReceber={(n) => setVeiculosDaLinha(n)}
         />
       )}
       <ABordoNoMapa mapa={mapaLeaflet} controlo={aBordo} />
@@ -3540,6 +3549,13 @@ export const PertoView: React.FC<PertoViewProps> = ({
             : mapaExpandido ? (linhaAberta ? 'h-[78%]' : 'h-[68%]') : 'h-[42%] min-h-[230px] max-h-[400px]'
         }`}
       >
+        {/* Linha aberta sem nenhum autocarro a enviar a posição (por cima do mapa: não empurra nada) */}
+        {semPosicaoDaLinha && (
+          <div role="status" data-teste="linha-sem-posicao" className="absolute bottom-7 left-3 right-3 z-[650] mx-auto max-w-[360px] rounded-[12px] bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_4px_14px_rgba(17,17,17,0.12)] px-3 py-2 text-[12.5px] leading-snug text-[#111111] flex items-start gap-2">
+            <Radio className="w-4 h-4 mt-0.5 shrink-0 text-[#6B6B6B]" aria-hidden="true" />
+            <span>{t('Nenhum autocarro desta linha está a enviar a posição agora. Os horários previstos continuam a valer.')}</span>
+          </div>
+        )}
         {/* Pesquisa por cima do mapa (telemóvel), com o "+" para juntar paragens à rota */}
         {localizacaoPronta && !emViagem && (
           <div className="lg:hidden absolute top-3 left-3 right-[60px] z-20">

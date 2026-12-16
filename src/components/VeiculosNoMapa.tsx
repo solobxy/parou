@@ -139,9 +139,13 @@ interface Props {
   meu?: string | null;
   /** Tocar num autocarro: devolve-o, com a hora do servidor (segundos) para saber há quanto tempo é a posição */
   aoTocar?: (v: VeiculoLeve, agoraServidorS: number) => void;
+  /** Depois de cada resposta (só com linhas, sem `todos`): quantos autocarros dessas linhas estão a enviar a posição */
+  aoReceber?: (n: number) => void;
 }
 
-export function VeiculosNoMapa({ mapa, linhas, caixa, todos, meu, aoTocar }: Props) {
+export function VeiculosNoMapa({ mapa, linhas, caixa, todos, meu, aoTocar, aoReceber }: Props) {
+  const aoReceberRef = useRef(aoReceber);
+  aoReceberRef.current = aoReceber;
   const entradasRef = useRef<Map<string, Entrada>>(new Map());
   const grupoRef = useRef<L.LayerGroup | null>(null);
   const relogioRef = useRef<Relogio | null>(null);
@@ -409,7 +413,7 @@ export function VeiculosNoMapa({ mapa, linhas, caixa, todos, meu, aoTocar }: Pro
         }
         if (!emTodos || cx) {
           const r = await fetchVeiculos({ origem: 'mapa', linhas: emTodos ? [] : linhas, caixa: cx }, este.signal);
-          if (ativo) desenhar(r.veiculos, r.agora);
+          if (ativo) { desenhar(r.veiculos, r.agora); if (!emTodos) aoReceberRef.current?.(r.veiculos.length); }
         }
       } catch {
         /* sem rede ou o servidor falhou: ficam os que já estão e tenta-se outra vez */
