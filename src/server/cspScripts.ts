@@ -32,7 +32,10 @@ export function scriptsEmLinha(htmlDoc: string): string[] {
 }
 
 export function politicaDeScripts(htmlDoc: string): string {
-  const hashes = Array.from(new Set(scriptsEmLinha(htmlDoc).map((s) => `'sha256-${crypto.createHash('sha256').update(s, 'utf8').digest('base64')}'`)));
+  // O conteúdo das páginas (texto que pode vir de fora) vive dentro de <main>: os scripts da PAROU ficam todos fora dele.
+  // Um script que alguém conseguisse meter no conteúdo não recebe hash e o browser recusa-o.
+  const semConteudo = htmlDoc.replace(/<main\b[\s\S]*?<\/main>/gi, '');
+  const hashes = Array.from(new Set(scriptsEmLinha(semConteudo).map((s) => `'sha256-${crypto.createHash('sha256').update(s, 'utf8').digest('base64')}'`)));
   // 'report-sample': o aviso traz os primeiros caracteres do script recusado (para saber se é nosso ou de uma extensão)
   return ["script-src 'self'", ...hashes, "'report-sample'"].join(' ');
 }

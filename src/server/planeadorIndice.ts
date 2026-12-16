@@ -465,7 +465,11 @@ export function paragensProximas(ix: Indice, lat: number, lon: number, raio: num
   return out.sort((a, b) => a.dist - b.dist);
 }
 
-export function procurar(ix: Indice, pedido: PedidoPesquisa): Jornada[] {
+/**
+ * A pesquisa em passos: cede o controlo (yield) entre rondas e de vez em quando dentro de cada ronda, para o servidor poder
+ * responder a outros pedidos (e ao /health) durante uma pesquisa longa. Todo o estado é local a esta chamada.
+ */
+export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<void, Jornada[], void> {
   const { origens, destinos, ativo, maxK, limiteSaida } = pedido;
   const sint = !!pedido.sint;
   const prazo = Date.now() + pedido.orcamentoMs;
@@ -588,7 +592,7 @@ export function procurar(ix: Indice, pedido: PedidoPesquisa): Jornada[] {
   };
 
   /** `modos`: máscara de tipos de transporte permitidos (0 = todos); serve para garantir uma opção de metro, comboio ou barco */
-  const correr = (banidas: Set<number>, modos = 0): Jornada[] => {
+  const correr = function* (banidas: Set<number>, modos = 0): Generator<void, Jornada[], void> {
     best.fill(INF);
     for (let k = 0; k <= K; k++) { tau[k].fill(INF); kind[k].fill(0); rk[k].fill(-1); }
     let alvo = INF; // melhor hora de chegada ao destino (para podar)
@@ -603,6 +607,7 @@ export function procurar(ix: Indice, pedido: PedidoPesquisa): Jornada[] {
     }
     for (let k = 1; k <= K; k++) {
       if (Date.now() > prazo) break;
+      yield;
       tau[k].set(tau[k - 1]); rk[k].set(rk[k - 1]);
       const tocados: number[] = [];
       for (const s of marcados) {
@@ -617,7 +622,9 @@ export function procurar(ix: Indice, pedido: PedidoPesquisa): Jornada[] {
       const novos: number[] = [];
       carimbo++;
       const anterior = tau[k - 1], margem = k > 1 ? MARGEM : 0;
+      let nTocados = 0;
       for (const p of tocados) {
+        if ((++nTocados & 511) === 0) yield;
         const pd = ix.padroes[p], nS = pd.stops.length;
         if (pd.freq) {
           // Linha estimada: a viagem "virtual" passa na posição x à hora t0 + x * PASSO_SINT
@@ -771,9 +778,9 @@ export function procurar(ix: Indice, pedido: PedidoPesquisa): Jornada[] {
     }
   };
 
-  if (pedido.todosAlvos) { correr(new Set()); return []; }
-  if (pedido.soModos) { juntar(correr(new Set(), pedido.soModos)); return resultado; }
-  const primeiras = correr(new Set());
+  if (pedido.todosAlvos) { yield* correr(new Set()); return []; }
+  if (pedido.soModos) { juntar(yield* correr(new Set(), pedido.soModos)); return resultado; }
+  const primeiras = yield* correr(new Set());
   juntar(primeiras);
   // Alternativas: volta a pesquisar sem cada uma das linhas do melhor percurso
   const melhor = primeiras.length ? primeiras[primeiras.length - 1] : null;
@@ -783,13 +790,13 @@ export function procurar(ix: Indice, pedido: PedidoPesquisa): Jornada[] {
     for (const ri of linhas.slice(0, 3)) {
       if (Date.now() > prazo) break;
       ja.add(ri);
-      const alt = correr(new Set([ri]));
+      const alt = yield* correr(new Set([ri]));
       juntar(alt);
       // e a seguir sem o conjunto das linhas já excluídas e das do melhor alternativo
       if (alt.length && Date.now() < prazo) {
         const al = alt[alt.length - 1];
         const lin2 = Array.from(new Set(al.rides.map((r) => ix.padroes[r.pat].routeIdx))).filter((x) => x !== ri);
-        if (lin2.length) juntar(correr(new Set([ri, lin2[0]])));
+        if (lin2.length) juntar(yield* correr(new Set([ri, lin2[0]])));
       }
     }
   }
@@ -798,9 +805,29 @@ export function procurar(ix: Indice, pedido: PedidoPesquisa): Jornada[] {
   // direto chegava um pouco antes. Pesquisa-se também só com cada um deles; a escolha final decide se vale a pena mostrar.
   for (const modos of [BIT_METRO, BIT_COMBOIO, BIT_BARCO]) {
     if (Date.now() > prazo) break;
-    juntar(correr(new Set(), modos));
+    juntar(yield* correr(new Set(), modos));
   }
   return resultado;
+}
+
+/** A pesquisa de uma vez (síncrona) */
+export function procurar(ix: Indice, pedido: PedidoPesquisa): Jornada[] {
+  const g = procurarPassos(ix, pedido);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+
+/** A mesma pesquisa sem prender o servidor: de ~15 em ~15 ms deixa correr outros pedidos */
+export async function procurarSemPrender(ix: Indice, pedido: PedidoPesquisa): Promise<Jornada[]> {
+  const g = procurarPassos(ix, pedido);
+  let fatia = Date.now();
+  let r = g.next();
+  while (!r.done) {
+    if (Date.now() - fatia > 15) { await new Promise<void>((ok) => setImmediate(ok)); fatia = Date.now(); }
+    r = g.next();
+  }
+  return r.value;
 }
 
 // ------------------------------------------------------------------------------------

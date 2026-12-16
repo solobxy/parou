@@ -631,6 +631,8 @@ export class RealtimeEngine {
         const cancelada = /CANCEL/i.test(String(a.status || ''));
         // Só o horário (sem GPS, atraso 0): fica a partida programada, não é tempo real
         if (!cancelada && soHorario(a)) continue;
+        // Daqui a mais de 45 min e sem atraso nenhum: é a hora do horário, não uma previsão do GPS (não se chama «em direto»)
+        if (!cancelada && mins > 45 && Math.abs(Number(a.delay_minutes) || 0) < 1) continue;
         const porGps = a.com_gps !== false;
         const atrasoMin = Number(a.delay_minutes);
         const progEpoch = Number.isFinite(atrasoMin) ? estEpoch - Math.round(atrasoMin * 60) : estEpoch;
@@ -656,6 +658,9 @@ export class RealtimeEngine {
           stcpTempoReal.set(melhor, { estEpoch, vehicleId: a.vehicle_id || undefined, cancelada, porGps });
         } else if (!cancelada) {
           const atraso = estEpoch - progEpoch;
+          // Sem partida do horário para juntar e com um atraso enorme (200+ min apareciam em São Bento): é uma previsão
+          // estragada da API, não um autocarro. Mais de 60 min de atraso ou de adianto não se mostra.
+          if (Math.abs(atraso) > 60 * 60) continue;
           stcpNovas.push({
             trip_id: String(a.trip_id || `stcp-rt:${linha}:${estEpoch}`),
             route_id: `stcp:${a.route_id || linha}`,

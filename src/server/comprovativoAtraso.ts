@@ -140,6 +140,9 @@ export function listarRegistadas(fonte: Fonte, linha: string, paragem: string, d
 /** Hora (HH:MM, Lisboa) de um instante em segundos */
 export const horaLisboa = (s: number) => DateTime.fromSeconds(s, { zone: ZONA }).toFormat('HH:mm');
 
+/** Base das horas do GTFS desse dia: meio-dia menos 12 h (nos dias de mudança de hora não é a meia-noite) */
+export const baseGtfs = (dia: DateTime): number => Math.trunc(dia.setZone(ZONA).startOf('day').set({ hour: 12 }).toSeconds()) - 12 * 3600;
+
 /** Dia pedido (AAAA-MM-DD) de hoje até JANELA_PASSADO_DIAS para trás; senão null */
 export function diaDoComprovativo(texto: unknown, agora = DateTime.now().setZone(ZONA)): DateTime | null {
   if (typeof texto !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(texto)) return null;
@@ -212,7 +215,7 @@ export function registarRotasComprovativo(app: Express) {
       const tabela = horarioDaBase(p);
       res.setHeader('Cache-Control', 'private, max-age=60');
       if (tabela.length || hoje) {
-        const limite = hoje ? Math.trunc(agora.diff(p.dia, 'seconds').seconds) : Infinity;
+        const limite = hoje ? Math.trunc(agora.toSeconds()) - baseGtfs(p.dia) : Infinity;
         return res.json({ ok: true, partidas: tabela.filter((x) => x.s <= limite).map((x) => ({ s: x.s, hora: x.hora, destino: x.destino })) });
       }
       // Dia antigo cujo horário a base já não tem: os autocarros que a PAROU registou nessa paragem (horário do operador)
@@ -222,7 +225,7 @@ export function registarRotasComprovativo(app: Express) {
       try {
         const lista = await listarRegistadas(p.fonte, linhaGravada(p), semPrefixo(p.paragemId), p.dia.toISODate() || '');
         if (!lista) return res.status(503).json({ ok: false, erro: 'Não foi possível consultar os dados agora. Tenta daqui a pouco.' });
-        return res.json({ ok: true, registadas: true, partidas: lista.map((x) => ({ s: x.s, hora: horaLisboa(p.dia.toSeconds() + x.s), destino: '' })) });
+        return res.json({ ok: true, registadas: true, partidas: lista.map((x) => ({ s: x.s, hora: horaLisboa(baseGtfs(p.dia) + x.s), destino: '' })) });
       } finally {
         emCurso--;
       }
@@ -241,7 +244,7 @@ export function registarRotasComprovativo(app: Express) {
       const lista = paragensSeguintes(p, Math.trunc(Number(req.query.s)), registada);
       if (!lista) return res.status(404).json({ ok: false, erro: 'Essa partida não está no horário desse dia.' });
       // de uma partida registada (dia sem horário na base), a hora prevista de chegada é a do operador: não se mostra
-      return res.json({ ok: true, paragens: lista.map((x) => ({ id: x.id, nome: x.nome, hora: registada ? '' : horaLisboa(p.dia.toSeconds() + x.s) })) });
+      return res.json({ ok: true, paragens: lista.map((x) => ({ id: x.id, nome: x.nome, hora: registada ? '' : horaLisboa(baseGtfs(p.dia) + x.s) })) });
     } catch {
       return res.status(503).json({ ok: false, erro: 'Horários a carregar. Tenta daqui a pouco.' });
     }
@@ -257,7 +260,7 @@ export function registarRotasComprovativo(app: Express) {
     if (typeof p === 'string') return res.status(400).json({ ok: false, erro: p });
     const s = Math.trunc(Number(b.s));
     if (!Number.isFinite(s) || s < 0 || s > 36 * 3600) return res.status(400).json({ ok: false, erro: 'Pedido inválido.' });
-    const meiaNoite = Math.trunc(p.dia.toSeconds());
+    const meiaNoite = baseGtfs(p.dia);
     const previsto = meiaNoite + s;
     const agora = Math.trunc(Date.now() / 1000);
     if (previsto > agora) return res.status(400).json({ ok: false, erro: 'Essa partida ainda não chegou à hora.' });
@@ -286,6 +289,12 @@ export function registarRotasComprovativo(app: Express) {
     if (emCurso >= 2) return res.status(503).json({ ok: false, erro: 'Muitos pedidos ao mesmo tempo. Tenta daqui a pouco.' });
     emCurso++;
     try {
+      // dia sem horário na base: a hora tem de ser a de um autocarro registado nesse dia (nada de horas inventadas)
+      if (registada) {
+        const lista = await listarRegistadas(p.fonte, linhaGravada(p), semPrefixo(p.paragemId), p.dia.toISODate() || '');
+        if (!lista) return res.status(503).json({ ok: false, erro: 'Não foi possível consultar os dados agora. Tenta daqui a pouco.' });
+        if (!lista.some((x) => x.s === s)) return res.status(400).json({ ok: false, erro: 'Essa hora não é a de nenhum autocarro registado nesse dia.' });
+      }
       const prova = await calcularProva(p.fonte, linhaGravada(p), semPrefixo(p.paragemId), previsto, saida ? { paragem: semPrefixo(saida.id), previsto: saida.previsto } : undefined);
       if (prova.estado === 'erro') return res.status(503).json({ ok: false, erro: 'Não foi possível consultar os dados agora. Tenta daqui a pouco.' });
       // «Sem registo» só se o horário que temos para esse dia bate com os autocarros registados (e nunca sem horário)
@@ -309,6 +318,9 @@ export function registarRotasComprovativo(app: Express) {
       };
       base().prepare('INSERT INTO comprovativos (id, dados, criado) VALUES (?, ?, ?)').run(c.id, JSON.stringify(c), c.criado);
       return res.status(201).json({ ok: true, id: c.id, url: `/comprovativo/${c.id}`, comprovativo: c });
+    } catch (err: any) {
+      console.error('[Comprovativo] Erro:', String(err?.message || err).slice(0, 200));
+      return res.status(500).json({ ok: false, erro: 'Não foi possível fazer o comprovativo agora. Tenta daqui a pouco.' });
     } finally {
       emCurso--;
     }

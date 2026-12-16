@@ -927,6 +927,7 @@ app.get('/api/unir/horarios', async (req: Request, res: Response) => {
   try {
     const id = typeof req.query.id === 'string' ? req.query.id.slice(0, 20) : '';
     const dia = typeof req.query.dia === 'string' ? req.query.dia.slice(0, 10) : undefined;
+    if (dia !== undefined && !DateTime.fromISO(dia).isValid) return res.status(400).json({ error: 'Dia inválido (AAAA-MM-DD).' });
     const { horarioUnirDoDia, codigoUnirValido } = await import('./src/server/horarioUnir');
     if (!codigoUnirValido(id.replace(/^unir:/, ''))) return res.status(400).json({ error: 'Código de paragem inválido.' });
     if (!isDadosProntosPronto()) return res.status(503).json({ error: 'A carregar horários.' });
@@ -1699,10 +1700,28 @@ app.get('/api/transit/caminho-a-pe', (req: Request, res: Response) => {
 });
 
 const planosRecentes = memoComJuncao<Awaited<ReturnType<typeof planearViagem>>>({ max: 300, validadeMs: 20_000 });
+/** No máximo 4 planeamentos ao mesmo tempo; os outros esperam a vez (fila de 30; cheia = 503) */
+const MAX_PLANOS = 4, MAX_FILA_PLANOS = 30;
+let planosACorrer = 0;
+const filaPlanos: Array<() => void> = [];
+class FilaCheia extends Error {}
+async function naVez<T>(f: () => Promise<T>): Promise<T> {
+  if (planosACorrer >= MAX_PLANOS) {
+    if (filaPlanos.length >= MAX_FILA_PLANOS) throw new FilaCheia('fila cheia');
+    await new Promise<void>((ok) => filaPlanos.push(ok));
+  }
+  planosACorrer++;
+  try { return await f(); } finally {
+    planosACorrer--;
+    filaPlanos.shift()?.();
+  }
+}
+
 app.get('/api/transit/plan-route', async (req: Request, res: Response) => {
-  // Cada planeamento ocupa o servidor entre 20 e 250 ms: por endereço, 60 por minuto chegam de sobra a uma pessoa
-  // (e 900 por minuto no total protegem todos os outros de um robô que use vários endereços).
-  if (!dentroDoLimite(`plano:${ipDe(req)}`, 60, 60_000) || !dentroDoLimite('plano', 900, 60_000)) {
+  // Um planeamento leva de 50 ms a ~4 s (viagens longas), já sem prender o servidor (a pesquisa cede a vez de ~15 em ~15 ms).
+  // Por endereço, 20 por minuto chegam a uma pessoa; 900 por minuto no total; no máximo 4 a calcular ao mesmo tempo
+  // (os outros esperam a vez, até 30 na fila), para um robô não pôr o servidor a planear o tempo todo.
+  if (!dentroDoLimite(`plano:${ipDe(req)}`, 20, 60_000) || !dentroDoLimite('plano', 900, 60_000)) {
     res.setHeader('Retry-After', '30');
     return res.status(429).json({ error: 'Demasiados pedidos de percurso. Tenta daqui a pouco.' });
   }
@@ -1731,7 +1750,7 @@ app.get('/api/transit/plan-route', async (req: Request, res: Response) => {
     // Pedidos iguais ao mesmo tempo (duplo toque, atualizar) partilham o cálculo; o resultado fica 20 s em memória. Só vale para "agora":
     // com hora marcada a chave leva a hora pedida.
     const chavePlano = [originLat, originLon, destLat, destLon].map((n) => n.toFixed(5)).join(',') + `|${destName}|${quandoTxt || Math.floor(Date.now() / 20_000)}|${String(req.query.ponte)}|${nv ?? '-'}`;
-    const routeData = await planosRecentes(chavePlano, () => planearViagem(originLat, originLon, destLat, destLon, destName, quando, { ponte: String(req.query.ponte) !== '0', nivel: nv }));
+    const routeData = await planosRecentes(chavePlano, () => naVez(() => planearViagem(originLat, originLon, destLat, destLon, destName, quando, { ponte: String(req.query.ponte) !== '0', nivel: nv })));
     console.log(`[Planeador] ${routeData.routes.length} percursos + ${routeData.unir.length} UNIR + ${routeData.hibridas?.length || 0}/${routeData.pontes?.length || 0} híbridas + ${routeData.ligacoes?.length ?? '-'} gerais em ${Date.now() - t0} ms`);
     // procura (privado, agregado em zonas de ~1 km): só o pedido da pessoa, não as continuações da UNIR (ponte=0 / nv)
     if (String(req.query.ponte) !== '0' && nv === undefined) {
@@ -1740,6 +1759,7 @@ app.get('/api/transit/plan-route', async (req: Request, res: Response) => {
     }
     return res.json(routeData);
   } catch (err: any) {
+    if (err instanceof FilaCheia) { res.setHeader('Retry-After', '10'); return res.status(503).json({ error: 'Muitos pedidos de percurso agora. Tenta daqui a pouco.' }); }
     console.error('[Plan Route API] Erro:', err);
     return res.status(500).json({ error: 'Erro ao planear rota de transporte público.', details: err.message });
   }
@@ -1859,7 +1879,8 @@ import { FeedItem } from './src/types/coverage';
 app.get('/api/coverage', (_req: Request, res: Response) => {
   try {
     const report = getCoverageReport();
-    return res.json(report);
+    // nunca mostrar chaves de acesso dos operadores, mesmo vazias
+    return res.json(JSON.parse(JSON.stringify(report, (k, v) => (k === 'auth_key' || k === 'authKey' || k === 'apiKey' ? undefined : v))));
   } catch (err: any) {
     console.error('[API /coverage] Erro:', err);
     return res.status(500).json({ error: 'Erro ao gerar relatório de cobertura', details: err?.message });
@@ -2243,6 +2264,8 @@ async function startServer() {
           res.sendFile(path.join(distPath, 'index.html'));
         }
       });
+      // /api que não existe: JSON 404 (não a página HTML do Express)
+      app.all('/api/*', (_req: Request, res: Response) => { res.status(404).json({ error: 'Não encontrado' }); });
     }
 
     // Pedidos mal formados (JSON inválido, corpo demasiado grande, endereço com erros): resposta curta

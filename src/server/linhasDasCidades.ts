@@ -8,7 +8,8 @@ import { CIDADES, naCidade, type Cidade } from '../data/cidades';
 export const MAX_CIDADES = 8;
 
 // Os horários da Carris Metropolitana vivem no feed "cmh", mas a app usa os códigos "cm:<id>"
-const rotaDaApp = (id: string): string => (id.startsWith('cmh:') ? `cm:${id.slice(4)}` : id);
+// os horários da CM e da UNIR estão nos feeds «cmh» e «unirh»; as linhas da app são «cm:» e «unir:»
+const rotaDaApp = (id: string): string => (id.startsWith('cmh:') ? `cm:${id.slice(4)}` : id.startsWith('unirh:') ? `unir:${id.slice(6)}` : id);
 
 
 let cache: { ix: Indice; porCidade: Map<string, Set<string>> } | null = null;

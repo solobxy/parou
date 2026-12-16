@@ -118,6 +118,10 @@ export interface AvisoGreve {
   vesperaFimMs?: number;
   /** O que continua a funcionar (linhas pela cor e troços entre duas estações) e a que horas (minutos desde a meia-noite) */
   servico?: { linhas: string[]; trocos: Array<[string, string]>; frequencia?: string; horas?: [number, number]; janelas?: Array<[number, number]> };
+  /** CP: dias de perturbação por serviço (longo, regional, urb-lisboa, urb-porto, urb-coimbra), quando o aviso os separa */
+  diasPorServico?: Record<string, string[]>;
+  /** CP: dias em que a greve vale para todos os serviços (ex.: o dia de maior impacto, só com serviços mínimos) */
+  diasTodos?: string[];
   /** CP: comboios dos serviços mínimos por dia (AAAA-MM-DD → números); os outros podem não se realizar */
   comboiosMinimos?: Record<string, string[]>;
   /** Plenário de trabalhadores: entre inicioMs e fimMs preveem-se constrangimentos (não é greve) */
@@ -160,6 +164,72 @@ function funcionaNaGreve(feed: string, g: AvisoGreve, troco?: TrocoParaGreve): b
   return !!cor && s.linhas.includes(cor) && !onde.some((o) => o.passa);
 }
 
+const MESES: Record<string, number> = { janeiro: 1, fevereiro: 2, marco: 3, abril: 4, maio: 5, junho: 6, julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12 };
+/** «17, 19, 31 de dezembro e 1 de janeiro» / «de 19 a 23 de dezembro» → datas AAAA-MM-DD (o ano vem do início da greve) */
+export function diasDoTexto(texto: string, inicioMs: number): string[] {
+  const t = norm(texto);
+  const inicio = DateTime.fromMillis(inicioMs, { zone: 'Europe/Lisbon' });
+  const out: string[] = [];
+  const data = (d: number, m: number) => {
+    let ano = inicio.year;
+    if (m < inicio.month - 6) ano++; // dezembro → janeiro do ano seguinte
+    const x = DateTime.fromObject({ year: ano, month: m, day: d }, { zone: 'Europe/Lisbon' });
+    if (x.isValid) out.push(x.toISODate()!);
+  };
+  // grupos «<números> de <mês>», cada um com os seus números (e intervalos «de 19 a 23»)
+  const re = /((?:\d{1,2}|\s|,|\be\b|\bde\b|\ba\b)+?)\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(t))) {
+    const mes = MESES[m[2]];
+    const parte = m[1];
+    const intervalo = /(\d{1,2})\s+a\s+(\d{1,2})/.exec(parte);
+    if (intervalo) {
+      for (let d = Number(intervalo[1]); d <= Number(intervalo[2]); d++) data(d, mes);
+      continue;
+    }
+    for (const n of parte.match(/\d{1,2}/g) || []) data(Number(n), mes);
+  }
+  return [...new Set(out)].sort();
+}
+
+/** Serviço da CP de uma viagem, pelo nome curto da linha (AP, IC, IR, R ou «Linha de …» dos urbanos) */
+export function servicoCp(linha?: string): string | undefined {
+  const l = norm(String(linha || ''));
+  if (!l) return undefined;
+  if (/^(ap|ic|alfa|intercidades)\b/.test(l)) return 'longo';
+  if (/^(ir|r|regional|interregional)\b/.test(l)) return 'regional';
+  if (/sintra|azambuja|cascais|sado/.test(l)) return 'urb-lisboa';
+  if (/aveiro|marco de canaveses|braga|guimaraes/.test(l)) return 'urb-porto';
+  if (/figueira|coimbra/.test(l)) return 'urb-coimbra';
+  return undefined;
+}
+
+/** Aviso da CP que separa os dias por serviço («- Alfa Pendular e Intercidades: 17, 19 … - Urbanos de Lisboa: de 19 a 23 …») */
+export function diasDaCp(descricao: string, inicioMs: number): { diasPorServico: Record<string, string[]>; diasTodos: string[] } | null {
+  const t = String(descricao || '');
+  const por: Record<string, string[]> = {};
+  const linhas = t.split(/\s-\s|\n-\s?|;\s*-\s?/);
+  for (const bocado of linhas) {
+    const m = /^\s*([^:]{4,60}):\s*(.+)$/.exec(bocado);
+    if (!m) continue;
+    const nome = norm(m[1]);
+    const dias = diasDoTexto(m[2].split(/\.\s/)[0], inicioMs);
+    if (!dias.length) continue;
+    const juntar = (k: string) => { por[k] = [...new Set([...(por[k] || []), ...dias])].sort(); };
+    if (/alfa|intercidades/.test(nome)) juntar('longo');
+    if (/regional/.test(nome)) juntar('regional');
+    if (/urbanos de lisboa/.test(nome)) juntar('urb-lisboa');
+    if (/urbanos do porto/.test(nome)) juntar('urb-porto');
+    if (/urbanos de coimbra/.test(nome)) juntar('urb-coimbra');
+  }
+  if (!Object.keys(por).length) return null;
+  // «Para 18 de dezembro, dia de maior impacto, apenas foram decretados serviços mínimos…»: todos os serviços nesse dia
+  const todos: string[] = [];
+  const mm = /para\s+(\d{1,2}\s+de\s+[a-zç]+)[^.]{0,80}?(maior impacto|servi[cç]os m[ií]nimos)/i.exec(t);
+  if (mm) todos.push(...diasDoTexto(mm[1], inicioMs));
+  return { diasPorServico: por, diasTodos: todos };
+}
+
 /** Avisos oficiais de greve ainda a valer (ativos ou futuros) */
 export function grevesDosAvisos(alertas: any[], agoraMs = Date.now()): AvisoGreve[] {
   const out: AvisoGreve[] = [];
@@ -172,7 +242,8 @@ export function grevesDosAvisos(alertas: any[], agoraMs = Date.now()): AvisoGrev
     const ultimoDia = dias.length ? DateTime.fromISO(dias.slice().sort().pop()!, { zone: 'Europe/Lisbon' }).endOf('day').toMillis() : NaN;
     const acaba = Math.max(Number.isFinite(fimMs) ? fimMs : inicioMs + 30 * 3600_000, Number.isFinite(ultimoDia) ? ultimoDia : 0);
     if (acaba < agoraMs) continue;
-    out.push({ operador: String(a.operador || ''), titulo: String(a.título || '').replace(/\s+/g, ' ').trim(), url: String(a.source_url || ''), inicioMs, fimMs, dias, ...(/^Not[ií]cia/.test(String(a.source || '')) ? { noticia: true } : {}), ...(a.servico_na_greve ? { servico: a.servico_na_greve } : {}), ...(a.vespera_desde && Number.isFinite(Date.parse(a.vespera_desde)) ? { vesperaMs: Date.parse(a.vespera_desde) } : {}), ...(a.vespera_fim && Number.isFinite(Date.parse(a.vespera_fim)) ? { vesperaFimMs: Date.parse(a.vespera_fim) } : {}), ...(a.plenario && a.tipo !== 'greve' ? { plenario: true } : {}), ...(a.comboios_minimos && typeof a.comboios_minimos === 'object' && Object.keys(a.comboios_minimos).length ? { comboiosMinimos: a.comboios_minimos } : {}) });
+    const porServico = norm(String(a.operador || '')) === 'cp' ? diasDaCp(String(a.descrição || a.descricao || ''), inicioMs) : null;
+    out.push({ operador: String(a.operador || ''), titulo: String(a.título || '').replace(/\s+/g, ' ').trim(), url: String(a.source_url || ''), inicioMs, fimMs, dias, ...(porServico ? porServico : {}), ...(/^Not[ií]cia/.test(String(a.source || '')) ? { noticia: true } : {}), ...(a.servico_na_greve ? { servico: a.servico_na_greve } : {}), ...(a.vespera_desde && Number.isFinite(Date.parse(a.vespera_desde)) ? { vesperaMs: Date.parse(a.vespera_desde) } : {}), ...(a.vespera_fim && Number.isFinite(Date.parse(a.vespera_fim)) ? { vesperaFimMs: Date.parse(a.vespera_fim) } : {}), ...(a.plenario && a.tipo !== 'greve' ? { plenario: true } : {}), ...(a.comboios_minimos && typeof a.comboios_minimos === 'object' && Object.keys(a.comboios_minimos).length ? { comboiosMinimos: a.comboios_minimos } : {}) });
   }
   // avisos do dia a dia com linhas e prazo (supressões, interrupções, desvios): marcam só as partidas dessas linhas
   for (const a of alertas || []) {
@@ -228,6 +299,17 @@ export function greveDoTroco(feed: string, partidaMs: number, greves: AvisoGreve
     // greve até ao fim do dia: as viagens depois da meia-noite (até às 3h) ainda são do serviço desse dia
     const fimL = DateTime.fromMillis(fim, { zone: 'Europe/Lisbon' });
     if (fimL.hour === 23 && fimL.minute === 59) fim = fimL.plus({ hours: 3 }).toMillis();
+    // CP com dias por serviço: cada comboio só tem greve nos dias do seu serviço (ou nos dias de todos)
+    if (g.diasPorServico && partidaMs >= g.inicioMs && partidaMs <= fim) {
+      const l = DateTime.fromMillis(partidaMs, { zone: 'Europe/Lisbon' });
+      const diaServico = (l.hour < 3 ? l.minus({ days: 1 }) : l).toISODate()!;
+      if (!(g.diasTodos || []).includes(diaServico)) {
+        const cat = servicoCp(troco?.linha);
+        const listados = cat ? (g.diasPorServico[cat] || []) : Object.values(g.diasPorServico).flat();
+        // fora dos dias do serviço deste comboio, a greve não o afeta; nos dias dele, segue como greve (pode não se realizar)
+        if (!listados.includes(diaServico)) continue;
+      }
+    }
     if (partidaMs >= g.inicioMs && partidaMs <= fim) {
       const base: GreveTroco = { titulo: g.titulo, url: g.url, operador: g.operador, ...(g.noticia ? { noticia: true } : {}) };
       // CP: os comboios dos serviços mínimos realizam-se (dia da partida, ou o anterior para os que saem depois da meia-noite)

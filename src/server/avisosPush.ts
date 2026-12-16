@@ -580,17 +580,22 @@ export function registarRotasPush(app: Express) {
   app.post('/api/push/teste', async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     if (limitar(req, 20)) return res.status(429).json({ erro: 'demasiados pedidos' });
-    const corpo = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body;
-    const endpoint = String(corpo?.endpoint || '');
-    const sub = base().prepare('SELECT endpoint, p256dh, auth, distritos, dia, enviados_dia, falhas FROM subscricoes WHERE endpoint = ?').get(endpoint) as Subscricao | undefined;
-    if (!sub) return res.status(404).json({ erro: 'subscrição não encontrada' });
-    const ok = await enviarA(sub, {
-      title: 'PAROU · notificações ligadas',
-      body: 'Vais receber aqui greves, avisos de mau tempo e perturbações graves nos distritos que escolheste.',
-      url: '/alertas',
-      tag: 'parou-teste',
-    }, true);
-    res.json({ ok });
+    try {
+      const corpo = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body;
+      const endpoint = String(corpo?.endpoint || '').slice(0, 2000);
+      const sub = base().prepare('SELECT endpoint, p256dh, auth, distritos, dia, enviados_dia, falhas FROM subscricoes WHERE endpoint = ?').get(endpoint) as Subscricao | undefined;
+      if (!sub) return res.status(404).json({ erro: 'subscrição não encontrada' });
+      const ok = await enviarA(sub, {
+        title: 'PAROU · notificações ligadas',
+        body: 'Vais receber aqui greves, avisos de mau tempo e perturbações graves nos distritos que escolheste.',
+        url: '/alertas',
+        tag: 'parou-teste',
+      }, true);
+      res.json({ ok });
+    } catch {
+      // corpo mal formado ou erro na base: resposta curta em vez de deixar o pedido pendurado
+      if (!res.headersSent) res.status(400).json({ erro: 'pedido inválido' });
+    }
   });
 
   // Lembretes de partida ("sai de casa daqui a 5 min"): a app pede, o servidor envia à hora certa

@@ -23,7 +23,7 @@ import { grevesParaPlaneador, greveDoTroco } from './grevesPlaneador';
 import { mesmaEstacao, chaveEstacao, viagemNomes, estacoesEntre } from './grevesEstacoes';
 import type { TransitRouteOption, RouteLeg, CandidatoUnir, HibridaUnir, PonteUnir, DuplaUnir, CadeiaUnir, LigacaoUnir } from '../types/perto';
 import { autocarrosDe, ordemDasOpcoes, maisRapidaDe, greveNaOpcao } from '../utils/escolhaOpcoes';
-import { indicePronto, esperarIndice, procurar, procurarComUnir, paragensProximas, classeDeTransporte, MODO_RODOVIARIO, MODO_METRO, MODO_COMBOIO, MODO_BARCO, BIT_METRO, BIT_COMBOIO, BIT_BARCO, type Indice, type Jornada } from './planeadorIndice';
+import { indicePronto, esperarIndice, procurar, procurarSemPrender, procurarComUnir, paragensProximas, classeDeTransporte, MODO_RODOVIARIO, MODO_METRO, MODO_COMBOIO, MODO_BARCO, BIT_METRO, BIT_COMBOIO, BIT_BARCO, type Indice, type Jornada } from './planeadorIndice';
 
 export type { CandidatoUnir };
 
@@ -451,7 +451,8 @@ export async function planearViagem(
   const db = getDatabase();
   const feeds = new Map(getAllFeeds().map((f: any) => [f.id, f]));
   const nomeOperador = (feed: string) => String(feeds.get(feed)?.operator_name || feed.toUpperCase());
-  const lis = DateTime.fromJSDate(agora).setZone(ZONA);
+  // Açores: os horários dos operadores estão na hora local (uma hora a menos do que Lisboa); a viagem conta-se nessa hora
+  const lis = DateTime.fromJSDate(agora).setZone(oLon < -20 && dLon < -20 ? 'Atlantic/Azores' : ZONA);
   const meiaNoite = lis.startOf('day');
   const agoraSegs = lis.hour * 3600 + lis.minute * 60 + lis.second;
   /** pedido para sair agora (não para outra hora): só aí se admite que um autocarro venha atrasado */
@@ -574,7 +575,7 @@ export async function planearViagem(
   let janela = 3 * 3600; // até onde se procuram partidas (o resto do dia e a manhã seguinte, se não houver nada)
   /** Viagens no máximo por percurso (transbordos + 1); 6 só para viagens longas sem resposta (aldeia → Lisboa → Algarve) */
   let maxKAtual = 4;
-  const executar = () => {
+  const executar = async () => {
   if (O.length && D.length) {
     const comCmh = (ps: Paragem[]) => ps.flatMap((p) => (p.id.startsWith('cm:') ? [p.id, `cmh:${p.id.slice(3)}`] : p.id.startsWith('unir:') ? [p.id, `unirh:${p.id.slice(5)}`] : [p.id]));
     const idsO = comCmh(O), idsD = comCmh(D);
@@ -676,8 +677,8 @@ export async function planearViagem(
           const pedir = (orig: typeof origens, dest: typeof destinos, orcamentoMs: number, soModos?: number, folgaSemDireto?: number | ((feed: string) => number)) =>
             // Nos dias seguintes procura-se o dia todo (até às 6 h do outro dia): antes só ia até à hora do pedido menos 8 h e,
             // pedido às 09:15 sem nada nesse dia, não chegava às partidas da manhã seguinte (testes de rotas de 16/12/2026)
-            procurar(ix, { origens: orig, destinos: dest, ativo: dia.ativo, maxK: maxKAtual, limiteSaida: dia.desvio < 0 ? 30 * 3600 : base + janela, orcamentoMs, soModos, folgaSemDireto, rt: dia.data ? camadaTempoReal(ix, dia.data) : undefined });
-          const jornadas = pedir(origens, destinos, janela > 3 * 3600 ? 2000 : 2500);
+            procurarSemPrender(ix, { origens: orig, destinos: dest, ativo: dia.ativo, maxK: maxKAtual, limiteSaida: dia.desvio < 0 ? 30 * 3600 : base + janela, orcamentoMs, soModos, folgaSemDireto, rt: dia.data ? camadaTempoReal(ix, dia.data) : undefined });
+          const jornadas = await pedir(origens, destinos, janela > 3 * 3600 ? 2000 : 2500);
           juntarJornadas(jornadas, dia);
           // O castigo de andar muito (custoAPe) entra na hora a que se chega à paragem: a 12 min a pé "chegava-se" aos 16 e
           // perdia-se o autocarro que passa aos 13 (Faro, Vamus 59, achado na comparação com o Transitous). Procura-se também
@@ -687,7 +688,7 @@ export async function planearViagem(
             for (const p of O) { const i = ix.stopIdx.get(p.id); if (i !== undefined) oR.push({ stop: i, t: base + p.minutos * 60 }); }
             const dR = new Map<number, number>();
             for (const p of D) { const i = ix.stopIdx.get(p.id); if (i !== undefined) dR.set(i, p.minutos * 60); }
-            if (oR.length && dR.size) juntarJornadas(pedir(oR, dR, 1200), dia);
+            if (oR.length && dR.size) juntarJornadas(await pedir(oR, dR, 1200), dia);
           }
           // Menos a pé: o motor só guarda o que chega mais cedo, por isso, se o melhor percurso obriga a andar muito até à
           // primeira paragem ou desde a última, procura-se outra vez só com as paragens mais perto. Ex.: São Bento → Aeroporto
@@ -700,7 +701,7 @@ export async function planearViagem(
             const DP = aPeD >= 7 ? D.filter((p) => p.minutos <= Math.max(3, aPeD - 4)) : D;
             if ((OP !== O && OP.length) || (DP !== D && DP.length)) {
               const o2 = OP.length ? origensDe(OP) : origens, d2 = DP.length ? destinosDe(DP) : destinos;
-              if (o2.length && d2.size) juntarJornadas(pedir(o2, d2, 1200), dia);
+              if (o2.length && d2.size) juntarJornadas(await pedir(o2, d2, 1200), dia);
             }
           }
           // O mesmo para o metro, o comboio e o barco: o percurso só de metro que o motor acha pode ser "11 min a pé até ao
@@ -716,7 +717,7 @@ export async function planearViagem(
             const OP = aPeO >= 7 ? O.filter((p) => p.minutos <= Math.max(3, aPeO - 4)) : O;
             const DP = aPeD >= 7 ? D.filter((p) => p.minutos <= Math.max(3, aPeD - 4)) : D;
             const o2 = OP.length ? origensDe(OP) : origens, d2 = DP.length ? destinosDe(DP) : destinos;
-            if ((OP.length && OP !== O) || (DP.length && DP !== D)) juntarJornadas(pedir(o2, d2, 600, bit), dia);
+            if ((OP.length && OP !== O) || (DP.length && DP !== D)) juntarJornadas(await pedir(o2, d2, 600, bit), dia);
           }
           // A seguir: sair de casa depois da melhor (para quem a perde). O motor só dá, para cada número de transbordos, a que
           // chega primeiro; sem isto um terço das viagens ficava com uma só opção. A escolha final só as usa quando há poucas.
@@ -726,13 +727,13 @@ export async function planearViagem(
             const o3: Array<{ stop: number; t: number }> = [];
             for (const p of O) { const i = ix.stopIdx.get(p.id); if (i !== undefined) o3.push({ stop: i, t: base2 + custoAPe(p.minutos) }); }
             const antes = opcoes.length;
-            if (o3.length) juntarJornadas(pedir(o3, destinos, 500), dia);
+            if (o3.length) juntarJornadas(await pedir(o3, destinos, 500), dia);
             for (let i = antes; i < opcoes.length; i++) opcoes[i]._seguinte = true;
           }
           // Pedido para agora: o autocarro sem previsão em direto que passou na hora há pouco costuma vir atrasado (UNIR, 25/11/2026:
           // 2,5 min em média, metade com 2+ min). Procura-se outra vez deixando-o apanhar até à janela medida para o operador;
           // entra como alternativa marcada, nunca como a recomendada.
-          if (dia.desvio === 0 && paraAgora) juntarJornadas(pedir(origens, destinos, 600, undefined, (feed) => janelaTalvez(feed, lis)), dia, true);
+          if (dia.desvio === 0 && paraAgora) juntarJornadas(await pedir(origens, destinos, 600, undefined, (feed) => janelaTalvez(feed, lis)), dia, true);
         }
         feito = true;
       } catch (err: any) {
@@ -883,7 +884,7 @@ export async function planearViagem(
     }
   }
   };
-  executar();
+  await executar();
   // Espera longa pela 1.ª partida (15+ min): uma linha que passa mais vezes um pouco mais longe (até ~20 min a pé) pode chegar
   // bem antes. Ex.: Rua das Cangostas (S. Pedro da Cova) → Campanhã às 11:20: o 8006 só passa às 12:12 e chega às 12:57; a pé
   // até à paragem do 801 em S. Pedro da Cova apanha-se o das 12:00 e o metro no Dragão, e chega-se ~20 min antes. Entra a
@@ -912,7 +913,7 @@ export async function planearViagem(
         O = [...O, ...maisO];
         D = [...D, ...maisD];
         registarParagens();
-        executar();
+        await executar();
       }
     }
   }
@@ -924,7 +925,7 @@ export async function planearViagem(
     if (O2.length > O.length || D2.length > D.length) {
       O = O2; D = D2;
       registarParagens();
-      executar();
+      await executar();
     }
   }
 
@@ -937,14 +938,14 @@ export async function planearViagem(
     if (O3.length > O.length || D3.length > D.length) {
       O = O3; D = D3;
       registarParagens();
-      executar();
+      await executar();
     }
   }
   // Viagem longa sem resposta: até 6 viagens (5 transbordos). Aldeia → cidade → Lisboa → Algarve precisa de 5 ou 6;
   // com 4 não havia percurso, embora cada metade existisse (testes de rotas de 16/12/2026)
   if (semNada() && distTotal > 30_000 && indicePronto() && temTempo()) {
     maxKAtual = 6;
-    executar();
+    await executar();
   }
 
   // Nada nas próximas 3 h (o último serviço já passou, linha pouco frequente, fim de semana…): alarga a procura ao
@@ -953,13 +954,13 @@ export async function planearViagem(
     janela = 16 * 3600;
     const amanha = lis.plus({ days: 1 });
     dias.push({ desvio: -86400, ativo: servicosDoDia(amanha.toFormat('yyyyMMdd'), amanha.toFormat('cccc').toLowerCase()) });
-    executar();
+    await executar();
   }
   // Nem amanhã (sábado → só há na segunda; ilhas com carreiras raras): o dia a seguir, só esse dia
   if (semNada() && indicePronto() && temTempo()) {
     const depois = lis.plus({ days: 2 });
     const antes = dias.splice(0, dias.length, { desvio: -2 * 86400, ativo: servicosDoDia(depois.toFormat('yyyyMMdd'), depois.toFormat('cccc').toLowerCase()) });
-    executar();
+    await executar();
     dias.splice(0, dias.length, ...antes);
   }
 
@@ -1407,7 +1408,7 @@ export async function planearViagem(
         for (const p of lista) { const i = ix.stopIdx.get(p.id); if (i !== undefined) out.push({ stop: i, t: t0 + p.minutos * 60 }); }
         return out;
       };
-      const caminhoParaUnir = () => {
+      const caminhoParaUnir = async () => {
         // Linhas da UNIR que passam perto do destino: a paragem mais próxima por linha e sentido
         const rows = db.prepare(`SELECT route_id AS route, direction_id AS sentido, stop_id AS para, stop_sequence AS sb FROM stop_routes WHERE stop_id IN (${marcas(uD.length)})`)
           .all(...uD.map((p) => p.id)) as Array<{ route: string; sentido: number; para: string; sb: number }>;
@@ -1444,7 +1445,7 @@ export async function planearViagem(
           const origens = origensDo(O, base);
           if (!origens.length) continue;
           const todos = new Map<number, Jornada[]>();
-          procurar(ix, {
+          await procurarSemPrender(ix, {
             origens, destinos: new Map(Array.from(alvos, (i) => [i, 0] as [number, number])), ativo: dia.ativo,
             maxK: 3, limiteSaida: base + 2 * 3600, orcamentoMs: Math.max(400, prazo - Date.now()), todosAlvos: todos,
           });
@@ -1540,7 +1541,7 @@ export async function planearViagem(
         return saida;
       };
 
-      const comecarNaUnir = () => {
+      const comecarNaUnir = async () => {
         // Linhas da UNIR que passam perto da origem: a paragem mais próxima por linha e sentido
         const rows = db.prepare(`SELECT route_id AS route, direction_id AS sentido, stop_id AS de, stop_sequence AS sa FROM stop_routes WHERE stop_id IN (${marcas(uO.length)})`)
           .all(...uO.map((p) => p.id)) as Array<{ route: string; sentido: number; de: string; sa: number }>;
@@ -1588,7 +1589,7 @@ export async function planearViagem(
           }
           const origens = Array.from(porY, ([stop, v]) => ({ stop, t: v.t }));
           const tMax = origens.reduce((m, o) => Math.max(m, o.t), 0);
-          const js = procurar(ix, { origens, destinos, ativo: dia.ativo, maxK: 3, limiteSaida: tMax + 3 * 3600, orcamentoMs: Math.max(150, Math.min(450, prazo - Date.now())) });
+          const js = await procurarSemPrender(ix, { origens, destinos, ativo: dia.ativo, maxK: 3, limiteSaida: tMax + 3 * 3600, orcamentoMs: Math.max(150, Math.min(450, prazo - Date.now())) });
           let melhorL: { est: number; p: Saida } | null = null;
           for (const j of js) {
             if (!j.rides.length) continue;
@@ -1625,8 +1626,8 @@ export async function planearViagem(
         });
       };
 
-      try { if (O.length && uD.length) hibridas.push(...caminhoParaUnir()); } catch (err: any) { console.warn('[Planeador] híbridas (fim):', err?.message || err); }
-      try { if (D.length && uO.length && extras.ponte !== false) pontes.push(...comecarNaUnir()); } catch (err: any) { console.warn('[Planeador] híbridas (início):', err?.message || err); }
+      try { if (O.length && uD.length) hibridas.push(...(await caminhoParaUnir())); } catch (err: any) { console.warn('[Planeador] híbridas (fim):', err?.message || err); }
+      try { if (D.length && uO.length && extras.ponte !== false) pontes.push(...(await comecarNaUnir())); } catch (err: any) { console.warn('[Planeador] híbridas (início):', err?.message || err); }
     }
   }
 

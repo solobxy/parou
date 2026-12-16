@@ -227,10 +227,17 @@ export interface TempoAgora {
   hora: string;
 }
 
+/** Pedidos novos à Open-Meteo na última hora (a quota diária é partilhada por todos: no máximo 400 por hora) */
+let meteoJanela = { ini: 0, n: 0 };
 async function tempoAgora(lat: number, lon: number): Promise<TempoAgora | null> {
+  // só Portugal (continente, Madeira e Açores): pedidos de fora não gastam a quota
+  if (!(lat >= 32 && lat <= 42.3 && lon >= -31.6 && lon <= -6)) return null;
   const la = Math.round(lat * 20) / 20;
   const lo = Math.round(lon * 20) / 20;
   return emCache(`meteo:${la},${lo}`, 10 * 60_000, async () => {
+    const agora = Date.now();
+    if (agora - meteoJanela.ini > 3600_000) meteoJanela = { ini: agora, n: 0 };
+    if (++meteoJanela.n > 400) throw new Error('limite de pedidos à Open-Meteo nesta hora');
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day&timezone=Europe%2FLisbon`;
     const j = await buscarJson(url, 6000);
     const c = j?.current;

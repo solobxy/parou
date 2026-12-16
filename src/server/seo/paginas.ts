@@ -2712,7 +2712,10 @@ export function registarPaginasSeo(app: Express) {
   app.get('/paragens/:op', comIdioma, pronto, (req, res) => {
     const op = obterIndice()!.porSlugOperador.get(req.params.op);
     if (!op) return naoEncontrado(res);
-    const p = Number(req.query.p) || 1;
+    // página só como número inteiro (?p=1.5, ?p=abc, ?p=01 eram páginas indexáveis com o mesmo conteúdo): senão volta à 1.ª
+    const pTxt = req.query.p === undefined ? '' : String(req.query.p);
+    if (pTxt && !/^[1-9]\d{0,4}$/.test(pTxt)) return void res.redirect(301, req.path);
+    const p = Number(pTxt) || 1;
     enviar(res, emCache(`lp:${op.slug}:${p}`, 30 * 60_000, () => paginaListaParagens(op, p)), 900);
   });
 
@@ -2864,11 +2867,26 @@ export function registarPaginasSeo(app: Express) {
     res.send(corpo);
   };
 
-  app.get('/sitemap-paginas.xml', (_req, res) => enviarXml(res, xml(paginasDoSitemap(DateTime.now().toISODate() || '', true), { linguas: true })));
+  // Os sitemaps levam ~1 s a montar (hospitais, universidades, paragens…): guardam-se 1 h, por dia (não prendem o servidor a cada visita)
+  const xmlGuardado = new Map<string, { ate: number; xml: string }>();
+  const guardado = (chave: string, f: () => string): string => {
+    const agora = Date.now();
+    const c = xmlGuardado.get(chave);
+    if (c && c.ate > agora) return c.xml;
+    for (const [k, v] of xmlGuardado) if (v.ate <= agora) xmlGuardado.delete(k);
+    const x = f();
+    xmlGuardado.set(chave, { ate: agora + 3600_000, xml: x });
+    return x;
+  };
+  app.get('/sitemap-paginas.xml', (_req, res) => {
+    const hoje = DateTime.now().toISODate() || '';
+    enviarXml(res, guardado(`paginas|${hoje}`, () => xml(paginasDoSitemap(hoje, true), { linguas: true })));
+  });
   app.get('/sitemap-paginas-:l.xml', (req, res) => {
     const l = req.params.l as Lang;
     if (!(LINGUAS_PREFIXO as readonly string[]).includes(l)) return void res.status(404).send('');
-    enviarXml(res, xml(paginasDoSitemap(DateTime.now().toISODate() || '', false), { l, linguas: true }));
+    const hoje = DateTime.now().toISODate() || '';
+    enviarXml(res, guardado(`paginas-${l}|${hoje}`, () => xml(paginasDoSitemap(hoje, false), { l, linguas: true })));
   });
 
   app.get('/sitemap-linhas.xml', pronto, (_req, res) => enviarXml(res, xml(linhasDoSitemap(), { linguas: true })));
@@ -2879,16 +2897,21 @@ export function registarPaginasSeo(app: Express) {
   });
 
   app.get('/sitemap-paragens-:n.xml', pronto, (req, res) => {
+    // só números inteiros a partir de 1, escritos sem zeros à frente (-0, -01, -abc e -1e0 davam a 1.ª página)
+    if (!/^[1-9]\d{0,3}$/.test(String(req.params.n))) return void res.status(404).send('');
     const ix = obterIndice()!;
-    const n = Number(req.params.n) || 1;
+    const n = Number(req.params.n);
     const dd = dataDados();
-    const todas: Array<{ loc: string; lastmod?: string; freq?: string; pri?: string }> = [];
-    for (const loc of paragensDoSitemap(ix)) todas.push({ loc, lastmod: dd, freq: 'daily', pri: '0.6' });
-    const fatia = todas.slice((n - 1) * POR_SITEMAP, n * POR_SITEMAP);
-    if (fatia.length === 0) return res.status(404).send('');
+    const corpo = guardado(`paragens-${n}|${dd}`, () => {
+      const todas: Array<{ loc: string; lastmod?: string; freq?: string; pri?: string }> = [];
+      for (const loc of paragensDoSitemap(ix)) todas.push({ loc, lastmod: dd, freq: 'daily', pri: '0.6' });
+      const fatia = todas.slice((n - 1) * POR_SITEMAP, n * POR_SITEMAP);
+      return fatia.length ? xml(fatia) : '';
+    });
+    if (!corpo) return res.status(404).send('');
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
-    res.send(xml(fatia));
+    res.send(corpo);
   });
   // Guia para assistentes de IA (llmstxt.org)
   app.get('/llms.txt', (_req, res) => {

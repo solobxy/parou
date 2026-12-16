@@ -160,7 +160,7 @@ export function horarioDoDia(routeId: string, stopId: string, sentido: number, d
       vistas.add(chave);
       const p: PartidaDoDia = { s: l.s, hora: horaDe(l.s), destino };
       if (relevantes.length) {
-        const ms = data.plus({ seconds: l.s }).toMillis();
+        const ms = data.set({ hour: 12 }).minus({ hours: 12 }).plus({ seconds: l.s }).toMillis(); // meio-dia − 12 h (dias de mudança de hora)
         const g = greveDaPartida(db, { feed: l.f, partidaMs: ms, trip: l.t, paragem: nomeParagem || undefined, linha: l.rs || undefined }, relevantes);
         const e = estadoDaGreve(g);
         if (e && g) { p.greve = e.estado; juntarResumo(resumos, db, l.f, relevantes, g, ms); }
