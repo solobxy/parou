@@ -2349,6 +2349,10 @@ const PLURAL_LUGAR: Record<TipoLugar, string> = { hospital: 'hospitais', univers
 function lugarConfirmado(x: Lugar): boolean {
   return paragemConfirmaLugar(paragensPerto(x.lat, x.lon, x.raio, 80).map(({ g }) => g.nome), x);
 }
+/** Indexa-se só com linhas hoje e uma paragem que diga o nome do sítio. A página e o sitemap usam esta mesma regra. */
+function lugarIndexavel(x: Lugar): boolean {
+  return lugarConfirmado(x) && linhasNoLugar(x).length > 0;
+}
 function tituloLugar(x: Lugar): string {
   const comCidade = x.nome.toLowerCase().includes(x.cidade.toLowerCase()) ? x.nome : `${x.nome} (${x.cidade})`;
   return comCidade;
@@ -2823,8 +2827,8 @@ export function registarPaginasSeo(app: Express) {
     ...AEROPORTOS.map((a) => ({ loc: `/aeroporto/${a.slug}`, lastmod: hoje, freq: 'daily', pri: '0.8' })),
     ...(['hospital', 'universidade'] as TipoLugar[]).flatMap((tipo) => [
       { loc: `/${PLURAL_LUGAR[tipo]}`, freq: 'weekly', pri: '0.5' },
-      // Só os lugares confirmados por uma paragem com o nome do sítio (os outros têm noindex)
-      ...(obterIndice() ? LUGARES[tipo].filter(lugarConfirmado) : []).map((x) => ({ loc: `/${tipo}/${x.slug}`, lastmod: hoje, freq: 'daily', pri: '0.7' })),
+      // A mesma regra da página: linhas hoje e uma paragem perto com o nome do sítio (os outros têm noindex)
+      ...(obterIndice() ? LUGARES[tipo].filter(lugarIndexavel) : []).map((x) => ({ loc: `/${tipo}/${x.slug}`, lastmod: hoje, freq: 'daily', pri: '0.7' })),
     ]),
   ];
   const linhasDoSitemap = () => {
