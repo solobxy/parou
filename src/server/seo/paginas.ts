@@ -197,7 +197,7 @@ ul.lista li.fogo{padding:12px 14px}
 .estado:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 footer.rodape{border-top:1px solid #E6E6E3;background:#F4F4F2;color:#4A4A4A;font-size:14px}footer .in{max-width:880px;margin:0 auto;padding:22px 16px 30px}
 footer nav{display:flex;flex-wrap:wrap;gap:4px 16px;margin:10px 0}footer nav a{display:inline-flex;align-items:center;min-height:28px}footer a{text-decoration:none}footer a:hover{text-decoration:underline}
-footer .idiomas{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}footer button.idioma{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:5px 14px 5px 10px;min-height:36px;cursor:pointer;opacity:.85;display:inline-flex;align-items:center;gap:8px}footer button.idioma:hover{opacity:1}footer button.idioma.ativo{opacity:1;font-weight:700;border-width:2px;cursor:default}footer button.idioma svg{width:24px;height:16px;border-radius:2px;box-shadow:0 0 0 1px rgba(128,128,128,.45);flex:none}
+footer .idiomas{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}footer button.idioma{white-space:nowrap;font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:5px 14px 5px 10px;min-height:36px;cursor:pointer;opacity:.85;display:inline-flex;align-items:center;gap:8px}footer button.idioma:hover{opacity:1}footer button.idioma.ativo{opacity:1;font-weight:700;border-width:2px;cursor:default}footer button.idioma svg{width:24px;height:16px;border-radius:2px;box-shadow:0 0 0 1px rgba(128,128,128,.45);flex:none}
 @media(max-width:520px){h1{font-size:26px}.btn.esconde{display:none}}
 `;
 
@@ -2714,7 +2714,12 @@ export function registarPaginasSeo(app: Express) {
     if (!op) return naoEncontrado(res);
     // página só como número inteiro (?p=1.5, ?p=abc, ?p=01 eram páginas indexáveis com o mesmo conteúdo): senão volta à 1.ª
     const pTxt = req.query.p === undefined ? '' : String(req.query.p);
-    if (pTxt && !/^[1-9]\d{0,4}$/.test(pTxt)) return void res.redirect(301, req.path);
+    if (pTxt && !/^[1-9]\d{0,4}$/.test(pTxt)) {
+      // mantém a língua (/en/…) e a página quando é um número inteiro escrito de outra maneira (2.0 → 2)
+      const n = Number(pTxt);
+      const base = String(req.originalUrl || req.url).split('?')[0];
+      return void res.redirect(301, Number.isInteger(n) && n >= 2 && n < 1e5 ? `${base}?p=${n}` : base);
+    }
     const p = Number(pTxt) || 1;
     enviar(res, emCache(`lp:${op.slug}:${p}`, 30 * 60_000, () => paginaListaParagens(op, p)), 900);
   });
@@ -2878,15 +2883,23 @@ export function registarPaginasSeo(app: Express) {
     xmlGuardado.set(chave, { ate: agora + 3600_000, xml: x });
     return x;
   };
+  // a lista das páginas faz-se uma vez por dia (as quatro línguas partilham-na)
+  const listas = new Map<string, ReturnType<typeof paginasDoSitemap>>();
+  const listaPaginas = (hoje: string, pt: boolean) => {
+    const k = `${hoje}|${pt}`;
+    let l = listas.get(k);
+    if (!l) { if (listas.size > 4) listas.clear(); l = paginasDoSitemap(hoje, pt); listas.set(k, l); }
+    return l;
+  };
   app.get('/sitemap-paginas.xml', (_req, res) => {
     const hoje = DateTime.now().toISODate() || '';
-    enviarXml(res, guardado(`paginas|${hoje}`, () => xml(paginasDoSitemap(hoje, true), { linguas: true })));
+    enviarXml(res, guardado(`paginas|${hoje}`, () => xml(listaPaginas(hoje, true), { linguas: true })));
   });
   app.get('/sitemap-paginas-:l.xml', (req, res) => {
     const l = req.params.l as Lang;
     if (!(LINGUAS_PREFIXO as readonly string[]).includes(l)) return void res.status(404).send('');
     const hoje = DateTime.now().toISODate() || '';
-    enviarXml(res, guardado(`paginas-${l}|${hoje}`, () => xml(paginasDoSitemap(hoje, false), { l, linguas: true })));
+    enviarXml(res, guardado(`paginas-${l}|${hoje}`, () => xml(listaPaginas(hoje, false), { l, linguas: true })));
   });
 
   app.get('/sitemap-linhas.xml', pronto, (_req, res) => enviarXml(res, xml(linhasDoSitemap(), { linguas: true })));

@@ -565,7 +565,8 @@ export async function planearViagem(
       departureTime: hm(p.parte - desvio),
       arrivalTime: hm(p.chega - desvio),
       // Greve confirmada pelo operador no dia e hora deste troço (sem greve fica undefined e não vai na resposta)
-      greve: greveDoTroco(p.feed, (epocaMeiaNoite + p.parte - desvio) * 1000, greves, { linha: codigo, viagem: p.trip, dentroDe: (a, b) => trocoNaGreve(p, a, b) }),
+      // (na CP vai o nome do serviço, «IC» ou «Linha de Braga», não o «CP» do chip: a greve pode ser só de alguns serviços)
+      greve: greveDoTroco(p.feed, (epocaMeiaNoite + p.parte - desvio) * 1000, greves, { linha: p.feed === 'cp' ? (l?.short || l?.long || codigo) : codigo, viagem: p.trip, dentroDe: (a, b) => trocoNaGreve(p, a, b) }),
       // Para o «Avisar-me» acompanhar o transporte em direto
       tripId: p.trip,
       fromStopId: p.de,

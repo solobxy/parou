@@ -402,17 +402,20 @@ const CampoHora: React.FC<{ valor: string; aoMudar: (v: string) => void; aoConfi
 };
 
 /** Dia e hora de Lisboa ("2026-11-27", "22:00") como instante (o browser pode estar noutro fuso) */
-function instanteLisboa(data: string, hora: string): Date {
+function instanteLisboa(data: string, hora: string, zona = 'Europe/Lisbon'): Date {
   const comoUtc = Date.parse(`${data}T${hora}:00Z`);
-  const lx = new Date(comoUtc).toLocaleString('sv-SE', { timeZone: 'Europe/Lisbon' }).replace(' ', 'T');
+  const lx = new Date(comoUtc).toLocaleString('sv-SE', { timeZone: zona }).replace(' ', 'T');
   const desvio = Date.parse(`${lx}Z`) - comoUtc;
   return new Date(comoUtc - desvio);
 }
 
 /** Hora de agora + 5 min, arredondada aos 5 min ("19:25"), em Lisboa */
-function horaDaquiA5Min(): string {
+/** Açores: uma hora a menos (as horas que a pessoa escreve e vê são as de lá) */
+const zonaDoLugar = (lon?: number): string => (typeof lon === 'number' && lon < -20 ? 'Atlantic/Azores' : 'Europe/Lisbon');
+
+function horaDaquiA5Min(zona = 'Europe/Lisbon'): string {
   const d = new Date(Date.now() + 5 * 60_000);
-  const [h, m] = d.toLocaleTimeString('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', hour12: false }).split(':').map(Number);
+  const [h, m] = d.toLocaleTimeString('en-GB', { timeZone: zona, hour: '2-digit', minute: '2-digit', hour12: false }).split(':').map(Number);
   return `${String(h).padStart(2, '0')}:${String(Math.floor(m / 5) * 5).padStart(2, '0')}`;
 }
 
@@ -919,7 +922,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
     setDestinosViagem([]);
     setMapaViagem(null);
     const escolhida = partidaRotaRef.current;
-    const quando = escolhida ? instanteLisboa(escolhida.data, escolhida.hora) : undefined;
+    const quando = escolhida ? instanteLisboa(escolhida.data, escolhida.hora, zonaDoLugar(userCoords?.longitude)) : undefined;
     // longe de agora não há dados em direto (UNIR pela AMP): só o horário oficial
     const longeDeAgora = Boolean(quando && Math.abs(quando.getTime() - Date.now()) > 30 * 60_000);
     partidaRotasRef.current = quando ? Math.max(quando.getTime(), Date.now()) : Date.now();
@@ -1035,13 +1038,13 @@ export const PertoView: React.FC<PertoViewProps> = ({
               <SeletorDias
                 dias={dias}
                 escolhido={idxDia}
-                onEscolher={(i) => setPartidaRota((h) => ({ data: dias[i].data, hora: h?.hora || horaDaquiA5Min() }))}
+                onEscolher={(i) => setPartidaRota((h) => ({ data: dias[i].data, hora: h?.hora || horaDaquiA5Min(zonaDoLugar(userCoords?.longitude)) }))}
               />
             </div>
             <label className="h-10 w-fit pl-3 pr-2 rounded-[10px] border border-[#E6E6E3] bg-[#FFFFFF] flex items-center gap-2 cursor-pointer">
               <span className="text-[13px] font-medium text-[#6B6B6B] whitespace-nowrap">{t('Sair às')}</span>
               <CampoHora
-                valor={partidaRota?.hora || horaDaquiA5Min()}
+                valor={partidaRota?.hora || horaDaquiA5Min(zonaDoLugar(userCoords?.longitude))}
                 aoMudar={(v) => setPartidaRota((h) => ({ data: h?.data || dias[0].data, hora: v }))}
                 aoConfirmar={() => setSeletorPartida(false)}
                 rotulo={t('Hora de partida')}

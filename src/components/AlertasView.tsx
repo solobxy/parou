@@ -236,6 +236,7 @@ function classeDoRotulo(cor: string): string {
 let ultimaResposta: RespostaAlertas | null = null;
 
 const NOMES_NIVEL: Record<string, string> = { yellow: 'amarelo', orange: 'laranja', red: 'vermelho' };
+const maiuscula = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 const CORES_NIVEL: Record<string, { fundo: string; texto: string }> = {
   yellow: { fundo: '#FACC15', texto: '#111111' },
   orange: { fundo: '#FF6B1A', texto: '#111111' },
@@ -583,7 +584,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
       itens.push({
         id: `m:${a.distrito}:${a.tipo}:${a.inicio}`,
         filtro: 'tempo',
-        etiqueta: t('Aviso {n}', { n: t(NOMES_NIVEL[a.nivel]) }),
+        etiqueta: maiuscula(t('Aviso {n}', { n: t(NOMES_NIVEL[a.nivel]) })),
         cor: CORES_NIVEL[a.nivel].fundo,
         titulo: `${t(a.tipo)} · ${a.distrito}`,
         resumo: a.texto || undefined,
@@ -782,7 +783,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
             >
               <TriangleAlert className="w-4 h-4 shrink-0 stroke-[2.25]" />
               <span className="truncate">
-                {t('Aviso {n}', { n: t(NOMES_NIVEL[a.nivel]) })} · {t(a.tipo)} · {a.ativo ? quandoTermina(a.fim) : t('a partir de {d}, {h}', { d: dataCurta(a.inicio), h: horaLisboa(a.inicio) })}
+                {maiuscula(t('Aviso {n}', { n: t(NOMES_NIVEL[a.nivel]) }))} · {t(a.tipo)} · {a.ativo ? quandoTermina(a.fim) : t('a partir de {d}, {h}', { d: dataCurta(a.inicio), h: horaLisboa(a.inicio) })}
               </span>
             </div>
           ))}

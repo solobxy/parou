@@ -4,7 +4,7 @@
 // Se o operador ainda não publicou esse dia, usa o mesmo dia da semana mais perto que esteja publicado e diz «previsto».
 import { DateTime } from 'luxon';
 import { getDatabase } from './db/gtfsDatabase';
-import { getActiveServices, isServiceActive } from './dadosProntos';
+import { getActiveServices, isServiceActive, getManifestData } from './dadosProntos';
 import type { AvisoGreve } from './grevesPlaneador';
 import { greveDaPartida, estadoDaGreve, grevesDoIntervalo, juntarResumo, type EstadoGreve, type ResumoGreve } from './grevesPartidas';
 
@@ -157,7 +157,12 @@ export function horarioDoDia(routeId: string, stopId: string, sentido: number, d
     const ymd = d.toFormat('yyyyMMdd');
     // Carris Metropolitana: só os próximos 8 dias têm todas as viagens (o GTFS deles é enorme); depois disso o dia viria
     // com só parte das viagens, por isso conta como ainda não publicado (mostra-se o previsto, avisado)
-    if (feedId === 'cmh' && d.startOf('day').diff(DateTime.now().setZone(ZONA).startOf('day'), 'days').days > 7) return false;
+    // (a base tem de ontem até 8 dias depois do dia em que foi construída)
+    if (feedId === 'cmh') {
+      const b = getManifestData()?.built_at;
+      const construida = (b ? DateTime.fromISO(String(b)).setZone(ZONA) : DateTime.now().setZone(ZONA)).startOf('day');
+      if (d.startOf('day').diff(construida.isValid ? construida : DateTime.now().setZone(ZONA).startOf('day'), 'days').days > 8) return false;
+    }
     return Boolean(limites?.ini && limites?.fim && ymd >= limites.ini && ymd <= limites.fim);
   };
   // Greves: as horas são as do dia pedido (o dia de referência só dá o horário)

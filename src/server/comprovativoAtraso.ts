@@ -378,7 +378,7 @@ export function atrasoPrincipal(c: Pick<Comprovativo, 'previsto' | 'prova' | 'sa
 const CSS_COMPROVATIVO = `
 .compr{max-width:620px;margin:8px auto 0}.compr .selo{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#6B6B6B}
 .compr h1{font-size:28px;margin:10px 0 6px}.compr .veredito{display:flex;align-items:baseline;gap:10px;margin:14px 0 4px}
-.compr .veredito b{font:800 56px/1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.compr .veredito{flex-wrap:wrap}.compr .veredito b{font:800 56px/1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}@media(max-width:360px){.compr .veredito b{font-size:46px}}
 .compr .veredito span{font-size:16px;color:#4A4A4A}.compr .veredito.fraco b{font-size:40px;color:#4A4A4A}.compr h1 .para{font-weight:500;color:#6B6B6B}
 .compr .indireta{border:1px dashed #B8B8B4;border-radius:14px;padding:12px 14px;margin:0 0 16px;font-size:14px;line-height:1.5}.compr .indireta b{display:block;font-size:13px;letter-spacing:.04em;text-transform:uppercase}.compr .indireta p{margin:4px 0 0}.compr .frase{font-size:17px;line-height:1.5;margin:8px 0 18px;max-width:56ch}
 .compr dl{display:grid;grid-template-columns:minmax(96px,38%) 1fr;gap:0;margin:0;border:1px solid #E6E6E3;border-radius:16px;overflow:hidden}
