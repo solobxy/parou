@@ -38,6 +38,10 @@ const MARGEM_TRANSBORDO = 2 * 60;
 const M_POR_MIN = 75; // ~4,5 km/h
 const DESVIO_RUAS = 1.3; // a pé não se anda em linha reta
 const RAIO_LONGE = 1500; // alcance a pé, só quando não há nada mais perto
+/** Ainda sem nada: até ~3 km a pé (aldeias com a paragem longe; o Google também o faz, ex.: Mangualde → Viseu, 1,75 km) */
+const RAIO_MUITO_LONGE = 3000;
+/** As procuras extra (mais a pé, mais transbordos, outros dias) só correm enquanto o pedido não passar disto (ms) */
+const PRAZO_EXTRAS_MS = 7000;
 /** Com 15+ min de espera pela 1.ª partida, procura-se também nas linhas que só param mais longe (até ~1,5 km e 20 min a pé) */
 const ESPERA_PARA_ALARGAR = 15 * 60;
 const RAIO_ANEL = 1500;
@@ -454,6 +458,7 @@ export async function planearViagem(
   const paraAgora = Math.abs(agora.getTime() - Date.now()) <= 5 * 60 * 1000;
   const epocaMeiaNoite = Math.floor(meiaNoite.toSeconds());
   const distTotal = distM(oLat, oLon, dLat, dLon);
+  const inicioPlano = Date.now();
 
   const opcoes: Array<TransitRouteOption & { _chegada: number; _pontos: number; _assinatura: string; _saida?: number; /** sai mais tarde do que a melhor (para quem a perde) */ _seguinte?: boolean; /** 1.º autocarro sem previsão que já devia ter passado (pode vir atrasado) */ _talvez?: boolean }> = [];
 
@@ -567,6 +572,8 @@ export async function planearViagem(
   };
 
   let janela = 3 * 3600; // até onde se procuram partidas (o resto do dia e a manhã seguinte, se não houver nada)
+  /** Viagens no máximo por percurso (transbordos + 1); 6 só para viagens longas sem resposta (aldeia → Lisboa → Algarve) */
+  let maxKAtual = 4;
   const executar = () => {
   if (O.length && D.length) {
     const comCmh = (ps: Paragem[]) => ps.flatMap((p) => (p.id.startsWith('cm:') ? [p.id, `cmh:${p.id.slice(3)}`] : p.id.startsWith('unir:') ? [p.id, `unirh:${p.id.slice(5)}`] : [p.id]));
@@ -667,7 +674,9 @@ export async function planearViagem(
           const origens = origensDe(O);
           if (!origens.length || !destinos.size) continue;
           const pedir = (orig: typeof origens, dest: typeof destinos, orcamentoMs: number, soModos?: number, folgaSemDireto?: number | ((feed: string) => number)) =>
-            procurar(ix, { origens: orig, destinos: dest, ativo: dia.ativo, maxK: 4, limiteSaida: base + janela, orcamentoMs, soModos, folgaSemDireto, rt: dia.data ? camadaTempoReal(ix, dia.data) : undefined });
+            // Nos dias seguintes procura-se o dia todo (até às 6 h do outro dia): antes só ia até à hora do pedido menos 8 h e,
+            // pedido às 09:15 sem nada nesse dia, não chegava às partidas da manhã seguinte (testes de rotas de 16/12/2026)
+            procurar(ix, { origens: orig, destinos: dest, ativo: dia.ativo, maxK: maxKAtual, limiteSaida: dia.desvio < 0 ? 30 * 3600 : base + janela, orcamentoMs, soModos, folgaSemDireto, rt: dia.data ? camadaTempoReal(ix, dia.data) : undefined });
           const jornadas = pedir(origens, destinos, janela > 3 * 3600 ? 2000 : 2500);
           juntarJornadas(jornadas, dia);
           // O castigo de andar muito (custoAPe) entra na hora a que se chega à paragem: a 12 min a pé "chegava-se" aos 16 e
@@ -919,13 +928,59 @@ export async function planearViagem(
     }
   }
 
+  const semNada = () => !opcoes.some((o) => o.id !== 'a-pe');
+  const temTempo = () => Date.now() - inicioPlano < PRAZO_EXTRAS_MS;
+  // Ainda nada: até ~3 km a pé de cada lado (a pé fica à vista; quem ordena pesa o esforço)
+  if (semNada() && temTempo()) {
+    const O3 = paragensPelaRede(oLat, oLon, paragensPerto(oLat, oLon, RAIO_MUITO_LONGE, MAX_PARAGENS, semViagens, classeDoFeed));
+    const D3 = paragensPelaRede(dLat, dLon, paragensPerto(dLat, dLon, RAIO_MUITO_LONGE, MAX_PARAGENS, semViagens, classeDoFeed));
+    if (O3.length > O.length || D3.length > D.length) {
+      O = O3; D = D3;
+      registarParagens();
+      executar();
+    }
+  }
+  // Viagem longa sem resposta: até 6 viagens (5 transbordos). Aldeia → cidade → Lisboa → Algarve precisa de 5 ou 6;
+  // com 4 não havia percurso, embora cada metade existisse (testes de rotas de 16/12/2026)
+  if (semNada() && distTotal > 30_000 && indicePronto() && temTempo()) {
+    maxKAtual = 6;
+    executar();
+  }
+
   // Nada nas próximas 3 h (o último serviço já passou, linha pouco frequente, fim de semana…): alarga a procura ao
-  // resto do dia e à manhã seguinte, para a pessoa saber quando há a próxima ligação (a hora aparece na opção).
-  if (!opcoes.some((o) => o.id !== 'a-pe') && indicePronto()) {
+  // resto do dia e ao dia seguinte todo, para a pessoa saber quando há a próxima ligação (a hora e o dia aparecem na opção).
+  if (semNada() && indicePronto() && temTempo()) {
     janela = 16 * 3600;
     const amanha = lis.plus({ days: 1 });
     dias.push({ desvio: -86400, ativo: servicosDoDia(amanha.toFormat('yyyyMMdd'), amanha.toFormat('cccc').toLowerCase()) });
     executar();
+  }
+  // Nem amanhã (sábado → só há na segunda; ilhas com carreiras raras): o dia a seguir, só esse dia
+  if (semNada() && indicePronto() && temTempo()) {
+    const depois = lis.plus({ days: 2 });
+    const antes = dias.splice(0, dias.length, { desvio: -2 * 86400, ativo: servicosDoDia(depois.toFormat('yyyyMMdd'), depois.toFormat('cccc').toLowerCase()) });
+    executar();
+    dias.splice(0, dias.length, ...antes);
+  }
+
+  // Com as paragens longe (procuras de mais a pé), um transporte que chega depois de quem fosse a pé desde já não serve:
+  // Requeixo → Azenhas (Aveiro), 4,5 km: «2,6 km a pé + comboio + 1,7 km a pé», 80 min, contra ~78 min a pé (16/12/2026).
+  // Sai, e fica a opção a pé (até ~8 km; mais do que isso ninguém faz a pé e mostra-se o transporte que houver).
+  if (distTotal <= 8000 && !opcoes.some((o) => o.id === 'a-pe')) {
+    const minAPe = minutosAPe(distTotal);
+    const chegaAPe = agoraSegs + minAPe * 60;
+    const piores = opcoes.filter((o) => o.id !== 'a-pe' && o.walkingMinutes >= 25 && o._chegada >= chegaAPe);
+    if (piores.length) {
+      for (const o of piores) opcoes.splice(opcoes.indexOf(o), 1);
+      opcoes.push({
+        id: 'a-pe', type: 'least_walking', title: 'A pé', badgeLabel: 'A pé',
+        totalDurationMinutes: minAPe, departureTime: hm(agoraSegs), arrivalTime: hm(chegaAPe),
+        walkingDistanceMeters: Math.round(distTotal * DESVIO_RUAS), walkingMinutes: minAPe, transfersCount: 0,
+        legs: [{ mode: 'WALK', instruction: `Ir a pé até ${destNome}`, durationMinutes: minAPe, distanceMeters: Math.round(distTotal * DESVIO_RUAS) }],
+        realtimeStatus: 'PROGRAMADO', realtimeLabel: 'A pé', relevantAlerts: [],
+        _chegada: chegaAPe, _pontos: chegaAPe, _assinatura: 'a-pe',
+      });
+    }
   }
 
   // ------------------------------------------------------------------ escolha das melhores

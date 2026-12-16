@@ -91,6 +91,13 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
       : '';
 
   const salto = (route.arrivalDayOffset || 0) - (route.departureDayOffset || 0);
+  // Sai noutro dia: «amanhã» ou o dia da semana (sábado sem nada → «segunda-feira»)
+  const diaSaida = (() => {
+    const d = route.departureDayOffset || 0;
+    if (!d) return '';
+    if (d === 1) return t('amanhã');
+    try { return new Intl.DateTimeFormat(LOCALE, { weekday: 'long', timeZone: 'Europe/Lisbon' }).format(new Date(Date.now() + d * 86_400_000)); } catch { return t('amanhã'); }
+  })();
   // Greve oficial num dos troços: aparece já no resumo (pode não haver esse transporte)
   const greve = route.legs.find((l) => l.mode === 'TRANSIT' && l.greve)?.greve;
   // A que chega primeiro e a que se recomenda (tempo e esforço); "Mais rápido" vinha só pelo texto, que muda com a língua
@@ -118,7 +125,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
         <div className="min-w-0">
           <div className="flex items-start justify-between gap-2">
             <span className="text-[15px] font-semibold text-[#111111] tabular-nums leading-snug">
-              {route.departureDayOffset ? `${t('amanhã')} ` : ''}{route.departureTime} – {route.arrivalTime}{salto > 0 ? ` +${salto}` : ''}
+              {diaSaida ? `${diaSaida} ` : ''}{route.departureTime} – {route.arrivalTime}{salto > 0 ? ` +${salto}` : ''}
             </span>
             <span className="shrink-0 flex items-center gap-1.5 h-[22px]">
               {destaque && (
@@ -176,7 +183,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
       {mostrarDetalhes && (
         <div className="px-3 pb-3">
           <p className="text-[12.5px] text-[#6B6B6B] leading-snug">
-            {`${route.departureDayOffset ? t('Sair amanhã às {h}', { h: route.departureTime }) : t('Sair às {h}', { h: route.departureTime })} · ${t('{n} min a pé', { n: route.walkingMinutes })}${route.transfersCount ? ` · ${tn(route.transfersCount, '{n} transbordo', '{n} transbordos')}` : ''}`}
+            {`${route.departureDayOffset === 1 ? t('Sair amanhã às {h}', { h: route.departureTime }) : route.departureDayOffset ? t('Sair {dia} às {h}', { dia: diaSaida, h: route.departureTime }) : t('Sair às {h}', { h: route.departureTime })} · ${t('{n} min a pé', { n: route.walkingMinutes })}${route.transfersCount ? ` · ${tn(route.transfersCount, '{n} transbordo', '{n} transbordos')}` : ''}`}
           </p>
           {route.possivelAtraso && (
             <p className="mt-2 text-[12.5px] text-[#111111] leading-snug" data-teste="possivel-atraso">

@@ -549,6 +549,7 @@ export const FR: Record<string, string> = {
   'Não há paragens com horários perto da origem (a mais próxima fica a {d}).': 'Il n’y a pas d’arrêt avec horaires près du point de départ (le plus proche est à {d}).',
   'Não há paragens com horários perto do destino (a mais próxima fica a {d}).': 'Il n’y a pas d’arrêt avec horaires près de la destination (le plus proche est à {d}).',
   'A PAROU ainda não tem os horários de todos os operadores desta zona.': 'PAROU n’a pas encore les horaires de tous les opérateurs de cette zone.',
+  'Sair {dia} às {h}': 'Départ {dia} à {h}',
   'Sair amanhã às {h}': 'Partir demain à {h}',
   'Chegada amanhã ~{h}': 'Arrivée demain vers {h}',
   'Não encontrámos ligações em transportes daqui para lá, hoje ou amanhã de manhã (até três transbordos e ~1,5 km a pé de cada lado).': 'Nous n’avons trouvé aucune liaison en transports en commun d’ici à là-bas, aujourd’hui ou demain matin (jusqu’à trois correspondances et ~1,5 km à pied à chaque extrémité).',
