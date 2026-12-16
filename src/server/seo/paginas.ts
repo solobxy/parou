@@ -2892,7 +2892,7 @@ export function registarPaginasSeo(app: Express) {
   const listaPaginas = (hoje: string, pt: boolean) => {
     const k = `${hoje}|${pt}`;
     let l = listas.get(k);
-    if (!l) { if (listas.size > 4) listas.clear(); l = paginasDoSitemap(hoje, pt); listas.set(k, l); }
+    if (!l) { if (listas.size > 4) listas.clear(); l = paginasDoSitemap(hoje, pt); if (process.uptime() > 600) listas.set(k, l); }
     return l;
   };
   app.get('/sitemap-paginas.xml', (_req, res) => {

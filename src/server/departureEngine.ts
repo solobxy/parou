@@ -20,6 +20,7 @@ import { podarMapa } from './cacheLimitada';
 
 /** Sem destino no horário do operador (Próximo em Faro, Carris 51E): o nome da última paragem da viagem, em vez de «Destino terminal» */
 const destinoPorViagem = new Map<string, string>();
+const SIGLAS = new Set(['um', 'en', 'ic', 'ip', 'ipo', 'isep', 'feup', 'uls', 'ese', 'isel', 'ist', 'ua', 'uc', 'utad', 'iscte', 'cuf', 'ctt', 'psp', 'gnr', 'eb', 'es', 'etar', 'ikea', 'ue', 'aip', 'ute', 'zi']);
 const MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'em', 'na', 'no', 'via', 'por']);
 /** Destino como as pessoas o escrevem: sem o «*» das notas do operador (SMTUC) e sem estar tudo em maiúsculas (STCP) */
 export function limparDestino(txt: string): string {
@@ -30,7 +31,11 @@ export function limparDestino(txt: string): string {
       if (i > 0 && MINUSCULAS.has(p)) return p;
       if (/^(s|sto|sta|av|r|pr|st)\.$/.test(p)) return p.charAt(0).toUpperCase() + p.slice(1);
       if (/^[ivx]+$/.test(p) && p.length <= 4) return p.toUpperCase();
-      return p.replace(/(^|[-(/'])([a-zà-ÿ])/g, (_m, a, b) => a + b.toUpperCase());
+      // siglas ficam em maiúsculas: sem vogais (CP, CF), com algarismos (EB23) ou conhecidas (UM, IPO…)
+      const nu = p.replace(/[^a-zà-ÿ0-9]/g, '');
+      if (nu && (!/[aeiouà-ÿ]/.test(nu) || /\d/.test(nu) || SIGLAS.has(nu))) return p.toUpperCase();
+      return p.replace(/(^|[-(/'])([a-zà-ÿ])/g, (_m, a, b) => a + b.toUpperCase())
+        .replace(/-(A|O|E|De|Da|Do|Das|Dos)-/g, (m) => m.toLowerCase());
     }).join(' ');
   }
   return d;

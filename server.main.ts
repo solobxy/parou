@@ -89,6 +89,15 @@ const app = express();
 app.disable('x-powered-by');
 // Contagem diária das visitas dos robôs de pesquisa e de IA (só números; ver src/server/robos.ts)
 registarRobos(app);
+// «//» no caminho (/en//paragens/…): 301 para o endereço certo, em vez de um 302 que acabava num 404
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const i = req.url.indexOf('?');
+  const caminho = i < 0 ? req.url : req.url.slice(0, i);
+  if ((req.method === 'GET' || req.method === 'HEAD') && caminho.includes('//')) {
+    return res.redirect(301, caminho.replace(/\/{2,}/g, '/') + (i < 0 ? '' : req.url.slice(i)));
+  }
+  next();
+});
 app.use(compression());
 // Ninguém pode meter a PAROU dentro de outro site (proteção contra cliques enganadores)
 const CSP_BASE = "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
@@ -792,6 +801,25 @@ app.get('/api/transit/loading-status', (_req: Request, res: Response) => {
 // ==========================================
 // LINES & HORÁRIOS UNIFIED ENGINE (REQUIREMENT 5)
 // ==========================================
+/** Linhas perto de um ponto: uma de cada vez, com uma volta ao event loop antes de cada uma (fila de 40) */
+let linhasACorrer = false;
+const filaLinhas: Array<() => void> = [];
+class FilaLinhasCheia extends Error {}
+async function umaDeCadaVez<T>(f: () => Promise<T>): Promise<T> {
+  if (linhasACorrer) {
+    if (filaLinhas.length >= 40) throw new FilaLinhasCheia('fila cheia');
+    await new Promise<void>((ok) => filaLinhas.push(ok));
+  }
+  linhasACorrer = true;
+  try {
+    await new Promise<void>((ok) => setImmediate(ok));
+    return await f();
+  } finally {
+    const seguinte = filaLinhas.shift();
+    if (seguinte) seguinte(); else linhasACorrer = false;
+  }
+}
+
 app.get('/api/lines', async (req: Request, res: Response) => {
   try {
     if (!isDadosProntosPronto()) {
@@ -823,7 +851,19 @@ app.get('/api/lines', async (req: Request, res: Response) => {
       if (isNaN(lat) || isNaN(lon)) {
         return res.status(400).json({ error: 'Parâmetro near inválido. Use near=lat,lon' });
       }
-      const lines = await LinesEngine.getLinesNear(lat, lon, r);
+      // Uma zona nova leva 0,15 a 0,8 s de cálculo seguido: uma de cada vez (com uma pausa entre elas para o resto do
+      // servidor responder), 60 por minuto por endereço e uma fila de 40; com a fila cheia, 503
+      if (!dentroDoLimite(`linhas-perto:${ipDe(req)}`, 60, 60_000)) {
+        res.setHeader('Retry-After', '20');
+        return res.status(429).json({ error: 'Demasiados pedidos. Tenta daqui a pouco.' });
+      }
+      let lines: Awaited<ReturnType<typeof LinesEngine.getLinesNear>>;
+      try {
+        lines = await umaDeCadaVez(() => LinesEngine.getLinesNear(lat, lon, r));
+      } catch (e) {
+        if (e instanceof FilaLinhasCheia) { res.setHeader('Retry-After', '10'); return res.status(503).json({ error: 'Muitos pedidos agora. Tenta daqui a pouco.' }); }
+        throw e;
+      }
       marcarGrevesNasLinhas(lines);
       // cópias: a lista vem da cache e as partidas repetidas (serviço de N em N min na greve) só saem desta resposta
       const visiveis = lines.map((l: any) => (l.departures?.some((d: any) => d?.greve?.repetida) ? { ...l, departures: semRepetidas(l.departures) } : l));

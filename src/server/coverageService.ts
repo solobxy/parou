@@ -248,6 +248,9 @@ export async function testFeedConnection(feedId: string, customUrl?: string): Pr
   }
 }
 
+/** Entradas antigas do catálogo que repetem um operador com outra entrada (só estas podem sair da lista; um operador
+ *  que deixe de ter dados continua a aparecer, com o erro) */
+const ENTRADAS_ANTIGAS = new Set(['mobicascais', 'tut_torres_vedras', 'mobiave_famalicao', 'smtuc_coimbra', 'vamus_algarve', 'sobe_e_desce_tavira', 'giro_albufeira']);
 const viagensCache = new Map<string, { n: number; em: number }>();
 /** Viagens de um feed de horários (cmh, unirh), contadas na base uma vez por hora */
 function viagensDoFeed(feed: string): number {
@@ -355,7 +358,7 @@ export function getCoverageReport(): CoverageReport {
   const chaveId = (x: string) => palavras(x).filter((w) => !['e', 'de', 'do', 'da'].includes(w)).join('');
   const comDados = feeds.filter((f) => f.lines_count > 0);
   const repetida = (f: FeedItem) => {
-    if (f.lines_count > 0) return false;
+    if (f.lines_count > 0 || !ENTRADAS_ANTIGAS.has(f.id)) return false;
     const marca = palavras(f.id)[0] || '';
     return comDados.some((o) => o.id !== f.id && (
       (marca.length >= 3 && palavras(o.operator_name).includes(marca)) ||
