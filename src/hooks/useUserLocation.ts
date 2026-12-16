@@ -51,6 +51,19 @@ const CHAVE_ULTIMA_POSICAO = 'parou_ultima_posicao';
 // A última posição só se mostra como «onde estás» se for recente: uma de horas atrás é de outro sítio (26/11/2026: o Dinis já
 // tinha saído de Campanhã e a app mostrava-o lá, com a posição guardada às 13h30 e o GPS sem sinal no caminho para casa)
 const VALIDADE_POSICAO_GUARDADA_MS = 10 * 60 * 1000;
+
+/** A última posição do aparelho guardada no telemóvel, por mais antiga que seja (para a mostrar no mapa sem localização,
+ *  com a idade à vista). Nada se a pessoa desligou a localização na app. */
+export function ultimaPosicaoDoAparelho(): { lat: number; lon: number; timestamp: number } | null {
+  try {
+    if (typeof window === 'undefined' || desligadaPelaPessoa()) return null;
+    const p = JSON.parse(localStorage.getItem(CHAVE_ULTIMA_POSICAO) || 'null');
+    if (!p || !Number.isFinite(p.latitude) || !Number.isFinite(p.longitude)) return null;
+    return { lat: Number(p.latitude), lon: Number(p.longitude), timestamp: Number(p.timestamp) || 0 };
+  } catch {
+    return null;
+  }
+}
 const POSICAO_RECENTE_MS = 2 * 60 * 1000;
 /** Sem nenhuma leitura do telemóvel há tanto tempo, a posição no ecrã deixa de valer (não fica «presa» no último sítio) */
 const POSICAO_CADUCA_MS = 10 * 60 * 1000;

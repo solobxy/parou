@@ -87,6 +87,8 @@ export const FR: Record<string, string> = {
   'Verifica a ligação à internet e tenta outra vez.': 'Vérifiez votre connexion internet et réessayez.',
   'Tentar outra vez': 'Réessayer',
   'Nenhum autocarro desta linha está a enviar a posição agora. Os horários previstos continuam a valer.': 'Aucun bus de cette ligne n\'envoie sa position en ce moment. Les horaires prévus restent valables.',
+  'Última posição conhecida': 'Dernière position connue',
+  'De onde partes?': 'D\'où pars-tu ?',
   'Toca para ver as próximas partidas.': 'Touchez pour voir les prochains départs.',
   'Sem partidas previstas nos próximos 90 minutos.': 'Aucun départ prévu dans les 90 prochaines minutes.',
   'A carregar partidas…': 'Chargement des départs…',

@@ -30,7 +30,7 @@ import {
   Plus,
   RotateCcw
 } from 'lucide-react';
-import { useUserLocation, jaDeuLocalizacao } from '../hooks/useUserLocation';
+import { useUserLocation, jaDeuLocalizacao, ultimaPosicaoDoAparelho } from '../hooks/useUserLocation';
 import FonteOperador from './FonteOperador';
 import { SeletorDias, proximosDias, HorarioDoDiaPainel } from './HorarioDoDia';
 import { AutocarroNaoPassou } from './AutocarroNaoPassou';
@@ -503,6 +503,12 @@ export const PertoView: React.FC<PertoViewProps> = ({
   // Quem já deu a localização noutra visita: o mapa abre logo no tamanho final. Antes abria a 52% e encolhia para 42%
   // com animação quando chegava a posição, e a lista por baixo saltava 4 vezes (CLS medido a 16/12/2026).
   const [localizacaoJaDada] = useState(() => jaDeuLocalizacao());
+  // Sem localização (16/12/2026, Dinis: «sem localização não deixa procurar percursos nem locais, e o mapa devia mostrar a
+  // última posição do telemóvel»): a pesquisa «Para onde vais?» fica à vista; o percurso parte da última posição conhecida
+  // (ou, se não houver, pergunta de onde partes). O mapa mostra essa última posição com a idade.
+  const [ultimaPosAparelho] = useState(() => ultimaPosicaoDoAparelho());
+  const destinoPendenteRef = useRef<DestinationSuggestion | null>(null);
+  const pesquisaDestinoSemLocRef = useRef(false);
   // sem rede, as partidas vêm do que ficou guardado: nada de «Ao vivo»
   const semRede = useSemRede();
   // Partilhar a viagem: a partilha em curso e o envio da posição (só enquanto a app está aberta)
@@ -1044,6 +1050,17 @@ export const PertoView: React.FC<PertoViewProps> = ({
   })();
 
   const handleSelectDestination = (sug: DestinationSuggestion) => {
+    // Sem localização, na pesquisa «Para onde vais?»: guarda o destino e parte da última posição conhecida (ou pergunta de onde)
+    if (!localizacaoPronta && !pesquisarLocal && pesquisaDestinoSemLocRef.current) {
+      pesquisaDestinoSemLocRef.current = false;
+      destinoPendenteRef.current = sug;
+      setDestinationQuery('');
+      setSuggestions([]);
+      setSearchFocused(false);
+      if (ultimaPosAparelho) setManualLocation(ultimaPosAparelho.lat, ultimaPosAparelho.lon, t('Última posição conhecida'));
+      else { setPesquisarLocal(true); setConviteCompleto(true); }
+      return;
+    }
     // Sem GPS (ou a escolher um local): o local escolhido passa a ser o ponto de partida
     if (!localizacaoPronta || pesquisarLocal) {
       setManualLocation(sug.latitude, sug.longitude, sug.title);
@@ -1061,6 +1078,14 @@ export const PertoView: React.FC<PertoViewProps> = ({
     setSearchFocused(false);
     calculateRoutesToDestination(sug.latitude, sug.longitude, sug.title);
   };
+  // Destino escolhido sem localização: assim que há um ponto de partida (a última posição ou o local escolhido), calcula
+  useEffect(() => {
+    const d = destinoPendenteRef.current;
+    if (!d || !localizacaoPronta || !userCoords) return;
+    destinoPendenteRef.current = null;
+    handleSelectDestination(d);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localizacaoPronta, userCoords]);
 
   const linhaDoDestino = (d: DestinationSuggestion, uid = novoUid(), permanencia = 0): LinhaEditor => (
     { chave: novoUid(), uid, texto: d.title, dest: d, permanencia }
@@ -2159,7 +2184,21 @@ export const PertoView: React.FC<PertoViewProps> = ({
   // Sem localização e sem vista guardada: o mapa mostra as paragens favoritas (em vez de Lisboa por omissão)
   const centrouFavoritasRef = useRef(false);
   useEffect(() => {
-    if (localizacaoPronta || userCoords || ultimaVistaMapa || centrouFavoritasRef.current) return;
+    if (localizacaoPronta || userCoords || centrouFavoritasRef.current) return;
+    // Primeiro a última posição do telemóvel (mesmo com uma vista guardada: é o que a pessoa espera ver)
+    if (ultimaPosAparelho) {
+      let n = 0;
+      const id = window.setInterval(() => {
+        const m = mapRef.current;
+        if (!m && ++n < 20) return;
+        window.clearInterval(id);
+        if (!m || centrouFavoritasRef.current) return;
+        centrouFavoritasRef.current = true;
+        m.setView([ultimaPosAparelho.lat, ultimaPosAparelho.lon], 16, { animate: false });
+      }, 250);
+      return () => window.clearInterval(id);
+    }
+    if (ultimaVistaMapa) return;
     const pts = favoritasSemLoc.filter((p) => typeof p.lat === 'number' && typeof p.lon === 'number') as Array<ParagemFavorita & { lat: number; lon: number }>;
     if (!pts.length) return;
     let n = 0;
@@ -2174,6 +2213,26 @@ export const PertoView: React.FC<PertoViewProps> = ({
     }, 250);
     return () => window.clearInterval(id);
   }, [favoritasSemLoc, localizacaoPronta, userCoords]);
+
+  // Sem localização: a última posição conhecida do telemóvel, a cinzento, com a idade (desaparece quando há posição)
+  useEffect(() => {
+    const m = mapaLeaflet;
+    if (!m || localizacaoPronta || !ultimaPosAparelho) return;
+    const min = Math.max(0, Math.round((Date.now() - ultimaPosAparelho.timestamp) / 60_000));
+    const idade = min < 60 ? t('há {n} min', { n: min }) : min < 48 * 60 ? t('há {n} h', { n: Math.round(min / 60) }) : t('há {n} dias', { n: Math.round(min / 1440) });
+    const marcador = L.marker([ultimaPosAparelho.lat, ultimaPosAparelho.lon], {
+      icon: L.divIcon({
+        className: '',
+        html: '<div data-teste="ultima-posicao" style="width:18px;height:18px;border-radius:9999px;background:#6B6B6B;border:3px solid #FFFFFF;box-shadow:0 0 0 6px rgba(107,107,107,0.18),0 2px 6px rgba(0,0,0,0.3)"></div>',
+        iconSize: [18, 18], iconAnchor: [9, 9],
+      }),
+      interactive: true, keyboard: false, zIndexOffset: 500,
+      title: `${t('Última posição conhecida')} · ${idade}`,
+    }).addTo(m);
+    marcador.bindTooltip(`${t('Última posição conhecida')} · ${idade}`, { direction: 'top', offset: [0, -10] });
+    return () => { marcador.remove(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapaLeaflet, localizacaoPronta]);
 
   // Paragem favorita aberta sem localização: abre o painel da paragem como um toque no mapa
   const abrirFavoritaSemLoc = (p: ParagemFavorita) => {
@@ -2276,7 +2335,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
       return (
         <div className="w-full max-w-[360px] rounded-[18px] bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_16px_40px_rgba(17,17,17,0.18)] p-3.5 text-left">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[13px] font-bold text-[#111111]">{t('Procurar um local')}</span>
+            <span className="text-[13px] font-bold text-[#111111]">{destinoPendenteRef.current ? t('De onde partes?') : t('Procurar um local')}</span>
             <button
               onClick={() => { setPesquisarLocal(false); setDestinationQuery(''); }}
               className="text-[12px] font-semibold text-[#6B6B6B] cursor-pointer px-1 py-1"
@@ -3556,6 +3615,25 @@ export const PertoView: React.FC<PertoViewProps> = ({
             <span>{t('Nenhum autocarro desta linha está a enviar a posição agora. Os horários previstos continuam a valer.')}</span>
           </div>
         )}
+        {/* Sem localização: a pesquisa continua à vista (o percurso parte da última posição conhecida ou do local que escolheres) */}
+        {!localizacaoPronta && !conviteCompleto && !pesquisarLocal && !aPedirLocalizacao && !emViagem && (
+          <div className="lg:hidden absolute top-3 left-3 right-3 z-[26]" data-teste="pesquisa-sem-localizacao">
+            <div className="relative flex items-center bg-[#FFFFFF] rounded-[12px] shadow-[0_4px_14px_rgba(17,17,17,0.12)]">
+              <Search className="absolute left-3 w-4 h-4 text-[#6B6B6B] stroke-[2] pointer-events-none" />
+              <InputPesquisa
+                valor={destinationQuery}
+                onTexto={(v) => { pesquisaDestinoSemLocRef.current = true; setDestinationQuery(v); }}
+                onLimpar={() => { setDestinationQuery(''); setSuggestions([]); }}
+                onFocus={() => { pesquisaDestinoSemLocRef.current = true; setSearchFocused(true); }}
+                placeholder={t('Para onde vais?')}
+                className="w-full pl-9 pr-8 bg-transparent text-[14px] text-[#111111] placeholder-[#6B6B6B] focus:outline-none h-11"
+                classeLimpar="absolute right-2 text-[#6B6B6B] hover:text-[#111111] p-1.5 cursor-pointer"
+                rotuloLimpar={t('Limpar pesquisa')}
+              />
+            </div>
+            {searchFocused && suggestions.length > 0 && <div className="mt-1">{listaSugestoes(true)}</div>}
+          </div>
+        )}
         {/* Pesquisa por cima do mapa (telemóvel), com o "+" para juntar paragens à rota */}
         {localizacaoPronta && !emViagem && (
           <div className="lg:hidden absolute top-3 left-3 right-[60px] z-20">
@@ -3599,7 +3677,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
         {/* Controlos do mapa (sem localização: só o zoom, por baixo do aviso) */}
         {(localizacaoPronta || (!conviteCompleto && !pesquisarLocal && !aPedirLocalizacao)) && (
-          <div className={`absolute right-3 z-20 flex flex-col gap-2 ${localizacaoPronta ? 'top-3' : 'top-[68px]'}`}>
+          <div className={`absolute right-3 z-20 flex flex-col gap-2 ${localizacaoPronta ? 'top-3' : 'top-[116px] lg:top-[68px]'}`}>
             {localizacaoPronta && (
             <button
               onClick={handleRecenterClick}
@@ -3653,7 +3731,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
         {/* Sem localização: só um aviso pequeno; o mapa continua nítido e para explorar, e a lista tem as favoritas */}
         {!localizacaoPronta && !conviteCompleto && !pesquisarLocal && !aPedirLocalizacao && (
-          <div className="absolute top-3 left-3 right-3 z-[25] flex justify-center pointer-events-none">
+          <div className={`absolute top-[64px] lg:top-3 left-3 right-3 z-[25] flex justify-center pointer-events-none ${searchFocused && suggestions.length > 0 ? 'hidden lg:flex' : ''}`}>
             <div data-teste="convite-localizacao-pequeno" className="pointer-events-auto max-w-full flex items-center gap-2 rounded-full bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_6px_20px_rgba(17,17,17,0.14)] pl-3 pr-1 py-1">
               <MapPinOff className="w-4 h-4 shrink-0 text-[#6B6B6B] stroke-[2.25]" aria-hidden="true" />
               <span className="text-[13px] text-[#111111] truncate">{estadoCurto}</span>
