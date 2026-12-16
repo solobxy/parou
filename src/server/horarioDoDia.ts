@@ -73,12 +73,13 @@ export function codigosCm(routeId: string, stopId: string, viagem?: string): { r
   return { routeId: r, stopId: st, viagem: v };
 }
 
-export function horarioDoDia(routeId: string, stopId: string, sentido: number, dia: DateTime, viagem?: string, greves: AvisoGreve[] = []): HorarioDoDia {
+type LinhaParagem = { s: number; sv: string; f: string; h: string | null; pk: number; seq: number; ultima: number; t: string; rs: string | null };
+
+/** As passagens de todas as viagens desta linha (e sentido) nesta paragem, sem olhar ao dia */
+function linhasDaParagem(routeId: string, stopId: string, sentido: number, viagem?: string): LinhaParagem[] {
   ({ routeId, stopId, viagem } = codigosCm(routeId, stopId, viagem));
   const db = getDatabase();
-  const data = dia.setZone(ZONA).startOf('day');
-  const base: HorarioDoDia = { data: data.toISODate() || '', estado: 'sem-dados', previsto: false, partidas: [] };
-  let linhas: Array<{ s: number; sv: string; f: string; h: string | null; pk: number; seq: number; ultima: number; t: string; rs: string | null }>;
+  let linhas: LinhaParagem[];
   const daViagem = viagem
     ? db.prepare('SELECT t.route_id AS r, COALESCE(t.direction_id, 0) AS d, t.feed_id AS f FROM trips t WHERE t.trip_id = ?').get(viagem) as { r: string; d: number; f: string } | undefined
     : undefined;
@@ -101,6 +102,34 @@ export function horarioDoDia(routeId: string, stopId: string, sentido: number, d
       WHERE st.stop_id = ? AND t.route_id = ? AND COALESCE(t.direction_id, 0) = ?
     `).all(stopId, routeId, sentido) as typeof linhas;
   }
+  return linhas;
+}
+
+/** Partidas desse dia nesta paragem com a viagem (trip_id) e o número de ordem da paragem: para o comprovativo de atraso */
+export function viagensDoDia(routeId: string, stopId: string, sentido: number, dia: DateTime, viagem?: string): Array<{ s: number; t: string; seq: number; destino: string }> {
+  const ativos = getActiveServices(dia.setZone(ZONA).startOf('day').toJSDate(), ZONA);
+  return linhasDaParagem(routeId, stopId, sentido, viagem)
+    .filter((l) => Number.isFinite(l.s) && l.pk !== 1 && l.seq < l.ultima && isServiceActive(l.f, l.sv, ativos))
+    .map((l) => ({ s: l.s, t: l.t, seq: l.seq, destino: (l.h || '').trim() }))
+    .sort((x, y) => x.s - y.s);
+}
+
+/** Uma viagem desta linha (e sentido) nesta paragem com a hora mais perto de s, em qualquer dia: dá a ordem das paragens
+ *  quando o horário desse dia já não está na base (comprovativo de dias antigos) */
+export function viagemParecida(routeId: string, stopId: string, sentido: number, viagem: string | undefined, s: number): { t: string; seq: number; s: number } | null {
+  let melhor: LinhaParagem | null = null;
+  for (const l of linhasDaParagem(routeId, stopId, sentido, viagem)) {
+    if (!Number.isFinite(l.s) || l.pk === 1 || l.seq >= l.ultima) continue;
+    if (!melhor || Math.abs(l.s - s) < Math.abs(melhor.s - s)) melhor = l;
+  }
+  return melhor ? { t: melhor.t, seq: melhor.seq, s: melhor.s } : null;
+}
+
+export function horarioDoDia(routeId: string, stopId: string, sentido: number, dia: DateTime, viagem?: string, greves: AvisoGreve[] = []): HorarioDoDia {
+  const db = getDatabase();
+  const data = dia.setZone(ZONA).startOf('day');
+  const base: HorarioDoDia = { data: data.toISODate() || '', estado: 'sem-dados', previsto: false, partidas: [] };
+  const linhas = linhasDaParagem(routeId, stopId, sentido, viagem);
   if (linhas.length === 0) return base;
   const saidas = linhas.filter((l) => Number.isFinite(l.s) && l.pk !== 1 && l.seq < l.ultima);
   if (saidas.length === 0) return { ...base, estado: 'ultima-paragem' };

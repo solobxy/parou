@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { t } from '../i18n';
+import React, { useEffect, useRef, useState } from 'react';
+import { t, LOCALE } from '../i18n';
 
 /** Operadores que publicam a passagem em cada paragem (o servidor confirma) */
 export function temComprovativo(lineId?: string): boolean {
@@ -8,63 +8,101 @@ export function temComprovativo(lineId?: string): boolean {
 }
 
 const ZONA = 'Europe/Lisbon';
-function agoraLisboa(): { data: string; s: number } {
-  const d = new Date();
-  const data = d.toLocaleDateString('en-CA', { timeZone: ZONA });
-  const partes = new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(d);
-  const v = (k: string) => Number(partes.find((x) => x.type === k)?.value || 0);
-  return { data, s: v('hour') * 3600 + v('minute') * 60 + v('second') };
+const DIAS = 7;
+/** Os últimos 8 dias (hoje primeiro), em Lisboa */
+function ultimosDias(): Array<{ data: string; rotulo: string }> {
+  const out: Array<{ data: string; rotulo: string }> = [];
+  for (let i = 0; i <= DIAS; i++) {
+    const d = new Date(Date.now() - i * 86400_000);
+    const data = d.toLocaleDateString('en-CA', { timeZone: ZONA });
+    const semana = d.toLocaleDateString(LOCALE, { timeZone: ZONA, weekday: 'short' }).replace(/[.,]/g, '').slice(0, 3);
+    const rotulo = i === 0 ? t('Hoje') : i === 1 ? t('Ontem')
+      : `${semana.charAt(0).toUpperCase()}${semana.slice(1)} ${d.toLocaleDateString('en-GB', { timeZone: ZONA, day: 'numeric' })}`;
+    out.push({ data, rotulo });
+  }
+  return out;
 }
 const horaDe = (epoch: number) => new Date(epoch * 1000).toLocaleTimeString('pt-PT', { timeZone: ZONA, hour: '2-digit', minute: '2-digit' });
 
 interface Partida { s: number; hora: string; destino: string }
-interface Resultado { id: string; url: string; previsto: number; estado: 'passou' | 'nao_passou'; passa?: number; seguinte?: number }
+interface Paragem { id: string; nome: string; hora: string }
+interface Chegada { estado: string; passa?: number; previsto: number }
+interface Resultado {
+  url: string; previsto: number; estado: 'passou' | 'nao_passou'; passa?: number; seguinte?: number;
+  saida?: string | null; chegada?: Chegada | null;
+}
 
 /**
- * «Chegaste tarde?»: escolhe a partida que perdeste por causa do autocarro e recebe um comprovativo com a hora a que
- * ele passou de facto (posições em direto gravadas pela PAROU). Só partidas de hoje que já deviam ter passado.
+ * «Chegaste tarde?»: escolhe o dia, a partida e (se quiseres) onde saíste, e recebe um comprovativo com a hora a que o
+ * autocarro passou e chegou de facto (posições em direto gravadas pela PAROU).
  */
 export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viagem?: string }> = ({ lineId, stopId, viagem }) => {
   const [aberto, setAberto] = useState(false);
+  const [dias] = useState(ultimosDias);
+  const [dia, setDia] = useState(0);
   const [partidas, setPartidas] = useState<Partida[] | null>(null);
+  const [registadas, setRegistadas] = useState(false);
+  const [partida, setPartida] = useState<Partida | null>(null);
+  const [paragens, setParagens] = useState<Paragem[] | null>(null);
   const [estado, setEstado] = useState<'idle' | 'a-carregar' | 'a-calcular' | 'erro'>('idle');
   const [erro, setErro] = useState('');
   const [res, setRes] = useState<Resultado | null>(null);
   const [copiado, setCopiado] = useState(false);
-  useEffect(() => { setAberto(false); setPartidas(null); setEstado('idle'); setErro(''); setRes(null); }, [lineId, stopId, viagem]);
+  const listaRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { setAberto(false); setDia(0); setPartidas(null); setPartida(null); setParagens(null); setEstado('idle'); setErro(''); setRes(null); }, [lineId, stopId, viagem]);
 
-  const abrir = async () => {
-    setAberto(true);
-    setEstado('a-carregar');
-    const { data, s } = agoraLisboa();
-    try {
-      const q = new URLSearchParams({ paragem: stopId, data });
-      if (viagem) q.set('viagem', viagem);
-      const r = await fetch(`/api/lines/${encodeURIComponent(lineId)}/dia?${q}`);
-      if (!r.ok) throw new Error();
-      const j = await r.json();
-      const lista: Partida[] = (Array.isArray(j?.partidas) ? j.partidas : []).filter((p: Partida) => p.s <= s && p.s >= s - 12 * 3600);
-      setPartidas(j?.previsto ? [] : lista.slice(-8).reverse());
-      setEstado('idle');
-    } catch { setEstado('erro'); setErro(t('Não foi possível carregar o horário. Tenta outra vez.')); }
+  const consulta = (extra: Record<string, string> = {}) => {
+    const q = new URLSearchParams({ linha: lineId, paragem: stopId, data: dias[dia].data, ...extra });
+    if (viagem) q.set('viagem', viagem);
+    return q.toString();
   };
 
-  const pedir = async (p: Partida) => {
-    setEstado('a-calcular');
-    setErro('');
+  // Partidas do dia escolhido
+  useEffect(() => {
+    if (!aberto || partida || res) return;
+    let vivo = true;
+    setEstado('a-carregar'); setPartidas(null); setErro('');
+    fetch(`/api/comprovativo/partidas?${consulta()}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((j) => { if (vivo) { setPartidas(Array.isArray(j?.partidas) ? j.partidas : []); setRegistadas(Boolean(j?.registadas)); setEstado('idle'); } })
+      .catch(() => { if (vivo) { setEstado('erro'); setErro(t('Não foi possível carregar o horário. Tenta outra vez.')); } });
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aberto, dia, partida, res]);
+
+  // Hoje: mostrar logo as partidas mais recentes (fim da lista)
+  useEffect(() => {
+    if (dia === 0 && partidas?.length && listaRef.current) listaRef.current.scrollTop = listaRef.current.scrollHeight;
+  }, [partidas, dia]);
+
+  const escolherPartida = async (p: Partida) => {
+    setPartida(p); setParagens(null); setEstado('a-carregar'); setErro('');
+    try {
+      const r = await fetch(`/api/comprovativo/paragens?${consulta({ s: String(p.s), ...(registadas ? { registada: '1' } : {}) })}`);
+      const j = await r.json().catch(() => ({}));
+      setParagens(r.ok && Array.isArray(j?.paragens) ? j.paragens : []);
+      setEstado('idle');
+    } catch { setParagens([]); setEstado('idle'); }
+  };
+
+  const pedir = async (saida?: Paragem) => {
+    if (!partida) return;
+    setEstado('a-calcular'); setErro('');
     try {
       const r = await fetch('/api/comprovativo', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ linha: lineId, paragem: stopId, viagem, data: agoraLisboa().data, s: p.s }),
+        body: JSON.stringify({ linha: lineId, paragem: stopId, viagem, data: dias[dia].data, s: partida.s, saida: saida?.id }),
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j?.ok && j.comprovativo) {
         const c = j.comprovativo;
-        setRes({ id: c.id, url: j.url, previsto: c.previsto, estado: c.prova.estado, passa: c.prova.passa, seguinte: c.prova.seguinte?.passa });
+        const pr = c.prova;
+        setRes({ url: j.url, previsto: c.previsto, estado: pr.estado, passa: pr.passa, seguinte: pr.seguinte?.passa,
+          saida: c.saida?.nome || null, chegada: pr.estado === 'passou' ? pr.destino : pr.destino_seguinte });
         setEstado('idle');
       } else {
         setEstado('erro');
-        setErro(j?.semDados ? t('Não há dados em direto suficientes para essa hora.') : t('Não foi possível fazer o comprovativo agora. Tenta outra vez.'));
+        setErro(j?.semDados ? (j.erro || t('Não há dados em direto suficientes para essa hora.')) : t('Não foi possível fazer o comprovativo agora. Tenta outra vez.'));
       }
     } catch { setEstado('erro'); setErro(t('Não foi possível fazer o comprovativo agora. Tenta outra vez.')); }
   };
@@ -79,17 +117,22 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
   };
 
   if (!aberto) return (
-    <button type="button" onClick={abrir} data-teste="comprovativo-abrir"
+    <button type="button" onClick={() => setAberto(true)} data-teste="comprovativo-abrir"
       className="mt-3 h-9 px-3 rounded-full bg-[#F4F4F2] text-[#111111] text-[13px] font-semibold active:bg-[#E6E6E3] cursor-pointer">
       {t('Comprovativo de atraso')}
     </button>
   );
 
+  const fechar = <button type="button" onClick={() => setAberto(false)} className="mt-2 h-9 px-3 -ml-3 rounded-full text-[13px] font-semibold text-[#6B6B6B] cursor-pointer">{t('Fechar')}</button>;
+  const chip = 'h-10 min-w-[64px] px-3 rounded-[10px] bg-[#F4F4F2] text-[#111111] font-condensada text-[17px] font-bold tabular-nums active:bg-[#E6E6E3] cursor-pointer disabled:opacity-50';
+
   if (res) {
     const min = res.estado === 'passou' && res.passa ? Math.round((res.passa - res.previsto) / 60) : null;
+    const ch = res.chegada;
+    const minCh = ch?.estado === 'chegou' && ch.passa ? Math.round((ch.passa - ch.previsto) / 60) : null;
     return (
       <div className="mt-3 rounded-[12px] bg-[#F4F4F2] p-3" data-teste="comprovativo-resultado">
-        <p className="text-[13px] font-semibold text-[#6B6B6B]">{t('Partida das {h}', { h: horaDe(res.previsto) })}</p>
+        <p className="text-[13px] font-semibold text-[#6B6B6B]">{t('Partida das {h}', { h: horaDe(res.previsto) })} · {dias[dia].rotulo}</p>
         <p className="mt-0.5 text-[15px] font-bold text-[#111111]">
           {min === null
             ? t('Sem registo de ter passado')
@@ -97,6 +140,14 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
             : t('Passou às {h}', { h: horaDe(res.passa!) })}
         </p>
         {min === null && res.seguinte ? <p className="text-[13px] text-[#4A4A4A]">{t('O seguinte passou às {h}.', { h: horaDe(res.seguinte) })}</p> : null}
+        {res.saida && (
+          <p className="mt-1 text-[13px] text-[#111111]" data-teste="comprovativo-chegada">
+            {minCh !== null
+              ? (minCh >= 2 ? t('Chegou a {p} às {h}: {n} min depois da hora prevista', { p: res.saida, h: horaDe(ch!.passa!), n: String(minCh) })
+                : t('Chegou a {p} às {h}', { p: res.saida, h: horaDe(ch!.passa!) }))
+              : t('Sem registo da chegada a {p}', { p: res.saida })}
+          </p>
+        )}
         <div className="mt-2.5 flex flex-wrap gap-2">
           <a href={res.url} target="_blank" rel="noopener" data-teste="comprovativo-link"
             className="h-9 px-4 inline-flex items-center rounded-full bg-[#111111] text-[#FFFFFF] text-[13px] font-semibold">{t('Abrir comprovativo')}</a>
@@ -108,27 +159,69 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
     );
   }
 
+  // 2.º passo: onde saíste
+  if (partida) return (
+    <div className="mt-3" data-teste="comprovativo-saida">
+      <p className="text-[13px] font-semibold text-[#111111]">{t('Onde saíste?')} <span className="font-normal text-[#6B6B6B]">· {partida.hora}</span></p>
+      <p className="text-[12px] text-[#6B6B6B]">{t('Para mostrar também a que horas chegaste.')}</p>
+      <button type="button" disabled={estado === 'a-calcular'} onClick={() => pedir()} data-teste="comprovativo-sem-saida"
+        className="mt-2 h-9 px-3 rounded-full bg-[#111111] text-[#FFFFFF] text-[13px] font-semibold cursor-pointer disabled:opacity-50">
+        {t('Só a paragem onde esperei')}
+      </button>
+      {estado === 'a-carregar' && <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('A carregar…')}</p>}
+      {paragens && paragens.length > 0 && (
+        <ul className="mt-2 max-h-[220px] overflow-y-auto overscroll-contain rounded-[10px] bg-[#F4F4F2]">
+          {paragens.map((x) => (
+            <li key={x.id}>
+              <button type="button" disabled={estado === 'a-calcular'} onClick={() => pedir(x)} data-teste="comprovativo-paragem-saida"
+                className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-3 text-left text-[14px] text-[#111111] active:bg-[#E6E6E3] cursor-pointer disabled:opacity-50">
+                <span className="min-w-0 truncate">{x.nome}</span>
+                {x.hora && <span className="shrink-0 font-condensada text-[15px] font-semibold tabular-nums text-[#6B6B6B]">{x.hora}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {estado === 'a-calcular' && <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('A procurar nos dados em direto…')}</p>}
+      {estado === 'erro' && <p className="mt-2 text-[13px] text-[#6B6B6B]" data-teste="comprovativo-erro">{erro}</p>}
+      <div className="flex gap-2">
+        <button type="button" onClick={() => { setPartida(null); setEstado('idle'); setErro(''); }} className="mt-2 h-9 px-3 -ml-3 rounded-full text-[13px] font-semibold text-[#6B6B6B] cursor-pointer">{t('Voltar')}</button>
+        {fechar}
+      </div>
+    </div>
+  );
+
+  // 1.º passo: dia e partida
   return (
     <div className="mt-3" data-teste="comprovativo-escolher">
       <p className="text-[13px] font-semibold text-[#111111]">{t('Que autocarro estavas à espera?')}</p>
       <p className="text-[12px] text-[#6B6B6B]">{t('Mostramos a hora a que passou de facto, com um código para quem precisar de confirmar.')}</p>
+      <div className="mt-2 -mx-1 px-1 flex gap-1.5 overflow-x-auto" role="tablist" aria-label={t('Dia')}>
+        {dias.map((d, i) => (
+          <button key={d.data} type="button" role="tab" aria-selected={i === dia} onClick={() => setDia(i)} data-teste="comprovativo-dia"
+            className={`shrink-0 h-8 px-3 rounded-full text-[13px] font-semibold cursor-pointer ${i === dia ? 'bg-[#111111] text-[#FFFFFF]' : 'bg-[#F4F4F2] text-[#111111] active:bg-[#E6E6E3]'}`}>
+            {d.rotulo}
+          </button>
+        ))}
+      </div>
       {estado === 'a-carregar' && <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('A carregar…')}</p>}
+      {registadas && partidas && partidas.length > 0 && estado !== 'a-carregar' && (
+        <p className="mt-2 text-[12px] text-[#6B6B6B]" data-teste="comprovativo-registadas">{t('O horário desse dia já não está na PAROU: mostramos os autocarros que ficaram registados.')}</p>
+      )}
       {partidas && partidas.length === 0 && estado !== 'a-carregar' && (
-        <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('Nenhuma partida desta linha nas últimas 12 horas.')}</p>
+        <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('Nenhuma partida desta linha nesse dia.')}</p>
       )}
       {partidas && partidas.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div ref={listaRef} className="mt-2 max-h-[148px] overflow-y-auto overscroll-contain flex flex-wrap gap-2 content-start">
           {partidas.map((p) => (
-            <button key={p.s} type="button" disabled={estado === 'a-calcular'} onClick={() => pedir(p)} data-teste="comprovativo-partida"
-              className="h-10 min-w-[64px] px-3 rounded-[10px] bg-[#F4F4F2] text-[#111111] font-condensada text-[17px] font-bold tabular-nums active:bg-[#E6E6E3] cursor-pointer disabled:opacity-50">
+            <button key={p.s} type="button" onClick={() => escolherPartida(p)} data-teste="comprovativo-partida" className={chip}>
               {p.hora}
             </button>
           ))}
         </div>
       )}
-      {estado === 'a-calcular' && <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('A procurar nos dados em direto…')}</p>}
       {estado === 'erro' && <p className="mt-2 text-[13px] text-[#6B6B6B]" data-teste="comprovativo-erro">{erro}</p>}
-      <button type="button" onClick={() => setAberto(false)} className="mt-2 h-9 px-3 -ml-3 rounded-full text-[13px] font-semibold text-[#6B6B6B] cursor-pointer">{t('Fechar')}</button>
+      {fechar}
     </div>
   );
 };
