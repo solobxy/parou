@@ -611,7 +611,14 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
         peso: (doDistrito(o) ? 4 : 0) + (o.severity === 'Grave' ? 2 : 1),
       });
     }
-    return itens.sort((a, b) => b.peso - a.peso || b.quando - a.quando);
+    // o que vem aí (greves anunciadas): o mais próximo primeiro; o que já aconteceu: o mais recente primeiro
+    return itens.sort((a, b) => {
+      if (b.peso !== a.peso) return b.peso - a.peso;
+      const fa = a.quando > agoraMs, fb = b.quando > agoraMs;
+      if (fa && fb) return a.quando - b.quando;
+      if (fa !== fb) return fa ? 1 : -1;
+      return b.quando - a.quando;
+    });
   }, [dados, ocorrenciasComunidade, onAbrirOcorrencia, agoraMs]);
 
   // Marca como vistos (ao fim de uns segundos na página) os alertas que estão a aparecer

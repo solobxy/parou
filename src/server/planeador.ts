@@ -1180,8 +1180,10 @@ export async function planearViagem(
   const routes = escolhidas.map(({ _chegada, _pontos, _assinatura, _saida, _seguinte, _talvez, ...resto }) => {
     // Só aparecem quando a viagem sai ou chega noutro dia (0 = hoje): "Sair amanhã às 07:10"
     const o: typeof resto = { ...resto };
-    if (o.id !== 'a-pe') {
-      const dc = Math.floor(_chegada / 86400), ds = _saida !== undefined ? Math.floor(_saida / 86400) : 0;
+    {
+      // a pé: sai agora (que pode já ser o dia seguinte, numa hora escolhida) e pode chegar depois da meia-noite
+      const saida = o.id === 'a-pe' ? agoraSegs : _saida;
+      const dc = Math.floor(_chegada / 86400), ds = saida !== undefined ? Math.floor(saida / 86400) : 0;
       if (dc > 0) o.arrivalDayOffset = dc;
       if (ds > 0) o.departureDayOffset = ds;
     }

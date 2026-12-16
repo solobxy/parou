@@ -169,6 +169,11 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
         {t('Só a paragem onde esperei')}
       </button>
       {estado === 'a-carregar' && <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('A carregar…')}</p>}
+      {/* por cima da lista: em baixo ficava escondido atrás da barra de navegação */}
+      <div aria-live="polite">
+        {estado === 'a-calcular' && <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('A procurar nos dados em direto…')}</p>}
+        {estado === 'erro' && <p className="mt-2 text-[13px] font-semibold text-[#111111]" data-teste="comprovativo-erro">{erro}</p>}
+      </div>
       {paragens && paragens.length > 0 && (
         <ul className="mt-2 max-h-[220px] overflow-y-auto overscroll-contain rounded-[10px] bg-[#F4F4F2]">
           {paragens.map((x) => (
@@ -182,8 +187,6 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
           ))}
         </ul>
       )}
-      {estado === 'a-calcular' && <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('A procurar nos dados em direto…')}</p>}
-      {estado === 'erro' && <p className="mt-2 text-[13px] text-[#6B6B6B]" data-teste="comprovativo-erro">{erro}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={() => { setPartida(null); setEstado('idle'); setErro(''); }} className="mt-2 h-9 px-3 -ml-3 rounded-full text-[13px] font-semibold text-[#6B6B6B] cursor-pointer">{t('Voltar')}</button>
         {fechar}
