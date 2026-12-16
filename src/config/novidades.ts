@@ -471,4 +471,93 @@ parou.pt`,
     imagens: ['/novidades/pedidos-reddit-1.jpg'],
     comunidade: 'Três ideias do Reddit já na app: sem localização abre nas tuas paragens favoritas com as próximas partidas, os sentidos da linha ficam sempre no topo do horário e tocar duas vezes no mapa aproxima.',
   },
+  {
+    id: 'comprovativo-atraso',
+    data: '2026-12-16',
+    etiqueta: 'Novidade',
+    titulo: 'Comprovativo de atraso',
+    texto: `🧾 *Chegaste tarde por causa do autocarro?*
+
+Abre a linha na paragem e toca em *Comprovativo de atraso*:
+🕐 escolhe o dia e a partida
+🚏 diz onde saíste
+✅ a PAROU mostra a que horas o autocarro passou e chegou de facto
+
+Recebes uma ligação com um código, para quem precisar de confirmar.
+
+Para já na Carris Metropolitana e nos TUB, até 7 dias para trás.
+
+parou.pt`,
+    comunidade: 'O autocarro atrasou e chegaste tarde? Abre a linha na paragem, toca em «Comprovativo de atraso», escolhe a partida e onde saíste. A PAROU mostra a que horas o autocarro passou e chegou de facto, com uma ligação e um código para quem precisar de confirmar. Para já na Carris Metropolitana e nos TUB, até 7 dias para trás.',
+  },
+  {
+    id: 'pesquisa-sem-localizacao',
+    data: '2026-12-16',
+    etiqueta: 'Novidade',
+    titulo: 'Pesquisar sem localização',
+    texto: `📍 *Pesquisar sem localização*
+
+Com a localização desligada, já podes escrever para onde vais no ecrã Perto.
+
+🗺️ O mapa mostra a última posição conhecida do telemóvel e o caminho parte daí
+❓ Se não houver nenhuma, a app pergunta de onde partes
+
+parou.pt`,
+    comunidade: 'Com a localização desligada, já dá para pesquisar para onde vais no ecrã Perto. O mapa mostra a última posição conhecida do telemóvel e o caminho parte daí. Se não houver nenhuma, a app pergunta de onde partes.',
+  },
+  {
+    id: 'planeador-dia-seguinte',
+    data: '2026-12-16',
+    etiqueta: 'Novidade',
+    titulo: 'Sem ligação hoje? Mostra a de amanhã',
+    texto: `🧭 *Sem ligação hoje? Mostra a de amanhã*
+
+Quando já não há transportes até ao destino, o planeador mostra a primeira ligação de amanhã ou de depois de amanhã.
+
+🚶 E se ir a pé for mais rápido do que esperar pelo autocarro, diz-te isso.
+
+parou.pt`,
+    comunidade: 'Quando já não há transportes até ao destino, o planeador mostra a primeira ligação de amanhã ou de depois de amanhã. E se ir a pé for mais rápido do que esperar pelo autocarro, diz-te isso.',
+  },
+  {
+    id: 'barcos-troia-porto-santo',
+    data: '2026-12-16',
+    etiqueta: 'Novidade',
+    titulo: 'Barcos para Tróia e Porto Santo',
+    texto: `⛴️ *Barcos para Tróia e Porto Santo*
+
+🚢 *Atlantic Ferries*: Setúbal ⇄ Tróia
+🐬 *Lobo Marinho* (Porto Santo Line): Funchal ⇄ Porto Santo
+
+Com os horários oficiais. Procura a paragem ou planeia a viagem.
+
+parou.pt`,
+    comunidade: 'Já estão na app os barcos da Atlantic Ferries entre Setúbal e Tróia e o Lobo Marinho da Porto Santo Line, entre o Funchal e o Porto Santo, com os horários oficiais.',
+  },
+  {
+    id: 'autocarros-mais-em-cima',
+    data: '2026-12-16',
+    etiqueta: 'Melhoria',
+    titulo: 'Autocarros no mapa mais perto da realidade',
+    texto: `🚌 *Autocarros no mapa mais perto da realidade*
+
+Os autocarros em direto ficavam uns segundos atrás de onde estavam de facto. Agora aparecem mais perto da posição real.
+
+parou.pt`,
+    comunidade: 'Os autocarros em direto no mapa ficavam uns segundos atrás de onde estavam de facto. Agora aparecem mais perto da posição real.',
+  },
+  {
+    id: 'linha-sem-posicao',
+    data: '2026-12-16',
+    etiqueta: 'Melhoria',
+    titulo: 'Quando nenhum autocarro envia a posição',
+    texto: `📡 *Quando nenhum autocarro envia a posição*
+
+Se abrires uma linha e nenhum autocarro dela estiver a enviar a posição, o mapa diz-te isso, em vez de ficar vazio.
+
+🕐 Os horários previstos continuam a valer.
+
+parou.pt`,
+    comunidade: 'Se abrires uma linha e nenhum autocarro dela estiver a enviar a posição, o mapa diz-te isso em vez de ficar vazio. Os horários previstos continuam a valer.',
+  },
 ];
