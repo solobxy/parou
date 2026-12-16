@@ -11,7 +11,7 @@ import {
 import { getTmlAlerts, getTmlAgencies, getTmlLines, TmlAlertRaw, alertasTmlEmFalha } from './tmlGoHubService';
 import { DateTime } from 'luxon';
 import { arquivarAvisos } from './historico';
-import { grevesDasNoticias, noticiasDeGreves, avisoGreveOficial } from './grevesNoticias';
+import { grevesDasNoticias, noticiasDeGreves, avisoGreveOficial, estadoDasFontesDeGreves } from './grevesNoticias';
 import { podarMapa } from './cacheLimitada';
 import { lerAvisosDosOperadores, FONTE_AVISOS_OPERADORES } from './avisosOperadores';
 
@@ -1222,6 +1222,12 @@ const FONTE_NOTICIAS = 'Notícias — greves';
 async function ingestGrevesNoticias(): Promise<number> {
   try {
     const noticias = await noticiasDeGreves();
+    // Mais de metade dos jornais sem resposta: a vigia tem de saber (antes falhavam em silêncio e as greves só das notícias
+    // deixavam de entrar sem nenhum sinal). Os avisos já guardados continuam.
+    const estado = estadoDasFontesDeGreves();
+    if (estado.erros.length * 2 > estado.total) {
+      centralState.sourcesErrorList.push({ source: FONTE_NOTICIAS, error: `${estado.erros.length} de ${estado.total} jornais sem resposta: ${estado.erros.slice(0, 3).join('; ')}`, last_attempt: new Date().toISOString() });
+    }
     const oficiais = [...centralState.alerts.entries()].filter(([k]) => !k.startsWith(`${FONTE_NOTICIAS}:`)).map(([, a]) => a);
     const avisos = grevesDasNoticias(noticias, new Date(), oficiais);
     let imported = 0;
