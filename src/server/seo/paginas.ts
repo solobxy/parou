@@ -1441,6 +1441,13 @@ function diasCurtos(g: GreveResumo): string {
   return a?.isValid ? dm(a) : '';
 }
 
+/** Os períodos de greve de um operador (até três), p. ex. «22/12 a 23/12 e 31/12 a 01/01» */
+function diasDasGreves(gs: GreveResumo[]): string {
+  const vistos: string[] = [];
+  for (const g of gs) { const d = diasCurtos(g); if (d && !vistos.includes(d)) vistos.push(d); if (vistos.length >= 3) break; }
+  return vistos.length <= 1 ? (vistos[0] || '') : `${vistos.slice(0, -1).join(', ')} ${L('e', 'and', 'und', 'et')} ${vistos[vistos.length - 1]}`;
+}
+
 async function paginaGreves(): Promise<string> {
   const { greves, completo } = await grevesPartilhadas();
   const agora = DateTime.now().setZone(ZONA).setLocale(LOCALE());
@@ -1449,15 +1456,13 @@ async function paginaGreves(): Promise<string> {
   const constrangimentos = greves.filter((g) => g.tipo === 'constrangimento');
   const grelhaOperadores = `<h2>${L('Greve por operador', 'Strikes by operator', 'Streiks nach Verkehrsunternehmen', 'Grèves par opérateur')}</h2><div class="grelha ops">${OPERADORES_GREVE.map((x) => {
     const r = grevesDoOperador(greves, x.chave, completo);
-    const g1 = r.ativas[0] || r.futuras[0];
-    const dias = g1 ? diasCurtos(g1) : '';
+    const dias = diasDasGreves([...r.ativas, ...r.futuras]);
     return `<a href="/greves/${x.slug}"><b>${html(x.nome).replace('/', '/<wbr>')}</b><small>${LT(PILULA_GREVE[r.estado])}${dias ? ` · ${html(dias)}` : ''}</small></a>`;
   }).join('')}</div>`;
   // Resposta numa frase («há greve hoje?»), a partir do estado de cada operador (o mesmo da grelha abaixo)
   const estados = OPERADORES_GREVE.map((x) => {
     const r = grevesDoOperador(greves, x.chave, completo);
-    const g1 = r.ativas[0] || r.futuras[0];
-    return { nome: x.nome, estado: r.estado, dias: g1 ? diasCurtos(g1) : '' };
+    return { nome: x.nome, estado: r.estado, dias: diasDasGreves([...r.ativas, ...r.futuras]) };
   });
   const resposta = respostaGreves(estados, lang(), agora.toFormat('HH:mm'), completo);
   let corpo = `<h1>${L('Greves nos transportes hoje e próximas greves', 'Transport strikes today and upcoming strikes', 'Streiks im Nahverkehr heute und kommende Streiks', 'Grèves dans les transports aujourd\'hui et prochaines grèves')}</h1>
@@ -1820,8 +1825,7 @@ async function paginaGrevesOperador(o: OperadorGreve): Promise<string> {
 
   corpo += `<h2>${L('Greves noutros operadores', 'Strikes at other operators', 'Streiks bei anderen Verkehrsunternehmen', 'Grèves chez d\'autres opérateurs')}</h2><div class="grelha ops">${OPERADORES_GREVE.filter((x) => x.slug !== o.slug).map((x) => {
     const r = grevesDoOperador(greves, x.chave, completo);
-    const g1 = r.ativas[0] || r.futuras[0];
-    const dias = g1 ? diasCurtos(g1) : '';
+    const dias = diasDasGreves([...r.ativas, ...r.futuras]);
     return `<a href="/greves/${x.slug}"><b>${html(x.nome).replace('/', '/<wbr>')}</b><small>${LT(PILULA_GREVE[r.estado])}${dias ? ` · ${html(dias)}` : ''}</small></a>`;
   }).join('')}</div><p><a href="/greves">${L('Ver todas as greves', 'See all strikes', 'Alle Streiks ansehen', 'Voir toutes les grèves')}</a></p>
 <p class="nota">${L(

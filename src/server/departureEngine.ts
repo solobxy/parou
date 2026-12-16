@@ -20,8 +20,23 @@ import { podarMapa } from './cacheLimitada';
 
 /** Sem destino no horário do operador (Próximo em Faro, Carris 51E): o nome da última paragem da viagem, em vez de «Destino terminal» */
 const destinoPorViagem = new Map<string, string>();
+const MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'em', 'na', 'no', 'via', 'por']);
+/** Destino como as pessoas o escrevem: sem o «*» das notas do operador (SMTUC) e sem estar tudo em maiúsculas (STCP) */
+export function limparDestino(txt: string): string {
+  let d = String(txt || '').replace(/\s*\*+\s*$/, '').replace(/\s+/g, ' ').trim();
+  const letras = d.replace(/[^A-Za-zÀ-ÿ]/g, '');
+  if (letras.length > 3 && letras === letras.toUpperCase()) {
+    d = d.toLowerCase().split(' ').map((p, i) => {
+      if (i > 0 && MINUSCULAS.has(p)) return p;
+      if (/^(s|sto|sta|av|r|pr|st)\.$/.test(p)) return p.charAt(0).toUpperCase() + p.slice(1);
+      if (/^[ivx]+$/.test(p) && p.length <= 4) return p.toUpperCase();
+      return p.replace(/(^|[-(/'])([a-zà-ÿ])/g, (_m, a, b) => a + b.toUpperCase());
+    }).join(' ');
+  }
+  return d;
+}
 function destinoDaViagem(tripId: string, headsign?: string | null): string {
-  if (headsign && String(headsign).trim()) return String(headsign);
+  if (headsign && String(headsign).trim()) return limparDestino(String(headsign)) || String(headsign);
   const c = destinoPorViagem.get(tripId);
   if (c !== undefined) return c || 'Destino terminal';
   let nome = '';
@@ -31,7 +46,7 @@ function destinoDaViagem(tripId: string, headsign?: string | null): string {
   } catch { nome = ''; }
   destinoPorViagem.set(tripId, nome);
   podarMapa(destinoPorViagem, 5000);
-  return nome || 'Destino terminal';
+  return limparDestino(nome) || 'Destino terminal';
 }
 
 /**
@@ -514,7 +529,7 @@ export class DepartureEngine {
               route_long_name: d.route_long_name || '',
               route_type: 3,
               route_color: '#CE9926',
-              headsign: d.trip_headsign || 'Destino',
+              headsign: d.trip_headsign ? limparDestino(d.trip_headsign) || d.trip_headsign : 'Destino',
               operator_name: 'UNIR (Área Metropolitana do Porto)',
               feed_id: 'unir',
               stop_id: `unir:${unirCode}`,

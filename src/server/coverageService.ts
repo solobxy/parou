@@ -284,7 +284,9 @@ export function getCoverageReport(): CoverageReport {
 
     const linesCount = mFeed?.lines ?? f.lines_count;
     const stopsCount = mFeed?.stops ?? f.stops_count;
-    const tripsCount = mFeed?.trips ?? f.trips_count;
+    // Carris Metropolitana e UNIR: as viagens estão nos horários à parte (cmh, unirh)
+    const horarios = f.id === 'carris_metropolitana' ? manifestFeeds.get('cmh') : f.id === 'unir' ? manifestFeeds.get('unirh') : undefined;
+    const tripsCount = (horarios?.trips || 0) > 0 ? horarios!.trips : (mFeed?.trips ?? f.trips_count);
 
     // 3. Aviso "Desatualizado" quando a validade (último dia com serviço) já passou - aplica-se a qualquer feed
     const validUntilClean = validUntil ? validUntil.replace(/\D/g, '').slice(0, 8) : '';
@@ -333,6 +335,17 @@ export function getCoverageReport(): CoverageReport {
       last_test: testResultsMap.get(f.id),
     };
   });
+
+  // Entradas antigas do catálogo, vazias, do mesmo operador de outra que tem dados (mobicascais / mdb-1272,
+  // smtuc_coimbra / smtuc, sobe_e_desce_tavira / sobe_desce_tavira…): saem da lista
+  const semAcento = (x: string) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const chaveId = (x: string) => semAcento(x).replace(/[^a-z0-9]/g, '').replace(/e(?=desce)/, '');
+  const chaveNome = (x: string) => semAcento(x).replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '');
+  const comDados = feeds.filter((f) => f.lines_count > 0);
+  const repetida = (f: FeedItem) => f.lines_count === 0 && comDados.some((o) => o.id !== f.id && (
+    (chaveNome(o.operator_name) && chaveNome(o.operator_name) === chaveNome(f.operator_name)) ||
+    (chaveId(o.id).length >= 4 && chaveId(f.id).length >= 4 && (chaveId(f.id).startsWith(chaveId(o.id)) || chaveId(o.id).startsWith(chaveId(f.id))))));
+  for (let i = feeds.length - 1; i >= 0; i--) if (repetida(feeds[i])) feeds.splice(i, 1);
 
   // 5. Os totais do topo contam estes estados reais
   const okFeeds = feeds.filter((f) => f.lines_count > 0 && f.status !== 'ERROR');
