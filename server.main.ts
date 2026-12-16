@@ -34,6 +34,7 @@ import { registarRotasEstatisticas } from './src/server/estatisticas';
 import { registarRotasPush } from './src/server/avisosPush';
 import { registarRotasPartilha } from './src/server/partilhaViagem';
 import { registarRotasAutocarroEmFalta } from './src/server/autocarroEmFalta';
+import { registarRotasComprovativo, registarPaginaComprovativo } from './src/server/comprovativoAtraso';
 import { planearViagem } from './src/server/planeador';
 import { registarProcura } from './src/server/procuraPlaneador';
 import { registarPaginasSeo, registarPrefixosIdioma } from './src/server/seo/paginas';
@@ -216,6 +217,9 @@ registarRotasPush(app);
 registarRotasPartilha(app);
 // «Autocarro não passou?»: só recebe avisos (POST), nunca os mostra
 registarRotasAutocarroEmFalta(app);
+// Comprovativo de atraso: a prova de quando o autocarro passou (calculada noutro processo), com página para mostrar
+registarRotasComprovativo(app);
+registarPaginaComprovativo(app);
 // Páginas públicas para os motores de pesquisa: linhas, paragens, operadores, greves e sitemaps
 registarPaginasSeo(app);
 // App Android (Trusted Web Activity): prova ao Android que a app pt.parou.app é do parou.pt,

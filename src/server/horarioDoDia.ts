@@ -53,7 +53,28 @@ const horaDe = (s: number) => {
  * `viagem` (opcional): a viagem aberta no Perto. O horário fica com o sentido dela e com todas as linhas do mesmo nome no
  * mesmo operador (a CP tem uma linha por cada par de estações: só pela linha da viagem o horário vinha incompleto).
  */
+/** Carris Metropolitana: as partidas em direto vêm com códigos da API da CM (linha «cm:3703», paragem «cm:020085», viagem
+ *  sem prefixo), mas os horários estão no feed «cmh» («cmh:3703», «cmh:020085», «cmh:[…]3703_0_2_…»). */
+export function codigosCm(routeId: string, stopId: string, viagem?: string): { routeId: string; stopId: string; viagem?: string } {
+  const ehCm = /^cm:/.test(routeId) || /^cm:/.test(stopId);
+  if (!ehCm) return { routeId, stopId, viagem };
+  const r = routeId.replace(/^cm:(\[[^\]]*\])*/, 'cmh:');
+  const st = stopId.replace(/^cm:/, 'cmh:');
+  let v = viagem && !/^cmh:/.test(viagem) && !/^cm_trip_/.test(viagem) ? `cmh:${viagem}` : viagem;
+  // «cm_trip_[YA15B]3703_0_2_16:24» (partida do horário da API): uma viagem qualquer do mesmo percurso dá o sentido
+  const padrao = v && /^cm_trip_/.test(v) ? /^cm_trip_(?:\[[^\]]*\])*(\d+_\d+_\d+)_/.exec(v)?.[1] : undefined;
+  if (v && /^cm_trip_/.test(v)) {
+    v = undefined;
+    if (padrao) {
+      const t = getDatabase().prepare("SELECT trip_id AS t FROM trips WHERE route_id = ? AND trip_id LIKE ? LIMIT 1").get(r, `cmh:%]${padrao}_%`) as { t: string } | undefined;
+      v = t?.t;
+    }
+  }
+  return { routeId: r, stopId: st, viagem: v };
+}
+
 export function horarioDoDia(routeId: string, stopId: string, sentido: number, dia: DateTime, viagem?: string, greves: AvisoGreve[] = []): HorarioDoDia {
+  ({ routeId, stopId, viagem } = codigosCm(routeId, stopId, viagem));
   const db = getDatabase();
   const data = dia.setZone(ZONA).startOf('day');
   const base: HorarioDoDia = { data: data.toISODate() || '', estado: 'sem-dados', previsto: false, partidas: [] };
@@ -68,9 +89,9 @@ export function horarioDoDia(routeId: string, stopId: string, sentido: number, d
              st.stop_sequence AS seq, (SELECT MAX(x.stop_sequence) FROM stop_times x WHERE x.trip_id = st.trip_id) AS ultima
       FROM stop_times st JOIN trips t ON t.trip_id = st.trip_id
       WHERE st.stop_id = ? AND COALESCE(t.direction_id, 0) = ?
-        AND t.route_id IN (SELECT r2.route_id FROM routes r2 WHERE r2.feed_id = ?
-          AND COALESCE(r2.route_short_name, r2.route_id) = (SELECT COALESCE(r1.route_short_name, r1.route_id) FROM routes r1 WHERE r1.route_id = ?))
-    `).all(stopId, daViagem.d, daViagem.f, daViagem.r) as typeof linhas;
+        AND (t.route_id = ? OR t.route_id IN (SELECT r2.route_id FROM routes r2 WHERE r2.feed_id = ?
+          AND COALESCE(r2.route_short_name, r2.route_id) = (SELECT COALESCE(r1.route_short_name, r1.route_id) FROM routes r1 WHERE r1.route_id = ?)))
+    `).all(stopId, daViagem.d, daViagem.r, daViagem.f, daViagem.r) as typeof linhas;
   } else {
     linhas = db.prepare(`
       SELECT st.departure_secs AS s, t.service_id AS sv, t.feed_id AS f, t.trip_headsign AS h, COALESCE(st.pickup_type, 0) AS pk,

@@ -335,6 +335,11 @@ function notaFonte(feedId: string): string {
   return t ? `<p class="nota fonte-operador">${html(t)}</p>` : '';
 }
 
+/** Página do site com o mesmo aspeto (topo, rodapé, temas, estatísticas), fora dos motores de pesquisa (ex.: comprovativos) */
+export function paginaPrivada(o: { titulo: string; descricao: string; caminho: string; corpo: string; script?: string }): string {
+  return pagina({ ...o, indexar: false, outrasLinguas: false });
+}
+
 function pagina(o: OpcoesPagina): string {
   // Noutras línguas indexa-se, salvo se a página só serve em português aos motores de pesquisa (as paragens: são dezenas de milhares)
   const ingles = emIngles() && o.outrasLinguas === false;

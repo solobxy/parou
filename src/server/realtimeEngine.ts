@@ -325,7 +325,8 @@ export class RealtimeEngine {
       // Ignore observed arrivals (already passed)
       if (arr.observed_arrival || arr.observed_arrival_unix) continue;
 
-      const lineId = arr.line_id || arr.route_id || 'CM';
+      // A CM pôs à frente dos códigos a versão do horário («[YA15B]3703»): o número da linha é o que vem depois
+      const lineId = String(arr.line_id || arr.route_id || 'CM').replace(/^(\[[^\]]*\])+/, '') || 'CM';
       const headsign = arr.headsign || arr.trip_headsign || 'Destino Terminal';
 
       let depEpoch: number | null = null;

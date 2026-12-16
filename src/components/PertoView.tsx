@@ -34,6 +34,7 @@ import { useUserLocation, jaDeuLocalizacao, ultimaPosicaoDoAparelho } from '../h
 import FonteOperador from './FonteOperador';
 import { SeletorDias, proximosDias, HorarioDoDiaPainel } from './HorarioDoDia';
 import { AutocarroNaoPassou } from './AutocarroNaoPassou';
+import { ComprovativoAtraso, temComprovativo } from './ComprovativoAtraso';
 import { AvisosGreve, EtiquetaGreve, HoraDeNEmN, type ResumoGreve } from './GreveNoHorario';
 
 /** Rótulo do tipo de aviso (quando o título ainda não foi traduzido para a língua da app) */
@@ -3359,7 +3360,12 @@ export const PertoView: React.FC<PertoViewProps> = ({
                   )}
                 </div>
                 )}
-                {linhaAberta.paragemId && <div className="shrink-0 px-4 pb-3"><AutocarroNaoPassou stopId={linhaAberta.paragemId} linha={linhaAberta.linha} /></div>}
+                {linhaAberta.paragemId && (
+                  <div className="shrink-0 px-4 pb-3">
+                    {linhaAberta.id && temComprovativo(linhaAberta.id) && <ComprovativoAtraso lineId={linhaAberta.id} stopId={linhaAberta.paragemId} viagem={linhaAberta.viagem} />}
+                    <AutocarroNaoPassou stopId={linhaAberta.paragemId} linha={linhaAberta.linha} />
+                  </div>
+                )}
               </div>
             )}
 
