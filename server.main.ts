@@ -93,8 +93,8 @@ registarRobos(app);
 app.use((req: Request, res: Response, next: NextFunction) => {
   const i = req.url.indexOf('?');
   const caminho = i < 0 ? req.url : req.url.slice(0, i);
-  if ((req.method === 'GET' || req.method === 'HEAD') && caminho.includes('//')) {
-    return res.redirect(301, caminho.replace(/\/{2,}/g, '/') + (i < 0 ? '' : req.url.slice(i)));
+  if ((req.method === 'GET' || req.method === 'HEAD') && /\/\/|\\/.test(caminho)) {
+    return res.redirect(301, caminho.replace(/\\/g, '/').replace(/\/{2,}/g, '/') + (i < 0 ? '' : req.url.slice(i)));
   }
   next();
 });
@@ -812,7 +812,8 @@ async function umaDeCadaVez<T>(f: () => Promise<T>): Promise<T> {
   }
   linhasACorrer = true;
   try {
-    await new Promise<void>((ok) => setImmediate(ok));
+    // setTimeout (não setImmediate): deixa entrar os pedidos novos que chegaram entretanto, como o /health
+    await new Promise<void>((ok) => setTimeout(ok, 5));
     return await f();
   } finally {
     const seguinte = filaLinhas.shift();
