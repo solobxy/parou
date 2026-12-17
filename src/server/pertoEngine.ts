@@ -412,14 +412,16 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
   const bons = cands.filter((c) => c._texto >= 0.68).length;
   if (comNumero || bons < 3) {
     const moradas = await procurarMoradas(q, userLat, userLon, comNumero ? 2500 : 1500);
-    for (const m of moradas) {
+    for (const [ordem, m] of moradas.entries()) {
       const norm = normalizarParaPesquisa(m.title);
       let texto = correspondencia(qNorm, palavras, norm);
-      // Código postal pedido: só conta como bom o resultado do Photon com esse mesmo código
-      const outroCodigo = Boolean(codigoPostal) && !`${m.title} ${m.subtitle}`.includes(codigoPostal);
+      // Código postal pedido: só conta como bom o resultado do Photon com esse código ou da mesma zona (os 4 primeiros
+      // algarismos: a mesma rua tem troços com códigos diferentes e o OpenStreetMap não tem todos os números)
+      const linhaMorada = `${m.title} ${m.subtitle}`;
+      const outroCodigo = Boolean(codigoPostal) && !linhaMorada.includes(codigoPostal) && !linhaMorada.includes(`${codigoPostal.slice(0, 4)}-`);
       if (texto <= 0) texto = outroCodigo ? 0.2 : comNumero ? 0.7 : 0.35; // o Photon encontra variações que a comparação simples não apanha
       const imp = outroCodigo ? 0.05 : comNumero && /\d/.test(m.title) ? 0.55 : 0.12;
-      cands.push({ ...m, category: 'morada', place: m.subtitle, _texto: texto, _norm: norm, _pontos: pontuar(texto, imp, m.distanceFromUserMeters) });
+      cands.push({ ...m, category: 'morada', place: m.subtitle, _texto: texto, _norm: norm, _pontos: pontuar(texto, imp, m.distanceFromUserMeters) - ordem * 0.001 }); // empate: a ordem das moradas (código e número pedidos primeiro)
     }
   }
 
