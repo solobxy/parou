@@ -87,7 +87,7 @@ const IlustPerto: React.FC = () => (
           <MapPin className="w-3.5 h-3.5 text-[#111111] stroke-[2.2]" />
         </span>
         <span className="flex-1 min-w-0 text-[13px] font-bold text-[#111111] truncate">Av. Aliados</span>
-        <span className="text-[11px] font-semibold text-[#6B6B6B] tabular-nums">80 m</span>
+        <span className="text-[12px] font-semibold text-[#5C5C5C] tabular-nums">80 m</span>
       </div>
       {[
         { n: '500', cor: '#E2001A', destino: 'Hospital S. João', min: 3, direto: true },
@@ -111,8 +111,8 @@ const IlustDestinos: React.FC = () => (
       {/* Percurso: a tua posição, a paragem 1 e a paragem 2, ligadas por uma linha com o transporte de cada troço */}
       {[
         { marca: <span className="w-5 h-5 rounded-full bg-[#111111] flex items-center justify-center"><span className="w-1.5 h-1.5 rounded-full bg-[#FFFFFF]" /></span>, nome: t('A tua localização'), hora: '09:12', chip: { n: '500', cor: '#E2001A' } },
-        { marca: <span className="w-5 h-5 rounded-full bg-[#FF6B1A] text-[#111111] text-[11px] font-bold flex items-center justify-center">1</span>, nome: 'Hospital S. João', hora: '09:40', chip: { n: '204', cor: '#0067B1' } },
-        { marca: <span className="w-5 h-5 rounded-full bg-[#FF6B1A] text-[#111111] text-[11px] font-bold flex items-center justify-center">2</span>, nome: 'Bolhão', hora: '10:25', chip: null },
+        { marca: <span className="w-5 h-5 rounded-full bg-[#FF6B1A] text-[#111111] text-[12px] font-bold flex items-center justify-center">1</span>, nome: 'Hospital S. João', hora: '09:40', chip: { n: '204', cor: '#0067B1' } },
+        { marca: <span className="w-5 h-5 rounded-full bg-[#FF6B1A] text-[#111111] text-[12px] font-bold flex items-center justify-center">2</span>, nome: 'Bolhão', hora: '10:25', chip: null },
       ].map((p, i) => (
         <div key={i}>
           <div className="flex items-center gap-2.5 h-7">
@@ -128,7 +128,7 @@ const IlustDestinos: React.FC = () => (
           )}
         </div>
       ))}
-      <div className="mt-1.5 h-8 rounded-[8px] border border-dashed border-[#C9C9C4] flex items-center justify-center gap-1.5 text-[12px] font-semibold text-[#6B6B6B]">
+      <div className="mt-1.5 h-8 rounded-[8px] border border-dashed border-[#C9C9C4] flex items-center justify-center gap-1.5 text-[12px] font-semibold text-[#5C5C5C]">
         <span className="text-[16px] leading-none">+</span>{t('Adicionar paragem')}
       </div>
     </div>
@@ -139,7 +139,7 @@ const IlustAlertas: React.FC = () => (
   <Palco>
     <div className={`${CARTAO} w-full max-w-[290px] overflow-hidden`}>
       {[
-        { icone: <TriangleAlert className="w-4 h-4 stroke-[2.2]" />, fundo: 'bg-[#FDECEA] text-[#D92D20]', titulo: `${t('Greve')} · CP`, sub: t('Amanhã') },
+        { icone: <TriangleAlert className="w-4 h-4 stroke-[2.2]" />, fundo: 'bg-[#FDECEA] text-[#B42318]', titulo: `${t('Greve')} · CP`, sub: t('Amanhã') },
         { icone: <CloudRain className="w-4 h-4 stroke-[2.2]" />, fundo: 'bg-[#E8F0FE] text-[#1B4DB1]', titulo: t('Chuva'), sub: t('Hoje') },
         { icone: <Flame className="w-4 h-4 stroke-[2.2]" />, fundo: 'bg-[#FFF1E8] text-[#C2410C]', titulo: t('Incêndios perto'), sub: '2 km' },
       ].map((a, i) => (
@@ -147,7 +147,7 @@ const IlustAlertas: React.FC = () => (
           <span className={`w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 ${a.fundo}`}>{a.icone}</span>
           <span className="flex-1 min-w-0">
             <span className="block text-[14px] font-bold text-[#111111] truncate leading-tight">{a.titulo}</span>
-            <span className="block text-[12px] text-[#6B6B6B] truncate leading-tight">{a.sub}</span>
+            <span className="block text-[12px] text-[#5C5C5C] truncate leading-tight">{a.sub}</span>
           </span>
         </div>
       ))}
@@ -169,7 +169,7 @@ const IlustConta: React.FC = () => (
         <Avatar config={{ personagem: 'estrela', cor: 'amarelo', chapeu: 'nenhum' }} tamanho={46} className="opacity-90" />
       </div>
       <div className="flex items-center gap-2">
-        <span className="text-[12px] font-semibold text-[#6B6B6B]">{t('Favoritos')}</span>
+        <span className="text-[12px] font-semibold text-[#5C5C5C]">{t('Favoritos')}</span>
         {[{ n: '500', cor: '#E2001A' }, { n: '204', cor: '#0067B1' }].map((l) => (
           <span key={l.n} className="inline-flex items-center gap-1 h-7 pl-1.5 pr-2 rounded-full bg-[#FFFFFF] border border-[#E6E6E3]">
             <Star className="w-3.5 h-3.5 fill-[#111111] text-[#111111]" />
@@ -178,7 +178,7 @@ const IlustConta: React.FC = () => (
         ))}
       </div>
       <div className="w-[210px] flex items-center gap-2">
-        <span className="text-[12px] font-semibold text-[#6B6B6B]">{t('Pontos')}</span>
+        <span className="text-[12px] font-semibold text-[#5C5C5C]">{t('Pontos')}</span>
         <span className="flex-1 h-2 rounded-full bg-[#E6E6E3] overflow-hidden"><span className="block h-full w-3/5 rounded-full bg-[#FF6B1A]" /></span>
       </div>
     </div>
@@ -347,7 +347,7 @@ export const BemVindo: React.FC<BemVindoProps> = ({ demo = false, passoInicial =
                   )}
                   <Ilustracao />
                   <h3 className="mt-4 font-condensada text-[27px] leading-[1.05] font-bold tracking-tight text-[#111111] text-balance">{t(txt.titulo)}</h3>
-                  <p className="mt-1.5 text-[15px] leading-snug text-[#6B6B6B]">{t(txt.texto)}</p>
+                  <p className="mt-1.5 text-[15px] leading-snug text-[#5C5C5C]">{t(txt.texto)}</p>
                 </section>
               );
             })}

@@ -135,7 +135,7 @@ export const ConviteInstalar: React.FC = () => {
           <img src="/icon-192.png" alt="" width={40} height={40} className="w-10 h-10 rounded-[10px] shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-semibold text-[#111111] leading-snug">{t('Põe a PAROU no ecrã principal')}</div>
-            <div className="text-[12.5px] text-[#6B6B6B] leading-snug mt-0.5">{t('Da próxima vez abre num toque, como uma app.')}</div>
+            <div className="text-[12.5px] text-[#5C5C5C] leading-snug mt-0.5">{t('Da próxima vez abre num toque, como uma app.')}</div>
             <button
               type="button"
               onClick={() => void tocarInstalar()}
@@ -152,7 +152,7 @@ export const ConviteInstalar: React.FC = () => {
             onClick={fechar}
             aria-label={t('Agora não')}
             data-teste="convite-instalar-fechar"
-            className="shrink-0 w-10 h-10 -mr-1.5 -mt-1.5 rounded-full text-[#6B6B6B] flex items-center justify-center cursor-pointer"
+            className="shrink-0 w-10 h-10 -mr-1.5 -mt-1.5 rounded-full text-[#5C5C5C] flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -174,7 +174,7 @@ export const ConviteInstalar: React.FC = () => {
             {iphone ? <PassosIphone /> : <PassosAndroid onAqui={() => void instalarAqui()} />}
             {!outraApp && (
               // Quem vem de um link dentro de outra app (ChatGPT, por exemplo) pode estar num browser "emprestado" sem esta opção
-              <p className="mt-2 text-[12px] text-[#6B6B6B] leading-snug">
+              <p className="mt-2 text-[12px] text-[#5C5C5C] leading-snug">
                 {iphone
                   ? t('Se não aparecer «Adicionar ao ecrã principal», abre primeiro a página no Safari.')
                   : t('Se o menu não tiver «Instalar app», abre primeiro a página no Chrome.')}

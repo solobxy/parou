@@ -11,7 +11,7 @@ export const SeloCriador: React.FC<{ soIcone?: boolean }> = ({ soIcone }) => {
       aria-label={explicacao}
       data-teste="selo-criador"
       className={`inline-flex items-center align-middle shrink-0 rounded-full bg-[#FF6B1A] text-[#111111] leading-none select-none ${
-        soIcone ? 'w-[18px] h-[18px] justify-center' : 'h-[20px] pl-[4px] pr-[8px] gap-[3px] text-[11px] font-extrabold tracking-[0.01em]'
+        soIcone ? 'w-[18px] h-[18px] justify-center' : 'h-[20px] pl-[4px] pr-[8px] gap-[3px] text-[12px] font-extrabold tracking-[0.01em]'
       }`}
     >
       <svg width={soIcone ? 12 : 13} height={soIcone ? 12 : 13} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">

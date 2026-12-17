@@ -44,7 +44,7 @@ export function PartilhaEmCurso({ partilha }: { partilha: PartilhaAtiva }) {
         </span>
         <span className="min-w-0">
           <span className="font-semibold">{t('A partilhar a viagem até {d}', { d: partilha.destino })}</span>
-          <span className="text-[#6B6B6B]">{` · ${t('enquanto a PAROU estiver aberta')}`}</span>
+          <span className="text-[#5C5C5C]">{` · ${t('enquanto a PAROU estiver aberta')}`}</span>
         </span>
       </p>
       <p className="flex flex-wrap items-center gap-x-4 pl-4">
@@ -90,7 +90,7 @@ export function BotaoPartilharViagem({ route, destino, posicao, ativa }: {
         <Share2 className="w-4 h-4 stroke-[2.25]" aria-hidden="true" />
         {estado === 'a-criar' ? t('A criar a ligação…') : t('Partilhar a viagem')}
       </button>
-      {estado === 'copiado' && <p className="text-[12px] text-[#6B6B6B] leading-snug">{t('Ligação copiada: cola-a numa mensagem.')}</p>}
+      {estado === 'copiado' && <p className="text-[12px] text-[#5C5C5C] leading-snug">{t('Ligação copiada: cola-a numa mensagem.')}</p>}
       {estado === 'erro' && <p role="alert" className="text-[12px] text-[#B42318] leading-snug">{t('Não foi possível criar a ligação. Tenta outra vez.')}</p>}
     </div>
   );

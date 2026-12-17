@@ -56,7 +56,7 @@ export function SobreEn({ onAbrir }: { onAbrir: (p: PaginaInfo) => void }) {
 export function PrivacidadeEn() {
   return (
     <>
-      <p className="text-[13px] text-[#6B6B6B]">Last updated: {ATUALIZADO_EN}</p>
+      <p className="text-[13px] text-[#5C5C5C]">Last updated: {ATUALIZADO_EN}</p>
       <p>
         This policy explains what data PAROU (parou.pt and the PAROU app) uses, what for, and what your rights are under the
         General Data Protection Regulation (GDPR). We use as little as possible: most of the app works without an account and
@@ -183,7 +183,7 @@ export function PrivacidadeEn() {
 export function TermosEn() {
   return (
     <>
-      <p className="text-[13px] text-[#6B6B6B]">Last updated: {ATUALIZADO_EN}</p>
+      <p className="text-[13px] text-[#5C5C5C]">Last updated: {ATUALIZADO_EN}</p>
       <Secao titulo="The service">
         <p>
           PAROU is a free, non-profit service providing information about public transport and mobility in Portugal. By using it
@@ -259,21 +259,21 @@ export function ContactarEn() {
         <MessageCircle className="w-5 h-5 text-[#FF6B1A] shrink-0 mt-0.5" />
         <div className="text-[14px] text-[#111111] leading-snug">
           <div className="font-bold text-[16px]">Dinis Sousa</div>
-          <div className="text-[#6B6B6B]">Author of PAROU.PT</div>
+          <div className="text-[#5C5C5C]">Author of PAROU.PT</div>
         </div>
       </div>
       <div className="space-y-2">
         <a href={`mailto:${CONTACTO}?subject=PAROU`} className={linha}>
           <Mail className="w-5 h-5 text-[#111111] shrink-0" />
           <span className="flex flex-col leading-tight">
-            <span className="text-[12px] text-[#6B6B6B]">Email</span>
+            <span className="text-[12px] text-[#5C5C5C]">Email</span>
             <span className="text-[15px] font-semibold text-[#111111] break-all">{CONTACTO}</span>
           </span>
         </a>
         <a href={`tel:${TELEFONE_LINK}`} className={linha}>
           <Phone className="w-5 h-5 text-[#111111] shrink-0" />
           <span className="flex flex-col leading-tight">
-            <span className="text-[12px] text-[#6B6B6B]">Mobile</span>
+            <span className="text-[12px] text-[#5C5C5C]">Mobile</span>
             <span className="text-[15px] font-semibold text-[#111111]">{TELEFONE}</span>
           </span>
         </a>
@@ -290,7 +290,7 @@ export function ApagarContaEn() {
   const botao = 'flex items-center gap-3 min-h-[56px] px-4 py-2 rounded-[14px] border border-[#E6E6E3] bg-[#FFFFFF] active:bg-[#F4F4F2]';
   return (
     <>
-      <p className="text-[13px] text-[#6B6B6B]">Last updated: {ATUALIZADO_EN}</p>
+      <p className="text-[13px] text-[#5C5C5C]">Last updated: {ATUALIZADO_EN}</p>
       <p>
         This page explains how to delete your <strong>PAROU</strong> account (the PAROU Android app and the parou.pt website) and
         the data linked to it. You do not need an account to use PAROU: if you never created one, there is nothing to delete.
@@ -309,7 +309,7 @@ export function ApagarContaEn() {
         <a href={`mailto:${CONTACTO}?subject=Delete%20PAROU%20account&body=I%20want%20to%20delete%20my%20PAROU%20account.%20The%20account%20email%20is%3A%20`} className={botao}>
           <Mail className="w-5 h-5 text-[#111111] shrink-0" />
           <span className="flex flex-col leading-tight">
-            <span className="text-[12px] text-[#6B6B6B]">Ask by email</span>
+            <span className="text-[12px] text-[#5C5C5C]">Ask by email</span>
             <span className="text-[15px] font-semibold text-[#111111] break-all">{CONTACTO}</span>
           </span>
         </a>

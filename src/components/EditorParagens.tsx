@@ -253,7 +253,7 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
             type="button"
             onClick={onFechar}
             aria-label={t('Fechar')}
-            className="w-11 h-11 rounded-full flex items-center justify-center text-[#6B6B6B] hover:text-[#111111] hover:bg-[#F4F4F2] cursor-pointer"
+            className="w-11 h-11 rounded-full flex items-center justify-center text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2] cursor-pointer"
           >
             <X className="w-5 h-5 stroke-[2]" />
           </button>
@@ -303,7 +303,7 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
                         autoComplete="off"
                         autoCorrect="off"
                         spellCheck={false}
-                        className="w-full h-full bg-transparent text-[16px] font-medium text-[#111111] placeholder-[#6B6B6B] focus:outline-none truncate"
+                        className="w-full h-full bg-transparent text-[16px] font-medium text-[#111111] placeholder-[#5C5C5C] focus:outline-none truncate"
                       />
                     </div>
                     <button
@@ -315,7 +315,7 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
                       onKeyDown={(e) => aoTeclaPega(e, i)}
                       aria-label={t('Mudar a ordem da paragem {n}', { n: i + 1 })}
                       title={t('Arrastar para mudar a ordem')}
-                      className={`touch-none select-none self-center h-14 w-10 flex items-center justify-center text-[#6B6B6B] ${n > 1 ? 'cursor-grab active:cursor-grabbing' : 'invisible'}`}
+                      className={`touch-none select-none self-center h-14 w-10 flex items-center justify-center text-[#5C5C5C] ${n > 1 ? 'cursor-grab active:cursor-grabbing' : 'invisible'}`}
                       tabIndex={n > 1 ? 0 : -1}
                     >
                       <GripVertical className="w-5 h-5 stroke-[2]" />
@@ -324,7 +324,7 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
                       type="button"
                       onClick={() => tirar(l.chave)}
                       aria-label={n > 1 ? t('Tirar a paragem {n}', { n: i + 1 }) : t('Limpar')}
-                      className={`self-center h-14 w-10 flex items-center justify-center text-[#6B6B6B] hover:text-[#111111] cursor-pointer ${n > 1 || l.texto ? '' : 'invisible'}`}
+                      className={`self-center h-14 w-10 flex items-center justify-center text-[#5C5C5C] hover:text-[#111111] cursor-pointer ${n > 1 || l.texto ? '' : 'invisible'}`}
                       tabIndex={n > 1 || l.texto ? 0 : -1}
                     >
                       <X className="w-[18px] h-[18px] stroke-[2.25]" />
@@ -348,7 +348,7 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
                 </div>
                 <span className="h-full min-w-0 flex items-center gap-2 border-t border-[#E6E6E3] text-[15px] font-semibold text-[#111111]">
                   <span className="truncate">{t('Adicionar paragem')}</span>
-                  <span className="text-[#6B6B6B] font-medium tabular-nums">{n}/{MAX_DESTINOS}</span>
+                  <span className="text-[#5C5C5C] font-medium tabular-nums">{n}/{MAX_DESTINOS}</span>
                 </span>
               </button>
             )}
@@ -374,13 +374,13 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
                   ))}
                 </ul>
               ) : sugestoes ? (
-                <p className="text-[13.5px] text-[#6B6B6B] leading-snug px-1">
+                <p className="text-[13.5px] text-[#5C5C5C] leading-snug px-1">
                   {sugestoes.falhou
                     ? t('Não foi possível pesquisar agora. Verifica a ligação e tenta outra vez.')
                     : t('Não encontrámos «{t}». Tenta outro nome ou morada.', { t: linhaAtiva?.texto.trim() || '' })}
                 </p>
               ) : (
-                <p className="text-[13.5px] text-[#6B6B6B] px-1 flex items-center gap-2">
+                <p className="text-[13.5px] text-[#5C5C5C] px-1 flex items-center gap-2">
                   <RefreshCw className="w-3.5 h-3.5 animate-spin stroke-[2] shrink-0" />
                   {t('A procurar…')}
                 </p>
@@ -388,7 +388,7 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
             </div>
           )}
           {!aPesquisar && (
-            <p className="mt-3 px-1 text-[12.5px] text-[#6B6B6B] leading-snug">
+            <p className="mt-3 px-1 text-[12.5px] text-[#5C5C5C] leading-snug">
               {n > 1
                 ? t('Arrasta ≡ para mudar a ordem. As rotas são calculadas por esta ordem.')
                 : t('Escreve o local ou a morada. Com "+ Adicionar paragem" podes juntar até {n} paragens na mesma viagem.', { n: MAX_DESTINOS })}
@@ -398,14 +398,14 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
 
         <footer className="shrink-0 px-4 sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[#E6E6E3] bg-[#FFFFFF]">
           {textoPendente && !aPesquisar && (
-            <p className="text-[12.5px] text-[#6B6B6B] mb-2 truncate">{t('Escolhe um dos resultados para «{t}».', { t: textoPendente.texto.trim() })}</p>
+            <p className="text-[12.5px] text-[#5C5C5C] mb-2 truncate">{t('Escolhe um dos resultados para «{t}».', { t: textoPendente.texto.trim() })}</p>
           )}
           <button
             type="button"
             onClick={confirmar}
             disabled={!podeConfirmar}
             data-teste="editor-confirmar"
-            className="w-full h-12 rounded-[12px] bg-[#111111] text-[#FFFFFF] text-[15px] font-bold cursor-pointer disabled:bg-[#E6E6E3] disabled:text-[#6B6B6B] disabled:cursor-default"
+            className="w-full h-12 rounded-[12px] bg-[#111111] text-[#FFFFFF] text-[15px] font-bold cursor-pointer disabled:bg-[#E6E6E3] disabled:text-[#5C5C5C] disabled:cursor-default"
           >
             {t('Ver rotas')}
           </button>

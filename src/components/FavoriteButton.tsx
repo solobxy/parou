@@ -46,12 +46,12 @@ export const FavoriteButton: React.FC<FavoriteButtonProps> = ({
       className={`inline-flex items-center justify-center rounded-[6px] min-h-[36px] min-w-[36px] p-1.5 transition-colors cursor-pointer ${
         isFav
           ? 'text-[#111111] bg-[#F4F4F2]'
-          : 'text-[#6B6B6B] hover:text-[#111111] hover:bg-[#F4F4F2]'
+          : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
       } ${className}`}
     >
       <Star
         className={`${sizeClasses[size]} stroke-[2] ${
-          isFav ? 'fill-[#111111] text-[#111111]' : 'text-[#6B6B6B]'
+          isFav ? 'fill-[#111111] text-[#111111]' : 'text-[#5C5C5C]'
         }`}
       />
       {showLabel && (

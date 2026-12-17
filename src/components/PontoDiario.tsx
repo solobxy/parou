@@ -203,14 +203,14 @@ export const PontoDiario: React.FC<{ user: UserProfile | null }> = ({ user }) =>
                 <span>{fase === 'a-resgatar' ? t('A resgatar…') : t('Resgatar +1 ponto')}</span>
               </button>
               <div role="alert" className="min-h-0">
-                {erro && <p className="mt-2 text-[12.5px] text-[#D92D20] leading-snug">{erro}</p>}
+                {erro && <p className="mt-2 text-[12.5px] text-[#B42318] leading-snug">{erro}</p>}
               </div>
-              <p className="mt-2 text-[12px] text-[#6B6B6B] leading-snug text-center">{t('Um ponto por dia: se faltares, não acumula.')}</p>
+              <p className="mt-2 text-[12px] text-[#5C5C5C] leading-snug text-center">{t('Um ponto por dia: se faltares, não acumula.')}</p>
             </>
           ) : (
             <>
               <div className="mt-3.5 rounded-[12px] bg-[#F4F4F2] border border-[#E6E6E3] px-3 py-2.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wide text-[#6B6B6B]">{t('Próximo ponto daqui a')}</div>
+                <div className="text-[12px] font-semibold uppercase tracking-wide text-[#5C5C5C]">{t('Próximo ponto daqui a')}</div>
                 <div className="mt-0.5 font-condensada text-[32px] leading-none font-bold tabular-nums text-[#111111]">
                   <span role="timer" aria-live="off" data-teste="ponto-diario-contagem">{formatarContagem(ponto.restanteMs)}</span>
                 </div>
@@ -241,7 +241,7 @@ export const PontoDiario: React.FC<{ user: UserProfile | null }> = ({ user }) =>
             onClick={fechar}
             aria-label={t('Fechar')}
             data-teste="ponto-diario-fechar"
-            className="absolute right-1 top-1 w-11 h-11 rounded-full flex items-center justify-center text-[#6B6B6B] hover:text-[#111111] hover:bg-[#F4F4F2] cursor-pointer"
+            className="absolute right-1 top-1 w-11 h-11 rounded-full flex items-center justify-center text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2] cursor-pointer"
           >
             <X className="w-5 h-5 stroke-[2]" />
           </button>
@@ -310,10 +310,10 @@ export const PontoDiarioCartao: React.FC<{ user: UserProfile }> = ({ user }) => 
           <div className="mt-2.5 h-1.5 rounded-full bg-[#E6E6E3] overflow-hidden" aria-hidden="true">
             <div className="h-full rounded-full bg-[#FF6B1A]" style={{ width: `${Math.round(ponto.decorrido * 100)}%` }} />
           </div>
-          <p className="mt-1.5 text-[12px] text-[#6B6B6B] leading-snug">{t('Volta {quando}', { quando: quandoFicaPronto(ponto.proximoEm) })}</p>
+          <p className="mt-1.5 text-[12px] text-[#5C5C5C] leading-snug">{t('Volta {quando}', { quando: quandoFicaPronto(ponto.proximoEm) })}</p>
         </>
       )}
-      <div role="alert">{erro && <p className="mt-2 text-[12.5px] text-[#D92D20] leading-snug">{erro}</p>}</div>
+      <div role="alert">{erro && <p className="mt-2 text-[12.5px] text-[#B42318] leading-snug">{erro}</p>}</div>
     </section>
   );
 };

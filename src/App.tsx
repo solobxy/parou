@@ -1103,7 +1103,7 @@ export default function App() {
                     </h3>
                     <button
                       onClick={() => handleDistrictSelectFromMap(null)}
-                      className="text-xs text-[#6B6B6B] hover:text-[#111111] underline cursor-pointer"
+                      className="text-xs text-[#5C5C5C] hover:text-[#111111] underline cursor-pointer"
                     >
                       {t('Ver todas')}
                     </button>
@@ -1242,7 +1242,7 @@ export default function App() {
 
               <div className="pt-1">
                 <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-xs font-bold text-[#6B6B6B]">
+                  <h4 className="text-xs font-bold text-[#5C5C5C]">
                     Resultados ({filteredRecentOccurrences.length})
                   </h4>
                   {filters.cidade !== 'Todas' && (
@@ -1297,7 +1297,7 @@ export default function App() {
       </main>
 
       {/* Footer Nacional de Transportes com Link para /coverage */}
-      <footer className="w-full border-t border-[#E6E6E3] bg-[#F4F4F2] mt-auto py-5 pb-24 lg:pb-6 px-4 text-xs text-[#6B6B6B]">
+      <footer className="w-full border-t border-[#E6E6E3] bg-[#F4F4F2] mt-auto py-5 pb-24 lg:pb-6 px-4 text-xs text-[#5C5C5C]">
         <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-center sm:text-left">
             <Logo size={20} className="text-[#111111]" />
@@ -1326,28 +1326,28 @@ export default function App() {
                 key={href}
                 href={href}
                 onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); abrir(); }}
-                className="text-[#6B6B6B] hover:text-[#111111] transition-colors inline-flex items-center min-h-[28px]"
+                className="text-[#5C5C5C] hover:text-[#111111] transition-colors inline-flex items-center min-h-[28px]"
               >
                 {t(nome)}
               </a>
             ))}
-            <a href="/linhas" className="text-[#6B6B6B] hover:text-[#111111] transition-colors inline-flex items-center min-h-[28px]">{t('Linhas e horários')}</a>
-            <a href="/greves" className="text-[#6B6B6B] hover:text-[#111111] transition-colors inline-flex items-center min-h-[28px]">{t('Greves')}</a>
+            <a href="/linhas" className="text-[#5C5C5C] hover:text-[#111111] transition-colors inline-flex items-center min-h-[28px]">{t('Linhas e horários')}</a>
+            <a href="/greves" className="text-[#5C5C5C] hover:text-[#111111] transition-colors inline-flex items-center min-h-[28px]">{t('Greves')}</a>
           </nav>
         </div>
         <div className="max-w-[1600px] mx-auto mt-4">
-          <nav aria-label={t('Horários por operador')} className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-2 text-[11.5px]">
-            <span className="text-[#6B6B6B]">{t('Horários:')}</span>
+          <nav aria-label={t('Horários por operador')} className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-2 text-[12px]">
+            <span className="text-[#5C5C5C]">{t('Horários:')}</span>
             {[
               ['carris-metropolitana', 'Carris Metropolitana'], ['metro-de-lisboa', 'Metro de Lisboa'], ['carris', 'Carris'], ['cp', 'CP'],
               ['stcp', 'STCP'], ['metro-do-porto', 'Metro do Porto'], ['fertagus', 'Fertagus'], ['transtejo-soflusa', 'Transtejo e Soflusa'],
               ['mobicascais', 'MobiCascais'], ['metro-sul-do-tejo', 'Metro Sul do Tejo'], ['smtuc', 'SMTUC'], ['metro-mondego', 'Metro Mondego'], ['tub-braga', 'TUB Braga'],
             ].map(([slug, nome]) => (
-              <a key={slug} href={`/linhas/${slug}`} className="text-[#6B6B6B] hover:text-[#111111] transition-colors inline-flex items-center justify-center min-h-[28px] min-w-[28px]">{nome}</a>
+              <a key={slug} href={`/linhas/${slug}`} className="text-[#5C5C5C] hover:text-[#111111] transition-colors inline-flex items-center justify-center min-h-[28px] min-w-[28px]">{nome}</a>
             ))}
           </nav>
         </div>
-        <div className="max-w-[1600px] mx-auto mt-3 text-center sm:text-left text-[11px] text-[#6B6B6B]">
+        <div className="max-w-[1600px] mx-auto mt-3 text-center sm:text-left text-[12px] text-[#5C5C5C]">
           {t('Gratuita e sem fins lucrativos · Dados dos operadores, IPMA, Fogos.pt/ANEPC · Mapas © OpenStreetMap')}
           {' · '}
           <a href="https://dinissousa.pt" target="_blank" rel="noopener" className="hover:text-[#111111] transition-colors">{t('Feito por dinissousa.pt')}</a>

@@ -58,12 +58,13 @@ export const LineCard: React.FC<LineCardProps> = ({
       className="p-3.5 bg-[#FFFFFF] hover:bg-[#F4F4F2] active:bg-[#E6E6E3] border-b border-[#E6E6E3] transition-colors cursor-pointer flex items-center justify-between gap-3 min-h-[44px]"
     >
       {/* Left: Line Chip + Details */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-3 min-w-0 flex-1">
         <LineChip number={line.code} color={line.color} />
         
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p className="text-[16px] font-semibold text-[#111111] leading-tight truncate">
+            {/* com letra grande (Android a 130 %) o destino partia-se em «San…»: passa a 2 linhas em vez de cortar */}
+            <p className="text-[16px] font-semibold text-[#111111] leading-tight line-clamp-2 break-words">
               {rawDest}
             </p>
           </div>
@@ -71,10 +72,10 @@ export const LineCard: React.FC<LineCardProps> = ({
             <EtiquetaGreve estado={greveProxima.estado} ate={greveProxima.ate} destinoDeSempre={greveProxima.ate ? destinoDeSempre : undefined} className="mt-1" />
           )}
           {(paragemProxima || (mostrarOperador && line.operator) || atraso != null) && (
-            <div className="flex items-center gap-1.5 min-w-0 text-xs text-[#6B6B6B] mt-0.5">
+            <div className="flex items-center gap-1.5 min-w-0 text-xs text-[#5C5C5C] mt-0.5">
               {atraso != null && <EtiquetaAtraso minutos={atraso} />}
               {(paragemProxima || (mostrarOperador && line.operator)) && (
-                <span className="truncate">
+                <span className="line-clamp-2 min-w-0">
                   {[mostrarOperador ? line.operator : '', paragemProxima ? formatTransitName(paragemProxima) : ''].filter(Boolean).join(' · ')}
                 </span>
               )}
@@ -100,13 +101,13 @@ export const LineCard: React.FC<LineCardProps> = ({
                   />
                 )}
                 <span 
-                  className={`font-condensada text-xl font-bold tabular-nums leading-none ${greve?.estado === 'sem-servico' ? 'text-[#6B6B6B] line-through decoration-2' : showExactTimeAsBig ? 'text-[#111111]' : parsed.textColorClass}`}
+                  className={`font-condensada text-xl font-bold tabular-nums leading-none ${greve?.estado === 'sem-servico' ? 'text-[#5C5C5C] line-through decoration-2' : showExactTimeAsBig ? 'text-[#111111]' : parsed.textColorClass}`}
                 >
                   {bigDisplay}
                 </span>
               </div>
               {!showExactTimeAsBig && parsed.subText && (
-                <span className="font-condensada text-xs text-[#6B6B6B] tabular-nums mt-0.5">
+                <span className="font-condensada text-[13px] font-semibold text-[#4A4A4A] tabular-nums mt-0.5">
                   {parsed.subText}
                 </span>
               )}
@@ -116,7 +117,7 @@ export const LineCard: React.FC<LineCardProps> = ({
 
         <button
           onClick={(e) => onToggleFavorite(e, line.id)}
-          className="p-2 text-[#6B6B6B] hover:text-[#111111] min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+          className="p-2 text-[#5C5C5C] hover:text-[#111111] min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
           title={isFavorite ? t('Remover dos favoritos') : t('Guardar nos favoritos')}
           aria-label={isFavorite ? t('Remover dos favoritos') : t('Guardar nos favoritos')}
           aria-pressed={isFavorite}

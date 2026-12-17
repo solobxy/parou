@@ -206,7 +206,7 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
               <Avatar config={currentUser.avatar} tamanho={64} />
               <div className="min-w-0 leading-tight">
                 <p className="text-[16px] font-bold text-[#111111] truncate">{currentUser.displayName}</p>
-                <p className="text-[13px] text-[#6B6B6B] mt-0.5 tabular-nums">{t('{n} pts', { n: pontosAtuais })}</p>
+                <p className="text-[13px] text-[#5C5C5C] mt-0.5 tabular-nums">{t('{n} pts', { n: pontosAtuais })}</p>
               </div>
             </div>
             {proximaPeca ? (
@@ -317,7 +317,7 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
                 id="filtro-operador"
                 value={operador}
                 onChange={(e) => setOperador(e.target.value)}
-                className="shrink-0 h-11 sm:h-10 px-3 rounded-full text-[13.5px] font-semibold border border-[#D5D5D0] bg-[#FFFFFF] text-[#2B2B2B] max-w-[220px] sm:max-w-full cursor-pointer"
+                className="shrink-0 h-11 sm:h-10 px-3 rounded-full text-[13.5px] font-semibold border border-[#8A8A86] bg-[#FFFFFF] text-[#2B2B2B] max-w-[220px] sm:max-w-full cursor-pointer"
               >
                 <option value="">{t('Todos os operadores')}</option>
                 {OPERADORES_COMUNIDADE.map((o) => <option key={o} value={o}>{t(o)}</option>)}

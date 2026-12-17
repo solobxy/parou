@@ -20,7 +20,7 @@ function textoDuracao(min: number): string {
 /** Preço curto no resumo da opção (como no Google Maps): só o valor, com o título para quem usa leitor de ecrã */
 export function PrecoRota({ tarifa }: { tarifa: TarifaViagem }) {
   return (
-    <span className="ml-auto pl-2 shrink-0 text-[13px] font-semibold text-[#6B6B6B] tabular-nums whitespace-nowrap" data-teste="preco-rota">
+    <span className="ml-auto pl-2 shrink-0 text-[13px] font-semibold text-[#5C5C5C] tabular-nums whitespace-nowrap" data-teste="preco-rota">
       <span className="sr-only">{t('Bilhete Andante Z{n}', { n: tarifa.zonas })}: </span>
       {textoEuros(tarifa.preco)}
     </span>
@@ -41,7 +41,7 @@ export function BilheteRota({ tarifa }: { tarifa: TarifaViagem }) {
           {t('Andante Z{n}', { n: tarifa.zonas })}
           <span className="tabular-nums">{` · ${textoEuros(tarifa.preco)}`}</span>
         </p>
-        <p className="mt-0.5 text-[12.5px] text-[#6B6B6B] leading-snug">
+        <p className="mt-0.5 text-[12.5px] text-[#5C5C5C] leading-snug">
           {t('Viagem simples: vale {d} desde a 1.ª validação.', { d: textoDuracao(tarifa.duracaoMin) })}
           {tarifa.cartao ? ` ${t('Se ainda não tens cartão Andante Azul, custa mais {p}.', { p: textoEuros(tarifa.cartao) })}` : ''}
         </p>

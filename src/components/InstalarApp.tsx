@@ -131,7 +131,7 @@ const AvisoSamsung: React.FC<{ onAqui?: () => void }> = ({ onAqui }) => (
       <a href={enderecoChrome()} className="h-10 px-3.5 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[13px] font-semibold inline-flex items-center" data-teste="abrir-no-chrome">{t('Abrir no Chrome')}</a>
       {onAqui && <button type="button" onClick={onAqui} className="h-10 px-2 text-[12.5px] font-semibold text-[#4A4A4A] underline underline-offset-2 cursor-pointer" data-teste="instalar-aqui">{t('Instalar aqui mesmo')}</button>}
     </div>
-    <p className="mt-1.5 text-[12px] text-[#6B6B6B] leading-snug">{t('Se aparecer o aviso, toca em «Mais detalhes» e depois em «Instalar mesmo assim».')}</p>
+    <p className="mt-1.5 text-[12px] text-[#5C5C5C] leading-snug">{t('Se aparecer o aviso, toca em «Mais detalhes» e depois em «Instalar mesmo assim».')}</p>
   </div>
 );
 
@@ -142,7 +142,7 @@ export const PassosAndroid: React.FC<{ onAqui?: () => void }> = ({ onAqui }) => 
     <li>Toca no menu <strong>⋮</strong> do browser (canto superior direito).</li>
     <li>Escolhe <strong>Instalar app</strong> {t('ou')} <strong>Adicionar ao ecrã principal</strong>.</li>
     <li>Confirma em <strong>{t('Instalar')}</strong>.</li>
-    <li className="list-none -ml-4 pt-1 text-[#6B6B6B]">Se já a instalaste, abre-a pelo ícone <strong>PAROU</strong> no ecrã principal.</li>
+    <li className="list-none -ml-4 pt-1 text-[#5C5C5C]">Se já a instalaste, abre-a pelo ícone <strong>PAROU</strong> no ecrã principal.</li>
   </ol>
   </>
 );
@@ -276,7 +276,7 @@ export const InstalarApp: React.FC = () => {
         <img src="/icon-192.png" alt="" className="w-10 h-10 rounded-[10px] shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="text-[14px] font-semibold text-[#111111] leading-snug">{t('Põe a PAROU no ecrã principal')}</div>
-          <div className="text-[12.5px] text-[#6B6B6B] leading-snug mt-0.5">
+          <div className="text-[12.5px] text-[#5C5C5C] leading-snug mt-0.5">
             {t('Abre como uma app, num toque, e os teus favoritos ficam sempre guardados.')}
           </div>
           <button
@@ -290,7 +290,7 @@ export const InstalarApp: React.FC = () => {
             <div className="mt-2.5">{plataforma === 'iphone' ? <PassosIphone /> : plataforma === 'android' ? <PassosAndroid onAqui={() => void instalarAqui()} /> : <PassosComputador />}</div>
           )}
         </div>
-        <button onClick={fechar} className="shrink-0 w-10 h-10 -mr-2 -mt-2 rounded-full text-[#6B6B6B] flex items-center justify-center cursor-pointer" aria-label={t('Fechar')}>
+        <button onClick={fechar} className="shrink-0 w-10 h-10 -mr-2 -mt-2 rounded-full text-[#5C5C5C] flex items-center justify-center cursor-pointer" aria-label={t('Fechar')}>
           <X className="w-4 h-4" />
         </button>
       </div>

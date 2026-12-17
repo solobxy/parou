@@ -11,7 +11,7 @@ export const EtiquetaAtraso: React.FC<{ minutos: number; horario?: string; class
   const forte = minutos >= 10;
   return (
     <span
-      className={`inline-flex items-center gap-1 max-w-full h-5 px-1.5 rounded-full text-[11.5px] leading-none font-bold tabular-nums whitespace-nowrap ${forte ? 'bg-[#FDE8E6] text-[#9F1D14]' : 'bg-[#FFF1DC] text-[#8A4B00]'} ${className}`}
+      className={`inline-flex items-center gap-1 max-w-full h-[22px] px-1.5 rounded-full text-[12.5px] leading-none font-bold tabular-nums whitespace-nowrap ${forte ? 'bg-[#FDE8E6] text-[#9F1D14]' : 'bg-[#FFF1DC] text-[#8A4B00]'} ${className}`}
       data-teste="etiqueta-atraso"
     >
       <Clock className="w-3 h-3 shrink-0 stroke-[2.5]" aria-hidden="true" />

@@ -40,9 +40,9 @@ export const AutocarroNaoPassou: React.FC<{ stopId: string; linha?: string; rotu
       <input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={200} placeholder={t('Nota (opcional)')} aria-label={t('Nota (opcional)')} className={campo} />
       <div className="flex items-center gap-2">
         <button type="submit" disabled={estado === 'a-enviar'} className="h-9 px-4 rounded-full bg-[#111111] text-[#FFFFFF] text-[13px] font-semibold cursor-pointer disabled:opacity-60">{t('Enviar')}</button>
-        <button type="button" onClick={() => setAberto(false)} className="h-9 px-3 rounded-full text-[13px] font-semibold text-[#6B6B6B] cursor-pointer">{t('Cancelar')}</button>
+        <button type="button" onClick={() => setAberto(false)} className="h-9 px-3 rounded-full text-[13px] font-semibold text-[#5C5C5C] cursor-pointer">{t('Cancelar')}</button>
       </div>
-      {estado === 'erro' && <p className="text-[12px] text-[#6B6B6B]">{t('Não foi possível enviar. Tenta outra vez.')}</p>}
+      {estado === 'erro' && <p className="text-[12px] text-[#5C5C5C]">{t('Não foi possível enviar. Tenta outra vez.')}</p>}
     </form>
   );
 };

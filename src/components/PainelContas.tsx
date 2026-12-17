@@ -32,7 +32,7 @@ export const PainelContas: React.FC<Props> = ({ aberta, onFechar }) => {
 };
 
 const Lingua: React.FC<{ idioma: string | null }> = ({ idioma }) => {
-  if (!idioma) return <span className="text-[#6B6B6B]" title="Ainda sem idioma: aparece quando a pessoa voltar a abrir a app">—</span>;
+  if (!idioma) return <span className="text-[#5C5C5C]" title="Ainda sem idioma: aparece quando a pessoa voltar a abrir a app">—</span>;
   return (
     <span className="inline-flex items-center gap-1.5" title={NOME_IDIOMA[idioma] || idioma}>
       <Bandeira idioma={idioma as Idioma} className="w-[18px] h-[12px] shrink-0" />
@@ -78,7 +78,7 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
       <div className="space-y-3" data-teste="painel-contas">
         <div className="flex items-center gap-2">
           <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B6B6B] stroke-[2] pointer-events-none" aria-hidden="true" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5C5C5C] stroke-[2] pointer-events-none" aria-hidden="true" />
             <input
               type="search"
               value={texto}
@@ -86,11 +86,11 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
               placeholder="Procurar por nome ou email"
               aria-label="Procurar por nome ou email"
               autoComplete="off"
-              className="w-full h-11 pl-9 pr-9 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[14px] text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111]"
+              className="w-full h-11 pl-9 pr-9 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[14px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111]"
               data-teste="contas-pesquisa"
             />
             {texto && (
-              <button type="button" onClick={() => setTexto('')} aria-label="Limpar pesquisa" className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-[#6B6B6B] cursor-pointer">
+              <button type="button" onClick={() => setTexto('')} aria-label="Limpar pesquisa" className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-[#5C5C5C] cursor-pointer">
                 <X className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
               </button>
             )}
@@ -120,7 +120,7 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
               </button>
             ))}
           </div>
-          <p className="text-[13px] text-[#6B6B6B] tabular-nums" aria-live="polite" data-teste="contas-contagem">
+          <p className="text-[13px] text-[#5C5C5C] tabular-nums" aria-live="polite" data-teste="contas-contagem">
             {contas === null ? (aCarregar ? 'A carregar…' : '') : texto.trim() ? `${lista.length} de ${contas.length} contas` : `${contas.length} ${contas.length === 1 ? 'conta' : 'contas'}`}
           </p>
         </div>
@@ -128,7 +128,7 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
         {erro && <p role="alert" className="rounded-[12px] border border-[#F2B8B2] bg-[#FDECEA] px-3 py-2.5 text-[14px] text-[#9F1D14]">{erro}</p>}
 
         {contas !== null && lista.length === 0 && !erro && (
-          <p className="py-6 text-center text-[14px] text-[#6B6B6B]">{texto.trim() ? 'Nenhuma conta com esse nome ou email.' : 'Ainda não há contas.'}</p>
+          <p className="py-6 text-center text-[14px] text-[#5C5C5C]">{texto.trim() ? 'Nenhuma conta com esse nome ou email.' : 'Ainda não há contas.'}</p>
         )}
 
         {mostradas.length > 0 && (
@@ -142,7 +142,7 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
                     <Lingua idioma={c.idioma} />
                   </div>
                   <div className="text-[13px] text-[#4A4A4A] break-all leading-snug">{c.email}</div>
-                  <div className="mt-0.5 text-[12px] text-[#6B6B6B] tabular-nums leading-snug">
+                  <div className="mt-0.5 text-[12px] text-[#5C5C5C] tabular-nums leading-snug">
                     Criada {dia(c.criado)} · Acesso {diaHora(c.ultimoAcesso)}
                   </div>
                 </li>
@@ -153,7 +153,7 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
             <div className="hidden sm:block overflow-x-auto border-y border-[#E6E6E3]">
               <table className="w-full border-collapse text-left text-[13px] tabular-nums" data-teste="contas-tabela">
                 <thead>
-                  <tr className="text-[12px] text-[#6B6B6B]">
+                  <tr className="text-[12px] text-[#5C5C5C]">
                     <th scope="col" className="py-2 pr-3 font-semibold">Nome</th>
                     <th scope="col" className="py-2 pr-3 font-semibold">Email</th>
                     <th scope="col" className="py-2 pr-3 font-semibold whitespace-nowrap">Criada em</th>
@@ -187,7 +187,7 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
           </>
         )}
 
-        <p className="text-[12px] leading-snug text-[#6B6B6B] pb-1">
+        <p className="text-[12px] leading-snug text-[#5C5C5C] pb-1">
           O idioma é o da app no último acesso; as contas mais antigas aparecem sem idioma (—) até a pessoa voltar a abrir a app. Datas e horas de Lisboa.
         </p>
       </div>

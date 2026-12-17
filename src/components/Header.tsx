@@ -143,7 +143,7 @@ export const Header: React.FC<HeaderProps> = ({
               className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-sm font-medium rounded-[8px] transition-colors min-h-[44px] cursor-pointer ${
                 activeTab === 'perto' || activeTab === 'favoritos'
                   ? 'bg-[#F4F4F2] text-[#111111] font-semibold'
-                  : 'text-[#6B6B6B] hover:text-[#111111] hover:bg-[#F4F4F2]'
+                  : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
               }`}
             >
               <Compass className="w-4 h-4 stroke-[2]" />
@@ -157,7 +157,7 @@ export const Header: React.FC<HeaderProps> = ({
               className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-sm font-medium rounded-[8px] transition-colors min-h-[44px] cursor-pointer ${
                 activeTab === 'horarios'
                   ? 'bg-[#F4F4F2] text-[#111111] font-semibold'
-                  : 'text-[#6B6B6B] hover:text-[#111111] hover:bg-[#F4F4F2]'
+                  : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
               }`}
             >
               <Clock className="w-4 h-4 stroke-[2]" />
@@ -171,7 +171,7 @@ export const Header: React.FC<HeaderProps> = ({
               className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-sm font-medium rounded-[8px] transition-colors min-h-[44px] cursor-pointer ${
                 activeTab === 'mapa'
                   ? 'bg-[#F4F4F2] text-[#111111] font-semibold'
-                  : 'text-[#6B6B6B] hover:text-[#111111] hover:bg-[#F4F4F2]'
+                  : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
               }`}
             >
               <AlertTriangle className="w-4 h-4 stroke-[2]" />
@@ -185,7 +185,7 @@ export const Header: React.FC<HeaderProps> = ({
               className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-sm font-medium rounded-[8px] transition-colors min-h-[44px] cursor-pointer ${
                 activeTab === 'alertas'
                   ? 'bg-[#F4F4F2] text-[#111111] font-semibold'
-                  : 'text-[#6B6B6B] hover:text-[#111111] hover:bg-[#F4F4F2]'
+                  : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
               }`}
             >
               <Newspaper className="w-4 h-4 stroke-[2]" />
@@ -197,7 +197,7 @@ export const Header: React.FC<HeaderProps> = ({
               className={`hidden lg:flex items-center gap-1.5 px-2 lg:px-3 py-1.5 text-sm font-medium rounded-[8px] transition-colors min-h-[44px] cursor-pointer ${
                 activeTab === 'comunidade'
                   ? 'bg-[#F4F4F2] text-[#111111] font-semibold'
-                  : 'text-[#6B6B6B] hover:text-[#111111] hover:bg-[#F4F4F2]'
+                  : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
               }`}
               data-teste="aba-comunidade"
             >
@@ -210,7 +210,7 @@ export const Header: React.FC<HeaderProps> = ({
               className={`hidden md:flex items-center gap-1.5 px-2 lg:px-3 py-1.5 text-sm font-medium rounded-[8px] transition-colors min-h-[44px] cursor-pointer ${
                 activeTab === 'coverage'
                   ? 'bg-[#F4F4F2] text-[#111111] font-semibold'
-                  : 'text-[#6B6B6B] hover:text-[#111111] hover:bg-[#F4F4F2]'
+                  : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
               }`}
             >
               <Database className="w-4 h-4 stroke-[2]" />
@@ -224,7 +224,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className={`flex items-center gap-1 px-2 lg:px-3 py-1.5 text-sm font-medium rounded-[8px] transition-colors min-h-[44px] cursor-pointer ${
                   isMoreTabActive
                     ? 'bg-[#F4F4F2] text-[#111111] font-semibold'
-                    : 'text-[#6B6B6B] hover:text-[#111111] hover:bg-[#F4F4F2]'
+                    : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
                 }`}
                 aria-expanded={isMoreMenuOpen}
               >
@@ -251,7 +251,7 @@ export const Header: React.FC<HeaderProps> = ({
                         <span>{t('Favoritos')}</span>
                       </div>
                       {favoritesCount > 0 && (
-                        <span className="font-condensada text-xs text-[#6B6B6B] tabular-nums">
+                        <span className="font-condensada text-[13px] text-[#5C5C5C] tabular-nums">
                           {favoritesCount}
                         </span>
                       )}
@@ -338,7 +338,7 @@ export const Header: React.FC<HeaderProps> = ({
                             <span>{t('Fontes')}</span>
                           </div>
                           {publicReportsCount !== undefined && publicReportsCount > 0 && (
-                            <span className="font-condensada text-xs text-[#6B6B6B] tabular-nums">
+                            <span className="font-condensada text-[13px] text-[#5C5C5C] tabular-nums">
                               {publicReportsCount}
                             </span>
                           )}
@@ -372,7 +372,7 @@ export const Header: React.FC<HeaderProps> = ({
                             <Play className="w-4 h-4 stroke-[2]" />
                             <span>Ver boas-vindas</span>
                           </div>
-                          <span className="font-condensada text-[11px] font-bold text-[#6B6B6B] uppercase tracking-wide">temporário</span>
+                          <span className="font-condensada text-[13px] font-bold text-[#5C5C5C] uppercase tracking-wide">temporário</span>
                         </button>
                       )}
 
@@ -403,7 +403,7 @@ export const Header: React.FC<HeaderProps> = ({
                             <span>{t('Moderação')}</span>
                           </div>
                           {pendingModerationCount !== undefined && pendingModerationCount > 0 && (
-                            <span className="font-condensada text-xs font-bold text-[#D92D20] tabular-nums">
+                            <span className="font-condensada text-[13px] font-bold text-[#B42318] tabular-nums">
                               {pendingModerationCount}
                             </span>
                           )}
@@ -419,18 +419,18 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Desktop Search — Visível apenas no Mapa para evitar pesquisa duplicada */}
           {activeTab === 'mapa' && (
             <div className="relative shrink-0 hidden lg:block ml-2">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B6B6B] stroke-[2] pointer-events-none" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5C5C5C] stroke-[2] pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={t('Pesquisar...')}
-                className="w-36 xl:w-48 pl-9 pr-7 py-1.5 bg-[#F4F4F2] border border-[#E6E6E3] focus:border-[#111111] rounded-[8px] text-xs text-[#111111] placeholder-[#6B6B6B] focus:outline-none transition-colors"
+                className="w-36 xl:w-48 pl-9 pr-7 py-1.5 bg-[#F4F4F2] border border-[#E6E6E3] focus:border-[#111111] rounded-[8px] text-xs text-[#111111] placeholder-[#5C5C5C] focus:outline-none transition-colors"
               />
               {searchQuery && (
                 <button
                   onClick={() => onSearchChange('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[#6B6B6B] hover:text-[#111111] cursor-pointer p-1"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[#5C5C5C] hover:text-[#111111] cursor-pointer p-1"
                 >
                   ✕
                 </button>
@@ -485,7 +485,7 @@ export const Header: React.FC<HeaderProps> = ({
               ) : currentUser.photoURL ? (
                 <img src={currentUser.photoURL} alt="" referrerPolicy="no-referrer" className="w-7 h-7 rounded-full object-cover" />
               ) : (
-                <span className="w-7 h-7 rounded-full bg-[#111111] text-[#FFFFFF] text-[11px] font-bold flex items-center justify-center" aria-hidden="true">
+                <span className="w-7 h-7 rounded-full bg-[#111111] text-[#FFFFFF] text-[12px] font-bold flex items-center justify-center" aria-hidden="true">
                   {currentUser.displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'}
                 </span>
               )}
@@ -511,19 +511,19 @@ export const Header: React.FC<HeaderProps> = ({
       {isSearchExpanded && (
         <div className="lg:hidden px-3 pb-3 pt-1 border-t border-[#E6E6E3] bg-[#FFFFFF]">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B6B6B] stroke-[2]" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5C5C5C] stroke-[2]" />
             <input
               type="text"
               autoFocus
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={t('Pesquisar...')}
-              className="w-full pl-9 pr-8 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111]"
+              className="w-full pl-9 pr-8 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111]"
             />
             {searchQuery && (
               <button
                 onClick={() => onSearchChange('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#6B6B6B] cursor-pointer p-1"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#5C5C5C] cursor-pointer p-1"
               >
                 ✕
               </button>

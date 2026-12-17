@@ -142,7 +142,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
             <h2 className="text-base font-bold text-[#111111]">
               {t('Notificações')}
             </h2>
-            <p className="text-xs text-[#6B6B6B]">
+            <p className="text-xs text-[#5C5C5C]">
               {t('Greves, mau tempo e perturbações graves, mesmo com a app fechada.')}
             </p>
           </div>
@@ -150,7 +150,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
           <button
             onClick={onClose}
             aria-label={t('Fechar')}
-            className="p-1 text-[#6B6B6B] hover:text-[#111111] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+            className="p-1 text-[#5C5C5C] hover:text-[#111111] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
           >
             <X className="w-5 h-5 stroke-[2]" />
           </button>
@@ -163,7 +163,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
             className={`py-2.5 px-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
               activeTab === 'settings'
                 ? 'border-[#111111] text-[#111111]'
-                : 'border-transparent text-[#6B6B6B] hover:text-[#111111]'
+                : 'border-transparent text-[#5C5C5C] hover:text-[#111111]'
             }`}
           >
             {t('Definições')}
@@ -174,12 +174,12 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
             className={`py-2.5 px-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'history'
                 ? 'border-[#111111] text-[#111111]'
-                : 'border-transparent text-[#6B6B6B] hover:text-[#111111]'
+                : 'border-transparent text-[#5C5C5C] hover:text-[#111111]'
             }`}
           >
             <span>{t('Histórico')}</span>
             {history.length > 0 && (
-              <span className="font-condensada font-bold text-xs tabular-nums text-[#6B6B6B]">
+              <span className="font-condensada font-bold text-xs tabular-nums text-[#5C5C5C]">
                 ({history.length})
               </span>
             )}
@@ -194,7 +194,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
               <div className="p-3 bg-[#F4F4F2] rounded-[8px] border border-[#E6E6E3] flex items-center justify-between">
                 <div className="min-w-0 pr-3">
                   <div className="text-sm font-semibold text-[#111111]">{t('Receber avisos')}</div>
-                  <div className="text-xs text-[#6B6B6B] leading-snug">{t('Greves, perturbações e ocorrências graves nos distritos que escolheres.')}</div>
+                  <div className="text-xs text-[#5C5C5C] leading-snug">{t('Greves, perturbações e ocorrências graves nos distritos que escolheres.')}</div>
                 </div>
 
                 <button
@@ -215,7 +215,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
                 </div>
               )}
               {permissionState === 'unsupported' && (
-                <div className="p-3 rounded-[8px] bg-[#F4F4F2] text-xs text-[#6B6B6B] leading-snug">
+                <div className="p-3 rounded-[8px] bg-[#F4F4F2] text-xs text-[#5C5C5C] leading-snug">
                   {t('Este browser não suporta notificações. No iPhone, adiciona a PAROU ao ecrã principal (Partilhar › Adicionar ao ecrã principal) e abre-a a partir daí.')}
                 </div>
               )}
@@ -233,7 +233,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
                         className={`px-2.5 py-1 rounded-[6px] text-xs font-semibold transition-colors cursor-pointer min-h-[32px] ${
                           isSelected
                             ? 'bg-[#111111] text-[#FFFFFF]'
-                            : 'bg-[#F4F4F2] text-[#6B6B6B] hover:text-[#111111]'
+                            : 'bg-[#F4F4F2] text-[#5C5C5C] hover:text-[#111111]'
                         }`}
                       >
                         {t(city)}
@@ -256,13 +256,13 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
           ) : (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-[#6B6B6B]">
+                <span className="text-xs text-[#5C5C5C]">
                   {history.length} {history.length === 1 ? t('notificação') : t('notificações')}
                 </span>
                 {history.length > 0 && (
                   <button
                     onClick={handleClearHistory}
-                    className="flex items-center gap-1 text-xs text-[#6B6B6B] hover:text-[#111111] cursor-pointer"
+                    className="flex items-center gap-1 text-xs text-[#5C5C5C] hover:text-[#111111] cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5 stroke-[2]" />
                     <span>{t('Limpar histórico')}</span>
@@ -271,7 +271,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
               </div>
 
               {history.length === 0 ? (
-                <div className="p-8 text-center text-xs text-[#6B6B6B]">
+                <div className="p-8 text-center text-xs text-[#5C5C5C]">
                   {t('Sem histórico de notificações.')}
                 </div>
               ) : (
@@ -289,11 +289,11 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="font-semibold text-[#111111] truncate">{item.title}</span>
-                        <span className="font-condensada text-[#6B6B6B] tabular-nums shrink-0">
+                        <span className="font-condensada text-[#5C5C5C] tabular-nums shrink-0">
                           {new Date(item.timestamp).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
-                      <p className="text-xs text-[#6B6B6B] line-clamp-1">{item.body}</p>
+                      <p className="text-xs text-[#5C5C5C] line-clamp-1">{item.body}</p>
                     </div>
                   ))}
                 </div>

@@ -74,7 +74,7 @@ export const PublicSourcesModal: React.FC<PublicSourcesModalProps> = ({
             <h2 className="text-base font-bold text-[#111111]">
               Fontes oficiais
             </h2>
-            <p className="text-xs text-[#6B6B6B]">
+            <p className="text-xs text-[#5C5C5C]">
               APIs, feeds GTFS e portais em tempo real.
             </p>
           </div>
@@ -92,7 +92,7 @@ export const PublicSourcesModal: React.FC<PublicSourcesModalProps> = ({
 
             <button
               onClick={onClose}
-              className="p-1 text-[#6B6B6B] hover:text-[#111111] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+              className="p-1 text-[#5C5C5C] hover:text-[#111111] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
             >
               <X className="w-5 h-5 stroke-[2]" />
             </button>
@@ -109,14 +109,14 @@ export const PublicSourcesModal: React.FC<PublicSourcesModalProps> = ({
         {/* Stats Strip */}
         <div className="grid grid-cols-2 gap-2 p-3 bg-[#F4F4F2] border-b border-[#E6E6E3] text-xs">
           <div className="p-2.5 rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3]">
-            <span className="text-[11px] text-[#6B6B6B] block">Fontes registadas</span>
+            <span className="text-[12px] text-[#5C5C5C] block">Fontes registadas</span>
             <strong className="font-condensada text-lg font-bold text-[#111111] tabular-nums">
               {sources.length} canais
             </strong>
           </div>
 
           <div className="p-2.5 rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3]">
-            <span className="text-[11px] text-[#6B6B6B] block">Alertas ativos no sistema</span>
+            <span className="text-[12px] text-[#5C5C5C] block">Alertas ativos no sistema</span>
             <strong className="font-condensada text-lg font-bold text-[#111111] tabular-nums">
               {publicOccurrences.length} ocorrências
             </strong>
@@ -130,7 +130,7 @@ export const PublicSourcesModal: React.FC<PublicSourcesModalProps> = ({
             className={`py-2.5 px-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
               activeTab === 'sources'
                 ? 'border-[#111111] text-[#111111]'
-                : 'border-transparent text-[#6B6B6B] hover:text-[#111111]'
+                : 'border-transparent text-[#5C5C5C] hover:text-[#111111]'
             }`}
           >
             Fontes ({sources.length})
@@ -141,11 +141,11 @@ export const PublicSourcesModal: React.FC<PublicSourcesModalProps> = ({
             className={`py-2.5 px-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'items'
                 ? 'border-[#111111] text-[#111111]'
-                : 'border-transparent text-[#6B6B6B] hover:text-[#111111]'
+                : 'border-transparent text-[#5C5C5C] hover:text-[#111111]'
             }`}
           >
             <span>Ocorrências</span>
-            <span className="font-condensada font-bold text-xs tabular-nums text-[#6B6B6B]">
+            <span className="font-condensada font-bold text-xs tabular-nums text-[#5C5C5C]">
               ({publicOccurrences.length})
             </span>
           </button>
@@ -160,9 +160,9 @@ export const PublicSourcesModal: React.FC<PublicSourcesModalProps> = ({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-[#111111] truncate">{src.name}</span>
-                      <span className="text-[#6B6B6B]">· {src.type}</span>
+                      <span className="text-[#5C5C5C]">· {src.type}</span>
                     </div>
-                    <div className="text-[#6B6B6B] mt-0.5 truncate">
+                    <div className="text-[#5C5C5C] mt-0.5 truncate">
                       {src.endpointUrl || src.officialPortalUrl}
                     </div>
                   </div>
@@ -178,7 +178,7 @@ export const PublicSourcesModal: React.FC<PublicSourcesModalProps> = ({
             </div>
           ) : (
             publicOccurrences.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#6B6B6B]">
+              <div className="p-8 text-center text-xs text-[#5C5C5C]">
                 Sem ocorrências importadas.
               </div>
             ) : (
@@ -194,11 +194,11 @@ export const PublicSourcesModal: React.FC<PublicSourcesModalProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-semibold text-[#111111] truncate">{occ.title}</span>
-                      <span className="font-condensada text-[#6B6B6B] tabular-nums shrink-0">
+                      <span className="font-condensada text-[#5C5C5C] tabular-nums shrink-0">
                         {quandoAconteceu(occ)}
                       </span>
                     </div>
-                    <div className="text-xs text-[#6B6B6B] line-clamp-1">{occ.description}</div>
+                    <div className="text-xs text-[#5C5C5C] line-clamp-1">{occ.description}</div>
                   </div>
                 ))}
               </div>

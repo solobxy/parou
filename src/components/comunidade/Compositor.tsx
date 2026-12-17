@@ -64,7 +64,7 @@ const Formulario: React.FC<CompositorProps> = ({ onFechar, onPublicado, operador
     }
   };
 
-  const campo = 'w-full px-3 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[10px] text-[16px] text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111]';
+  const campo = 'w-full px-3 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[10px] text-[16px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111]';
 
   return (
     <Folha
@@ -103,7 +103,7 @@ const Formulario: React.FC<CompositorProps> = ({ onFechar, onPublicado, operador
                 className={`min-h-[56px] rounded-[10px] border-2 px-2.5 py-1.5 text-left cursor-pointer ${tipo === x ? 'border-[#111111] bg-[#111111] text-[#FFFFFF]' : 'border-[#E6E6E3] bg-[#FFFFFF] text-[#111111] hover:border-[#C9C9C4]'}`}
               >
                 <span className="block text-[14.5px] font-bold leading-tight">{t(ROTULO_TIPO[x])}</span>
-                <span className={`block text-[12px] leading-tight mt-0.5 ${tipo === x ? 'text-[#D9D9D6]' : 'text-[#6B6B6B]'}`}>{t(DICA_TIPO[x])}</span>
+                <span className={`block text-[12px] leading-tight mt-0.5 ${tipo === x ? 'text-[#D9D9D6]' : 'text-[#5C5C5C]'}`}>{t(DICA_TIPO[x])}</span>
               </button>
             ))}
           </div>
@@ -111,7 +111,7 @@ const Formulario: React.FC<CompositorProps> = ({ onFechar, onPublicado, operador
 
         <div>
           <label htmlFor="pub-titulo" className="flex justify-between text-[13px] font-semibold text-[#4A4A4A] mb-1.5">
-            <span>{t('Título')}</span><span className="font-normal text-[#6B6B6B] tabular-nums">{titulo.length}/120</span>
+            <span>{t('Título')}</span><span className="font-normal text-[#5C5C5C] tabular-nums">{titulo.length}/120</span>
           </label>
           <input
             id="pub-titulo"
@@ -127,7 +127,7 @@ const Formulario: React.FC<CompositorProps> = ({ onFechar, onPublicado, operador
 
         <div>
           <label htmlFor="pub-texto" className="flex justify-between text-[13px] font-semibold text-[#4A4A4A] mb-1.5">
-            <span>{t('Mais detalhes (opcional)')}</span><span className="font-normal text-[#6B6B6B] tabular-nums">{texto.length}/2000</span>
+            <span>{t('Mais detalhes (opcional)')}</span><span className="font-normal text-[#5C5C5C] tabular-nums">{texto.length}/2000</span>
           </label>
           <textarea
             id="pub-texto"
@@ -164,11 +164,11 @@ const Formulario: React.FC<CompositorProps> = ({ onFechar, onPublicado, operador
             />
             <span className="text-[14px] leading-snug text-[#111111]">
               <span className="font-semibold inline-flex items-center gap-1"><MapPin className="w-4 h-4 stroke-[2]" aria-hidden="true" />{t('Mostrar a quem está por perto')}</span>
-              <span className="block text-[12.5px] text-[#6B6B6B] mt-0.5">{t('Guarda só a tua zona aproximada (cerca de 1 km), nunca o sítio exato.')}</span>
+              <span className="block text-[12.5px] text-[#5C5C5C] mt-0.5">{t('Guarda só a tua zona aproximada (cerca de 1 km), nunca o sítio exato.')}</span>
             </span>
           </label>
           <div role="status" aria-live="polite" className="text-[12.5px] mt-1 min-h-[18px] pl-8">
-            {estadoZona === 'a-obter' && <span className="text-[#6B6B6B]">{t('A obter a tua zona…')}</span>}
+            {estadoZona === 'a-obter' && <span className="text-[#5C5C5C]">{t('A obter a tua zona…')}</span>}
             {estadoZona === 'ok' && <span className="text-[#14693A] inline-flex items-center gap-1 font-semibold"><Check className="w-3.5 h-3.5 stroke-[3]" aria-hidden="true" />{t('Zona aproximada guardada')}</span>}
             {estadoZona === 'erro' && <span className="text-[#9F1D14]">{t('Não foi possível obter a localização. Verifica a permissão no browser.')}</span>}
           </div>

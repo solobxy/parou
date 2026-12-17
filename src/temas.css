@@ -138,8 +138,8 @@ html[data-tema="ambar"] .bg-\[\#1F9D55\], html[data-tema="ambar"] .bg-\[\#14693A
 html[data-tema="ambar"] .bg-white\/90 { background-color: rgba(255,249,242,.82) !important; }
 html[data-tema="ambar"] .leaflet-container { background-color: #FFE3C8 !important; }
 html[data-tema="ambar"] .leaflet-tile-pane {
-  filter: grayscale(0.6) sepia(0.5) saturate(1.6) hue-rotate(-10deg) brightness(1.04) contrast(0.94);
-  -webkit-filter: grayscale(0.6) sepia(0.5) saturate(1.6) hue-rotate(-10deg) brightness(1.04) contrast(0.94);
+  filter: grayscale(0.6) sepia(0.5) saturate(1.6) hue-rotate(-10deg) contrast(1.04);
+  -webkit-filter: grayscale(0.6) sepia(0.5) saturate(1.6) hue-rotate(-10deg) contrast(1.04);
 }
 html[data-tema="ambar"] .leaflet-popup-content-wrapper { background: rgba(255,249,242,.9) !important; color: #2A170B !important; border-color: rgba(255,255,255,.9) !important; box-shadow: 0 10px 30px rgba(160,70,10,.25) !important; }
 html[data-tema="ambar"] .leaflet-popup-content { color: #2A170B !important; }
@@ -190,8 +190,8 @@ html[data-tema="porto"] .logo-ponto { fill: #0B46B0; }
 /* mapa: em tons de azul; a linha, as paragens e a tua posição ficam em azul forte */
 html[data-tema="porto"] .leaflet-container { background-color: #DCE7F6 !important; }
 html[data-tema="porto"] .leaflet-tile-pane {
-  filter: grayscale(0.75) sepia(0.45) hue-rotate(172deg) saturate(1.5) brightness(1.04) contrast(0.95);
-  -webkit-filter: grayscale(0.75) sepia(0.45) hue-rotate(172deg) saturate(1.5) brightness(1.04) contrast(0.95);
+  filter: grayscale(0.75) sepia(0.45) hue-rotate(172deg) saturate(1.5) contrast(1.04);
+  -webkit-filter: grayscale(0.75) sepia(0.45) hue-rotate(172deg) saturate(1.5) contrast(1.04);
 }
 html[data-tema="porto"] path[stroke="#FF6B1A"] { stroke: #0B46B0; }
 html[data-tema="porto"] path[fill="#FF6B1A"] { fill: #0B46B0; }

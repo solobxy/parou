@@ -129,7 +129,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
     </button>
   );
 
-  const fechar = <button type="button" onClick={() => setAberto(false)} className="mt-2 h-9 px-3 -ml-3 rounded-full text-[13px] font-semibold text-[#6B6B6B] cursor-pointer">{t('Fechar')}</button>;
+  const fechar = <button type="button" onClick={() => setAberto(false)} className="mt-2 h-9 px-3 -ml-3 rounded-full text-[13px] font-semibold text-[#5C5C5C] cursor-pointer">{t('Fechar')}</button>;
   const chip = 'h-10 min-w-[64px] px-3 rounded-[10px] bg-[#F4F4F2] text-[#111111] font-condensada text-[17px] font-bold tabular-nums active:bg-[#E6E6E3] cursor-pointer disabled:opacity-50';
 
   if (res) {
@@ -138,7 +138,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
     const minCh = ch?.estado === 'chegou' && ch.passa ? Math.round((ch.passa - ch.previsto) / 60) : null;
     return (
       <div className="mt-3 rounded-[12px] bg-[#F4F4F2] p-3" data-teste="comprovativo-resultado">
-        <p className="text-[13px] font-semibold text-[#6B6B6B]">{t('Partida das {h}', { h: horaDe(res.previsto) })} · {dias[dia].rotulo}</p>
+        <p className="text-[13px] font-semibold text-[#5C5C5C]">{t('Partida das {h}', { h: horaDe(res.previsto) })} · {dias[dia].rotulo}</p>
         <p className="mt-0.5 text-[15px] font-bold text-[#111111]">
           {min === null
             ? t('Sem registo de ter passado')
@@ -168,16 +168,16 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
   // 2.º passo: onde saíste
   if (partida) return (
     <div className="mt-3" data-teste="comprovativo-saida">
-      <p className="text-[13px] font-semibold text-[#111111]">{t('Onde saíste?')} <span className="font-normal text-[#6B6B6B]">· {partida.hora}</span></p>
-      <p className="text-[12px] text-[#6B6B6B]">{t('Para mostrar também a que horas chegaste.')}</p>
+      <p className="text-[13px] font-semibold text-[#111111]">{t('Onde saíste?')} <span className="font-normal text-[#5C5C5C]">· {partida.hora}</span></p>
+      <p className="text-[12px] text-[#5C5C5C]">{t('Para mostrar também a que horas chegaste.')}</p>
       <button type="button" disabled={estado === 'a-calcular'} onClick={() => pedir()} data-teste="comprovativo-sem-saida"
         className="mt-2 h-9 px-3 rounded-full bg-[#111111] text-[#FFFFFF] text-[13px] font-semibold cursor-pointer disabled:opacity-50">
         {t('Só a paragem onde esperei')}
       </button>
-      {estado === 'a-carregar' && <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('A carregar…')}</p>}
+      {estado === 'a-carregar' && <p className="mt-2 text-[13px] text-[#5C5C5C]">{t('A carregar…')}</p>}
       {/* por cima da lista: em baixo ficava escondido atrás da barra de navegação */}
       <div aria-live="polite" ref={estadoRef} className="scroll-mt-2">
-        {estado === 'a-calcular' && <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('A procurar nos dados em direto…')}</p>}
+        {estado === 'a-calcular' && <p className="mt-2 text-[13px] text-[#5C5C5C]">{t('A procurar nos dados em direto…')}</p>}
         {estado === 'erro' && <p className="mt-2 text-[13px] font-semibold text-[#111111]" data-teste="comprovativo-erro">{erro}</p>}
       </div>
       {paragens && paragens.length > 0 && (
@@ -187,14 +187,14 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
               <button type="button" disabled={estado === 'a-calcular'} onClick={() => pedir(x)} data-teste="comprovativo-paragem-saida"
                 className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-3 text-left text-[14px] text-[#111111] active:bg-[#E6E6E3] cursor-pointer disabled:opacity-50">
                 <span className="min-w-0 truncate">{x.nome}</span>
-                {x.hora && <span className="shrink-0 font-condensada text-[15px] font-semibold tabular-nums text-[#6B6B6B]">{x.hora}</span>}
+                {x.hora && <span className="shrink-0 font-condensada text-[15px] font-semibold tabular-nums text-[#5C5C5C]">{x.hora}</span>}
               </button>
             </li>
           ))}
         </ul>
       )}
       <div className="flex gap-2">
-        <button type="button" onClick={() => { setPartida(null); setEstado('idle'); setErro(''); }} className="mt-2 h-9 px-3 -ml-3 rounded-full text-[13px] font-semibold text-[#6B6B6B] cursor-pointer">{t('Voltar')}</button>
+        <button type="button" onClick={() => { setPartida(null); setEstado('idle'); setErro(''); }} className="mt-2 h-9 px-3 -ml-3 rounded-full text-[13px] font-semibold text-[#5C5C5C] cursor-pointer">{t('Voltar')}</button>
         {fechar}
       </div>
     </div>
@@ -204,7 +204,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
   return (
     <div className="mt-3" data-teste="comprovativo-escolher">
       <p className="text-[13px] font-semibold text-[#111111]">{t('Que autocarro estavas à espera?')}</p>
-      <p className="text-[12px] text-[#6B6B6B]">{t('Mostramos a hora a que passou de facto, com um código para quem precisar de confirmar.')}</p>
+      <p className="text-[12px] text-[#5C5C5C]">{t('Mostramos a hora a que passou de facto, com um código para quem precisar de confirmar.')}</p>
       <div className="mt-2 -mx-1 px-1 flex gap-1.5 overflow-x-auto" role="tablist" aria-label={t('Dia')}>
         {dias.map((d, i) => (
           <button key={d.data} type="button" role="tab" aria-selected={i === dia} onClick={() => setDia(i)} data-teste="comprovativo-dia"
@@ -213,12 +213,12 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
           </button>
         ))}
       </div>
-      {estado === 'a-carregar' && <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('A carregar…')}</p>}
+      {estado === 'a-carregar' && <p className="mt-2 text-[13px] text-[#5C5C5C]">{t('A carregar…')}</p>}
       {registadas && partidas && partidas.length > 0 && estado !== 'a-carregar' && (
-        <p className="mt-2 text-[12px] text-[#6B6B6B]" data-teste="comprovativo-registadas">{t('O horário desse dia já não está na PAROU: mostramos os autocarros que ficaram registados.')}</p>
+        <p className="mt-2 text-[12px] text-[#5C5C5C]" data-teste="comprovativo-registadas">{t('O horário desse dia já não está na PAROU: mostramos os autocarros que ficaram registados.')}</p>
       )}
       {partidas && partidas.length === 0 && estado !== 'a-carregar' && (
-        <p className="mt-2 text-[13px] text-[#6B6B6B]">{dia === 0 ? t('Hoje ainda não chegou a hora de nenhuma partida desta linha.') : registadas ? t('O horário desse dia já não está na PAROU e não ficou nenhum autocarro desta linha registado: não dá para fazer o comprovativo desse dia.') : t('Nenhuma partida desta linha nesse dia.')}</p>
+        <p className="mt-2 text-[13px] text-[#5C5C5C]">{dia === 0 ? t('Hoje ainda não chegou a hora de nenhuma partida desta linha.') : registadas ? t('O horário desse dia já não está na PAROU e não ficou nenhum autocarro desta linha registado: não dá para fazer o comprovativo desse dia.') : t('Nenhuma partida desta linha nesse dia.')}</p>
       )}
       {partidas && partidas.length > 0 && (
         <div ref={listaRef} className="mt-2 max-h-[148px] overflow-y-auto flex flex-wrap gap-2 content-start">
@@ -229,7 +229,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
           ))}
         </div>
       )}
-      {estado === 'erro' && <p className="mt-2 text-[13px] text-[#6B6B6B]" data-teste="comprovativo-erro">{erro}</p>}
+      {estado === 'erro' && <p className="mt-2 text-[13px] text-[#5C5C5C]" data-teste="comprovativo-erro">{erro}</p>}
       {fechar}
     </div>
   );

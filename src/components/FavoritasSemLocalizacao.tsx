@@ -68,7 +68,7 @@ export const FavoritasSemLocalizacao: React.FC<{ paragens: ParagemFavorita[]; ao
 
   return (
     <div data-teste="favoritas-sem-localizacao">
-      <p className="px-1 pt-1 pb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6B6B6B]">{t('As tuas paragens')}</p>
+      <p className="px-1 pt-1 pb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5C5C5C]">{t('As tuas paragens')}</p>
       <div className="rounded-[14px] border border-[#E6E6E3] divide-y divide-[#E6E6E3] overflow-hidden">
         {paragens.map((p) => {
           const est = estados[p.id] || { estado: 'a-calcular' as const };
@@ -84,18 +84,18 @@ export const FavoritasSemLocalizacao: React.FC<{ paragens: ParagemFavorita[]; ao
                 <Star className="w-4 h-4 shrink-0 fill-[#111111] text-[#111111] stroke-[2]" aria-hidden="true" />
                 <span className="flex-1 min-w-0">
                   <span className="block text-[15px] font-bold text-[#111111] leading-tight truncate">{formatTransitName(p.nome)}</span>
-                  {p.operador && <span className="block text-[12.5px] text-[#6B6B6B] leading-snug truncate">{p.operador}</span>}
+                  {p.operador && <span className="block text-[12.5px] text-[#5C5C5C] leading-snug truncate">{p.operador}</span>}
                 </span>
                 <ChevronRight className="w-4 h-4 text-[#9A9A96] shrink-0" aria-hidden="true" />
               </span>
               <span className="mt-2 block space-y-1.5 pl-6">
                 {est.estado === 'a-calcular' ? (
-                  <span className="flex items-center gap-2 text-[12.5px] text-[#6B6B6B]">
+                  <span className="flex items-center gap-2 text-[12.5px] text-[#5C5C5C]">
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                     {t('A carregar partidas…')}
                   </span>
                 ) : est.estado === 'erro' ? (
-                  <span className="flex items-center gap-2 text-[12.5px] text-[#6B6B6B]">
+                  <span className="flex items-center gap-2 text-[12.5px] text-[#5C5C5C]">
                     {t('Não foi possível obter as partidas.')}
                     <span
                       role="button"
@@ -108,7 +108,7 @@ export const FavoritasSemLocalizacao: React.FC<{ paragens: ParagemFavorita[]; ao
                     </span>
                   </span>
                 ) : est.partidas.length === 0 ? (
-                  <span className="block text-[12.5px] text-[#6B6B6B]">{t('Sem partidas nas próximas horas.')}</span>
+                  <span className="block text-[12.5px] text-[#5C5C5C]">{t('Sem partidas nas próximas horas.')}</span>
                 ) : (
                   est.partidas.map((d, i) => (
                     <span key={`${d.line_id}-${d.scheduled_time}-${i}`} data-teste="partida-favorita" className="flex items-center gap-2.5">

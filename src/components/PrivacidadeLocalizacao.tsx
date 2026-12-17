@@ -13,9 +13,9 @@ export const NotaLocalizacao: React.FC<{ onAbrir: () => void; className?: string
     type="button"
     onClick={onAbrir}
     data-teste="nota-localizacao"
-    className={`group w-full min-h-[44px] flex items-center gap-2 ${centrada ? 'justify-center text-center' : 'text-left'} text-[12.5px] leading-snug text-[#6B6B6B] cursor-pointer ${className}`}
+    className={`group w-full min-h-[44px] flex items-center gap-2 ${centrada ? 'justify-center text-center' : 'text-left'} text-[12.5px] leading-snug text-[#5C5C5C] cursor-pointer ${className}`}
   >
-    <Lock className="w-3.5 h-3.5 stroke-[2.25] shrink-0 text-[#6B6B6B]" aria-hidden="true" />
+    <Lock className="w-3.5 h-3.5 stroke-[2.25] shrink-0 text-[#5C5C5C]" aria-hidden="true" />
     <span className="min-w-0">
       {t('Só serve para mostrar o que passa perto de ti. Não fica guardada no servidor.')}{' '}
       <span className="font-semibold text-[#111111] underline underline-offset-2">{t('Saber mais')}</span>
@@ -37,7 +37,7 @@ const Linha: React.FC<{ icone: React.ReactNode; titulo: string; texto: string }>
     <span className="shrink-0 mt-0.5 w-9 h-9 rounded-full bg-[#F4F4F2] text-[#111111] flex items-center justify-center" aria-hidden="true">{icone}</span>
     <span className="min-w-0">
       <span className="block text-[14.5px] font-semibold text-[#111111] leading-tight">{titulo}</span>
-      <span className="block mt-0.5 text-[13.5px] text-[#6B6B6B] leading-snug">{texto}</span>
+      <span className="block mt-0.5 text-[13.5px] text-[#5C5C5C] leading-snug">{texto}</span>
     </span>
   </li>
 );
@@ -62,7 +62,7 @@ const InterruptorABordo: React.FC = () => {
       <span className="shrink-0 w-9 h-9 rounded-full bg-[#FFFFFF] text-[#111111] flex items-center justify-center" aria-hidden="true"><Bus className="w-[18px] h-[18px] stroke-[2]" /></span>
       <span className="min-w-0 flex-1">
         <span className="block text-[14.5px] font-semibold text-[#111111] leading-tight">{t('Perguntar se estou num autocarro')}</span>
-        <span className="block mt-0.5 text-[12.5px] text-[#6B6B6B] leading-snug">{t('Só com a app aberta. A comparação com os autocarros faz-se no teu telemóvel.')}</span>
+        <span className="block mt-0.5 text-[12.5px] text-[#5C5C5C] leading-snug">{t('Só com a app aberta. A comparação com os autocarros faz-se no teu telemóvel.')}</span>
       </span>
       <span aria-hidden="true" className={`relative shrink-0 w-12 h-7 rounded-full transition-colors ${ligado ? 'bg-[#FF6B1A]' : 'bg-[#C9C9C4]'}`}>
         <span className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-[#FFFFFF] shadow transition-transform ${ligado ? 'translate-x-5' : ''}`} />
@@ -128,7 +128,7 @@ export const FolhaLocalizacao: React.FC<FolhaLocalizacaoProps> = ({ aberta, onFe
       />
     </ul>
     <InterruptorABordo />
-    <p className="mt-2 text-[12.5px] text-[#6B6B6B] leading-snug">
+    <p className="mt-2 text-[12.5px] text-[#5C5C5C] leading-snug">
       {t('Para retirar a autorização ao browser, usa as definições do telemóvel ou do browser.')}
     </p>
   </Folha>

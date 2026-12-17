@@ -19,26 +19,33 @@ const razao = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b
 
 const LUM_ESCURO = luminancia([17, 17, 17]);
 
-/** Devolve fundo e texto com contraste >= 4,5:1; o fundo só muda se for preciso e muda pouco. */
+// Alvo 5,5:1 (não só os 4,5 do mínimo): em cores médias (azuis da STCP, vermelhos, roxos) o mínimo lia-se mal ao sol.
+// Preto só fica quando chega com folga (≥ 6,5:1: amarelos, verdes-lima, laranja da marca); nas cores médias o texto
+// é branco e o fundo escurece um pouco (a mesma cor, uns 15 % mais escura), para a mesma linha ficar igual em todo o lado.
+const ALVO = 5.5;
+const PRETO_COM_FOLGA = 6.5;
+
+/** Devolve fundo e texto com contraste >= 5,5:1; o fundo só muda se for preciso e muda pouco. */
 export function chipLegivel(fundoHex?: string, textoPedido?: string): { fundo: string; texto: string } {
   const fundo = lerRgb(fundoHex);
   if (!fundo) return { fundo: fundoHex || '#111111', texto: textoPedido || '#FFFFFF' };
   const pedido = lerRgb(textoPedido);
   const lf = luminancia(fundo);
-  if (pedido && razao(luminancia(pedido), lf) >= 4.5) return { fundo: emHex(fundo), texto: emHex(pedido) };
   const comBranco = razao(1, lf);
   const comEscuro = razao(LUM_ESCURO, lf);
-  if (comBranco >= 4.5) return { fundo: emHex(fundo), texto: '#FFFFFF' };
-  if (comEscuro >= 4.5) return { fundo: emHex(fundo), texto: '#111111' };
-  // Nenhum chega: ajusta o fundo na direção do melhor texto até chegar a 4,5
-  const branco = comBranco >= comEscuro;
+  const pedidoClaro = pedido ? luminancia(pedido) > 0.5 : false;
+  if (pedido && razao(luminancia(pedido), lf) >= (pedidoClaro ? ALVO : PRETO_COM_FOLGA)) return { fundo: emHex(fundo), texto: emHex(pedido) };
+  if (comBranco >= ALVO) return { fundo: emHex(fundo), texto: '#FFFFFF' };
+  if (comEscuro >= PRETO_COM_FOLGA) return { fundo: emHex(fundo), texto: '#111111' };
+  // Nenhum chega com folga: branco por cima e o fundo escurece até 5,5 (cores muito claras ficam com texto escuro e clareiam)
+  const branco = comEscuro < 4.5 || lf < 0.4;
   let atual: Rgb = fundo;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 60; i++) {
     atual = branco
       ? [atual[0] * 0.97, atual[1] * 0.97, atual[2] * 0.97]
       : [atual[0] + (255 - atual[0]) * 0.05, atual[1] + (255 - atual[1]) * 0.05, atual[2] + (255 - atual[2]) * 0.05];
     const l = luminancia(atual);
-    if (razao(branco ? 1 : LUM_ESCURO, l) >= 4.5) break;
+    if (razao(branco ? 1 : LUM_ESCURO, l) >= ALVO) break;
   }
   return { fundo: emHex(atual), texto: branco ? '#FFFFFF' : '#111111' };
 }

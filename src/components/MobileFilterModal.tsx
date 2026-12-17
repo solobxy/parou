@@ -70,7 +70,7 @@ export const MobileFilterModal: React.FC<MobileFilterModalProps> = ({
               {t('Filtros')}
             </h3>
             {activeCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-[#111111] text-[#FFFFFF] text-[10px] font-bold">
+              <span className="px-1.5 py-0.2 rounded-full bg-[#111111] text-[#FFFFFF] text-[11px] font-bold">
                 {activeCount}
               </span>
             )}
@@ -78,7 +78,7 @@ export const MobileFilterModal: React.FC<MobileFilterModalProps> = ({
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-[8px] text-[#6B6B6B] hover:text-[#111111] min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
+            className="p-1.5 rounded-[8px] text-[#5C5C5C] hover:text-[#111111] min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
           >
             <X className="w-5 h-5 stroke-[2]" />
           </button>
@@ -88,7 +88,7 @@ export const MobileFilterModal: React.FC<MobileFilterModalProps> = ({
         <div className="p-4 overflow-y-auto space-y-3 flex-1 bg-[#FFFFFF]">
           {/* 1. Distrito */}
           <div>
-            <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">
+            <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
               {t('Distrito')}
             </label>
             <select aria-label={t('Distrito')}
@@ -113,14 +113,14 @@ export const MobileFilterModal: React.FC<MobileFilterModalProps> = ({
 
           {/* 2. Concelho */}
           <div>
-            <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">
+            <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
               {t('Concelho')}
             </label>
             <select aria-label={t('Concelho')}
               value={filters.concelho}
               onChange={(e) => onFilterChange('concelho', e.target.value)}
               disabled={concelhosList.length <= 1}
-              className="w-full bg-[#F4F4F2] text-[#111111] text-xs font-semibold p-2.5 rounded-[8px] border border-[#E6E6E3] focus:outline-none min-h-[44px] disabled:opacity-40"
+              className="w-full bg-[#F4F4F2] text-[#111111] text-xs font-semibold p-2.5 rounded-[8px] border border-[#E6E6E3] focus:outline-none min-h-[44px] disabled:opacity-60"
             >
               {concelhosList.map((c) => (
                 <option key={c} value={c}>
@@ -132,7 +132,7 @@ export const MobileFilterModal: React.FC<MobileFilterModalProps> = ({
 
           {/* 3. Cidade */}
           <div>
-            <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">
+            <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
               {t('Cidade')}
             </label>
             <select aria-label={t('Cidade')}
@@ -150,7 +150,7 @@ export const MobileFilterModal: React.FC<MobileFilterModalProps> = ({
 
           {/* 4. Operador */}
           <div>
-            <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">
+            <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
               {t('Operador')}
             </label>
             <select aria-label={t('Operador')}
@@ -168,7 +168,7 @@ export const MobileFilterModal: React.FC<MobileFilterModalProps> = ({
 
           {/* 5. Serviço */}
           <div>
-            <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">
+            <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
               {t('Serviço')}
             </label>
             <select aria-label={t('Serviço')}
@@ -186,7 +186,7 @@ export const MobileFilterModal: React.FC<MobileFilterModalProps> = ({
 
           {/* 6. Tipo de Transporte */}
           <div>
-            <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">
+            <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
               {t('Tipo de transporte')}
             </label>
             <select aria-label={t('Tipo de transporte')}
@@ -204,7 +204,7 @@ export const MobileFilterModal: React.FC<MobileFilterModalProps> = ({
 
           {/* 7. Categoria */}
           <div>
-            <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">
+            <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
               {t('Categoria')}
             </label>
             <select aria-label={t('Categoria')}
@@ -227,7 +227,7 @@ export const MobileFilterModal: React.FC<MobileFilterModalProps> = ({
 
         {/* Modal Footer */}
         <div className="p-3 border-t border-[#E6E6E3] bg-[#FFFFFF] shrink-0 space-y-2">
-          <div className="flex items-center justify-between text-xs text-[#6B6B6B]">
+          <div className="flex items-center justify-between text-xs text-[#5C5C5C]">
             <span>{t('Resultados:')}</span>
             <div className="flex items-center gap-2">
               <span className="font-condensada font-bold text-[#111111] tabular-nums">

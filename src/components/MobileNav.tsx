@@ -44,7 +44,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
               key={tab.id}
               onClick={() => onMobileViewChange(tab.id)}
               className={`min-h-[56px] min-w-0 flex flex-col items-center justify-center transition-[color,transform] duration-150 active:scale-[0.94] relative cursor-pointer py-1 ${
-                isActive ? 'text-[#111111]' : 'text-[#6B6B6B] hover:text-[#111111]'
+                isActive ? 'text-[#111111]' : 'text-[#5C5C5C] hover:text-[#111111]'
               }`}
               aria-label={t(tab.label)}
               aria-current={isActive ? 'page' : undefined}
@@ -54,7 +54,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
               <div className={`relative flex items-center justify-center w-12 h-7 rounded-[8px] transition-colors ${isActive ? 'bg-[#FF6B1A] brand-chamfer' : ''}`}>
                 <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.25]' : 'stroke-[2]'}`} />
               </div>
-              <span className={`text-[10.5px] min-[360px]:text-[11px] mt-1 leading-none tracking-tight max-w-full truncate ${isActive ? 'font-bold text-[#111111]' : 'font-medium text-[#6B6B6B]'}`}>
+              <span className={`text-[12px] min-[360px]:text-[12px] mt-1 leading-none tracking-tight max-w-full truncate ${isActive ? 'font-bold text-[#111111]' : 'font-medium text-[#5C5C5C]'}`}>
                 {t(tab.label)}
               </span>
             </button>

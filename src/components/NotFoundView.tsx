@@ -15,7 +15,7 @@ export const NotFoundView: React.FC<NotFoundViewProps> = ({ onNavigateHome, onNa
           {t('Página não encontrada')}
         </h1>
 
-        <p className="text-xs text-[#6B6B6B] mt-2">
+        <p className="text-xs text-[#5C5C5C] mt-2">
           {t('Este endereço não existe ou mudou de sítio.')}
         </p>
 

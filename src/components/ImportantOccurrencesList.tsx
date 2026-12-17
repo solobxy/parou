@@ -33,7 +33,7 @@ export const ImportantOccurrencesList: React.FC<ImportantOccurrencesListProps> =
       {/* List */}
       <div className="divide-y divide-[#E6E6E3]">
         {occurrences.length === 0 ? (
-          <div className="p-4 text-center text-xs text-[#6B6B6B]">
+          <div className="p-4 text-center text-xs text-[#5C5C5C]">
             {t('Sem ocorrências importantes no momento.')}
           </div>
         ) : (
@@ -51,23 +51,23 @@ export const ImportantOccurrencesList: React.FC<ImportantOccurrencesListProps> =
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     {isSevere && (
-                      <AlertTriangle className="w-3.5 h-3.5 text-[#D92D20] stroke-[2] shrink-0" />
+                      <AlertTriangle className="w-3.5 h-3.5 text-[#B42318] stroke-[2] shrink-0" />
                     )}
                     <h3 className="text-sm font-semibold text-[#111111] truncate">
                       {item.title}
                     </h3>
                   </div>
-                  <div className="text-xs text-[#6B6B6B] mt-0.5 truncate">
+                  <div className="text-xs text-[#5C5C5C] mt-0.5 truncate">
                     {item.district}{item.concelho ? ` · ${item.concelho}` : ''}
                     {item.transporte ? ` · ${item.transporte}` : ''}
                   </div>
                 </div>
 
                 <div className="shrink-0 flex items-center gap-2 text-right">
-                  <span className="font-condensada text-xs text-[#6B6B6B] tabular-nums">
+                  <span className="font-condensada text-[13px] text-[#5C5C5C] tabular-nums">
                     {quandoAconteceu(item)}
                   </span>
-                  <ChevronRight className="w-4 h-4 text-[#6B6B6B] stroke-[2]" />
+                  <ChevronRight className="w-4 h-4 text-[#5C5C5C] stroke-[2]" />
                 </div>
               </div>
             );

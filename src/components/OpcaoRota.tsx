@@ -123,22 +123,22 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
       >
         <div className="font-condensada text-[#111111] leading-none tabular-nums pt-0.5">
           <div className="text-[30px] font-bold">{grande}</div>
-          {pequena && <div className="mt-1 text-[14px] font-semibold text-[#6B6B6B]">{pequena}</div>}
+          {pequena && <div className="mt-1 text-[14px] font-semibold text-[#5C5C5C]">{pequena}</div>}
         </div>
 
         <div className="min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <span className="text-[15px] font-semibold text-[#111111] tabular-nums leading-snug">
+            <span className="text-[15px] font-semibold text-[#111111] tabular-nums leading-snug whitespace-nowrap">
               {diaSaida ? `${diaSaida} ` : ''}{route.departureTime} – {route.arrivalTime}{salto > 0 ? ` +${salto}` : ''}
             </span>
             <span className="shrink-0 flex items-center gap-1.5 h-[22px]">
               {destaque && (
-                <span className="text-[11px] font-semibold text-[#6B6B6B] uppercase tracking-wide" data-teste="destaque-rota">
+                <span className="text-xs font-semibold text-[#5C5C5C] uppercase tracking-wide" data-teste="destaque-rota">
                   {destaque === 'melhor' ? t('Melhor opção') : t('Mais rápido')}
                 </span>
               )}
               {podeAbrir && (
-                <ChevronDown className={`w-4 h-4 text-[#6B6B6B] stroke-[2.25] transition-transform ${mostrarDetalhes ? 'rotate-180' : ''}`} aria-hidden="true" />
+                <ChevronDown className={`w-4 h-4 text-[#5C5C5C] stroke-[2.25] transition-transform ${mostrarDetalhes ? 'rotate-180' : ''}`} aria-hidden="true" />
               )}
             </span>
           </div>
@@ -146,9 +146,9 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
           <div className="mt-1.5 flex flex-wrap items-center gap-x-1 gap-y-1.5">
             {cadeia.map((leg, i) => (
               <React.Fragment key={i}>
-                {i > 0 && <ChevronRight className="w-3.5 h-3.5 text-[#6B6B6B] stroke-[2]" aria-hidden="true" />}
+                {i > 0 && <ChevronRight className="w-3.5 h-3.5 text-[#5C5C5C] stroke-[2]" aria-hidden="true" />}
                 {leg.mode === 'WALK' ? (
-                  <span className="inline-flex items-center gap-0.5 text-[13px] text-[#6B6B6B] tabular-nums">
+                  <span className="inline-flex items-center gap-0.5 text-[13px] text-[#5C5C5C] tabular-nums">
                     <Footprints className="w-4 h-4 stroke-[2]" aria-hidden="true" />
                     {leg.durationMinutes}
                     <span className="sr-only"> min</span>
@@ -162,7 +162,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
           </div>
 
           {apoio && (
-            <p className="mt-1.5 text-[12.5px] text-[#6B6B6B] leading-snug">
+            <p className="mt-1.5 text-[12.5px] text-[#5C5C5C] leading-snug">
               {primeira?.isRealtime && (
                 <span className="inline-flex align-[-2px] mr-1" data-teste="em-direto">
                   <Radio className="w-3.5 h-3.5 stroke-[2] text-[#111111]" aria-hidden="true" />
@@ -174,7 +174,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
           )}
           {greve && (
             <p className="mt-1.5 flex items-start gap-1.5 text-[12.5px] text-[#111111] leading-snug" data-teste="greve-rota">
-              <TriangleAlert className="w-3.5 h-3.5 mt-[2px] shrink-0 stroke-[2.25] text-[#D92D20]" aria-hidden="true" />
+              <TriangleAlert className="w-3.5 h-3.5 mt-[2px] shrink-0 stroke-[2.25] text-[#B42318]" aria-hidden="true" />
               <span>
                 <span className="font-semibold">{greve.aviso ? t('Aviso da {o}', { o: greve.operador }) : greve.plenario ? t('Plenário na {o}', { o: greve.operador }) : greve.previsto ? t('Perturbações previstas na {o}', { o: greve.operador }) : t('Greve na {o}', { o: greve.operador })}</span>
                 {` · ${greve.aviso === 'desvio' ? t('percurso alterado') : greve.semServico ? t('sem serviço') : greve.garantido ? t('serviço mínimo') : greve.reduzido ? t('menos viagens') : t('pode não circular')}`}
@@ -186,7 +186,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
 
       {mostrarDetalhes && (
         <div className="px-3 pb-3">
-          <p className="text-[12.5px] text-[#6B6B6B] leading-snug">
+          <p className="text-[12.5px] text-[#5C5C5C] leading-snug">
             {`${route.departureDayOffset === 1 ? t('Sair amanhã às {h}', { h: route.departureTime }) : route.departureDayOffset ? t('Sair {dia} às {h}', { dia: diaSaida, h: route.departureTime }) : t('Sair às {h}', { h: route.departureTime })} · ${t('{n} min a pé', { n: route.walkingMinutes })}${route.transfersCount ? ` · ${tn(route.transfersCount, '{n} transbordo', '{n} transbordos')}` : ''}`}
           </p>
           {route.possivelAtraso && (
@@ -209,7 +209,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
                   <li key={i} className="grid grid-cols-[44px_20px_1fr] gap-x-2">
                     <span />
                     <span className="flex justify-center" aria-hidden="true"><span className="w-0 border-l-[3px] border-dotted border-[#B5B5B0] h-full min-h-[34px]" /></span>
-                    <span className="py-2 flex items-center gap-1.5 text-[13px] text-[#6B6B6B] leading-snug">
+                    <span className="py-2 flex items-center gap-1.5 text-[13px] text-[#5C5C5C] leading-snug">
                       <Footprints className="w-4 h-4 shrink-0 stroke-[2]" aria-hidden="true" />
                       <span>{`${t('A pé até {p}', { p: paraOnde })} · ${leg.durationMinutes} min${(leg.distanceMeters ?? 0) >= 50 ? ` (${textoDistancia(leg.distanceMeters as number)})` : ''}`}</span>
                     </span>
@@ -227,7 +227,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
                   <li className="grid grid-cols-[44px_20px_1fr] gap-x-2">
                     <span />
                     <span className="flex justify-center" aria-hidden="true"><span className="w-[5px] rounded-full h-full min-h-[44px]" style={{ background: cor }} /></span>
-                    <span className="py-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#6B6B6B] leading-snug">
+                    <span className="py-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#5C5C5C] leading-snug">
                       <LineChip number={leg.lineCode || '—'} color={leg.lineColor} />
                       <span>
                         {[
@@ -239,7 +239,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
                       </span>
                       {leg.greve && (
                         <span className="basis-full flex items-start gap-1.5 text-[13px] text-[#111111] leading-snug" data-teste="greve-troco">
-                          <TriangleAlert className="w-4 h-4 mt-px shrink-0 stroke-[2.25] text-[#D92D20]" aria-hidden="true" />
+                          <TriangleAlert className="w-4 h-4 mt-px shrink-0 stroke-[2.25] text-[#B42318]" aria-hidden="true" />
                           <span className="flex flex-col items-start">
                             <span>
                               {leg.greve.semServico
@@ -286,7 +286,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
               <span className="flex justify-center" aria-hidden="true"><span className="w-3.5 h-3.5 rounded-[3px] bg-[#111111]" /></span>
               <span className="text-[15px] font-bold text-[#111111] leading-tight">{destinoNome}</span>
             </li>
-            <li className="mt-3 text-[12px] text-[#6B6B6B]">{route.realtimeStatus === 'TEMPO_REAL' ? t('Horas em direto do operador nas linhas marcadas; as outras são programadas.') : route.realtimeLabel === 'Horário da AMP' ? t('Horários programados da AMP; podem mudar com o trânsito.') : t('Horários programados; podem mudar com o trânsito.')}</li>
+            <li className="mt-3 text-[12px] text-[#5C5C5C]">{route.realtimeStatus === 'TEMPO_REAL' ? t('Horas em direto do operador nas linhas marcadas; as outras são programadas.') : route.realtimeLabel === 'Horário da AMP' ? t('Horários programados da AMP; podem mudar com o trânsito.') : t('Horários programados; podem mudar com o trânsito.')}</li>
           </ol>
         </div>
       )}

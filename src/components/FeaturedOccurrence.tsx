@@ -40,7 +40,7 @@ export const FeaturedOccurrence: React.FC<FeaturedOccurrenceProps> = ({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {isSevere ? (
-            <span className="flex items-center gap-1 text-xs font-bold text-[#D92D20]">
+            <span className="flex items-center gap-1 text-xs font-bold text-[#B42318]">
               <AlertTriangle className="w-4 h-4 stroke-[2]" />
               <span>{t('Grave')}</span>
             </span>
@@ -50,14 +50,14 @@ export const FeaturedOccurrence: React.FC<FeaturedOccurrenceProps> = ({
             </span>
           )}
           {current.transporte && (
-            <span className="text-xs text-[#6B6B6B]">
+            <span className="text-xs text-[#5C5C5C]">
               · {current.transporte}
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs text-[#6B6B6B] font-condensada tabular-nums">
+          <span className="text-xs text-[#5C5C5C] font-condensada tabular-nums">
             {quandoAconteceu(current)}
           </span>
           {occurrences.length > 1 && (
@@ -92,13 +92,13 @@ export const FeaturedOccurrence: React.FC<FeaturedOccurrenceProps> = ({
             {current.title}
           </button>
         </h2>
-        <p className="text-sm text-[#6B6B6B] mt-1 line-clamp-2 leading-relaxed">
+        <p className="text-sm text-[#5C5C5C] mt-1 line-clamp-2 leading-relaxed">
           {current.description}
         </p>
       </div>
 
       {/* Location */}
-      <div className="flex items-center gap-1.5 text-xs text-[#6B6B6B] pt-1 border-t border-[#E6E6E3]">
+      <div className="flex items-center gap-1.5 text-xs text-[#5C5C5C] pt-1 border-t border-[#E6E6E3]">
         <MapPin className="w-3.5 h-3.5 text-[#111111] stroke-[2] shrink-0" />
         <span className="truncate">
           {t(current.district)}{current.concelho && current.concelho !== current.district ? ` · ${t(current.concelho)}` : ''}

@@ -49,13 +49,13 @@ export const AutorLinha: React.FC<{
           {autor.criador && <SeloCriador />}
           {autor.pioneiro && !autor.criador && <MedalhaPioneiro />}
           {(oficial || autor.operador) && (
-            <span className="inline-flex items-center gap-1 h-[20px] pl-1 pr-2 rounded-full bg-[#FF6B1A] text-[#111111] text-[11px] font-bold">
+            <span className="inline-flex items-center gap-1 h-[20px] pl-1 pr-2 rounded-full bg-[#FF6B1A] text-[#111111] text-[12px] font-bold">
               <BadgeCheck className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
               {oficial ? t('Resposta oficial · {nome}', { nome: oficial }) : t('Oficial · {nome}', { nome: autor.operador as string })}
             </span>
           )}
         </div>
-        <div className="text-[12.5px] text-[#6B6B6B] mt-0.5 flex items-center gap-1.5 flex-wrap">
+        <div className="text-[12.5px] text-[#5C5C5C] mt-0.5 flex items-center gap-1.5 flex-wrap">
           {!autor.apagada && <span className="tabular-nums">{t('{n} pts', { n: autor.pontos })}</span>}
           {!autor.apagada && <span aria-hidden="true">·</span>}
           <span>{tempoRelativo(momento)}</span>

@@ -35,9 +35,9 @@ export const ConfidenceMeter: React.FC<ConfidenceMeterProps> = ({
       case 'Confirmado':
         return <ShieldCheck className="w-3.5 h-3.5 stroke-[2] text-[#111111]" />;
       case 'Em verificação':
-        return <Clock className="w-3.5 h-3.5 stroke-[2] text-[#6B6B6B]" />;
+        return <Clock className="w-3.5 h-3.5 stroke-[2] text-[#5C5C5C]" />;
       case 'Resolvido':
-        return <CheckCircle2 className="w-3.5 h-3.5 stroke-[2] text-[#6B6B6B]" />;
+        return <CheckCircle2 className="w-3.5 h-3.5 stroke-[2] text-[#5C5C5C]" />;
       case 'Reportado':
       default:
         return <Radio className="w-3.5 h-3.5 stroke-[2] text-[#111111]" />;
@@ -57,7 +57,7 @@ export const ConfidenceMeter: React.FC<ConfidenceMeterProps> = ({
         </div>
 
         {showSourceAndTime && (
-          <span className="text-xs text-[#6B6B6B] truncate">
+          <span className="text-xs text-[#5C5C5C] truncate">
             {evaluation.sourcesSummary} · {evaluation.lastUpdatedText}
           </span>
         )}
@@ -84,7 +84,7 @@ export const ConfidenceMeter: React.FC<ConfidenceMeterProps> = ({
           </div>
 
           {showSourceAndTime && (
-            <div className="text-xs text-[#6B6B6B]">
+            <div className="text-xs text-[#5C5C5C]">
               <span>{evaluation.sourcesSummary} · {evaluation.lastUpdatedText}</span>
             </div>
           )}
@@ -112,7 +112,7 @@ export const ConfidenceMeter: React.FC<ConfidenceMeterProps> = ({
         </div>
 
         <div className="flex items-center gap-1 text-xs">
-          <span className="text-[#6B6B6B]">Confiança:</span>
+          <span className="text-[#5C5C5C]">Confiança:</span>
           <span className="font-condensada font-bold text-sm tabular-nums text-[#111111]">
             {evaluation.score}%
           </span>
@@ -126,7 +126,7 @@ export const ConfidenceMeter: React.FC<ConfidenceMeterProps> = ({
         />
       </div>
 
-      <div className="text-xs text-[#6B6B6B] space-y-1">
+      <div className="text-xs text-[#5C5C5C] space-y-1">
         <div>Fonte: <strong className="text-[#111111]">{evaluation.sourcesSummary}</strong></div>
         <div>Atualizado: <strong className="text-[#111111]">{evaluation.lastUpdatedText}</strong></div>
       </div>

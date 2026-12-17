@@ -311,7 +311,7 @@ function verEtiquetas(map: L.Map) {
 
 function desenharPercurso(grupo: L.LayerGroup, legs: TransitRouteOption['legs'], limites: L.LatLngTuple[], etiquetas: boolean) {
   const nomeTip = (nome: string, extra?: string) =>
-    `<span style="font:600 12px/1.2 Inter,system-ui,sans-serif">${escaparHtmlMapa(formatTransitName(nome))}${extra ? `<span style="font-weight:500;opacity:.75"> · ${escaparHtmlMapa(extra)}</span>` : ''}</span>`;
+    `<span style="font:600 13px/1.2 Barlow,system-ui,sans-serif">${escaparHtmlMapa(formatTransitName(nome))}${extra ? `<span style="font-weight:600;opacity:.92"> · ${escaparHtmlMapa(extra)}</span>` : ''}</span>`;
 
   legs.forEach((leg) => {
     const pts = (leg.pontos || []).filter((p) => isValidCoordinate(p.lat, p.lon));
@@ -506,7 +506,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
     >
       <Star className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
       <span className="hidden min-[400px]:inline lg:inline">{t('Favoritos')}</span>
-      {totalFavoritos > 0 && <span className="font-condensada text-[14px] tabular-nums text-[#6B6B6B]">{totalFavoritos}</span>}
+      {totalFavoritos > 0 && <span className="font-condensada text-[14px] tabular-nums text-[#5C5C5C]">{totalFavoritos}</span>}
     </button>
   ) : null;
   // Passos para desbloquear (aparecem quando "Ativar localização" não chega)
@@ -685,6 +685,12 @@ export const PertoView: React.FC<PertoViewProps> = ({
     viagem?: string; paragemId?: string;
     percurso?: { paragens: Array<{ id: string; nome: string; lat: number; lon: number; hora?: string }>; indice: number; caminho?: string; cortes?: Array<number | null> };
   } | null>(null);
+  // Folha da linha aberta: o convite para instalar a app (fixo em baixo) escondia o horário do dia e as partidas do comprovativo
+  useEffect(() => {
+    const el = document.documentElement;
+    if (linhaAberta) el.setAttribute('data-folha-aberta', '1'); else el.removeAttribute('data-folha-aberta');
+    return () => el.removeAttribute('data-folha-aberta');
+  }, [linhaAberta]);
   // O percurso (de uma linha aberta ou do autocarro em que vais) ocupa o mapa: as outras paragens saem
   const linhaNoMapa = Boolean(linhaAberta?.percurso) || aBordoNoMapa;
   const stopsMarkersRef = useRef<Map<string, { marker: L.Marker; modo: string; sel: boolean; lat: number; lon: number }>>(new Map());
@@ -759,7 +765,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         type="button"
         data-teste={teste}
         onClick={(e) => { e.stopPropagation(); aoAlternar(); }}
-        className={`shrink-0 w-10 h-10 flex items-center justify-center rounded-full text-[#6B6B6B] hover:text-[#111111] active:bg-[#F4F4F2] cursor-pointer ${extra}`}
+        className={`shrink-0 w-10 h-10 flex items-center justify-center rounded-full text-[#5C5C5C] hover:text-[#111111] active:bg-[#F4F4F2] cursor-pointer ${extra}`}
         title={rotulo}
         aria-label={`${rotulo}: ${nome}`}
         aria-pressed={guardada}
@@ -1068,7 +1074,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
               />
             </div>
             <label className="h-10 w-fit pl-3 pr-2 rounded-[10px] border border-[#E6E6E3] bg-[#FFFFFF] flex items-center gap-2 cursor-pointer">
-              <span className="text-[13px] font-medium text-[#6B6B6B] whitespace-nowrap">{t('Sair às')}</span>
+              <span className="text-[13px] font-medium text-[#5C5C5C] whitespace-nowrap">{t('Sair às')}</span>
               <CampoHora
                 valor={partidaRota?.hora || horaDaquiA5Min(zonaDoLugar(userCoords?.longitude))}
                 aoMudar={(v) => setPartidaRota((h) => ({ data: h?.data || dias[0].data, hora: v }))}
@@ -1661,7 +1667,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
     const restante: L.LatLngTuple[] = trocos.restante.map((p) => [p.lat, p.lon]);
     const grupo = L.layerGroup();
     const nomeTip = (nome: string, extra?: string) =>
-      `<span style="font:600 12px/1.2 Inter,system-ui,sans-serif">${escaparHtmlMapa(formatTransitName(nome))}${extra ? `<span style="font-weight:500;opacity:.75"> · ${escaparHtmlMapa(extra)}</span>` : ''}</span>`;
+      `<span style="font:600 13px/1.2 Barlow,system-ui,sans-serif">${escaparHtmlMapa(formatTransitName(nome))}${extra ? `<span style="font-weight:600;opacity:.92"> · ${escaparHtmlMapa(extra)}</span>` : ''}</span>`;
 
     if (indice > 0) {
       L.polyline(passado, { color: '#FFFFFF', weight: 9, opacity: 0.9, lineCap: 'round', interactive: false }).addTo(grupo);
@@ -1700,7 +1706,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
     linhaLayerRef.current = grupo;
     setFollowMode(false);
     try {
-      map.fitBounds(L.latLngBounds(restante.length > 1 ? restante : todos), { paddingTopLeft: [28, 76], paddingBottomRight: [28, 40], maxZoom: 16, animate: true });
+      map.fitBounds(L.latLngBounds(restante.length > 1 ? restante : todos), { paddingTopLeft: [72, 76], paddingBottomRight: [72, 40], maxZoom: 16, animate: true });
     } catch (err) {
       console.warn('[PertoView] fitBounds da linha:', err);
     }
@@ -1795,7 +1801,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
     if (limites.length > 1) {
       setFollowMode(false);
       try {
-        map.fitBounds(L.latLngBounds(limites), { paddingTopLeft: [28, 76], paddingBottomRight: [28, 36], maxZoom: 16, animate: true });
+        map.fitBounds(L.latLngBounds(limites), { paddingTopLeft: [72, 76], paddingBottomRight: [72, 36], maxZoom: 16, animate: true });
       } catch (err) {
         console.warn('[PertoView] fitBounds da rota:', err);
       }
@@ -1846,7 +1852,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
           iconAnchor: [14, 14],
         }),
       })
-        .bindTooltip(`<span style="font:600 12px/1.2 Inter,system-ui,sans-serif">${escaparHtmlMapa(title)}</span>`, { direction: 'top', offset: [0, -14], className: 'parou-rota-tip' })
+        .bindTooltip(`<span style="font:600 13px/1.2 Barlow,system-ui,sans-serif">${escaparHtmlMapa(title)}</span>`, { direction: 'top', offset: [0, -14], className: 'parou-rota-tip' })
         .addTo(grupo);
     });
 
@@ -1857,7 +1863,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
     if (limites.length > 1) {
       setFollowMode(false);
       try {
-        map.fitBounds(L.latLngBounds(limites), { paddingTopLeft: [28, 76], paddingBottomRight: [28, 36], maxZoom: 16, animate: true });
+        map.fitBounds(L.latLngBounds(limites), { paddingTopLeft: [72, 76], paddingBottomRight: [72, 36], maxZoom: 16, animate: true });
       } catch (err) {
         console.warn('[PertoView] fitBounds da viagem:', err);
       }
@@ -2384,23 +2390,23 @@ export const PertoView: React.FC<PertoViewProps> = ({
           <div className="flex items-center justify-between mb-2">
             <span className="min-w-0 text-[13px] font-bold text-[#111111]">
               {destinoPendenteRef.current ? t('De onde partes?') : t('Procurar um local')}
-              {destinoPendenteRef.current && <span className="block truncate text-[12px] font-medium text-[#6B6B6B]" data-teste="destino-pendente">{t('Para {d}', { d: destinoPendenteRef.current.title })}</span>}
+              {destinoPendenteRef.current && <span className="block truncate text-[12px] font-medium text-[#5C5C5C]" data-teste="destino-pendente">{t('Para {d}', { d: destinoPendenteRef.current.title })}</span>}
             </span>
             <button
               onClick={() => { destinoPendenteRef.current = null; setPesquisarLocal(false); setDestinationQuery(''); }}
-              className="text-[12px] font-semibold text-[#6B6B6B] cursor-pointer px-1 py-1"
+              className="text-[12px] font-semibold text-[#5C5C5C] cursor-pointer px-1 py-1"
             >
               {t('Voltar')}
             </button>
           </div>
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B6B6B] stroke-[2] pointer-events-none" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5C5C5C] stroke-[2] pointer-events-none" />
             <InputPesquisa
               autoFocus
               valor={destinationQuery}
               onTexto={setDestinationQuery}
               placeholder={t('Rua, localidade ou paragem')}
-              className="w-full pl-9 pr-3 h-11 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[10px] text-[14px] text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111]"
+              className="w-full pl-9 pr-3 h-11 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[10px] text-[14px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111]"
             />
           </div>
           {destinoPendenteRef.current && ultimaPosAparelho && suggestions.length === 0 && (
@@ -2410,10 +2416,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
               onClick={() => setManualLocation(ultimaPosAparelho.lat, ultimaPosAparelho.lon, t('Última posição conhecida'))}
               className="mt-2 w-full min-h-[44px] px-3 rounded-[10px] bg-[#F4F4F2] active:bg-[#E6E6E3] flex items-center gap-2.5 text-left cursor-pointer"
             >
-              <History className="w-4 h-4 shrink-0 text-[#6B6B6B] stroke-[2.25]" />
+              <History className="w-4 h-4 shrink-0 text-[#5C5C5C] stroke-[2.25]" />
               <span className="min-w-0 flex-1">
                 <span className="block text-[14px] font-semibold text-[#111111] truncate">{t('Última posição conhecida')}</span>
-                <span className="block text-[12px] text-[#6B6B6B] truncate">{(() => { const min = Math.max(0, Math.round((Date.now() - ultimaPosAparelho.timestamp) / 60_000)); return min < 60 ? t('há {n} min', { n: min }) : min < 48 * 60 ? t('há {n} h', { n: Math.round(min / 60) }) : t('há {n} dias', { n: Math.round(min / 1440) }); })()}</span>
+                <span className="block text-[12px] text-[#5C5C5C] truncate">{(() => { const min = Math.max(0, Math.round((Date.now() - ultimaPosAparelho.timestamp) / 60_000)); return min < 60 ? t('há {n} min', { n: min }) : min < 48 * 60 ? t('há {n} h', { n: Math.round(min / 60) }) : t('há {n} dias', { n: Math.round(min / 1440) }); })()}</span>
               </span>
             </button>
           )}
@@ -2441,7 +2447,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             </span>
             <div className="min-w-0">
               <h2 className="text-[16.5px] font-bold text-[#111111] leading-tight">{t('Esta versão da app não recebe a localização')}</h2>
-              <p className="mt-0.5 text-[12.5px] text-[#6B6B6B] leading-snug">{t('Abre a PAROU no Chrome: lá a localização funciona. A versão nova da app na Play Store já resolve isto.')}</p>
+              <p className="mt-0.5 text-[12.5px] text-[#5C5C5C] leading-snug">{t('Abre a PAROU no Chrome: lá a localização funciona. A versão nova da app na Play Store já resolve isto.')}</p>
             </div>
           </div>
           <a
@@ -2459,7 +2465,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             {t('Atualizar na Play Store')}
           </a>
           <div className="mt-1 flex items-center justify-center divide-x divide-[#E6E6E3]">
-            <button onClick={() => activateLocation(true)} className="h-10 px-3 text-[13px] font-medium text-[#6B6B6B] cursor-pointer">{t('Tentar outra vez')}</button>
+            <button onClick={() => activateLocation(true)} className="h-10 px-3 text-[13px] font-medium text-[#5C5C5C] cursor-pointer">{t('Tentar outra vez')}</button>
             <button onClick={() => { setPesquisarLocal(true); setDestinationQuery(''); }} className="h-10 px-3 text-[13px] font-semibold text-[#111111] cursor-pointer">{t('Escolher um local')}</button>
           </div>
         </div>
@@ -2501,7 +2507,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             </span>
             <div className="min-w-0">
               <h2 className="text-[16.5px] font-bold text-[#111111] leading-tight">{t(titulo)}</h2>
-              <p className="mt-0.5 text-[12.5px] text-[#6B6B6B] leading-snug">{t(texto)}</p>
+              <p className="mt-0.5 text-[12.5px] text-[#5C5C5C] leading-snug">{t(texto)}</p>
             </div>
           </div>
 
@@ -2548,7 +2554,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             {!ajudaLocalizacao && !semAvisoAndroid && (
               <button
                 onClick={() => setAjudaLocalizacao(true)}
-                className="h-10 px-3 text-[13px] font-medium text-[#6B6B6B] cursor-pointer"
+                className="h-10 px-3 text-[13px] font-medium text-[#5C5C5C] cursor-pointer"
               >
                 {t('Como resolver?')}
               </button>
@@ -2581,7 +2587,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         <h2 className="mt-3 text-[18px] font-bold text-[#111111] leading-tight">
           {t(aPedir ? 'A localizar…' : bloqueada ? 'Localização bloqueada' : semSinal ? 'Sem sinal de GPS' : 'Vê o que passa perto de ti')}
         </h2>
-        <p className="mt-1.5 text-[13px] text-[#6B6B6B] leading-snug">
+        <p className="mt-1.5 text-[13px] text-[#5C5C5C] leading-snug">
           {t(aPedir
             ? 'Se o telemóvel perguntar, toca em Permitir.'
             : bloqueada
@@ -2640,13 +2646,13 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     type="button"
                     data-teste="mudar-partida"
                     onClick={() => { destinoPendenteRef.current = selectedDestination; setDestinationQuery(''); setPesquisarLocal(true); setConviteCompleto(true); }}
-                    className="mt-1 max-w-full flex items-center gap-1 text-left text-[12px] text-[#6B6B6B] cursor-pointer"
+                    className="mt-1 max-w-full flex items-center gap-1 text-left text-[12px] text-[#5C5C5C] cursor-pointer"
                   >
                     <span className="truncate">{t('De {o} a {d}', { o: userCoords.locationLabel === t('Última posição conhecida') ? t('última posição conhecida') : (userCoords.locationLabel || t('local escolhido')), d: selectedDestination.title })}</span>
                     <span className="shrink-0 font-semibold text-[#111111] underline">{t('Mudar')}</span>
                   </button>
                 ) : (
-                <p className="text-[12px] text-[#6B6B6B] mt-1 truncate">
+                <p className="text-[12px] text-[#5C5C5C] mt-1 truncate">
                   {destinosViagem.length > 1 ? tn(destinosViagem.length, '{n} paragem', '{n} paragens') : t('a {d}', { d: (destinosViagem[0]?.dest ?? selectedDestination)?.title || '' })}
                 </p>
                 )}
@@ -2672,7 +2678,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
               <h2 className="font-condensada text-[22px] leading-none font-bold text-[#111111]">
                 {t('Transportes perto')}
               </h2>
-              <p className="text-[12px] text-[#6B6B6B] mt-1 truncate">{subtitulo}</p>
+              <p className="text-[12px] text-[#5C5C5C] mt-1 truncate">{subtitulo}</p>
             </div>
             <div className="shrink-0 flex items-center gap-2">
               {botaoFavoritos}
@@ -2685,7 +2691,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 </button>
               ) : (
                 // Indicador, não botão: sem pílula nem ponto a pulsar (46 toques em vão num mês quando parecia um botão)
-                <span className="shrink-0 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6B6B6B]" data-estado-rede={semRede ? 'guardado' : haTempoReal ? 'ao-vivo' : 'horario'}>
+                <span className="shrink-0 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#5C5C5C]" data-estado-rede={semRede ? 'guardado' : haTempoReal ? 'ao-vivo' : 'horario'}>
                   <span className={`w-2 h-2 rounded-full ${semRede || !haTempoReal ? 'bg-[#6B6B6B]' : 'bg-[#16A34A]'}`} aria-hidden="true" />
                   {semRede ? t('Guardado') : haTempoReal ? t('Ao vivo') : t('Horário')}
                 </span>
@@ -2703,7 +2709,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
               {botaoFavoritos}
               <div className="flex items-center gap-1.5">
               <span className={`w-2 h-2 rounded-full ${gpsStatus === 'active' ? 'bg-[#16A34A]' : 'bg-[#6B6B6B]'}`} />
-              <span className="text-xs text-[#6B6B6B] font-medium">
+              <span className="text-xs text-[#5C5C5C] font-medium">
                 {t(gpsStatus === 'active' ? (userCoords?.isManual ? 'Local escolhido' : 'GPS ativo') : gpsStatus === 'requesting' ? 'A localizar…' : 'Localização desligada')}
               </span>
             </div>
@@ -2713,14 +2719,14 @@ export const PertoView: React.FC<PertoViewProps> = ({
           {/* Search Box */}
           <div className={`relative flex items-center gap-2 ${emViagem ? 'hidden' : ''}`}>
             <div className="relative flex-1 min-w-0">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B6B6B] stroke-[2]" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5C5C5C] stroke-[2]" />
               <InputPesquisa
                 valor={destinationQuery}
                 onTexto={setDestinationQuery}
                 onLimpar={handleClearDestination}
                 placeholder={localizacaoPronta ? t('Para onde vais?') : t('Procurar um local')}
-                className="w-full pl-9 pr-8 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[10px] text-sm text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111] min-h-[44px]"
-                classeLimpar="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B6B6B] hover:text-[#111111] p-1 cursor-pointer"
+                className="w-full pl-9 pr-8 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[10px] text-sm text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111] min-h-[44px]"
+                classeLimpar="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5C5C5C] hover:text-[#111111] p-1 cursor-pointer"
                 rotuloLimpar={t('Limpar pesquisa')}
               />
             </div>
@@ -2763,7 +2769,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     <span className="font-semibold">{tituloDoAviso(aviso)}</span>
                   </span>
                 </span>
-                <span data-teste="aviso-perto-quando" className="font-condensada text-[11px] font-bold text-[#C2410C] uppercase tracking-wide shrink-0 ml-2">
+                <span data-teste="aviso-perto-quando" className="font-condensada text-[13px] font-bold text-[#C2410C] uppercase tracking-wide shrink-0 ml-2">
                   {quandoAviso(aviso)}
                 </span>
               </button>
@@ -2779,7 +2785,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
               key={tab}
               onClick={() => setActiveFilterTab(tab)}
               disabled={!localizacaoPronta}
-              className={`shrink-0 h-8 px-3 text-[13px] font-semibold rounded-full capitalize whitespace-nowrap transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default ${
+              className={`shrink-0 h-8 px-3 text-[13px] font-semibold rounded-full capitalize whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-default ${
                 activeFilterTab === tab
                   ? 'bg-[#111111] text-[#FFFFFF]'
                   : 'bg-[#F4F4F2] text-[#111111]'
@@ -2809,7 +2815,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             {/* no computador, por baixo do título (no telemóvel está num sítio fixo, acima) */}
             <div className="hidden lg:block pb-2">{seletorPartidaRota}</div>
             {isCalculatingRoutes ? (
-              <div className="rounded-[14px] border border-[#E6E6E3] p-4 flex items-center gap-3 text-[14px] text-[#6B6B6B]">
+              <div className="rounded-[14px] border border-[#E6E6E3] p-4 flex items-center gap-3 text-[14px] text-[#5C5C5C]">
                 <RefreshCw className="w-4 h-4 animate-spin text-[#111111] stroke-[2] shrink-0" />
                 <span>{partidaRota
                   ? t('A calcular percursos para sair {dia} às {hora}…', { dia: (proximosDias(7).find((d) => d.data === partidaRota.data)?.rotulo || partidaRota.data).toLowerCase(), hora: partidaRota.hora })
@@ -2818,7 +2824,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             ) : estadoRotas === 'erro' ? (
               <div className="rounded-[14px] bg-[#F4F4F2] p-4" data-teste="rotas-erro" role="alert">
                 <p className="text-[14px] font-semibold text-[#111111]">{t('Não foi possível calcular este percurso.')}</p>
-                <p className="text-[13px] text-[#6B6B6B] mt-1 leading-snug">{t('Verifica a ligação e tenta outra vez.')}</p>
+                <p className="text-[13px] text-[#5C5C5C] mt-1 leading-snug">{t('Verifica a ligação e tenta outra vez.')}</p>
                 <button
                   type="button"
                   onClick={() => calculateRoutesToDestination(selectedDestination.latitude, selectedDestination.longitude, selectedDestination.title)}
@@ -2831,7 +2837,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             ) : (
               <div className="rounded-[14px] bg-[#F4F4F2] p-4">
                 <p className="text-[14px] font-semibold text-[#111111]">{t('Sem ligações encontradas')}</p>
-                <p className="text-[13px] text-[#6B6B6B] mt-1 leading-snug">
+                <p className="text-[13px] text-[#5C5C5C] mt-1 leading-snug">
                   {textoSemLigacao(longeRota)}
                 </p>
                 <button onClick={handleClearDestination} className="mt-3 h-10 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[13.5px] font-semibold cursor-pointer">
@@ -2902,7 +2908,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             <>
             {favoritasSemLoc.length > 0 && <FavoritasSemLocalizacao paragens={favoritasSemLoc} aoAbrir={abrirFavoritaSemLoc} />}
             <div data-teste="pontos-partida" className={favoritasSemLoc.length > 0 ? 'pt-3' : undefined}>
-              <p className="px-1 pt-1 pb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6B6B6B]">{t('Ou começa por uma estação')}</p>
+              <p className="px-1 pt-1 pb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5C5C5C]">{t('Ou começa por uma estação')}</p>
               <div className="rounded-[14px] border border-[#E6E6E3] divide-y divide-[#E6E6E3] overflow-hidden">
                 {PONTOS_PARTIDA.map((p) => (
                   <button
@@ -2916,7 +2922,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     </span>
                     <span className="flex-1 min-w-0">
                       <span className="block text-[15px] font-bold text-[#111111] leading-tight truncate">{p.nome}</span>
-                      <span className="block text-[12.5px] text-[#6B6B6B] leading-snug">{p.cidade}</span>
+                      <span className="block text-[12.5px] text-[#5C5C5C] leading-snug">{p.cidade}</span>
                     </span>
                     <ChevronRight className="w-4 h-4 text-[#9A9A96] shrink-0" />
                   </button>
@@ -2941,12 +2947,12 @@ export const PertoView: React.FC<PertoViewProps> = ({
               ))}
             </div>
           ) : isDbLoading && filteredStops.length === 0 ? (
-            <div className="p-8 text-center text-sm text-[#6B6B6B] flex items-center justify-center gap-2">
+            <div className="p-8 text-center text-sm text-[#5C5C5C] flex items-center justify-center gap-2">
               <RefreshCw className="w-4 h-4 animate-spin text-[#111111] stroke-[2]" />
               <span>{traduzirCarregamento(dbLoadingMessage || 'A carregar horários…')}</span>
             </div>
           ) : isLoadingNearby && filteredStops.length === 0 ? (
-            <div className="p-8 text-center text-sm text-[#6B6B6B] flex items-center justify-center gap-2">
+            <div className="p-8 text-center text-sm text-[#5C5C5C] flex items-center justify-center gap-2">
               <RefreshCw className="w-4 h-4 animate-spin stroke-[2]" />
               <span>{t('A procurar paragens próximas…')}</span>
             </div>
@@ -2986,13 +2992,13 @@ export const PertoView: React.FC<PertoViewProps> = ({
                   {/* Cabeçalho da paragem */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <IconeModo className="w-4 h-4 text-[#6B6B6B] stroke-[2] shrink-0" />
+                      <IconeModo className="w-4 h-4 text-[#5C5C5C] stroke-[2] shrink-0" />
                       <div className="min-w-0">
                         <h2 className="text-[16px] font-semibold text-[#111111] leading-snug truncate">
                           {formatTransitName(stop.name)}
                         </h2>
                         {stop.direction && (
-                          <div className={`text-[12.5px] leading-tight truncate mt-0.5 ${stop.arrivalsOnly ? 'text-[#6B6B6B]' : 'text-[#111111]/70 font-medium'}`}>
+                          <div className={`text-[12.5px] leading-tight truncate mt-0.5 ${stop.arrivalsOnly ? 'text-[#5C5C5C]' : 'text-[#111111]/70 font-medium'}`}>
                             {textoSentido(stop)}
                           </div>
                         )}
@@ -3000,7 +3006,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     </div>
                     <div className="shrink-0 flex items-center gap-0.5">
                       <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[#F4F4F2] font-condensada text-[13px] font-bold text-[#111111] tabular-nums">
-                        <Footprints className="w-3 h-3 stroke-[2.25] text-[#6B6B6B]" />
+                        <Footprints className="w-3 h-3 stroke-[2.25] text-[#5C5C5C]" />
                         {distanciaViva(userCoords, stop)?.texto ?? traduzirDistancia(stop.formattedDistance)}
                       </span>
                       {/* Estrela no canto direito: alvo de toque de 40 px, mas ocupa pouco espaço (margens negativas) */}
@@ -3012,8 +3018,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
                   {stopDeps.length > 0 ? (
                     <div className="mt-2 divide-y divide-[#E6E6E3]">
                       {outdatedNotice && (
-                        <div className="py-1 px-1 mb-1 bg-[#F4F4F2] rounded-[6px] text-[11px] text-[#6B6B6B] flex items-center gap-1.5">
-                          <AlertTriangle className="w-3 h-3 text-[#6B6B6B] stroke-[2] shrink-0" />
+                        <div className="py-1 px-1 mb-1 bg-[#F4F4F2] rounded-[6px] text-[12px] text-[#5C5C5C] flex items-center gap-1.5">
+                          <AlertTriangle className="w-3 h-3 text-[#5C5C5C] stroke-[2] shrink-0" />
                           <span>Horários {outdatedNotice} podem estar desatualizados</span>
                         </div>
                       )}
@@ -3059,26 +3065,26 @@ export const PertoView: React.FC<PertoViewProps> = ({
                                     />
                                   )}
                                   <span 
-                                    className={`font-condensada text-[26px] font-bold leading-none tabular-nums ${dep.greve === 'sem-servico' ? 'text-[#6B6B6B] line-through decoration-2' : parsed.textColorClass}`}
+                                    className={`font-condensada text-[26px] font-bold leading-none tabular-nums ${dep.greve === 'sem-servico' ? 'text-[#5C5C5C] line-through decoration-2' : parsed.textColorClass}`}
                                   >
                                     {parsed.bigText}
                                   </span>
                                 </div>
                                 {parsed.subText && (
-                                  <span className="font-condensada text-xs text-[#6B6B6B] tabular-nums mt-0.5">
+                                  <span className="font-condensada text-[13px] font-semibold text-[#4A4A4A] tabular-nums mt-0.5">
                                     {parsed.subText}
                                   </span>
                                 )}
                               </div>
 )}
-                              {podeAbrir && <ChevronRight className="w-4 h-4 text-[#6B6B6B] stroke-[2] -mr-1" aria-hidden="true" />}
+                              {podeAbrir && <ChevronRight className="w-4 h-4 text-[#5C5C5C] stroke-[2] -mr-1" aria-hidden="true" />}
                             </div>
                           </div>
                         );
                       })}
                     </div>
                   ) : (
-                    <div className="text-[13px] text-[#6B6B6B] pt-2">
+                    <div className="text-[13px] text-[#5C5C5C] pt-2">
                       {stop.arrivalsOnly ? t('Daqui não parte nenhum autocarro. Para apanhar, usa a outra paragem com o mesmo nome.') : t('Toca para ver as próximas partidas.')}
                     </div>
                   )}
@@ -3101,7 +3107,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             falhouCarregar && !isDbLoading ? (
               <div className="p-8 text-center space-y-3">
                 <p className="text-sm text-[#111111] font-semibold">{t('Não foi possível carregar os transportes.')}</p>
-                <p className="text-[13px] text-[#6B6B6B]">{t('Verifica a ligação à internet e tenta outra vez.')}</p>
+                <p className="text-[13px] text-[#5C5C5C]">{t('Verifica a ligação à internet e tenta outra vez.')}</p>
                 <button
                   onClick={() => { setFalhouCarregar(false); loadNearbyDataRef.current?.(); }}
                   className="h-10 px-4 rounded-[12px] bg-[#111111] text-[#FFFFFF] text-[13.5px] font-semibold cursor-pointer"
@@ -3113,7 +3119,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             !isDbLoading && stops.length === 0 && zonaSemHorarios(userCoords?.latitude, userCoords?.longitude) ? (
               <SemHorariosNaZona zona={zonaSemHorarios(userCoords?.latitude, userCoords?.longitude)!} />
             ) : (
-            <div className="p-8 text-center text-sm text-[#6B6B6B]">
+            <div className="p-8 text-center text-sm text-[#5C5C5C]">
               {isDbLoading ? traduzirCarregamento(dbLoadingMessage || 'A carregar horários…') : t('Sem paragens nesta área.')}
             </div>
             )
@@ -3154,7 +3160,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                       {textoSentido(selectedStop)}
                     </div>
                   )}
-                  <div className="text-xs text-[#6B6B6B] mt-0.5">
+                  <div className="text-xs text-[#5C5C5C] mt-0.5">
                     {selectedStop.operatorName || normalizeTransportMode(selectedStop.transportMode)} · {distanciaViva(userCoords, selectedStop)?.texto ?? traduzirDistancia(selectedStop.formattedDistance)}
                     {(distanciaViva(userCoords, selectedStop)?.minutos ?? selectedStop.walkingMinutes) ? ` · ${t('{n} min a pé', { n: distanciaViva(userCoords, selectedStop)?.minutos ?? selectedStop.walkingMinutes })}` : ''}
                   </div>
@@ -3284,7 +3290,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                         ) : (
                           <label className="h-10 pl-3 pr-2 rounded-[10px] border border-[#E6E6E3] bg-[#FFFFFF] flex items-center gap-2 min-w-0 cursor-pointer">
                             {/* em ecrãs estreitos fica só a hora (o rótulo continua para o leitor de ecrã) */}
-                            <span className="text-[13px] font-medium text-[#6B6B6B] whitespace-nowrap max-[359px]:sr-only">{t('A partir das')}</span>
+                            <span className="text-[13px] font-medium text-[#5C5C5C] whitespace-nowrap max-[359px]:sr-only">{t('A partir das')}</span>
                             <CampoHora
                               valor={horaAtual}
                               aoMudar={(v) => setHoraVer((h) => ({ modo: 'hora', data: h?.data || dias[0].data, hora: v }))}
@@ -3332,7 +3338,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                       const { paragens, indice } = linhaAberta.percurso;
                       const faltam = indice >= 0 ? paragens.length - 1 - indice : paragens.length;
                       return (
-                        <div className="text-xs text-[#6B6B6B]">
+                        <div className="text-xs text-[#5C5C5C]">
                           {faltam > 0 ? tn(faltam, '{n} paragem até ao fim', '{n} paragens até ao fim') : t('Fim de linha')}
                         </div>
                       );
@@ -3380,10 +3386,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 ) : (
                 <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-4">
                   {linhaAberta.estado === 'a-carregar' && (
-                    <div className="py-4 text-sm text-[#6B6B6B]">{t('A carregar percurso…')}</div>
+                    <div className="py-4 text-sm text-[#5C5C5C]">{t('A carregar percurso…')}</div>
                   )}
                   {linhaAberta.estado === 'erro' && (
-                    <div className="py-4 text-sm text-[#6B6B6B]">{t('Percurso indisponível para esta linha.')}</div>
+                    <div className="py-4 text-sm text-[#5C5C5C]">{t('Percurso indisponível para esta linha.')}</div>
                   )}
                   {linhaAberta.estado === 'ok' && linhaAberta.percurso && (
                     <ol className="py-2">
@@ -3413,14 +3419,14 @@ export const PertoView: React.FC<PertoViewProps> = ({
                               </span>
                               <span className="min-w-0 flex-1 py-2.5 flex items-center justify-between gap-2">
                                 <span className="min-w-0">
-                                  <span className={`block truncate text-[14px] ${aqui ? 'font-bold text-[#111111]' : passou ? 'font-medium text-[#6B6B6B]' : 'font-medium text-[#111111]'}`}>
+                                  <span className={`block truncate text-[14px] ${aqui ? 'font-bold text-[#111111]' : passou ? 'font-medium text-[#5C5C5C]' : 'font-medium text-[#111111]'}`}>
                                     {formatTransitName(p.nome)}
                                   </span>
-                                  {aqui && <span className="block text-[11px] font-semibold text-[#C2410C]">{t('Estás aqui')}</span>}
-                                  {!aqui && ultima && <span className="block text-[11px] font-semibold text-[#6B6B6B]">{t('Fim de linha')}</span>}
+                                  {aqui && <span className="block text-xs font-bold text-[#C2410C]">{t('Estás aqui')}</span>}
+                                  {!aqui && ultima && <span className="block text-[12px] font-semibold text-[#5C5C5C]">{t('Fim de linha')}</span>}
                                 </span>
                                 {p.hora && (
-                                  <span className={`shrink-0 font-condensada text-[15px] font-semibold tabular-nums ${passou ? 'text-[#6B6B6B]' : 'text-[#111111]'}`}>
+                                  <span className={`shrink-0 font-condensada text-[15px] font-semibold tabular-nums ${passou ? 'text-[#5C5C5C]' : 'text-[#111111]'}`}>
                                     {p.hora}
                                   </span>
                                 )}
@@ -3432,7 +3438,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     </ol>
                   )}
                   {linhaAberta.estado === 'ok' && linhaAberta.percurso && !linhaAberta.percurso.paragens.some((p) => p.hora) && (
-                    <p className="pb-2 text-[11px] text-[#6B6B6B]">{t('Mostra as paragens por ordem; as horas de passagem não estão disponíveis para esta linha.')}</p>
+                    <p className="pb-2 text-[12px] text-[#5C5C5C]">{t('Mostra as paragens por ordem; as horas de passagem não estão disponíveis para esta linha.')}</p>
                   )}
                 </div>
                 )}
@@ -3472,7 +3478,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                   }
                   if (falhou) {
                     return (
-                      <div className="py-4 text-sm text-[#6B6B6B]" data-teste="partidas-hora-erro">
+                      <div className="py-4 text-sm text-[#5C5C5C]" data-teste="partidas-hora-erro">
                         <p>{t('Não foi possível obter as partidas.')}</p>
                         <button
                           type="button"
@@ -3488,7 +3494,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                   const lista = horaVer.modo === 'hora' ? escolherPartidas(ex!.deps) : ex!.deps;
                   if (lista.length === 0) {
                     return (
-                      <div className="py-4 text-sm text-[#6B6B6B]" data-teste="partidas-hora-vazio">
+                      <div className="py-4 text-sm text-[#5C5C5C]" data-teste="partidas-hora-vazio">
                         {t(horaVer.modo === 'hora' ? 'Sem partidas a essa hora.' : 'Sem partidas nesse dia.')}
                       </div>
                     );
@@ -3497,7 +3503,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                   const diaDe = (epoch: number) => new Date(epoch * 1000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
                   return (
                     <>
-                      <p className="pt-2.5 pb-1 text-xs text-[#6B6B6B]" data-teste="contexto-hora">
+                      <p className="pt-2.5 pb-1 text-xs text-[#5C5C5C]" data-teste="contexto-hora">
                         {horaVer.modo === 'ultimas'
                           ? t('Última partida de cada linha, pelo horário oficial.')
                           : t('Horário oficial · {dia}, a partir das {hora}', { dia: proximosDias(7).find((d) => d.data === horaVer.data)?.rotulo || horaVer.data, hora: horaVer.hora })}
@@ -3522,22 +3528,22 @@ export const PertoView: React.FC<PertoViewProps> = ({
                               <LineChip number={dep.lineCode || '—'} color={dep.lineColor} />
                               <div className="min-w-0">
                                 <div className="text-[15px] font-medium text-[#111111] truncate">{destinoReal(dep, destination)}</div>
-                                {dep.operatorName && <div className="text-xs text-[#6B6B6B] truncate">{dep.operatorName}</div>}
+                                {dep.operatorName && <div className="text-xs text-[#5C5C5C] truncate">{dep.operatorName}</div>}
                                 {etiquetaGreve(dep, destination)}
                               </div>
                             </div>
                             <div className="shrink-0 flex items-center gap-1">
                               {dep.greveCada ? <HoraDeNEmN cada={dep.greveCada} /> : (
 <div className="flex flex-col items-end text-right">
-                                <span className={`font-condensada text-[22px] font-bold tabular-nums leading-none ${dep.jaPassou || dep.greve === 'sem-servico' ? 'text-[#6B6B6B]' : 'text-[#111111]'} ${dep.greve === 'sem-servico' ? 'line-through decoration-2' : ''}`}>
+                                <span className={`font-condensada text-[22px] font-bold tabular-nums leading-none ${dep.jaPassou || dep.greve === 'sem-servico' ? 'text-[#5C5C5C]' : 'text-[#111111]'} ${dep.greve === 'sem-servico' ? 'line-through decoration-2' : ''}`}>
                                   {dep.scheduledTime}
                                 </span>
                                 {(outroDia || dep.jaPassou) && (
-                                  <span className="text-xs text-[#6B6B6B] mt-0.5">{dep.jaPassou ? t('já passou') : t('dia seguinte')}</span>
+                                  <span className="text-xs text-[#5C5C5C] mt-0.5">{dep.jaPassou ? t('já passou') : t('dia seguinte')}</span>
                                 )}
                               </div>
 )}
-                              {podeAbrir && <ChevronRight className="w-4 h-4 text-[#6B6B6B] stroke-[2] -mr-1" aria-hidden="true" />}
+                              {podeAbrir && <ChevronRight className="w-4 h-4 text-[#5C5C5C] stroke-[2] -mr-1" aria-hidden="true" />}
                             </div>
                           </div>
                         );
@@ -3572,7 +3578,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     );
                   }
                   return (
-                    <div className="py-4 text-sm text-[#6B6B6B]">
+                    <div className="py-4 text-sm text-[#5C5C5C]">
                       {selectedStop.arrivalsOnly
                         ? t('Fim de linha: daqui não parte nenhum autocarro. Para apanhar, usa a outra paragem com o mesmo nome.')
                         : unir && !unir.ok ? t('Não foi possível obter agora os horários da UNIR (vêm da AMP). Tenta outra vez daqui a pouco.')
@@ -3592,8 +3598,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
                   <>
                     <AvisosGreve greves={extra?.greves} className="pt-3 pb-2.5" />
                     {outdatedNotice && (
-                      <div className="py-1 px-1 mt-2 bg-[#F4F4F2] rounded-[6px] text-[11px] text-[#6B6B6B] flex items-center gap-1.5">
-                        <AlertTriangle className="w-3 h-3 text-[#6B6B6B] stroke-[2] shrink-0" />
+                      <div className="py-1 px-1 mt-2 bg-[#F4F4F2] rounded-[6px] text-[12px] text-[#5C5C5C] flex items-center gap-1.5">
+                        <AlertTriangle className="w-3 h-3 text-[#5C5C5C] stroke-[2] shrink-0" />
                         <span>Horários {outdatedNotice} podem estar desatualizados</span>
                       </div>
                     )}
@@ -3618,7 +3624,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                                 {destinoReal(dep, destination)}
                               </div>
                               {(dep.operatorName || parsed.delayMinutes != null) && (
-                                <div className="flex items-center gap-1.5 min-w-0 text-xs text-[#6B6B6B]">
+                                <div className="flex items-center gap-1.5 min-w-0 text-xs text-[#5C5C5C]">
                                   {parsed.delayMinutes != null && <EtiquetaAtraso minutos={parsed.delayMinutes} horario={dep.scheduledTime} className="my-0.5" />}
                                   {dep.operatorName && <span className="truncate">{dep.operatorName}</span>}
                                 </div>
@@ -3637,19 +3643,19 @@ export const PertoView: React.FC<PertoViewProps> = ({
                                   />
                                 )}
                                 <span
-                                  className={`font-condensada text-[22px] font-bold tabular-nums leading-none ${dep.greve === 'sem-servico' ? 'text-[#6B6B6B] line-through decoration-2' : parsed.textColorClass}`}
+                                  className={`font-condensada text-[22px] font-bold tabular-nums leading-none ${dep.greve === 'sem-servico' ? 'text-[#5C5C5C] line-through decoration-2' : parsed.textColorClass}`}
                                 >
                                   {parsed.bigText}
                                 </span>
                               </div>
                               {parsed.subText && (
-                                <span className="font-condensada text-xs text-[#6B6B6B] tabular-nums mt-0.5">
+                                <span className="font-condensada text-[13px] font-semibold text-[#4A4A4A] tabular-nums mt-0.5">
                                   {parsed.subText}
                                 </span>
                               )}
                             </div>
 )}
-                            {podeAbrir && <ChevronRight className="w-4 h-4 text-[#6B6B6B] stroke-[2] -mr-1" aria-hidden="true" />}
+                            {podeAbrir && <ChevronRight className="w-4 h-4 text-[#5C5C5C] stroke-[2] -mr-1" aria-hidden="true" />}
                           </div>
                         </div>
                       );
@@ -3695,7 +3701,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         {/* Linha aberta sem nenhum autocarro a enviar a posição (por cima do mapa: não empurra nada) */}
         {semPosicaoDaLinha && (
           <div role="status" data-teste="linha-sem-posicao" className="absolute bottom-7 left-3 right-3 z-[650] mx-auto max-w-[360px] rounded-[12px] bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_4px_14px_rgba(17,17,17,0.12)] px-3 py-2 text-[12.5px] leading-snug text-[#111111] flex items-start gap-2">
-            <Radio className="w-4 h-4 mt-0.5 shrink-0 text-[#6B6B6B]" aria-hidden="true" />
+            <Radio className="w-4 h-4 mt-0.5 shrink-0 text-[#5C5C5C]" aria-hidden="true" />
             <span>{t('Nenhum autocarro desta linha está a enviar a posição agora. Os horários previstos continuam a valer.')}</span>
           </div>
         )}
@@ -3703,15 +3709,15 @@ export const PertoView: React.FC<PertoViewProps> = ({
         {!localizacaoPronta && !conviteCompleto && !pesquisarLocal && !aPedirLocalizacao && !emViagem && (
           <div className="lg:hidden absolute top-3 left-3 right-3 z-[26]" data-teste="pesquisa-sem-localizacao">
             <div className="relative flex items-center bg-[#FFFFFF] rounded-[12px] shadow-[0_4px_14px_rgba(17,17,17,0.12)]">
-              <Search className="absolute left-3 w-4 h-4 text-[#6B6B6B] stroke-[2] pointer-events-none" />
+              <Search className="absolute left-3 w-4 h-4 text-[#5C5C5C] stroke-[2] pointer-events-none" />
               <InputPesquisa
                 valor={destinationQuery}
                 onTexto={(v) => { pesquisaDestinoSemLocRef.current = true; setDestinationQuery(v); }}
                 onLimpar={() => { setDestinationQuery(''); setSuggestions([]); }}
                 onFocus={() => { pesquisaDestinoSemLocRef.current = true; setSearchFocused(true); }}
                 placeholder={t('Para onde vais?')}
-                className="w-full pl-9 pr-8 bg-transparent text-[14px] text-[#111111] placeholder-[#6B6B6B] focus:outline-none h-11"
-                classeLimpar="absolute right-2 text-[#6B6B6B] hover:text-[#111111] p-1.5 cursor-pointer"
+                className="w-full pl-9 pr-8 bg-transparent text-[14px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none h-11"
+                classeLimpar="absolute right-2 text-[#5C5C5C] hover:text-[#111111] p-1.5 cursor-pointer"
                 rotuloLimpar={t('Limpar pesquisa')}
               />
             </div>
@@ -3723,15 +3729,15 @@ export const PertoView: React.FC<PertoViewProps> = ({
           <div className="lg:hidden absolute top-3 left-3 right-[60px] z-20">
             <div className="flex items-center gap-2">
               <div className="relative flex-1 min-w-0 flex items-center bg-[#FFFFFF] rounded-[12px] shadow-[0_4px_14px_rgba(17,17,17,0.12)]">
-                <Search className="absolute left-3 w-4 h-4 text-[#6B6B6B] stroke-[2] pointer-events-none" />
+                <Search className="absolute left-3 w-4 h-4 text-[#5C5C5C] stroke-[2] pointer-events-none" />
                 <InputPesquisa
                   valor={destinationQuery}
                   onTexto={setDestinationQuery}
                   onLimpar={handleClearDestination}
                   onFocus={() => setSearchFocused(true)}
                   placeholder={t('Para onde vais?')}
-                  className="w-full pl-9 pr-8 bg-transparent text-[14px] text-[#111111] placeholder-[#6B6B6B] focus:outline-none h-11"
-                  classeLimpar="absolute right-2 text-[#6B6B6B] hover:text-[#111111] p-1.5 cursor-pointer"
+                  className="w-full pl-9 pr-8 bg-transparent text-[14px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none h-11"
+                  classeLimpar="absolute right-2 text-[#5C5C5C] hover:text-[#111111] p-1.5 cursor-pointer"
                   rotuloLimpar={t('Limpar pesquisa')}
                 />
               </div>
@@ -3817,7 +3823,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         {!localizacaoPronta && !conviteCompleto && !pesquisarLocal && !aPedirLocalizacao && (
           <div className={`absolute top-[64px] lg:top-3 left-3 right-3 z-[25] flex justify-center pointer-events-none ${searchFocused && suggestions.length > 0 ? 'hidden lg:flex' : ''}`}>
             <div data-teste="convite-localizacao-pequeno" className="pointer-events-auto max-w-full flex items-center gap-2 rounded-full bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_6px_20px_rgba(17,17,17,0.14)] pl-3 pr-1 py-1">
-              <MapPinOff className="w-4 h-4 shrink-0 text-[#6B6B6B] stroke-[2.25]" aria-hidden="true" />
+              <MapPinOff className="w-4 h-4 shrink-0 text-[#5C5C5C] stroke-[2.25]" aria-hidden="true" />
               <span className="text-[13px] text-[#111111] truncate">{estadoCurto}</span>
               <button
                 type="button"
@@ -3880,7 +3886,7 @@ const SemHorariosNaZona: React.FC<{ zona: 'madeira' | 'acores' }> = ({ zona }) =
     <p className="text-[15px] font-semibold text-[#111111]">
       {t('Sem paragens com horários perto daqui')}
     </p>
-    <p className="text-[13px] leading-relaxed text-[#6B6B6B] max-w-sm mx-auto">
+    <p className="text-[13px] leading-relaxed text-[#5C5C5C] max-w-sm mx-auto">
       {zona === 'madeira'
         ? t('Na Madeira, a PAROU tem os autocarros dos Horários do Funchal, da SIGA Rodoeste e da CAM. Perto deste sítio não há paragens com horários.')
         : t('Nos Açores, a PAROU tem os autocarros de São Miguel (AzoresBus), Santa Maria (TSM), Faial (Farias) e Pico (UTC). Nas outras ilhas, os operadores ainda não publicam os horários num formato que a app consiga ler.')}

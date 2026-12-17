@@ -95,10 +95,10 @@ const CaixaResposta: React.FC<{
           rows={3}
           onChange={(e) => setTexto(e.target.value)}
           placeholder={placeholder}
-          className="w-full px-3 py-2.5 bg-[#FFFFFF] border border-[#D5D5D0] rounded-[10px] text-[16px] text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111] resize-y min-h-[84px]"
+          className="w-full px-3 py-2.5 bg-[#FFFFFF] border border-[#D5D5D0] rounded-[10px] text-[16px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111] resize-y min-h-[84px]"
         />
         <div className="flex items-center justify-between gap-2 mt-1.5">
-          <span className="text-[12.5px] text-[#6B6B6B] tabular-nums">{texto.length}/1000</span>
+          <span className="text-[12.5px] text-[#5C5C5C] tabular-nums">{texto.length}/1000</span>
           <div className="flex gap-2">
             {onCancelar && (
               <button type="button" onClick={onCancelar} className="h-11 px-4 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[14.5px] font-semibold text-[#111111] cursor-pointer">
@@ -154,7 +154,7 @@ const NoResposta: React.FC<{ no: No; nivel: number; ctx: ContextoResposta }> = (
     <li className="list-none">
       <div className="py-2.5" data-teste="resposta" id={r.id}>
         {semConteudo ? (
-          <p className="flex items-center gap-2 text-[14px] text-[#6B6B6B] italic min-h-[36px]">
+          <p className="flex items-center gap-2 text-[14px] text-[#5C5C5C] italic min-h-[36px]">
             <EyeOff className="w-4 h-4 shrink-0" aria-hidden="true" />{marcador}
           </p>
         ) : (
@@ -445,7 +445,7 @@ export const Discussao: React.FC<DiscussaoProps> = ({ id, utilizador, onEntrar, 
             />
           </div>
         ) : (
-          <p className="text-[14px] text-[#6B6B6B] px-1">{t('Esta publicação já não aceita respostas.')}</p>
+          <p className="text-[14px] text-[#5C5C5C] px-1">{t('Esta publicação já não aceita respostas.')}</p>
         )}
 
         {aviso && <p role="status" className="mt-3 text-[13.5px] font-semibold text-[#111111] bg-[#FFFFFF] border border-[#E6E6E3] rounded-[10px] p-2.5">{aviso}</p>}

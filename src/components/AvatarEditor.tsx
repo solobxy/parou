@@ -178,14 +178,14 @@ const Conteudo: React.FC<Omit<AvatarEditorProps, 'aberta'>> = ({ onFechar, avata
           {/* Como fica o ícone nos comentários (a medalha vê-se aí, junto ao círculo) */}
           <div className="flex items-center gap-2.5 mb-2" data-teste="previa-comentario">
             <Avatar config={cfg} tamanho={40} />
-            <span className="text-[12.5px] text-[#6B6B6B] leading-tight">{t('Assim aparece nos comentários')}</span>
+            <span className="text-[12.5px] text-[#5C5C5C] leading-tight">{t('Assim aparece nos comentários')}</span>
           </div>
 
           {/* Pontos e próxima peça */}
           <div className="rounded-[12px] bg-[#F4F4F2] border border-[#E6E6E3] p-3 mt-1">
             <div className="flex items-baseline justify-between">
               <span className="text-[13px] font-semibold text-[#111111]">{t('Pontos')}</span>
-              <span className="font-condensada text-[24px] leading-none font-bold tabular-nums text-[#111111]">{pontosReais} <span className="text-[14px] text-[#6B6B6B]">{t('pts')}</span></span>
+              <span className="font-condensada text-[24px] leading-none font-bold tabular-nums text-[#111111]">{pontosReais} <span className="text-[14px] text-[#5C5C5C]">{t('pts')}</span></span>
             </div>
             <div className="h-2 rounded-full bg-[#E6E6E3] mt-2 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progresso} aria-label={t('Progresso para a próxima peça')}>
               <div className="h-full rounded-full bg-[#FF6B1A]" style={{ width: `${progresso}%` }} />
@@ -248,11 +248,11 @@ const Conteudo: React.FC<Omit<AvatarEditorProps, 'aberta'>> = ({ onFechar, avata
                   <span className="text-[12.5px] leading-tight font-semibold text-[#111111] text-center mt-1 min-h-[30px] flex items-center">{t(item.nome)}</span>
                   {/* O que a peça custa em pontos: com cadeado enquanto está bloqueada, e à vista mesmo depois de desbloqueada */}
                   {custo > 0 && (bloqueado ? (
-                    <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 h-[22px] px-1.5 rounded-full bg-[#111111] text-[#FFFFFF] text-[11px] font-bold tabular-nums" data-teste={`custo-${categoria.id}-${item.id}`}>
+                    <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 h-[22px] px-1.5 rounded-full bg-[#111111] text-[#FFFFFF] text-[12px] font-bold tabular-nums" data-teste={`custo-${categoria.id}-${item.id}`}>
                       <Lock className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />{custo}
                     </span>
                   ) : (
-                    <span className="absolute top-1.5 left-1.5 inline-flex items-center h-[22px] px-1.5 rounded-full bg-[#FFFFFF] border border-[#D5D5D0] text-[#4A4A4A] text-[11px] font-bold tabular-nums" data-teste={`custo-${categoria.id}-${item.id}`}>
+                    <span className="absolute top-1.5 left-1.5 inline-flex items-center h-[22px] px-1.5 rounded-full bg-[#FFFFFF] border border-[#D5D5D0] text-[#4A4A4A] text-[12px] font-bold tabular-nums" data-teste={`custo-${categoria.id}-${item.id}`}>
                       {custo} {t('pts')}
                     </span>
                   ))}

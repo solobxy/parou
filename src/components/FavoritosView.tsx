@@ -145,7 +145,7 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
           <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
             {t('Favoritos')}
           </h1>
-          <p className="text-xs text-[#6B6B6B] mt-0.5">
+          <p className="text-xs text-[#5C5C5C] mt-0.5">
             {t('As tuas paragens e linhas guardadas.')}
           </p>
         </div>
@@ -162,7 +162,7 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
       {/* As minhas cidades: os Horários passam a mostrar só as linhas delas */}
       <div className="flex flex-col items-start gap-1" data-teste="cidades-favoritos">
         <BotaoCidades escolhidas={cidades} onAbrir={() => setSeletorAberto(true)} />
-        <p className="text-[12.5px] text-[#6B6B6B] leading-snug">
+        <p className="text-[12.5px] text-[#5C5C5C] leading-snug">
           {cidades.length > 0
             ? t('Nos Horários só vês as linhas que passam nestas cidades.')
             : t('Escolhe as cidades onde viajas e os Horários mostram só as linhas delas.')}
@@ -181,7 +181,7 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
             value={quickAddSearch}
             onChange={(e) => setQuickAddSearch(e.target.value)}
             placeholder={t('Pesquisar operador ou cidade...')}
-            className="w-full px-3 py-2 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111] min-h-[44px]"
+            className="w-full px-3 py-2 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111] min-h-[44px]"
             autoFocus
           />
 
@@ -194,7 +194,7 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
                 >
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-[#111111] truncate">{sug.title}</div>
-                    <div className="text-xs text-[#6B6B6B] truncate">{sug.subtitle}</div>
+                    <div className="text-xs text-[#5C5C5C] truncate">{sug.subtitle}</div>
                   </div>
                   <button
                     onClick={() => {
@@ -226,7 +226,7 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
               className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold whitespace-nowrap min-h-[36px] transition-colors cursor-pointer ${
                 isActive
                   ? 'bg-[#111111] text-[#FFFFFF]'
-                  : 'text-[#6B6B6B] hover:text-[#111111]'
+                  : 'text-[#5C5C5C] hover:text-[#111111]'
               }`}
             >
               {label} ({count})
@@ -239,16 +239,16 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
       <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
         {displayedFavorites.length === 0 ? (
           <div className="px-6 py-10 text-center">
-            <Star className="w-8 h-8 mx-auto text-[#6B6B6B] stroke-[1.75]" aria-hidden="true" />
+            <Star className="w-8 h-8 mx-auto text-[#5C5C5C] stroke-[1.75]" aria-hidden="true" />
             {(countsByCategory['todos'] || 0) === 0 ? (
               <>
                 <div className="mt-3 text-[15px] font-semibold text-[#111111]">{t('Ainda não guardaste nada')}</div>
-                <p className="mt-1 text-sm text-[#6B6B6B] max-w-[30ch] mx-auto">
+                <p className="mt-1 text-sm text-[#5C5C5C] max-w-[30ch] mx-auto">
                   {t('Toca na estrela de uma paragem ou linha e ela fica aqui, sempre à mão.')}
                 </p>
               </>
             ) : (
-              <p className="mt-3 text-sm text-[#6B6B6B]">{t('Nada guardado neste separador.')}</p>
+              <p className="mt-3 text-sm text-[#5C5C5C]">{t('Nada guardado neste separador.')}</p>
             )}
           </div>
         ) : (
@@ -274,7 +274,7 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
                     <p className="text-sm font-semibold text-[#111111] truncate">
                       {formatTransitName(item.title)}
                     </p>
-                    <p className="text-xs text-[#6B6B6B] mt-0.5 truncate">
+                    <p className="text-xs text-[#5C5C5C] mt-0.5 truncate">
                       {[formatTransitName(item.operatorName || item.locality || item.subtitle), live?.stopName ? formatTransitName(live.stopName) : ''].filter(Boolean).join(' · ')}
                     </p>
                     {(() => {
@@ -306,7 +306,7 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
                           </span>
                         </div>
                         {parsed.exactTime && (
-                          <span className="font-condensada text-[11px] text-[#6B6B6B] tabular-nums mt-0.5">
+                          <span className="font-condensada text-[13px] text-[#5C5C5C] tabular-nums mt-0.5">
                             {parsed.exactTime}
                           </span>
                         )}
@@ -319,7 +319,7 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
                       e.stopPropagation();
                       removeFavorite(item.id);
                     }}
-                    className="p-2 text-[#6B6B6B] hover:text-[#D92D20] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+                    className="p-2 text-[#5C5C5C] hover:text-[#B42318] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
                     title={t('Remover')}
                   >
                     <Trash2 className="w-4 h-4 stroke-[2]" />

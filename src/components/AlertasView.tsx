@@ -186,21 +186,21 @@ const ConviteAvisos: React.FC<{ distrito: string; onLigados?: (p: NotificationPr
         {estado === 'ligado' ? (
           <>
             <div className="text-[14px] font-semibold text-[#111111] leading-snug">{t('Avisos ligados')}</div>
-            <div className="text-[12.5px] text-[#6B6B6B] leading-snug mt-0.5">
+            <div className="text-[12.5px] text-[#5C5C5C] leading-snug mt-0.5">
               {t('Vais receber greves, mau tempo e perturbações graves. Para mudar os distritos, toca no sino lá em cima.')}
             </div>
           </>
         ) : estado === 'bloqueado' ? (
           <>
             <div className="text-[14px] font-semibold text-[#111111] leading-snug">{t('As notificações estão bloqueadas')}</div>
-            <div className="text-[12.5px] text-[#6B6B6B] leading-snug mt-0.5">
+            <div className="text-[12.5px] text-[#5C5C5C] leading-snug mt-0.5">
               {t('Permite-as nas definições do browser (cadeado ao lado do endereço) ou do telemóvel e tenta outra vez.')}
             </div>
           </>
         ) : (
           <>
             <div className="text-[14px] font-semibold text-[#111111] leading-snug">{t('Recebe estes avisos no telemóvel')}</div>
-            <div className="text-[12.5px] text-[#6B6B6B] leading-snug mt-0.5">
+            <div className="text-[12.5px] text-[#5C5C5C] leading-snug mt-0.5">
               {t('Greves, mau tempo e perturbações graves em {d}, mesmo com a app fechada.', { d: distrito })}
             </div>
             <button
@@ -214,7 +214,7 @@ const ConviteAvisos: React.FC<{ distrito: string; onLigados?: (p: NotificationPr
           </>
         )}
       </div>
-      <button onClick={fechar} className="shrink-0 w-8 h-8 -mr-1 -mt-1 rounded-full text-[#6B6B6B] flex items-center justify-center cursor-pointer" aria-label={t('Fechar')}>
+      <button onClick={fechar} className="shrink-0 w-8 h-8 -mr-1 -mt-1 rounded-full text-[#5C5C5C] flex items-center justify-center cursor-pointer" aria-label={t('Fechar')}>
         <X className="w-4 h-4" />
       </button>
     </div>
@@ -225,9 +225,9 @@ const ConviteAvisos: React.FC<{ distrito: string; onLigados?: (p: NotificationPr
 function classeDoRotulo(cor: string): string {
   switch (cor) {
     case '#FF6B1A': return 'text-[#C2410C]';
-    case '#FACC15': return 'text-[#A16207]';
-    case '#111111': return 'text-[#6B6B6B]';
-    case '#D92D20': return 'text-[#D92D20]';
+    case '#FACC15': return 'text-[#8A4B00]';
+    case '#111111': return 'text-[#5C5C5C]';
+    case '#D92D20': return 'text-[#B42318]';
     default: return '';
   }
 }
@@ -399,25 +399,25 @@ function CartaoIncendio({ f, novo }: { f: IncidentePC; novo: boolean }) {
       <div className="w-1 shrink-0" style={{ backgroundColor: cor }} />
       <div className="p-3.5 min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className={`text-[11px] font-bold uppercase tracking-[0.08em] flex items-center gap-1 ${classeDoRotulo(cor)}`} style={classeDoRotulo(cor) ? undefined : { color: cor }}>
+          <span className={`text-[12px] font-bold uppercase tracking-[0.08em] flex items-center gap-1 ${classeDoRotulo(cor)}`} style={classeDoRotulo(cor) ? undefined : { color: cor }}>
             <Flame className="w-3.5 h-3.5 stroke-[2.25]" />
             {t(f.estado)}
-            {f.importante && <span className="text-[#D92D20]"> · {t('importante')}</span>}
+            {f.importante && <span className="text-[#B42318]"> · {t('importante')}</span>}
           </span>
           <span className="flex items-center gap-1.5 shrink-0">
-            {novo && <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 h-[18px] inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
-            <span className="font-condensada text-[13px] font-bold text-[#6B6B6B] tabular-nums">{f.distanciaKm.toLocaleString(LOCALE)} km</span>
+            {novo && <span className="text-[11px] font-bold uppercase tracking-wide px-1.5 h-[20px] inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
+            <span className="font-condensada text-[13px] font-bold text-[#5C5C5C] tabular-nums">{f.distanciaKm.toLocaleString(LOCALE)} km</span>
           </span>
         </div>
         <div className="text-[15px] font-semibold text-[#111111] leading-snug mt-1">
           {[f.local, f.concelho].filter((x, k, arr) => x && arr.indexOf(x) === k).join(', ') || f.natureza}
         </div>
-        <div className="text-[12.5px] text-[#6B6B6B] mt-0.5">{[f.distrito, t(f.natureza)].filter(Boolean).join(' · ')}</div>
+        <div className="text-[12.5px] text-[#5C5C5C] mt-0.5">{[f.distrito, t(f.natureza)].filter(Boolean).join(' · ')}</div>
         <div className="flex items-center gap-3 mt-2 text-[12px] text-[#111111] font-medium flex-wrap">
-          <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5 text-[#6B6B6B]" /> {f.meios.humanos}</span>
-          <span className="inline-flex items-center gap-1"><Truck className="w-3.5 h-3.5 text-[#6B6B6B]" /> {f.meios.terrestres}</span>
-          {f.meios.aereos > 0 && <span className="inline-flex items-center gap-1"><Plane className="w-3.5 h-3.5 text-[#6B6B6B]" /> {f.meios.aereos}</span>}
-          {f.inicio && <span className="text-[#6B6B6B] font-normal">{t('começou {x}', { x: haQuanto(Date.parse(f.inicio)) })}</span>}
+          <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5 text-[#5C5C5C]" /> {f.meios.humanos}</span>
+          <span className="inline-flex items-center gap-1"><Truck className="w-3.5 h-3.5 text-[#5C5C5C]" /> {f.meios.terrestres}</span>
+          {f.meios.aereos > 0 && <span className="inline-flex items-center gap-1"><Plane className="w-3.5 h-3.5 text-[#5C5C5C]" /> {f.meios.aereos}</span>}
+          {f.inicio && <span className="text-[#5C5C5C] font-normal">{t('começou {x}', { x: haQuanto(Date.parse(f.inicio)) })}</span>}
         </div>
       </div>
     </div>
@@ -665,7 +665,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
       <header className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[28px] leading-none font-bold tracking-tight text-[#111111]">{t('Notícias')}</h1>
-          <p className="text-[13px] text-[#6B6B6B] mt-1.5 leading-snug">{t('Greves, tempo, trânsito e feriados que mexem com as tuas viagens.')}</p>
+          <p className="text-[13px] text-[#5C5C5C] mt-1.5 leading-snug">{t('Greves, tempo, trânsito e feriados que mexem com as tuas viagens.')}</p>
         </div>
         <button
           onClick={() => { setACarregar(true); carregar(); }}
@@ -677,12 +677,12 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
       </header>
 
       {/* Zona */}
-      <div className="flex items-center justify-between gap-2 text-xs text-[#6B6B6B]">
+      <div className="flex items-center justify-between gap-2 text-xs text-[#5C5C5C]">
         <label className="relative inline-flex items-center gap-1.5 pl-2.5 pr-2 h-9 rounded-full border border-[#E6E6E3] bg-[#FFFFFF] text-[13px] font-semibold text-[#111111] cursor-pointer">
           <MapPin className="w-3.5 h-3.5 stroke-[2] text-[#FF6B1A]" />
           <span>{dados?.local.distrito || t('A localizar…')}</span>
-          {dados?.local.porGps && !area && <span className="font-normal text-[#6B6B6B]">{t('· perto de ti')}</span>}
-          <ChevronDown className="w-3.5 h-3.5 stroke-[2] text-[#6B6B6B]" />
+          {dados?.local.porGps && !area && <span className="font-normal text-[#5C5C5C]">{t('· perto de ti')}</span>}
+          <ChevronDown className="w-3.5 h-3.5 stroke-[2] text-[#5C5C5C]" />
           <select
             value={area}
             onChange={(e) => escolherArea(e.target.value)}
@@ -701,7 +701,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
       {dados && <ConviteAvisos distrito={dados.local.distrito} onLigados={onAvisosLigados} />}
 
       {erro && !dados && (
-        <div className="rounded-[14px] border border-[#E6E6E3] p-5 text-center text-sm text-[#6B6B6B]">
+        <div className="rounded-[14px] border border-[#E6E6E3] p-5 text-center text-sm text-[#5C5C5C]">
           {t('Não foi possível carregar as notícias.')}{' '}
           <button onClick={() => carregar()} className="font-semibold text-[#111111] underline cursor-pointer">{t('Tentar outra vez')}</button>
         </div>
@@ -739,7 +739,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
         <section className="rounded-[16px] bg-[#111111] text-[#FFFFFF] overflow-hidden shadow-[0_8px_24px_rgba(17,17,17,0.18)]">
           <div className="p-4 pb-3 flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[11px] uppercase tracking-[0.12em] text-white/60 font-semibold">
+              <div className="text-[12px] uppercase tracking-[0.12em] text-white/60 font-semibold">
                 {agora ? t('Tempo agora') : t('Hoje')} · {dados.local.distrito}
               </div>
               <div className="flex items-end gap-2 mt-1">
@@ -754,7 +754,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
                   </>
                 ) : hoje ? (
                   <span className="font-condensada text-[52px] leading-[0.85] font-bold tabular-nums">
-                    {hoje.tMin}°<span className="text-white/40"> / </span>{hoje.tMax}°
+                    {hoje.tMin}°<span className="text-white/60"> / </span>{hoje.tMax}°
                   </span>
                 ) : null}
               </div>
@@ -776,9 +776,9 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
                 <div key={d.data} className="px-3 py-2.5 flex items-center gap-2 border-r border-white/10 last:border-r-0 min-w-0">
                   <IconeTempo icone={d.icone} className="w-5 h-5 text-white/80 shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-[11px] text-white/60 capitalize truncate">{t(d.rotulo)}</div>
+                    <div className="text-[12px] text-white/75 capitalize truncate">{t(d.rotulo)}</div>
                     <div className="font-condensada text-[15px] font-bold tabular-nums leading-tight">
-                      {d.tMin}°<span className="text-white/40"> / </span>{d.tMax}°
+                      {d.tMin}°<span className="text-white/60"> / </span>{d.tMax}°
                     </div>
                   </div>
                 </div>
@@ -799,7 +799,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
             </div>
           ))}
           {avisosLocais.length === 0 && (
-            <div className="pl-4 pr-1.5 text-[11px] text-white/60 border-t border-white/10 flex items-center justify-between gap-2">
+            <div className="pl-4 pr-1.5 text-[12px] text-white/75 border-t border-white/10 flex items-center justify-between gap-2">
               <span className="py-2 flex items-center gap-1.5 min-w-0">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{ZONAS_ILHAS.has(dados.local.area) ? t('Sem avisos meteorológicos para esta zona · IPMA, Open-Meteo') : t('Sem avisos meteorológicos no distrito · IPMA, Open-Meteo')}</span>
@@ -824,24 +824,24 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
           <div className="flex items-start gap-3">
             <div className={`w-11 h-11 rounded-[12px] flex flex-col items-center justify-center shrink-0 ${feriado.emDias === 0 ? 'bg-[#111111] text-[#FFFFFF]' : 'bg-[#F4F4F2] text-[#111111]'}`}>
               <span className="font-condensada text-[18px] font-bold leading-none tabular-nums">{Number(feriado.data.slice(8, 10))}</span>
-              <span className="text-[10px] uppercase tracking-wider font-semibold opacity-70">
+              <span className="text-[11px] uppercase tracking-wider font-semibold opacity-80">
                 {MESES_CURTOS[Number(feriado.data.slice(5, 7)) - 1]}
               </span>
             </div>
             <div className="min-w-0 flex-1">
-              <div className={`text-[11px] uppercase tracking-[0.12em] font-semibold ${feriado.emDias === 0 ? 'text-[#111111]/85' : 'text-[#6B6B6B]'}`}>
+              <div className={`text-[12px] uppercase tracking-[0.12em] font-semibold ${feriado.emDias === 0 ? 'text-[#111111]/85' : 'text-[#5C5C5C]'}`}>
                 {feriado.emDias === 0 ? t('Hoje é feriado') : feriado.ambito === 'tolerancia' ? t('Próxima tolerância') : t('Próximo feriado')}
                 {feriado.ambito === 'municipal' && feriado.local ? ` · ${feriado.local}` : ''}
                 {feriado.ambito === 'regional' && feriado.local ? ` · ${feriado.local}` : ''}
               </div>
               <div className="text-[17px] font-bold leading-tight mt-0.5">{t(feriado.nome)}</div>
-              <div className={`text-[13px] mt-0.5 ${feriado.emDias === 0 ? 'text-[#111111]/80' : 'text-[#6B6B6B]'}`}>
+              <div className={`text-[13px] mt-0.5 ${feriado.emDias === 0 ? 'text-[#111111]/80' : 'text-[#5C5C5C]'}`}>
                 {feriado.emDias === 0
                   ? t('Os transportes fazem, em regra, o horário de domingos e feriados.')
                   : `${diaDaSemana(feriado.data)}, ${dataFeriado(feriado.data)} · ${feriado.emDias === 1 ? t('amanhã') : t('daqui a {n} dias', { n: feriado.emDias })}`}
               </div>
               {feriado.ambito === 'tolerancia' && (
-                <div className="text-[12px] text-[#6B6B6B] mt-1">{t('Não é feriado obrigatório, mas costuma haver tolerância de ponto.')}</div>
+                <div className="text-[12px] text-[#5C5C5C] mt-1">{t('Não é feriado obrigatório, mas costuma haver tolerância de ponto.')}</div>
               )}
             </div>
           </div>
@@ -850,11 +850,11 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
               {outrosFeriados.map((f) => (
                 <div key={f.data + f.nome} className="flex items-center justify-between gap-3 text-[13px]">
                   <span className="text-[#111111] truncate">
-                    <CalendarDays className="w-3.5 h-3.5 inline -mt-0.5 mr-1.5 text-[#6B6B6B]" />
+                    <CalendarDays className="w-3.5 h-3.5 inline -mt-0.5 mr-1.5 text-[#5C5C5C]" />
                     {t(f.nome)}
-                    {f.ambito === 'municipal' && f.local ? <span className="text-[#6B6B6B]"> · {f.local}</span> : null}
+                    {f.ambito === 'municipal' && f.local ? <span className="text-[#5C5C5C]"> · {f.local}</span> : null}
                   </span>
-                  <span className="text-[#6B6B6B] shrink-0 tabular-nums">{dataFeriado(f.data)}</span>
+                  <span className="text-[#5C5C5C] shrink-0 tabular-nums">{dataFeriado(f.data)}</span>
                 </div>
               ))}
             </div>
@@ -877,7 +877,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
             >
               {t(f.rotulo)}
               {n > 0 && (
-                <span className={`font-condensada text-[12px] tabular-nums ${ativo ? 'text-white/70' : 'text-[#6B6B6B]'}`}>{n}</span>
+                <span className={`font-condensada text-[13px] tabular-nums ${ativo ? 'text-white/70' : 'text-[#5C5C5C]'}`}>{n}</span>
               )}
             </button>
           );
@@ -891,16 +891,16 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
             <h2 className="font-condensada text-[19px] leading-tight font-bold text-[#111111] flex items-center gap-1.5">
               <Flame className="w-4 h-4 text-[#FF6B1A]" />
               {filtro === 'incendios' ? t('Incêndios ativos') : t('Incêndios perto')}
-              <span className="font-condensada text-[13px] text-[#6B6B6B] tabular-nums">
+              <span className="font-condensada text-[13px] text-[#5C5C5C] tabular-nums">
                 {filtro === 'incendios' ? incendios?.total || 0 : incendiosPerto.length}
               </span>
             </h2>
             {onVerMapa && listaIncendios.length > 0 && (
-              <button onClick={onVerMapa} className="text-[13px] font-semibold text-[#6B6B6B] cursor-pointer min-h-[28px] px-1">{t('Ver no mapa')}</button>
+              <button onClick={onVerMapa} className="text-[13px] font-semibold text-[#5C5C5C] cursor-pointer min-h-[28px] px-1">{t('Ver no mapa')}</button>
             )}
           </div>
           {listaIncendios.length === 0 ? (
-            <div className="rounded-[14px] border border-dashed border-[#E6E6E3] px-4 py-5 text-[13px] text-[#6B6B6B] flex items-center gap-2.5">
+            <div className="rounded-[14px] border border-dashed border-[#E6E6E3] px-4 py-5 text-[13px] text-[#5C5C5C] flex items-center gap-2.5">
               <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0" />
               <span>{incendios?.atualizado ? t('Sem incêndios ativos em Portugal neste momento.') : t('A obter os incêndios ativos…')}</span>
             </div>
@@ -921,7 +921,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
               {t('Ver todos os incêndios ativos ({n})', { n: incendios?.total || 0 })}
             </button>
           )}
-          <p className="text-[11px] text-[#6B6B6B]">
+          <p className="text-[12px] text-[#5C5C5C]">
             {t('Fonte')}: <a href="https://fogos.pt" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#111111] underline">Fogos.pt</a> {t('(dados da ANEPC)')}
             {incendios?.atualizado ? ` · ${t('atualizado {x}', { x: haQuanto(Date.parse(incendios.atualizado)) })}` : ''}
           </p>
@@ -934,7 +934,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
         <div className="flex items-center justify-between">
           <h2 className="font-condensada text-[19px] leading-tight font-bold text-[#111111]">{t('Na rede e na estrada')}</h2>
           {onVerMapa && (
-            <button onClick={onVerMapa} className="text-[13px] font-semibold text-[#6B6B6B] cursor-pointer min-h-[32px] px-1">{t('Ver no mapa')}</button>
+            <button onClick={onVerMapa} className="text-[13px] font-semibold text-[#5C5C5C] cursor-pointer min-h-[32px] px-1">{t('Ver no mapa')}</button>
           )}
         </div>
         {!dados && aCarregar ? (
@@ -942,7 +942,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
             {[0, 1, 2].map((i) => <div key={i} className="h-[86px] rounded-[14px] bg-[#F4F4F2] animate-pulse" />)}
           </div>
         ) : !dados && erro ? null : destaquesFiltrados.length === 0 ? (
-          <div className="rounded-[14px] border border-dashed border-[#E6E6E3] px-4 py-5 text-[13px] text-[#6B6B6B] flex items-center gap-2.5">
+          <div className="rounded-[14px] border border-dashed border-[#E6E6E3] px-4 py-5 text-[13px] text-[#5C5C5C] flex items-center gap-2.5">
             <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0" />
             <span>
               {filtro === 'greves' ? t('Sem greves anunciadas.') : filtro === 'tempo' ? t('Sem avisos meteorológicos relevantes.') : t('Nada a assinalar por agora.')}
@@ -967,23 +967,23 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
                     <div className="w-1 shrink-0" style={{ backgroundColor: d.cor }} />
                     <div className="p-3.5 min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className={`text-[11px] font-bold uppercase tracking-[0.08em] ${classeDoRotulo(d.cor)}`} style={classeDoRotulo(d.cor) ? undefined : { color: d.cor }}>
+                        <span className={`text-[12px] font-bold uppercase tracking-[0.08em] ${classeDoRotulo(d.cor)}`} style={classeDoRotulo(d.cor) ? undefined : { color: d.cor }}>
                           {d.etiqueta}
                         </span>
                         <span className="flex items-center gap-1.5 shrink-0">
-                          {eNovo(d.id) && <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 h-[18px] inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
-                          {d.url && <ExternalLink className="w-3.5 h-3.5 text-[#6B6B6B] shrink-0" />}
-                          {d.onClick && <Users className="w-3.5 h-3.5 text-[#6B6B6B] shrink-0" />}
+                          {eNovo(d.id) && <span className="text-[11px] font-bold uppercase tracking-wide px-1.5 h-[20px] inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
+                          {d.url && <ExternalLink className="w-3.5 h-3.5 text-[#5C5C5C] shrink-0" />}
+                          {d.onClick && <Users className="w-3.5 h-3.5 text-[#5C5C5C] shrink-0" />}
                         </span>
                       </div>
                       <div className="text-[15px] font-semibold text-[#111111] leading-snug mt-1 line-clamp-2">{d.titulo}</div>
-                      {d.resumo && <div className="text-[13px] text-[#6B6B6B] leading-snug mt-1 line-clamp-2">{d.resumo}</div>}
+                      {d.resumo && <div className="text-[13px] text-[#5C5C5C] leading-snug mt-1 line-clamp-2">{d.resumo}</div>}
                       {(d.meta || (d.linhas && d.linhas.length > 0)) && (
                         <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                           {d.linhas?.slice(0, 4).map((l) => (
-                            <span key={l} className="font-condensada text-[12px] font-bold px-1.5 h-5 inline-flex items-center rounded-[4px] bg-[#F4F4F2] text-[#111111]">{l}</span>
+                            <span key={l} className="font-condensada text-[13px] font-bold px-1.5 h-5 inline-flex items-center rounded-[4px] bg-[#F4F4F2] text-[#111111]">{l}</span>
                           ))}
-                          {d.meta && <span className="text-[12px] text-[#6B6B6B]">{d.meta}</span>}
+                          {d.meta && <span className="text-[12px] text-[#5C5C5C]">{d.meta}</span>}
                         </div>
                       )}
                     </div>
@@ -1013,7 +1013,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
         {!dados && aCarregar ? (
           <div className="h-[160px] rounded-[14px] bg-[#F4F4F2] animate-pulse" />
         ) : noticiasFiltradas.length === 0 ? (
-          <div className="rounded-[14px] border border-dashed border-[#E6E6E3] px-4 py-5 text-[13px] text-[#6B6B6B]">
+          <div className="rounded-[14px] border border-dashed border-[#E6E6E3] px-4 py-5 text-[13px] text-[#5C5C5C]">
             {t('Sem notícias recentes sobre este tema.')}
           </div>
         ) : (
@@ -1026,15 +1026,15 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
                 rel="noopener noreferrer"
                 className="block px-3.5 py-3 active:bg-[#F4F4F2] transition-colors"
               >
-                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#6B6B6B]">
-                  <span className={n.categoria === 'greve' || n.categoria === 'incendio' ? 'text-[#D92D20]' : n.categoria === 'tempo' ? 'text-[#A16207]' : 'text-[#C2410C]'}>
+                <div className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-[#5C5C5C]">
+                  <span className={n.categoria === 'greve' || n.categoria === 'incendio' ? 'text-[#B42318]' : n.categoria === 'tempo' ? 'text-[#8A4B00]' : 'text-[#C2410C]'}>
                     {t(CATEGORIAS_NOTICIA[n.categoria]?.rotulo || '')}
                   </span>
                   {n.local && <span className="text-[#111111]">· {dados?.local.distrito}</span>}
-                  {eNovo(n.id) && <span className="ml-auto text-[10px] font-bold uppercase tracking-wide px-1.5 h-[18px] inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
+                  {eNovo(n.id) && <span className="ml-auto text-[11px] font-bold uppercase tracking-wide px-1.5 h-[20px] inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
                 </div>
                 <div className="text-[15px] font-semibold text-[#111111] leading-snug mt-0.5 line-clamp-2">{naLingua(n.titulo, (n as any).titulos)}</div>
-                <div className="text-[12px] text-[#6B6B6B] mt-1 flex items-center gap-1">
+                <div className="text-[12px] text-[#5C5C5C] mt-1 flex items-center gap-1">
                   {n.fonte} · {haQuanto(Date.parse(n.data))}
                   <ExternalLink className="w-3 h-3 ml-0.5" />
                 </div>
@@ -1052,7 +1052,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
         )}
       </section>
 
-      <div className="text-[11px] text-[#6B6B6B] leading-relaxed pt-2 flex flex-col gap-2">
+      <div className="text-[12px] text-[#5C5C5C] leading-relaxed pt-2 flex flex-col gap-2">
         <p>
           {t('Fontes oficiais:')}{' '}
           {FONTES_OFICIAIS.map((f, i) => (

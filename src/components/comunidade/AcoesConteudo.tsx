@@ -70,13 +70,13 @@ const Menu: React.FC<Props & { alvo: AlvoAcoes }> = ({ alvo, onFechar, onMudou, 
             <button type="button" className={linha} onClick={() => (temSessao ? setVista('denunciar') : entrar())} disabled={alvo.denunciei}>
               <Flag className="w-5 h-5 stroke-[2]" aria-hidden="true" />
               <span className="flex-1">{alvo.denunciei ? t('Já denunciaste isto') : t('Denunciar')}</span>
-              {!alvo.denunciei && <ChevronRight className="w-4 h-4 text-[#6B6B6B]" aria-hidden="true" />}
+              {!alvo.denunciei && <ChevronRight className="w-4 h-4 text-[#5C5C5C]" aria-hidden="true" />}
             </button>
           )}
           {!alvo.meu && alvo.podeBloquear && (
             <button type="button" className={linha} onClick={() => (temSessao ? setVista('bloquear') : entrar())}>
               <UserX className="w-5 h-5 stroke-[2]" aria-hidden="true" /><span className="flex-1">{t('Bloquear este utilizador')}</span>
-              <ChevronRight className="w-4 h-4 text-[#6B6B6B]" aria-hidden="true" />
+              <ChevronRight className="w-4 h-4 text-[#5C5C5C]" aria-hidden="true" />
             </button>
           )}
           {alvo.meu && (
@@ -101,7 +101,7 @@ const Menu: React.FC<Props & { alvo: AlvoAcoes }> = ({ alvo, onFechar, onMudou, 
                 className={`w-full min-h-[56px] rounded-[12px] border-2 px-3 py-2 text-left cursor-pointer ${motivo === m.id ? 'border-[#111111] bg-[#F4F4F2]' : 'border-[#E6E6E3]'}`}
               >
                 <span className="block text-[15px] font-bold text-[#111111]">{t(m.nome)}</span>
-                <span className="block text-[12.5px] text-[#6B6B6B]">{t(m.ajuda)}</span>
+                <span className="block text-[12.5px] text-[#5C5C5C]">{t(m.ajuda)}</span>
               </button>
             ))}
           </div>

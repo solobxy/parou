@@ -57,7 +57,7 @@ export function SobreFr({ onAbrir }: { onAbrir: (p: PaginaInfo) => void }) {
 export function PrivacidadeFr() {
   return (
     <>
-      <p className="text-[13px] text-[#6B6B6B]">Dernière mise à jour : {ATUALIZADO_FR}</p>
+      <p className="text-[13px] text-[#5C5C5C]">Dernière mise à jour : {ATUALIZADO_FR}</p>
       <p>
         Cette politique explique quelles données PAROU (parou.pt et l’application PAROU) utilise, pourquoi, et quels sont vos droits au
         titre du Règlement général sur la protection des données (RGPD). Nous en utilisons le moins possible : la plus grande partie de
@@ -189,7 +189,7 @@ export function PrivacidadeFr() {
 export function TermosFr() {
   return (
     <>
-      <p className="text-[13px] text-[#6B6B6B]">Dernière mise à jour : {ATUALIZADO_FR}</p>
+      <p className="text-[13px] text-[#5C5C5C]">Dernière mise à jour : {ATUALIZADO_FR}</p>
       <Secao titulo="Le service">
         <p>
           PAROU est un service gratuit et à but non lucratif d’information sur les transports publics et la mobilité au Portugal. En
@@ -269,21 +269,21 @@ export function ContactarFr() {
         <MessageCircle className="w-5 h-5 text-[#FF6B1A] shrink-0 mt-0.5" />
         <div className="text-[14px] text-[#111111] leading-snug">
           <div className="font-bold text-[16px]">Dinis Sousa</div>
-          <div className="text-[#6B6B6B]">Auteur de PAROU.PT</div>
+          <div className="text-[#5C5C5C]">Auteur de PAROU.PT</div>
         </div>
       </div>
       <div className="space-y-2">
         <a href={`mailto:${CONTACTO}?subject=PAROU`} className={linha}>
           <Mail className="w-5 h-5 text-[#111111] shrink-0" />
           <span className="flex flex-col leading-tight">
-            <span className="text-[12px] text-[#6B6B6B]">E-mail</span>
+            <span className="text-[12px] text-[#5C5C5C]">E-mail</span>
             <span className="text-[15px] font-semibold text-[#111111] break-all">{CONTACTO}</span>
           </span>
         </a>
         <a href={`tel:${TELEFONE_LINK}`} className={linha}>
           <Phone className="w-5 h-5 text-[#111111] shrink-0" />
           <span className="flex flex-col leading-tight">
-            <span className="text-[12px] text-[#6B6B6B]">Mobile</span>
+            <span className="text-[12px] text-[#5C5C5C]">Mobile</span>
             <span className="text-[15px] font-semibold text-[#111111]">{TELEFONE}</span>
           </span>
         </a>
@@ -300,7 +300,7 @@ export function ApagarContaFr() {
   const botao = 'flex items-center gap-3 min-h-[56px] px-4 py-2 rounded-[14px] border border-[#E6E6E3] bg-[#FFFFFF] active:bg-[#F4F4F2]';
   return (
     <>
-      <p className="text-[13px] text-[#6B6B6B]">Dernière mise à jour : {ATUALIZADO_FR}</p>
+      <p className="text-[13px] text-[#5C5C5C]">Dernière mise à jour : {ATUALIZADO_FR}</p>
       <p>
         Cette page explique comment supprimer votre compte <strong>PAROU</strong> (l’application Android PAROU et le site parou.pt) et les
         données qui y sont liées. Vous n’avez pas besoin de compte pour utiliser PAROU : si vous n’en avez jamais créé, il n’y a rien à supprimer.
@@ -319,7 +319,7 @@ export function ApagarContaFr() {
         <a href={`mailto:${CONTACTO}?subject=Supprimer%20le%20compte%20PAROU&body=Je%20souhaite%20supprimer%20mon%20compte%20PAROU.%20L%E2%80%99e-mail%20du%20compte%20est%C2%A0%3A%20`} className={botao}>
           <Mail className="w-5 h-5 text-[#111111] shrink-0" />
           <span className="flex flex-col leading-tight">
-            <span className="text-[12px] text-[#6B6B6B]">Demander par e-mail</span>
+            <span className="text-[12px] text-[#5C5C5C]">Demander par e-mail</span>
             <span className="text-[15px] font-semibold text-[#111111] break-all">{CONTACTO}</span>
           </span>
         </a>

@@ -93,12 +93,12 @@ export function ViagemPartilhada({ id }: { id: string }) {
         <a href="/" aria-label="PAROU"><Logo size={24} /></a>
       </header>
 
-      {estado === 'a-carregar' && <p className="p-6 text-[14px] text-[#6B6B6B]">{t('A abrir a viagem…')}</p>}
+      {estado === 'a-carregar' && <p className="p-6 text-[14px] text-[#5C5C5C]">{t('A abrir a viagem…')}</p>}
       {estado === 'erro' && <p className="p-6 text-[14px] text-[#111111]">{t('Não foi possível abrir a viagem. Verifica a ligação à internet.')}</p>}
       {estado === 'acabou' && (
         <div className="p-6" data-teste="viagem-acabou">
           <h1 className="font-condensada text-[26px] font-bold leading-tight">{t('Esta partilha já acabou')}</h1>
-          <p className="mt-2 text-[14px] text-[#6B6B6B] leading-snug">{t('A viagem terminou ou quem a partilhou parou a partilha. A posição não fica guardada.')}</p>
+          <p className="mt-2 text-[14px] text-[#5C5C5C] leading-snug">{t('A viagem terminou ou quem a partilhou parou a partilha. A posição não fica guardada.')}</p>
           <a href="/" className="mt-4 inline-flex items-center min-h-[44px] px-4 rounded-[12px] bg-[#FF6B1A] text-[#111111] font-bold text-[15px]">{t('Abrir a PAROU')}</a>
         </div>
       )}
@@ -106,7 +106,7 @@ export function ViagemPartilhada({ id }: { id: string }) {
       {estado === 'ok' && vista && (
         <main className="flex-1 flex flex-col lg:flex-row min-h-0" data-teste="viagem-partilhada">
           <section className="px-4 pt-4 pb-3 lg:w-[420px] lg:shrink-0 lg:border-r lg:border-[#E6E6E3] lg:overflow-y-auto">
-            <p className="text-[13px] text-[#6B6B6B]">{t('Viagem até')}</p>
+            <p className="text-[13px] text-[#5C5C5C]">{t('Viagem até')}</p>
             <h1 className="font-condensada text-[26px] font-bold leading-tight break-words">{vista.destino.nome}</h1>
             {vista.estado === 'chegou' ? (
               <p className="mt-2 flex items-center gap-2 text-[17px] font-semibold" data-teste="viagem-chegou">
@@ -116,7 +116,7 @@ export function ViagemPartilhada({ id }: { id: string }) {
             ) : (
               <p className="mt-2 text-[17px] font-semibold tabular-nums" data-teste="viagem-chegada">{t('Chegada prevista às {h}', { h: hora(vista.chegada) })}</p>
             )}
-            <p className="mt-1 text-[12.5px] text-[#6B6B6B] leading-snug" data-teste="viagem-atualizado">
+            <p className="mt-1 text-[12.5px] text-[#5C5C5C] leading-snug" data-teste="viagem-atualizado">
               {vista.estado === 'chegou'
                 ? t('A partilha acaba sozinha daqui a pouco.')
                 : vista.pos
@@ -126,7 +126,7 @@ export function ViagemPartilhada({ id }: { id: string }) {
                     : t('Ainda sem posição: aparece quando a PAROU estiver aberta no telemóvel de quem partilha.')}
             </p>
 
-            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-[#6B6B6B]" aria-hidden="true">
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-[#5C5C5C]" aria-hidden="true">
               {vista.pos && vista.estado === 'a-caminho' && (
                 <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-[#FF6B1A] border-2 border-[#FFFFFF] shadow-[0_0_0_1px_#E6E6E3]" />{t('Posição')}</span>
               )}
@@ -139,7 +139,7 @@ export function ViagemPartilhada({ id }: { id: string }) {
                     <LineChip number={x.linha || '—'} color={x.cor} />
                     <span className="text-[13px] leading-snug min-w-0">
                       <span className="font-semibold tabular-nums">{x.sai}</span> {x.de}
-                      <span className="text-[#6B6B6B]"> → </span>
+                      <span className="text-[#5C5C5C]"> → </span>
                       <span className="font-semibold tabular-nums">{x.chega}</span> {x.para}
                     </span>
                   </li>
@@ -160,7 +160,7 @@ export function ViagemPartilhada({ id }: { id: string }) {
           </div>
         </main>
       )}
-      <footer className="shrink-0 px-4 py-3 text-[12px] text-[#6B6B6B] border-t border-[#E6E6E3]">
+      <footer className="shrink-0 px-4 py-3 text-[12px] text-[#5C5C5C] border-t border-[#E6E6E3]">
         {t('Partilhado com a PAROU, transportes em tempo real.')} <a href="/" className="font-semibold text-[#111111] underline">parou.pt</a>
       </footer>
     </div>

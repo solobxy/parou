@@ -25,7 +25,7 @@ export const MedalhaPioneiro: React.FC<{ soIcone?: boolean }> = ({ soIcone }) =>
       aria-label={explicacao}
       data-teste="medalha-pioneiro"
       className={`inline-flex items-center align-middle shrink-0 rounded-full bg-[#111111] text-[#FFFFFF] leading-none select-none ${
-        soIcone ? 'w-[18px] h-[18px] justify-center' : 'h-[20px] pl-[5px] pr-[8px] gap-[3px] text-[11px] font-bold tracking-[0.01em]'
+        soIcone ? 'w-[18px] h-[18px] justify-center' : 'h-[20px] pl-[5px] pr-[8px] gap-[3px] text-[12px] font-bold tracking-[0.01em]'
       }`}
     >
       <Estrela lado={soIcone ? 11 : 12} />

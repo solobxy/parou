@@ -65,7 +65,7 @@ export const AvisosGreve: React.FC<{ greves?: ResumoGreve[]; className?: string 
               : t('Algumas viagens podem não se realizar.');
         return (
           <div key={`${g.titulo}-${g.vespera ? 'v' : 'g'}`} className="flex items-start gap-2 text-[13px] leading-snug text-[#111111]">
-            <TriangleAlert className={`w-4 h-4 mt-px shrink-0 stroke-[2.25] ${g.aviso === 'desvio' ? 'text-[#111111]' : 'text-[#D92D20]'}`} aria-hidden="true" />
+            <TriangleAlert className={`w-4 h-4 mt-px shrink-0 stroke-[2.25] ${g.aviso === 'desvio' ? 'text-[#111111]' : 'text-[#B42318]'}`} aria-hidden="true" />
             <div className="min-w-0">
               <p className="font-semibold">{titulo}</p>
               <p className="mt-0.5 text-[#111111]">{texto}</p>
@@ -119,7 +119,7 @@ export function HoraDeNEmN({ cada, className = '' }: { cada: number; className?:
   return (
     <div className={`flex flex-col items-end text-right ${className}`} data-teste="greve-de-n-em-n">
       <span className="font-condensada text-[20px] font-bold tabular-nums leading-none text-[#111111] whitespace-nowrap">{t('de {n} em {n} min', { n: cada })}</span>
-      <span className="text-xs text-[#6B6B6B] mt-0.5 whitespace-nowrap">{t('sem hora certa')}</span>
+      <span className="text-xs text-[#5C5C5C] mt-0.5 whitespace-nowrap">{t('sem hora certa')}</span>
     </div>
   );
 }

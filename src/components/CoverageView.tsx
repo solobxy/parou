@@ -181,7 +181,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
 
     if (status === 'queued' || progress === 'queued') {
       return (
-        <span className="inline-flex items-center gap-1 text-xs text-[#6B6B6B]">
+        <span className="inline-flex items-center gap-1 text-xs text-[#5C5C5C]">
           <Clock className="w-3.5 h-3.5 stroke-[2]" />
           <span>Em espera</span>
         </span>
@@ -226,7 +226,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
 
     if (isOutdated) {
       return (
-        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#6B6B6B]">
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#5C5C5C]">
           <AlertTriangle className="w-3.5 h-3.5 stroke-[2]" />
           <span>Desatualizado</span>
         </span>
@@ -243,7 +243,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
         );
       case 'SEM DADOS':
         return (
-          <span className="text-xs text-[#6B6B6B]">
+          <span className="text-xs text-[#5C5C5C]">
             Sem dados
           </span>
         );
@@ -251,12 +251,12 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
       default:
         return (
           <div className="flex flex-col gap-0.5">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#D92D20]">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#B42318]">
               <XCircle className="w-3.5 h-3.5 stroke-[2]" />
               <span>Erro</span>
             </span>
             {feed.last_error && (
-              <span className="text-[11px] text-[#D92D20] truncate max-w-xs" title={feed.last_error}>
+              <span className="text-[12px] text-[#B42318] truncate max-w-xs" title={feed.last_error}>
                 {feed.last_error}
               </span>
             )}
@@ -306,7 +306,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
           <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
             Cobertura de Feeds
           </h1>
-          <p className="text-xs text-[#6B6B6B] mt-0.5">
+          <p className="text-xs text-[#5C5C5C] mt-0.5">
             {getParouDadosStatus()}
           </p>
         </div>
@@ -342,7 +342,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
             </span>
           </div>
           {report?.ingestion?.workerProgress && report.ingestion.workerProgress.totalOperators > 0 && (
-            <span className="font-condensada text-xs font-bold text-[#6B6B6B] tabular-nums">
+            <span className="font-condensada text-[13px] font-bold text-[#5C5C5C] tabular-nums">
               {report.ingestion.workerProgress.loadedOperators} / {report.ingestion.workerProgress.totalOperators}
             </span>
           )}
@@ -358,28 +358,28 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
       {report?.totals && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div className="p-3 bg-[#F4F4F2] rounded-[8px] border border-[#E6E6E3]">
-            <span className="text-[11px] text-[#6B6B6B]">Feeds registados</span>
+            <span className="text-[12px] text-[#5C5C5C]">Feeds registados</span>
             <div className="font-condensada text-2xl font-bold text-[#111111] tabular-nums mt-0.5">
               {report.totals.totalFeeds}
             </div>
           </div>
 
           <div className="p-3 bg-[#F4F4F2] rounded-[8px] border border-[#E6E6E3]">
-            <span className="text-[11px] text-[#6B6B6B]">Linhas</span>
+            <span className="text-[12px] text-[#5C5C5C]">Linhas</span>
             <div className="font-condensada text-2xl font-bold text-[#111111] tabular-nums mt-0.5">
               {report.totals.totalLines.toLocaleString('pt-PT')}
             </div>
           </div>
 
           <div className="p-3 bg-[#F4F4F2] rounded-[8px] border border-[#E6E6E3]">
-            <span className="text-[11px] text-[#6B6B6B]">Paragens</span>
+            <span className="text-[12px] text-[#5C5C5C]">Paragens</span>
             <div className="font-condensada text-2xl font-bold text-[#111111] tabular-nums mt-0.5">
               {report.totals.totalStops.toLocaleString('pt-PT')}
             </div>
           </div>
 
           <div className="p-3 bg-[#F4F4F2] rounded-[8px] border border-[#E6E6E3]">
-            <span className="text-[11px] text-[#6B6B6B]">Operacionais</span>
+            <span className="text-[12px] text-[#5C5C5C]">Operacionais</span>
             <div className="font-condensada text-2xl font-bold text-[#111111] tabular-nums mt-0.5">
               {report.totals.okCount}
             </div>
@@ -403,7 +403,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
               className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold min-h-[36px] transition-colors cursor-pointer ${
                 isActive
                   ? 'bg-[#111111] text-[#FFFFFF]'
-                  : 'text-[#6B6B6B] hover:text-[#111111]'
+                  : 'text-[#5C5C5C] hover:text-[#111111]'
               }`}
             >
               {tab.label}
@@ -416,19 +416,19 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
       {activeTab === 'tabela' && (
         <div className="space-y-3">
           <div className="relative">
-            <Search className="w-4 h-4 text-[#6B6B6B] absolute left-3 top-1/2 -translate-y-1/2 stroke-[2]" />
+            <Search className="w-4 h-4 text-[#5C5C5C] absolute left-3 top-1/2 -translate-y-1/2 stroke-[2]" />
             <input
               type="text"
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
               placeholder="Filtrar operador..."
-              className="w-full pl-9 pr-3 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111] min-h-[44px]"
+              className="w-full pl-9 pr-3 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111] min-h-[44px]"
             />
           </div>
 
           <div className="border border-[#E6E6E3] rounded-[8px] overflow-x-auto bg-[#FFFFFF]" tabIndex={0} role="region" aria-label="Tabela de operadores">
             <table className="w-full text-left text-xs divide-y divide-[#E6E6E3]">
-              <thead className="bg-[#F4F4F2] text-[#6B6B6B] font-semibold">
+              <thead className="bg-[#F4F4F2] text-[#5C5C5C] font-semibold">
                 <tr>
                   <th className="py-2.5 px-3">Operador</th>
                   <th className="py-2.5 px-3">Modo</th>
@@ -444,7 +444,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
                     <td className="py-3 px-3 font-semibold text-[#111111]">
                       {feed.operator_name}
                     </td>
-                    <td className="py-3 px-3 text-[#6B6B6B]">
+                    <td className="py-3 px-3 text-[#5C5C5C]">
                       {feed.mode}
                     </td>
                     <td className="py-3 px-3">
@@ -480,7 +480,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
           {(report?.checklist || []).map((item, idx) => (
             <div key={idx} className="p-3 flex items-center justify-between text-xs">
               <span className="font-semibold text-[#111111]">{item.name}</span>
-              <span className={`font-semibold ${item.status === 'OK' ? 'text-[#111111]' : 'text-[#6B6B6B]'}`}>
+              <span className={`font-semibold ${item.status === 'OK' ? 'text-[#111111]' : 'text-[#5C5C5C]'}`}>
                 {item.status}
               </span>
             </div>
@@ -494,7 +494,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
           <h2 className="text-base font-bold text-[#111111]">Registar Feed GTFS</h2>
           
           <div>
-            <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">Nome do Operador</label>
+            <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">Nome do Operador</label>
             <input
               type="text"
               value={manualForm.operator_name}
@@ -505,7 +505,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">URL do ficheiro GTFS (ZIP)</label>
+            <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">URL do ficheiro GTFS (ZIP)</label>
             <input
               type="url"
               value={manualForm.url}
@@ -516,7 +516,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">Modo de Transporte</label>
+            <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">Modo de Transporte</label>
             <select
               aria-label="Modo de Transporte"
               value={manualForm.mode}
@@ -530,7 +530,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
             </select>
           </div>
 
-          {formError && <p className="text-xs text-[#D92D20]">{formError}</p>}
+          {formError && <p className="text-xs text-[#B42318]">{formError}</p>}
           {formSuccess && <p className="text-xs text-[#111111] font-semibold">{formSuccess}</p>}
 
           <button
@@ -550,9 +550,9 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
             <div key={log.id} className="p-3 text-xs flex items-baseline justify-between gap-3">
               <div>
                 <span className="font-semibold text-[#111111]">{log.feed_id}</span>
-                <span className="text-[#6B6B6B] ml-2">{log.message}</span>
+                <span className="text-[#5C5C5C] ml-2">{log.message}</span>
               </div>
-              <span className="font-condensada text-[#6B6B6B] shrink-0 tabular-nums">
+              <span className="font-condensada text-[#5C5C5C] shrink-0 tabular-nums">
                 {new Date(log.timestamp).toLocaleTimeString('pt-PT')}
               </span>
             </div>

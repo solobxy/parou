@@ -161,7 +161,7 @@ export const ConviteAvisosLinha: React.FC = () => {
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-semibold text-[#111111] leading-snug">{titulo}</div>
-            <div className="text-[12.5px] text-[#6B6B6B] leading-snug mt-0.5">{texto}</div>
+            <div className="text-[12.5px] text-[#5C5C5C] leading-snug mt-0.5">{texto}</div>
             {(estado === 'convite' || estado === 'a-ligar') && (
               <button
                 type="button"
@@ -180,7 +180,7 @@ export const ConviteAvisosLinha: React.FC = () => {
             onClick={fechar}
             aria-label={estado === 'convite' ? t('Agora não') : t('Fechar')}
             data-teste="convite-avisos-linha-fechar"
-            className="shrink-0 w-10 h-10 -mr-1.5 -mt-1.5 rounded-full text-[#6B6B6B] flex items-center justify-center cursor-pointer"
+            className="shrink-0 w-10 h-10 -mr-1.5 -mt-1.5 rounded-full text-[#5C5C5C] flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>

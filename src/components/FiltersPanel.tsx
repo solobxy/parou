@@ -49,7 +49,7 @@ export const FiltersPanel: React.FC<FiltersPanelProps> = ({
             {t('Filtros')}
           </span>
           {activeCount > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full bg-[#111111] text-[#FFFFFF] text-[10px] font-bold">
+            <span className="px-1.5 py-0.2 rounded-full bg-[#111111] text-[#FFFFFF] text-[11px] font-bold">
               {activeCount}
             </span>
           )}
@@ -58,7 +58,7 @@ export const FiltersPanel: React.FC<FiltersPanelProps> = ({
         {activeCount > 0 && (
           <button
             onClick={onResetFilters}
-            className="flex items-center gap-1 text-xs text-[#6B6B6B] hover:text-[#111111] cursor-pointer"
+            className="flex items-center gap-1 text-xs text-[#5C5C5C] hover:text-[#111111] cursor-pointer"
           >
             <RotateCcw className="w-3 h-3 stroke-[2]" />
             <span>{t('Limpar')}</span>
@@ -104,7 +104,7 @@ export const FiltersPanel: React.FC<FiltersPanelProps> = ({
             value={filters.concelho || 'Todos'}
             onChange={(e) => onFilterChange('concelho', e.target.value)}
             disabled={filters.distrito === 'Todos'}
-            className="bg-transparent text-xs text-[#111111] font-semibold text-right focus:outline-none cursor-pointer pr-1 py-1.5 max-w-[150px] truncate disabled:opacity-40"
+            className="bg-transparent text-xs text-[#111111] font-semibold text-right focus:outline-none cursor-pointer pr-1 py-1.5 max-w-[150px] truncate disabled:opacity-60"
           >
             <option value="Todos" className="bg-[#FFFFFF] text-[#111111]">
               {filters.distrito === 'Todos' ? t('Selecione distrito') : t('Todos')}
@@ -139,7 +139,7 @@ export const FiltersPanel: React.FC<FiltersPanelProps> = ({
         {/* Advanced Filters Toggle */}
         <button
           onClick={() => setShowAdvanced(!showAdvanced)}
-          className="w-full flex items-center justify-center gap-1 py-1.5 text-xs text-[#6B6B6B] hover:text-[#111111] cursor-pointer"
+          className="w-full flex items-center justify-center gap-1 py-1.5 text-xs text-[#5C5C5C] hover:text-[#111111] cursor-pointer"
         >
           <span>{showAdvanced ? t('Menos filtros') : t('Mais filtros')}</span>
           {showAdvanced ? <ChevronUp className="w-3.5 h-3.5 stroke-[2]" /> : <ChevronDown className="w-3.5 h-3.5 stroke-[2]" />}

@@ -37,7 +37,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({
         <button
           onClick={onClose}
           aria-label={t('Fechar')}
-          className="absolute top-2.5 right-2.5 p-1 text-[#6B6B6B] hover:text-[#111111] cursor-pointer"
+          className="absolute top-2.5 right-2.5 p-1 text-[#5C5C5C] hover:text-[#111111] cursor-pointer"
         >
           <X className="w-4 h-4 stroke-[2]" />
         </button>
@@ -51,7 +51,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({
             <h4 className="text-xs font-bold text-[#111111] truncate">
               {notification.title}
             </h4>
-            <p className="text-xs text-[#6B6B6B] mt-0.5 line-clamp-2">
+            <p className="text-xs text-[#5C5C5C] mt-0.5 line-clamp-2">
               {notification.body}
             </p>
 

@@ -47,7 +47,7 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
     <Folha aberta titulo="Estatísticas" onFechar={onFechar} largura="larga">
       <div className="space-y-4" data-teste="painel-estatisticas">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[13.5px] text-[#6B6B6B]" aria-live="polite">
+          <p className="text-[13.5px] text-[#5C5C5C]" aria-live="polite">
             {dados ? `Atualizado às ${hora(dados.geradoEm)}` : aCarregar ? 'A carregar…' : ''}
           </p>
           <button
@@ -77,9 +77,9 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
 
 const Cartao: React.FC<{ titulo: string; children: React.ReactNode; nota?: string }> = ({ titulo, children, nota }) => (
   <section className="rounded-[16px] border border-[#E6E6E3] bg-[#FFFFFF] p-4">
-    <h3 className="text-[12.5px] font-bold uppercase tracking-[0.1em] text-[#6B6B6B]">{titulo}</h3>
+    <h3 className="text-[12.5px] font-bold uppercase tracking-[0.1em] text-[#5C5C5C]">{titulo}</h3>
     <div className="mt-2.5">{children}</div>
-    {nota && <p className="mt-2.5 text-[12.5px] leading-snug text-[#6B6B6B]">{nota}</p>}
+    {nota && <p className="mt-2.5 text-[12.5px] leading-snug text-[#5C5C5C]">{nota}</p>}
   </section>
 );
 
@@ -87,7 +87,7 @@ const Valor: React.FC<{ rotulo: string; valor: string; sub?: string }> = ({ rotu
   <div className="min-w-0 rounded-[12px] bg-[#F4F4F2] px-3 py-2.5">
     <div className="font-condensada text-[32px] leading-none font-bold tabular-nums text-[#111111]">{valor}</div>
     <div className="mt-1 text-[13px] font-semibold text-[#111111] leading-tight">{rotulo}</div>
-    {sub && <div className="text-[12.5px] text-[#6B6B6B] leading-tight mt-0.5">{sub}</div>}
+    {sub && <div className="text-[12.5px] text-[#5C5C5C] leading-tight mt-0.5">{sub}</div>}
   </div>
 );
 
@@ -118,7 +118,7 @@ const Barras: React.FC<{ dados: Array<{ dia: string; valor: number; extra?: stri
           </button>
         ))}
       </div>
-      <div className="mt-1.5 flex justify-between text-[12px] text-[#6B6B6B] tabular-nums">
+      <div className="mt-1.5 flex justify-between text-[12px] text-[#5C5C5C] tabular-nums">
         <span>{diaCurto(dados[0].dia)}</span>
         <span>{diaCurto(dados[Math.floor(dados.length / 2)].dia)}</span>
         <span>hoje</span>
@@ -131,7 +131,7 @@ const BarraH: React.FC<{ nome: string; valor: number; total: number }> = ({ nome
   <li>
     <div className="flex items-baseline justify-between gap-3 text-[14px]">
       <span className="text-[#111111] min-w-0">{nome}</span>
-      <span className="font-semibold tabular-nums text-[#111111] shrink-0">{num(valor)} <span className="text-[#6B6B6B] font-medium">· {pct(valor, total)}%</span></span>
+      <span className="font-semibold tabular-nums text-[#111111] shrink-0">{num(valor)} <span className="text-[#5C5C5C] font-medium">· {pct(valor, total)}%</span></span>
     </div>
     <div className="mt-1 h-2 rounded-full bg-[#E6E6E3] overflow-hidden" aria-hidden="true">
       <div className="h-full rounded-full bg-[#FF6B1A]" style={{ width: `${pct(valor, total)}%` }} />
@@ -155,7 +155,7 @@ const Resumo: React.FC<{ d: EstatisticasAdmin }> = ({ d }) => {
         <tr>
           <th scope="col" className="sr-only">Período</th>
           {colunas.map((c) => (
-            <th key={c} scope="col" className="pb-2 pl-1 text-right align-bottom text-[12px] font-bold leading-[1.1] text-[#6B6B6B]">{c}</th>
+            <th key={c} scope="col" className="pb-2 pl-1 text-right align-bottom text-[12px] font-bold leading-[1.1] text-[#5C5C5C]">{c}</th>
           ))}
         </tr>
       </thead>
@@ -164,7 +164,7 @@ const Resumo: React.FC<{ d: EstatisticasAdmin }> = ({ d }) => {
           <tr key={l.nome} className={`border-t border-[#E6E6E3] ${l.forte ? 'bg-[#F4F4F2]' : ''}`}>
             <th scope="row" className="py-2.5 pl-2 pr-1 align-middle">
               <span className="block text-[15px] font-bold text-[#111111] leading-tight">{l.nome}</span>
-              <span className="block text-[11.5px] font-normal text-[#6B6B6B] leading-tight">{l.sub}</span>
+              <span className="block text-[12px] font-normal text-[#5C5C5C] leading-tight">{l.sub}</span>
             </th>
             {l.valores.map((v, i) => (
               <td key={colunas[i]} className={`py-2.5 pl-1 pr-1 text-right align-middle font-condensada font-bold ${i === 0 ? 'text-[24px] text-[#111111]' : 'text-[19px] text-[#4A4A4A]'}`}>{num(v)}</td>
@@ -220,8 +220,8 @@ const CartaoSeguranca: React.FC = () => {
       titulo="Segurança (últimas 24 h)"
       nota={r ? `Só eventos suspeitos, não visitas. As origens são códigos que mudam todos os dias (não há IPs) e apagam-se aos ${r.retencaoDias} dias. Atualizado às ${hora(r.atualizado)}.` : undefined}
     >
-      {erro && <p className="text-[14px] text-[#6B6B6B]">{erro}</p>}
-      {!r && !erro && <p className="text-[14px] text-[#6B6B6B]">A carregar…</p>}
+      {erro && <p className="text-[14px] text-[#5C5C5C]">{erro}</p>}
+      {!r && !erro && <p className="text-[14px] text-[#5C5C5C]">A carregar…</p>}
       {r && (
         <>
           {r.avisos.length > 0 ? (
@@ -240,11 +240,11 @@ const CartaoSeguranca: React.FC = () => {
           </div>
           {r.origensMaisAtivasHoje.length > 0 && (
             <div className="mt-4 pt-4 border-t border-[#E6E6E3]">
-              <h4 className="text-[12.5px] font-bold uppercase tracking-[0.1em] text-[#6B6B6B]">Origens mais ativas hoje</h4>
+              <h4 className="text-[12.5px] font-bold uppercase tracking-[0.1em] text-[#5C5C5C]">Origens mais ativas hoje</h4>
               <ul className="mt-2 space-y-1.5 text-[14px] text-[#111111]">
                 {r.origensMaisAtivasHoje.slice(0, 5).map((o) => (
                   <li key={o.origem} className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0"><code className="text-[13px]">{o.origem}</code> <span className="text-[#6B6B6B]">· {o.tipos.split(',').map((t) => NOME_EVENTO[t] || t).join(', ')}</span></span>
+                    <span className="min-w-0"><code className="text-[13px]">{o.origem}</code> <span className="text-[#5C5C5C]">· {o.tipos.split(',').map((t) => NOME_EVENTO[t] || t).join(', ')}</span></span>
                     <span className="font-semibold tabular-nums shrink-0">{num(o.n)}</span>
                   </li>
                 ))}
@@ -378,7 +378,7 @@ const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ 
         >
           {[['Linhas', d.maisProcuradas30Dias.linhas], ['Paragens', d.maisProcuradas30Dias.paragens]].map(([titulo, lista]: any) => lista?.length > 0 && (
             <div key={titulo} className="mt-1 first:mt-0">
-              <h4 className="text-[13px] font-semibold text-[#6B6B6B] mb-2">{titulo}</h4>
+              <h4 className="text-[13px] font-semibold text-[#5C5C5C] mb-2">{titulo}</h4>
               <ul className="space-y-3 mb-3">
                 {lista.slice(0, 10).map((x: any) => <BarraH key={x.id} nome={x.nome || x.id} valor={x.pessoas} total={lista[0].pessoas} />)}
               </ul>
@@ -388,7 +388,7 @@ const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ 
       )}
 
       <Cartao titulo="Como abriram da última vez (30 dias)">
-        {totalOrigens === 0 ? <p className="text-[14px] text-[#6B6B6B]">Ainda sem dados.</p> : (
+        {totalOrigens === 0 ? <p className="text-[14px] text-[#5C5C5C]">Ainda sem dados.</p> : (
           <ul className="space-y-3">{origens.map(([k, v]) => <BarraH key={k} nome={NOME_ORIGEM[k] || k} valor={v} total={totalOrigens} />)}</ul>
         )}
         {totalIdiomas > 0 && (
@@ -437,7 +437,7 @@ const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ 
 
       <p
         role={ig.ok ? undefined : 'alert'}
-        className={`text-[12.5px] leading-snug ${ig.ok ? 'text-[#6B6B6B]' : 'rounded-[12px] border border-[#F2B8B2] bg-[#FDECEA] px-3 py-2.5 text-[#9F1D14]'}`}
+        className={`text-[12.5px] leading-snug ${ig.ok ? 'text-[#5C5C5C]' : 'rounded-[12px] border border-[#F2B8B2] bg-[#FDECEA] px-3 py-2.5 text-[#9F1D14]'}`}
         data-teste="integridade-estatisticas"
       >
         {ig.ok
@@ -445,7 +445,7 @@ const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ 
           : `Atenção: os totais de ${num(ig.diferencas.length)} ${ig.diferencas.length === 1 ? 'valor' : 'valores'} não batem com os registos${ig.diferencas[0] ? ` (por exemplo ${diaCurto(ig.diferencas[0].dia)}: ${ig.diferencas[0].resumo} no resumo, ${ig.diferencas[0].real} nos registos)` : ''}. São corrigidos automaticamente durante a noite.`}
       </p>
 
-      <p className="text-[12.5px] leading-snug text-[#6B6B6B] pb-2">
+      <p className="text-[12.5px] leading-snug text-[#5C5C5C] pb-2">
         Contagem anónima: sem IP, sem nome, sem email e sem ligar à conta. Uma "pessoa" é um telemóvel ou browser (a app e as páginas públicas do site contam juntas); robôs e ferramentas automáticas não contam. Quem apagar os cookies conta como pessoa nova e quem desligar a contagem na página de Privacidade não aparece. Por isso os números são um mínimo realista.
       </p>
     </>

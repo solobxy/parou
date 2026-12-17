@@ -76,7 +76,7 @@ export function AvisoPartida({ route }: { route: TransitRouteOption }) {
           <BellRing className="w-4 h-4 text-[#C2410C] shrink-0" aria-hidden="true" />
           {ativo.direto ? t('Aviso por volta das {h}, com o transporte em direto', { h: hora(ativo.quando) }) : t('Aviso às {h}', { h: hora(ativo.quando) })}
         </span>
-        <button onClick={cancelar} className="shrink-0 inline-flex items-center gap-1 h-10 px-2 text-[12px] font-semibold text-[#6B6B6B] cursor-pointer" aria-label={t('Cancelar aviso')}>
+        <button onClick={cancelar} className="shrink-0 inline-flex items-center gap-1 h-10 px-2 text-[12px] font-semibold text-[#5C5C5C] cursor-pointer" aria-label={t('Cancelar aviso')}>
           <X className="w-3.5 h-3.5" aria-hidden="true" /> {t('Cancelar')}
         </button>
       </div>

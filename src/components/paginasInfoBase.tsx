@@ -80,7 +80,7 @@ export function ApagarAqui() {
           className="mt-1 w-full px-3 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-[16px] text-[#111111] min-h-[48px] focus:outline-none focus:border-[#111111]"
         />
       </label>
-      {erro && <p role="alert" className="text-[13px] text-[#D92D20]">{erro}</p>}
+      {erro && <p role="alert" className="text-[13px] text-[#B42318]">{erro}</p>}
       <button
         onClick={apagar}
         disabled={estado === 'a-apagar' || palavra.length === 0}

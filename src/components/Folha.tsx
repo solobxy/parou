@@ -84,7 +84,7 @@ export const Folha: React.FC<FolhaProps> = ({ aberta, titulo, onFechar, children
             type="button"
             onClick={onFechar}
             aria-label={t('Fechar')}
-            className="-mr-2 w-11 h-11 rounded-full flex items-center justify-center text-[#6B6B6B] hover:text-[#111111] hover:bg-[#F4F4F2] cursor-pointer"
+            className="-mr-2 w-11 h-11 rounded-full flex items-center justify-center text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2] cursor-pointer"
           >
             <X className="w-5 h-5 stroke-[2]" />
           </button>

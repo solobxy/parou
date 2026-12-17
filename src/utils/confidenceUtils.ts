@@ -228,13 +228,13 @@ export function getVerificationStatusConfig(status: VerificationStatus) {
         label: 'Em verificação',
         bg: 'bg-[#F4F4F2]',
         border: 'border-[#E6E6E3]',
-        text: 'text-[#6B6B6B]',
+        text: 'text-[#5C5C5C]',
         dot: 'bg-[#6B6B6B]',
         glow: '',
         cardBorder: 'border-[#E6E6E3]',
         cardBg: 'bg-[#FFFFFF]',
         badgeBg: 'bg-[#F4F4F2]',
-        badgeText: 'text-[#6B6B6B] border-[#E6E6E3]',
+        badgeText: 'text-[#5C5C5C] border-[#E6E6E3]',
         description: 'Em análise pelas equipas e a aguardar confirmação presencial.',
       };
     case 'Resolvido':
@@ -242,13 +242,13 @@ export function getVerificationStatusConfig(status: VerificationStatus) {
         label: 'Resolvido',
         bg: 'bg-[#F4F4F2]',
         border: 'border-[#E6E6E3]',
-        text: 'text-[#6B6B6B]',
+        text: 'text-[#5C5C5C]',
         dot: 'bg-[#6B6B6B]',
         glow: '',
         cardBorder: 'border-[#E6E6E3]',
         cardBg: 'bg-[#FFFFFF]',
         badgeBg: 'bg-[#F4F4F2]',
-        badgeText: 'text-[#6B6B6B] border-[#E6E6E3]',
+        badgeText: 'text-[#5C5C5C] border-[#E6E6E3]',
         description: 'Situação normalizada e circulação restabelecida.',
       };
     case 'Reportado':
@@ -287,23 +287,23 @@ export function getConfidenceLevelConfig(level: ConfidenceRating) {
     case 'Média':
       return {
         label: 'Média',
-        text: 'text-[#6B6B6B]',
+        text: 'text-[#5C5C5C]',
         bg: 'bg-[#F4F4F2]',
         border: 'border-[#E6E6E3]',
         bar: 'bg-[#6B6B6B]',
         dot: 'bg-[#6B6B6B]',
-        pill: 'bg-[#F4F4F2] text-[#6B6B6B] border-[#E6E6E3]',
+        pill: 'bg-[#F4F4F2] text-[#5C5C5C] border-[#E6E6E3]',
       };
     case 'Inicial':
     default:
       return {
         label: 'Inicial',
-        text: 'text-[#6B6B6B]',
+        text: 'text-[#5C5C5C]',
         bg: 'bg-[#F4F4F2]',
         border: 'border-[#E6E6E3]',
         bar: 'bg-[#6B6B6B]',
         dot: 'bg-[#6B6B6B]',
-        pill: 'bg-[#F4F4F2] text-[#6B6B6B] border-[#E6E6E3]',
+        pill: 'bg-[#F4F4F2] text-[#5C5C5C] border-[#E6E6E3]',
       };
   }
 }

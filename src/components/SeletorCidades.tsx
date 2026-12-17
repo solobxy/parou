@@ -58,7 +58,7 @@ export const SeletorCidades: React.FC<{
             data-teste="cidades-limpar"
             onClick={() => onMudar([])}
             disabled={escolhidas.length === 0}
-            className="h-12 px-4 rounded-[12px] border border-[#E6E6E3] bg-[#FFFFFF] text-[14px] font-semibold text-[#111111] disabled:opacity-40 cursor-pointer disabled:cursor-default"
+            className="h-12 px-4 rounded-[12px] border border-[#E6E6E3] bg-[#FFFFFF] text-[14px] font-semibold text-[#111111] disabled:opacity-60 cursor-pointer disabled:cursor-default"
           >
             {t('Ver todas')}
           </button>
@@ -73,11 +73,11 @@ export const SeletorCidades: React.FC<{
         </div>
       )}
     >
-      <p className="text-[13.5px] text-[#6B6B6B] leading-snug">
+      <p className="text-[13.5px] text-[#5C5C5C] leading-snug">
         {t('Escolhe as cidades onde viajas. Nos Horários só vês as linhas que passam nelas, sem o resto do país.')}
       </p>
       <div className="relative mt-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B6B6B] stroke-[2] pointer-events-none" aria-hidden="true" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5C5C5C] stroke-[2] pointer-events-none" aria-hidden="true" />
         <input
           type="search"
           value={filtro}
@@ -85,10 +85,10 @@ export const SeletorCidades: React.FC<{
           placeholder={t('Procurar cidade')}
           aria-label={t('Procurar cidade')}
           autoComplete="off"
-          className="w-full h-11 pl-9 pr-3 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[10px] text-[14px] text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111]"
+          className="w-full h-11 pl-9 pr-3 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[10px] text-[14px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111]"
         />
       </div>
-      <p className="mt-2 text-[12.5px] text-[#6B6B6B]" aria-live="polite">
+      <p className="mt-2 text-[12.5px] text-[#5C5C5C]" aria-live="polite">
         {escolhidas.length === 0
           ? t('Nenhuma escolhida: vês as linhas de todo o país.')
           : cheio
@@ -114,7 +114,7 @@ export const SeletorCidades: React.FC<{
                 <span className="min-w-0 text-[15px] font-medium text-[#111111]">{c.nome}</span>
                 <span className="ml-auto flex items-center gap-3 shrink-0">
                   {numeros && typeof numeros[c.slug] === 'number' && (
-                    <span className="text-[12.5px] text-[#6B6B6B] tabular-nums" data-teste="cidade-linhas">
+                    <span className="text-[12.5px] text-[#5C5C5C] tabular-nums" data-teste="cidade-linhas">
                       {numeros[c.slug] === 0 ? t('sem linhas ainda') : tn(numeros[c.slug], '{n} linha', '{n} linhas')}
                     </span>
                   )}
@@ -129,7 +129,7 @@ export const SeletorCidades: React.FC<{
             </li>
           );
         })}
-        {lista.length === 0 && <li className="py-6 text-center text-[13.5px] text-[#6B6B6B]">{t('Nenhuma cidade com esse nome.')}</li>}
+        {lista.length === 0 && <li className="py-6 text-center text-[13.5px] text-[#5C5C5C]">{t('Nenhuma cidade com esse nome.')}</li>}
       </ul>
     </Folha>
   );

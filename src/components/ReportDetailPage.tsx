@@ -86,9 +86,9 @@ export const ReportDetailPage: React.FC<ReportDetailPageProps> = ({
 
         <div className="p-4 sm:p-6 space-y-4">
           {/* Metadata bar */}
-          <div className="flex items-center justify-between gap-2 text-xs text-[#6B6B6B] border-b border-[#E6E6E3] pb-3">
+          <div className="flex items-center justify-between gap-2 text-xs text-[#5C5C5C] border-b border-[#E6E6E3] pb-3">
             <div className="flex items-center gap-2">
-              {isSevere && <AlertTriangle className="w-4 h-4 text-[#D92D20] stroke-[2]" />}
+              {isSevere && <AlertTriangle className="w-4 h-4 text-[#B42318] stroke-[2]" />}
               <span className="font-semibold text-[#111111]">{rotuloTipoOcorrencia(occurrence.type, occurrence.companyOrService)}</span>
               <span>·</span>
               <span>{t(occurrence.severity)}</span>
@@ -107,7 +107,7 @@ export const ReportDetailPage: React.FC<ReportDetailPageProps> = ({
           </div>
 
           {/* Details */}
-          <div className="p-3 bg-[#F4F4F2] rounded-[8px] space-y-1.5 text-xs text-[#6B6B6B]">
+          <div className="p-3 bg-[#F4F4F2] rounded-[8px] space-y-1.5 text-xs text-[#5C5C5C]">
             <div className="flex items-center gap-1.5">
               <MapPin className="w-4 h-4 text-[#111111] stroke-[2] shrink-0" />
               <span>{occurrence.locationDetails || `${t(occurrence.concelho)}, ${t(occurrence.district)}`}</span>
@@ -168,9 +168,9 @@ export const ReportDetailPage: React.FC<ReportDetailPageProps> = ({
               >
                 <div className="min-w-0">
                   <h3 className="text-sm font-semibold text-[#111111] truncate">{rel.title}</h3>
-                  <p className="text-xs text-[#6B6B6B] truncate">{t(rel.district)} · {quandoAconteceu(rel)}</p>
+                  <p className="text-xs text-[#5C5C5C] truncate">{t(rel.district)} · {quandoAconteceu(rel)}</p>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#6B6B6B] stroke-[2] shrink-0" />
+                <ChevronRight className="w-4 h-4 text-[#5C5C5C] stroke-[2] shrink-0" />
               </div>
             ))}
           </div>

@@ -7,7 +7,7 @@ import { t } from '../i18n';
 export function AvisoMesmaHora({ linha }: { linha?: string }) {
   if (!linha) return null;
   return (
-    <div className="mt-0.5 text-[11.5px] leading-snug text-[#6B6B6B]" data-teste="aviso-mesma-hora">
+    <div className="mt-0.5 text-[12px] leading-snug text-[#5C5C5C]" data-teste="aviso-mesma-hora">
       {t('Mesma hora que a {l} no horário oficial; só passa um dos dois', { l: linha })}
     </div>
   );

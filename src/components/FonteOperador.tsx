@@ -17,7 +17,7 @@ export default function FonteOperador({ ids, className = '' }: { ids: ReadonlyAr
   const textos = textosFonte(ids);
   if (!textos.length) return null;
   return (
-    <div className={`text-[11px] leading-snug text-[#6B6B6B] ${className}`} data-teste="fonte-operador">
+    <div className={`text-[12px] leading-snug text-[#5C5C5C] ${className}`} data-teste="fonte-operador">
       {textos.map((x) => <p key={x}>{x}</p>)}
     </div>
   );

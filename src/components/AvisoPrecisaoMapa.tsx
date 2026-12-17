@@ -65,7 +65,7 @@ export const AvisoPrecisaoMapa: React.FC<Props> = ({ nivel, precisao, aTentar, o
         className="min-h-[44px] max-w-full pl-3 pr-3.5 rounded-full bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_4px_14px_rgba(17,17,17,0.12)] flex items-center gap-2 text-[13px] font-semibold text-[#111111] cursor-pointer active:bg-[#F4F4F2]"
       >
         <AlertTriangle className="w-4 h-4 shrink-0 text-[#C2410C] stroke-[2.25]" aria-hidden="true" />
-        <span className="truncate">{rotulo}</span>
+        <span className="text-left leading-tight py-1">{rotulo}</span>
       </button>
     </div>
   );

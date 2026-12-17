@@ -52,7 +52,7 @@ export const ApoioPrevia: React.FC = () => {
         </div>
         {aba === 'cafe' ? (
           <div className="mt-4 space-y-3">
-            <p className="text-[14px] text-[#6B6B6B]">{t('Obrigado por usares a Parou. Um café ajuda a manter a app gratuita.')}</p>
+            <p className="text-[14px] text-[#5C5C5C]">{t('Obrigado por usares a Parou. Um café ajuda a manter a app gratuita.')}</p>
             {SUPPORT_URL && (
               <a href={SUPPORT_URL} target="_blank" rel="noopener" className="w-full min-h-[44px] rounded-full bg-[#111111] text-[#FFFFFF] text-[14px] font-semibold flex items-center justify-center">
                 {t('☕ Oferecer um café')}
@@ -67,12 +67,12 @@ export const ApoioPrevia: React.FC = () => {
                 <button type="button" onClick={copiar} aria-label={t('Copiar IBAN')}
                   className="w-full min-h-[44px] px-4 py-2.5 rounded-[14px] bg-[#F4F4F2] active:bg-[#E6E6E3] text-[#111111] flex items-center justify-between gap-3 cursor-pointer text-left">
                   <span className="text-[15px] font-semibold tabular-nums break-words">{DONATION_IBAN}</span>
-                  <span className="shrink-0 text-[13px] font-semibold text-[#6B6B6B]">{copiado ? t('Copiado') : t('Copiar IBAN')}</span>
+                  <span className="shrink-0 text-[13px] font-semibold text-[#5C5C5C]">{copiado ? t('Copiado') : t('Copiar IBAN')}</span>
                 </button>
-                {DONATION_TITULAR && <p className="text-[13px] text-[#6B6B6B]">{t('Titular')}: <span className="font-semibold text-[#111111] break-words">{DONATION_TITULAR}</span></p>}
+                {DONATION_TITULAR && <p className="text-[13px] text-[#5C5C5C]">{t('Titular')}: <span className="font-semibold text-[#111111] break-words">{DONATION_TITULAR}</span></p>}
               </>
             ) : (
-              <p className="text-[14px] text-[#6B6B6B]">{t('IBAN em breve')}</p>
+              <p className="text-[14px] text-[#5C5C5C]">{t('IBAN em breve')}</p>
             )}
           </div>
         )}

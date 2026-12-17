@@ -265,7 +265,7 @@ export const PerguntaABordo: React.FC<{ controlo: ControloABordo }> = ({ control
             {varias ? t('Em qual destes autocarros estás?') : t('Estás no autocarro {l}?', { l: principal.veiculo.linha })}
           </p>
           {varias
-            ? <p className="text-[12.5px] text-[#6B6B6B] leading-snug mt-0.5">{t('Estás a ir ao lado de mais do que um. Escolhe o teu.')}</p>
+            ? <p className="text-[12.5px] text-[#5C5C5C] leading-snug mt-0.5">{t('Estás a ir ao lado de mais do que um. Escolhe o teu.')}</p>
             : <p className="sr-only">{t('Parece que vais com ele. Se sim, mostro-te as próximas paragens.')}</p>}
         </div>
       </div>
@@ -293,7 +293,7 @@ export const PerguntaABordo: React.FC<{ controlo: ControloABordo }> = ({ control
           type="button"
           onClick={desligarPerguntas}
           data-teste="a-bordo-desligar"
-          className="ml-auto h-11 px-1 text-[12.5px] font-medium text-[#6B6B6B] underline underline-offset-2 cursor-pointer"
+          className="ml-auto h-11 px-1 text-[12.5px] font-medium text-[#5C5C5C] underline underline-offset-2 cursor-pointer"
         >
           {t('Não perguntar mais')}
         </button>
@@ -318,7 +318,7 @@ export const CartaoAutocarro: React.FC<{ veiculo: VeiculoLeve; agoraS: number; a
     >
       <div className="min-w-0 flex-1">
         <div className="text-[15px] font-bold text-[#111111] leading-tight truncate">{t('Linha {l}', { l: veiculo.linha })}</div>
-        <div className="text-[12px] text-[#6B6B6B] leading-tight mt-0.5 tabular-nums truncate">{idade < 5 ? t('agora') : t('há {s} s', { s: idade })} · {operador}</div>
+        <div className="text-[12px] text-[#5C5C5C] leading-tight mt-0.5 tabular-nums truncate">{idade < 5 ? t('agora') : t('há {s} s', { s: idade })} · {operador}</div>
       </div>
       <button
         type="button"
@@ -333,7 +333,7 @@ export const CartaoAutocarro: React.FC<{ veiculo: VeiculoLeve; agoraS: number; a
         onClick={aoFechar}
         data-teste="cartao-autocarro-fechar"
         aria-label={t('Fechar')}
-        className="shrink-0 w-11 h-11 rounded-full flex items-center justify-center text-[#6B6B6B] cursor-pointer active:bg-[#F4F4F2]"
+        className="shrink-0 w-11 h-11 rounded-full flex items-center justify-center text-[#5C5C5C] cursor-pointer active:bg-[#F4F4F2]"
       >
         <X className="w-5 h-5 stroke-[2.25]" aria-hidden="true" />
       </button>
@@ -389,7 +389,7 @@ export const PainelABordo: React.FC<{ controlo: ControloABordo; aoVerNoMapa: (la
       <div className="shrink-0 px-4 pt-3 pb-2.5 flex items-center gap-2.5 border-b border-[#E6E6E3]">
         <LineChip number={linha || '—'} color={dados?.cor} />
         <div className="min-w-0 flex-1">
-          <div className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#6B6B6B] leading-none">{t('A bordo')}</div>
+          <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5C5C5C] leading-none">{t('A bordo')}</div>
           <div className="text-[15px] font-semibold text-[#111111] truncate mt-0.5">{destino ? t('para {d}', { d: destino }) : t('Autocarro {l}', { l: linha })}</div>
         </div>
         <button
@@ -421,19 +421,19 @@ export const PainelABordo: React.FC<{ controlo: ControloABordo; aoVerNoMapa: (la
       )}
 
       {!dados && (
-        <div className="px-4 py-6 text-[14px] text-[#6B6B6B]" role="status">{t('A procurar o percurso…')}</div>
+        <div className="px-4 py-6 text-[14px] text-[#5C5C5C]" role="status">{t('A procurar o percurso…')}</div>
       )}
 
       {dados?.semPercurso && (
         <div className="px-4 py-5" data-teste="a-bordo-sem-percurso">
           <p className="text-[15px] font-semibold text-[#111111]">{t('Sem percurso disponível para esta linha.')}</p>
-          <p className="text-[13px] text-[#6B6B6B] mt-1">{t('Continuas a ver o autocarro a andar no mapa.')}</p>
+          <p className="text-[13px] text-[#5C5C5C] mt-1">{t('Continuas a ver o autocarro a andar no mapa.')}</p>
         </div>
       )}
 
       {proxima && (
         <div className="shrink-0 px-4 pt-3.5 pb-3 border-b border-[#E6E6E3]" data-teste="a-bordo-proxima">
-          <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6B6B6B]">
+          <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5C5C5C]">
             {ultima ? (naParagem ? t('Fim de linha') : t('Última paragem')) : naParagem ? t('Na paragem') : t('Próxima paragem')}
           </div>
           <div className="mt-0.5 flex items-end justify-between gap-3">
@@ -443,14 +443,14 @@ export const PainelABordo: React.FC<{ controlo: ControloABordo; aoVerNoMapa: (la
                 <div className="font-condensada text-[22px] leading-none font-bold text-[#111111] tabular-nums">{formatarMetros(dados.distanciaProximaM)}</div>
               )}
               {(previstaProxima || proxima.hora) && (
-                <div className="text-[12.5px] text-[#6B6B6B] tabular-nums mt-1">
+                <div className="text-[12.5px] text-[#5C5C5C] tabular-nums mt-1">
                   {previstaProxima ? t('previsto {h}', { h: previstaProxima }) : t('horário {h}', { h: proxima.hora as string })}
                 </div>
               )}
             </div>
           </div>
           {faltam > 0 && (
-            <div className="mt-1 text-[13px] text-[#6B6B6B]">{tn(faltam, 'Depois, mais {n} paragem até ao fim', 'Depois, mais {n} paragens até ao fim')}</div>
+            <div className="mt-1 text-[13px] text-[#5C5C5C]">{tn(faltam, 'Depois, mais {n} paragem até ao fim', 'Depois, mais {n} paragens até ao fim')}</div>
           )}
           {desvio && <div className="mt-1.5 text-[12.5px] font-semibold text-[#C2410C]">{t('O autocarro saiu do percurso habitual (desvio).')}</div>}
         </div>
@@ -463,7 +463,7 @@ export const PainelABordo: React.FC<{ controlo: ControloABordo; aoVerNoMapa: (la
               type="button"
               onClick={() => setVerPassadas((v) => !v)}
               aria-expanded={verPassadas}
-              className="mt-1.5 h-11 px-0 flex items-center gap-1.5 text-[13px] font-semibold text-[#6B6B6B] cursor-pointer"
+              className="mt-1.5 h-11 px-0 flex items-center gap-1.5 text-[13px] font-semibold text-[#5C5C5C] cursor-pointer"
             >
               {verPassadas ? <ChevronUp className="w-4 h-4 stroke-[2.25]" aria-hidden="true" /> : <ChevronDown className="w-4 h-4 stroke-[2.25]" aria-hidden="true" />}
               {verPassadas ? t('Esconder as paragens já passadas') : tn(passadas, '{n} paragem já passada', '{n} paragens já passadas')}
@@ -494,11 +494,11 @@ export const PainelABordo: React.FC<{ controlo: ControloABordo; aoVerNoMapa: (la
                       />
                     </span>
                     <span className="min-w-0 flex-1 py-3 min-h-11 flex items-center justify-between gap-2">
-                      <span className={`block truncate text-[14px] ${eProxima ? 'font-bold text-[#111111]' : passou ? 'font-medium text-[#6B6B6B]' : 'font-medium text-[#111111]'}`}>
+                      <span className={`block truncate text-[14px] ${eProxima ? 'font-bold text-[#111111]' : passou ? 'font-medium text-[#5C5C5C]' : 'font-medium text-[#111111]'}`}>
                         {formatTransitName(p.nome)}
                       </span>
                       {(!passou && previstas?.[i]) || p.hora ? (
-                        <span className={`shrink-0 font-condensada text-[15px] font-semibold tabular-nums ${passou ? 'text-[#6B6B6B]' : 'text-[#111111]'}`}>{(!passou && previstas?.[i]) || p.hora}</span>
+                        <span className={`shrink-0 font-condensada text-[15px] font-semibold tabular-nums ${passou ? 'text-[#5C5C5C]' : 'text-[#111111]'}`}>{(!passou && previstas?.[i]) || p.hora}</span>
                       ) : null}
                     </span>
                   </button>
@@ -507,9 +507,9 @@ export const PainelABordo: React.FC<{ controlo: ControloABordo; aoVerNoMapa: (la
             })}
           </ol>
           {dados?.origem === 'posicao' && (
-            <p className="pb-1 text-[11.5px] text-[#6B6B6B]">{t('Mostra as paragens por ordem; as horas de passagem não estão disponíveis para esta linha.')}</p>
+            <p className="pb-1 text-[12px] text-[#5C5C5C]">{t('Mostra as paragens por ordem; as horas de passagem não estão disponíveis para esta linha.')}</p>
           )}
-          <p className="pb-1 text-[11.5px] text-[#6B6B6B]">{t('A posição do autocarro vem do operador e pode ter alguns segundos de atraso.')}</p>
+          <p className="pb-1 text-[12px] text-[#5C5C5C]">{t('A posição do autocarro vem do operador e pode ter alguns segundos de atraso.')}</p>
         </div>
       )}
     </div>

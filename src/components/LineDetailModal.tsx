@@ -183,7 +183,7 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
               <h2 className="text-base font-bold text-[#111111] truncate">
                 {formatTransitName(line?.name || line?.code || t('Detalhe da linha'))}
               </h2>
-              <p className="text-xs text-[#6B6B6B] truncate">
+              <p className="text-xs text-[#5C5C5C] truncate">
                 {line?.operator} · {line?.mode ? t(line.mode) : ''}
               </p>
             </div>
@@ -193,7 +193,7 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
             <button
               onClick={tocarEstrela}
               data-teste="estrela-linha"
-              className="p-2 text-[#6B6B6B] hover:text-[#111111] rounded-[8px] min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+              className="p-2 text-[#5C5C5C] hover:text-[#111111] rounded-[8px] min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
               title={rotuloEstrela}
               aria-label={rotuloEstrela}
               aria-pressed={estrelaAcesa}
@@ -204,7 +204,7 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
             <button
               onClick={onClose}
               aria-label={t('Fechar')}
-              className="p-2 text-[#6B6B6B] hover:text-[#111111] rounded-[8px] min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+              className="p-2 text-[#5C5C5C] hover:text-[#111111] rounded-[8px] min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
             >
               <X className="w-5 h-5 stroke-[2]" />
             </button>
@@ -249,13 +249,13 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {isLoading ? (
-            <div className="py-20 flex flex-col items-center justify-center text-[#6B6B6B] space-y-2">
+            <div className="py-20 flex flex-col items-center justify-center text-[#5C5C5C] space-y-2">
               <RefreshCw className="w-6 h-6 animate-spin text-[#111111]" />
               <p className="text-xs">{t('A carregar paragens…')}</p>
             </div>
           ) : error || !line ? (
             <div className="p-6 rounded-[8px] bg-[#F4F4F2] border border-[#E6E6E3] text-center space-y-2">
-              <AlertTriangle className="w-6 h-6 text-[#D92D20] mx-auto stroke-[2]" />
+              <AlertTriangle className="w-6 h-6 text-[#B42318] mx-auto stroke-[2]" />
               <p className="text-sm font-semibold text-[#111111]">{t('Erro ao carregar linha.')}</p>
             </div>
           ) : (
@@ -279,20 +279,20 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-condensada text-xs text-[#6B6B6B] w-5 text-right tabular-nums">
+                            <span className="font-condensada text-[13px] text-[#5C5C5C] w-6 text-right tabular-nums">
                               {sIdx + 1}
                             </span>
                             <span className={`text-sm truncate ${isNearest ? 'font-bold text-[#111111]' : 'text-[#111111]'}`}>
                               {formatTransitName(stop.name)}
                             </span>
                             {isNearest && (
-                              <span className="text-[10px] font-bold text-[#C2410C]">
+                              <span className="text-[11px] font-bold text-[#C2410C]">
                                 {t('Perto de ti')}
                               </span>
                             )}
                           </div>
 
-                          <span className="text-xs text-[#6B6B6B]">
+                          <span className="text-xs text-[#5C5C5C]">
                             {isSelected ? t('Fechar') : t('Partidas')}
                           </span>
                         </div>
@@ -310,7 +310,7 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
                                 nomeLinha={line?.name}
                               />
                             ) : isLoadingDepartures ? (
-                              <div className="py-2 text-xs text-[#6B6B6B] flex items-center gap-2">
+                              <div className="py-2 text-xs text-[#5C5C5C] flex items-center gap-2">
                                 <RefreshCw className="w-4 h-4 animate-spin text-[#111111]" />
                                 <span>{t('A carregar partidas…')}</span>
                               </div>
@@ -323,8 +323,8 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
                                   return (
                                     <>
                                       {outdatedDeps.length > 0 && (
-                                        <div className="py-1 px-1.5 bg-[#F4F4F2] text-[11px] text-[#6B6B6B] flex items-center gap-1.5 rounded-[4px] mb-1">
-                                          <AlertTriangle className="w-3 h-3 text-[#6B6B6B] stroke-[2] shrink-0" />
+                                        <div className="py-1 px-1.5 bg-[#F4F4F2] text-[12px] text-[#5C5C5C] flex items-center gap-1.5 rounded-[4px] mb-1">
+                                          <AlertTriangle className="w-3 h-3 text-[#5C5C5C] stroke-[2] shrink-0" />
                                           <span>{t('Horários {op} podem estar desatualizados', { op: opName })}</span>
                                         </div>
                                       )}
@@ -341,7 +341,7 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
                                                 <div className="text-[#111111] font-medium truncate">
                                                   {dep.greve?.estado === 'reduzido' && dep.greve.ate ? formatTransitName(dep.greve.ate) : (destinoLegivel(dep.destination, line?.name) || t('Destino'))}
                                                 </div>
-                                                <div className="text-[11px] text-[#6B6B6B] truncate">
+                                                <div className="text-[12px] text-[#5C5C5C] truncate">
                                                   {formatTransitName(stop.name)}
                                                 </div>
                                                 {dep.greve && (
@@ -358,13 +358,13 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
                                                   />
                                                 )}
                                                 <span 
-                                                  className={`font-condensada text-base font-bold tabular-nums leading-none ${dep.greve?.estado === 'sem-servico' ? 'text-[#6B6B6B] line-through decoration-2' : parsed.textColorClass}`}
+                                                  className={`font-condensada text-base font-bold tabular-nums leading-none ${dep.greve?.estado === 'sem-servico' ? 'text-[#5C5C5C] line-through decoration-2' : parsed.textColorClass}`}
                                                 >
                                                   {parsed.bigText}
                                                 </span>
                                               </div>
                                               {parsed.subText && (
-                                                <span className="font-condensada text-[11px] text-[#6B6B6B] tabular-nums mt-0.5">
+                                                <span className="font-condensada text-[13px] text-[#5C5C5C] tabular-nums mt-0.5">
                                                   {parsed.subText}
                                                 </span>
                                               )}
@@ -378,7 +378,7 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
                                 })()}
                               </div>
                             ) : (
-                              <div className="text-xs text-[#6B6B6B] py-1">
+                              <div className="text-xs text-[#5C5C5C] py-1">
                                 {t('Sem partidas previstas.')}
                               </div>
                             )}
@@ -388,7 +388,7 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
                     );
                   })
                 ) : (
-                  <div className="p-4 text-center text-xs text-[#6B6B6B]" data-teste="linha-sem-viagens">
+                  <div className="p-4 text-center text-xs text-[#5C5C5C]" data-teste="linha-sem-viagens">
                     {line.directions.length === 0 ? t('Esta linha não tem viagens nos próximos dias.') : t('Sem paragens nesta direção.')}
                   </div>
                 )}

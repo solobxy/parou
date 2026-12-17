@@ -212,7 +212,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           </h2>
           <button
             onClick={onClose}
-            className="p-1 text-[#6B6B6B] hover:text-[#111111] rounded-[6px] min-h-[36px] min-w-[36px] flex items-center justify-center cursor-pointer"
+            className="p-1 text-[#5C5C5C] hover:text-[#111111] rounded-[6px] min-h-[36px] min-w-[36px] flex items-center justify-center cursor-pointer"
           >
             <X className="w-5 h-5 stroke-[2]" />
           </button>
@@ -223,7 +223,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           <div className="p-8 text-center space-y-3">
             <CheckCircle2 className="w-10 h-10 text-[#111111] mx-auto stroke-[2]" />
             <h3 className="text-base font-bold text-[#111111]">{t('Ocorrência registada')}</h3>
-            <p className="text-xs text-[#6B6B6B]">
+            <p className="text-xs text-[#5C5C5C]">
               {t('A ocorrência foi publicada e já está visível para a comunidade.')}
             </p>
             <button
@@ -240,7 +240,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 space-y-4">
             <CampoIsco />
             {errorMsg && (
-              <div className="p-3 rounded-[8px] bg-[#F4F4F2] border border-[#D92D20] text-xs text-[#D92D20]">
+              <div className="p-3 rounded-[8px] bg-[#F4F4F2] border border-[#D92D20] text-xs text-[#B42318]">
                 {t(errorMsg)}
               </div>
             )}
@@ -248,7 +248,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             {detectedDuplicate && (
               <div role="alert" className="p-3 rounded-[8px] bg-[#FFF1E8] border border-[#FF6B1A] text-xs text-[#111111] space-y-2">
                 <p className="font-semibold">{t('Parece que isto já foi reportado:')}</p>
-                <p className="text-[#6B6B6B]">{detectedDuplicate.title}</p>
+                <p className="text-[#5C5C5C]">{detectedDuplicate.title}</p>
                 <div className="flex flex-wrap gap-2">
                   {onConfirmExisting && (
                     <button
@@ -271,7 +271,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
             {/* Categoria */}
             <div>
-              <label className="block text-xs font-semibold text-[#6B6B6B] mb-1.5">
+              <label className="block text-xs font-semibold text-[#5C5C5C] mb-1.5">
                 {t('Categoria')}
               </label>
               <div className="flex flex-wrap gap-1.5">
@@ -284,7 +284,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                     className={`h-9 px-3.5 text-[13px] font-semibold rounded-[8px] transition-colors cursor-pointer ${
                       type === cat
                         ? 'bg-[#111111] text-[#FFFFFF]'
-                        : 'bg-[#F4F4F2] text-[#6B6B6B] hover:text-[#111111]'
+                        : 'bg-[#F4F4F2] text-[#5C5C5C] hover:text-[#111111]'
                     }`}
                   >
                     {t(nome)}
@@ -295,7 +295,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
             {/* Gravidade */}
             <div>
-              <label className="block text-xs font-semibold text-[#6B6B6B] mb-1.5">
+              <label className="block text-xs font-semibold text-[#5C5C5C] mb-1.5">
                 {t('Gravidade')}
               </label>
               <div className="grid grid-cols-3 gap-1.5">
@@ -307,7 +307,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                     className={`py-2 px-2 text-xs font-semibold rounded-[8px] min-h-[36px] transition-colors cursor-pointer ${
                       severity === sev
                         ? sev === 'Grave' ? 'bg-[#D92D20] text-[#FFFFFF]' : 'bg-[#111111] text-[#FFFFFF]'
-                        : 'bg-[#F4F4F2] text-[#6B6B6B] hover:text-[#111111]'
+                        : 'bg-[#F4F4F2] text-[#5C5C5C] hover:text-[#111111]'
                     }`}
                   >
                     {t(sev)}
@@ -318,7 +318,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
             {/* Título */}
             <div>
-              <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">
+              <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
                 {t('Título')}
               </label>
               <input
@@ -327,13 +327,13 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t('Ex: Atraso no Metro Linha Azul')}
-                className="w-full px-3 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111] min-h-[44px]"
+                className="w-full px-3 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111] min-h-[44px]"
               />
             </div>
 
             {/* Descrição */}
             <div>
-              <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">
+              <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
                 {t('Descrição')}
               </label>
               <textarea
@@ -342,14 +342,14 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder={t('Detalhes sobre o que está a acontecer...')}
-                className="w-full px-3 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111] min-h-[80px]"
+                className="w-full px-3 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111] min-h-[80px]"
               />
             </div>
 
             {/* Localização */}
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">
+                <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
                   {t('Distrito')}
                 </label>
                 <select aria-label={t('Distrito')}
@@ -364,7 +364,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">
+                <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
                   {t('Concelho')}
                 </label>
                 <select aria-label={t('Concelho')}
@@ -381,7 +381,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
             {/* Local específico */}
             <div>
-              <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">
+              <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
                 {t('Local / Rua')}
               </label>
               <input
@@ -389,13 +389,13 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 value={locationDetails}
                 onChange={(e) => setLocationDetails(e.target.value)}
                 placeholder={t('Ex: Estação Marquês de Pombal')}
-                className="w-full px-3 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111] min-h-[44px]"
+                className="w-full px-3 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111] min-h-[44px]"
               />
             </div>
 
             {/* Fotografia opcional */}
             <div>
-              <label className="block text-xs font-semibold text-[#6B6B6B] mb-1">
+              <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
                 {t('Fotografia (opcional)')}
               </label>
               {photoDataUrl ? (
@@ -404,7 +404,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setPhotoDataUrl('')}
-                    className="absolute top-2 right-2 p-1.5 bg-[#FFFFFF] rounded-[4px] text-[#111111] hover:text-[#D92D20] cursor-pointer"
+                    className="absolute top-2 right-2 p-1.5 bg-[#FFFFFF] rounded-[4px] text-[#111111] hover:text-[#B42318] cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4 stroke-[2]" />
                   </button>
@@ -413,7 +413,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-full py-3 border border-dashed border-[#E6E6E3] hover:border-[#111111] rounded-[8px] text-xs font-semibold text-[#6B6B6B] hover:text-[#111111] flex items-center justify-center gap-1.5 min-h-[44px] cursor-pointer"
+                  className="w-full py-3 border border-dashed border-[#E6E6E3] hover:border-[#111111] rounded-[8px] text-xs font-semibold text-[#5C5C5C] hover:text-[#111111] flex items-center justify-center gap-1.5 min-h-[44px] cursor-pointer"
                 >
                   <Camera className="w-4 h-4 stroke-[2]" />
                   <span>{isPhotoLoading ? t('A processar...') : t('Carregar foto')}</span>
@@ -437,7 +437,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
               >
                 {isSubmitting ? t('A publicar…') : t('Publicar ocorrência')}
               </button>
-              <p className="text-[11.5px] text-[#6B6B6B] text-center mt-2 leading-snug">
+              <p className="text-[12px] text-[#5C5C5C] text-center mt-2 leading-snug">
                 {t('Fica visível para todos durante 24 horas. Não incluas dados pessoais (nomes, matrículas, contactos).')}
               </p>
             </div>

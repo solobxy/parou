@@ -74,10 +74,10 @@ export const ConteudoSugestao: React.FC<{ s: DestinationSuggestion; grande?: boo
       </span>
       <span className="min-w-0 flex-1">
         <span className={`block ${grande ? 'text-[14px]' : 'text-[13px]'} font-semibold text-[#111111] truncate`}>{s.title}</span>
-        {sub && <span className={`block ${grande ? 'text-[12px]' : 'text-[11px]'} text-[#6B6B6B] truncate`}>{sub}</span>}
+        {sub && <span className={`block ${grande ? 'text-[12px]' : 'text-[12px]'} text-[#5C5C5C] truncate`}>{sub}</span>}
       </span>
       {typeof s.distanceFromUserMeters === 'number' && Number.isFinite(s.distanceFromUserMeters) && (
-        <span className="shrink-0 text-[11px] font-medium text-[#6B6B6B] tabular-nums pl-1">{distanciaCurta(s.distanceFromUserMeters)}</span>
+        <span className="shrink-0 text-[12px] font-medium text-[#5C5C5C] tabular-nums pl-1">{distanciaCurta(s.distanceFromUserMeters)}</span>
       )}
     </>
   );

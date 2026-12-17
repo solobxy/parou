@@ -112,7 +112,7 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
 
   if (estado === 'a-carregar') {
     return (
-      <div className="py-2 text-xs text-[#6B6B6B] flex items-center gap-2" data-teste="horario-dia-a-carregar">
+      <div className="py-2 text-xs text-[#5C5C5C] flex items-center gap-2" data-teste="horario-dia-a-carregar">
         <RefreshCw className="w-4 h-4 animate-spin text-[#111111]" />
         <span>{t('A carregar horário…')}</span>
       </div>
@@ -121,7 +121,7 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
   if (estado === 'erro' || !horario) {
     return (
       <div className="py-1 flex items-center justify-between gap-3" data-teste="horario-dia-erro">
-        <span className="text-xs text-[#6B6B6B]">{t('Não foi possível carregar o horário.')}</span>
+        <span className="text-xs text-[#5C5C5C]">{t('Não foi possível carregar o horário.')}</span>
         <button type="button" onClick={() => setTentativa((n) => n + 1)} className="text-xs font-semibold text-[#111111] underline min-h-[40px] px-1 cursor-pointer">
           {t('Tentar outra vez')}
         </button>
@@ -134,16 +134,16 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
       : horario.estado === 'sem-partidas'
         ? t('Esta linha não passa aqui neste dia.')
         : t('Ainda não há horário desta linha para este dia.');
-    return <p className="text-xs text-[#6B6B6B] py-1" data-teste="horario-dia-vazio">{texto}</p>;
+    return <p className="text-xs text-[#5C5C5C] py-1" data-teste="horario-dia-vazio">{texto}</p>;
   }
   return (
     <div className="space-y-2" data-teste="horario-dia">
       {horario.previsto && (
-        <p className="text-[11px] text-[#6B6B6B]">{t('Horário previsto: o operador ainda não publicou este dia.')}</p>
+        <p className="text-[12px] text-[#5C5C5C]">{t('Horário previsto: o operador ainda não publicou este dia.')}</p>
       )}
       <AvisosGreve greves={horario.greves} className="pb-1" />
       {marcas.size > 0 && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#6B6B6B]" data-teste="legenda-greve">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[#5C5C5C]" data-teste="legenda-greve">
           {marcas.has('sem-servico') && (
             <span className="inline-flex items-center gap-1.5">
               <span className="font-condensada text-[13px] font-semibold tabular-nums line-through decoration-[1.5px]" aria-hidden="true">10</span>
@@ -174,21 +174,21 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
       <div className="space-y-1">
         {grupos.map(([h, mins]) => (
           <div key={h} ref={mins.some((m) => m.s === proxima) ? proximaRef : undefined} className="flex items-baseline gap-3">
-            <span className="font-condensada text-[15px] text-[#6B6B6B] tabular-nums w-6 shrink-0">{String(h % 24).padStart(2, '0')}</span>
+            <span className="font-condensada text-[15px] text-[#5C5C5C] tabular-nums w-6 shrink-0">{String(h % 24).padStart(2, '0')}</span>
             <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-condensada text-[15px] font-semibold text-[#111111] tabular-nums">
               {mins.map((m) => (
                 <span
                   key={`${m.s}-${m.letra || ''}`}
                   data-greve={m.greve || undefined}
                   data-teste={m.s === proxima ? 'proxima-partida' : undefined}
-                  className={`${agoraS >= 0 && m.s < agoraS ? 'text-[#6B6B6B] font-medium ' : ''}${m.s === proxima ? 'rounded-[4px] bg-[#111111] text-[#FFFFFF] px-1 -mx-1 ' : ''}${m.greve === 'sem-servico'
-                    ? 'text-[#6B6B6B] font-medium line-through decoration-[1.5px]'
+                  className={`${agoraS >= 0 && m.s < agoraS ? 'text-[#5C5C5C] font-medium ' : ''}${m.s === proxima ? 'rounded-[4px] bg-[#111111] text-[#FFFFFF] px-1 -mx-1 ' : ''}${m.greve === 'sem-servico'
+                    ? 'text-[#5C5C5C] font-medium line-through decoration-[1.5px]'
                     : m.greve === 'incerta' ? 'underline decoration-dotted decoration-[1.5px] underline-offset-[3px]'
                       : m.greve === 'garantido' ? 'font-bold underline decoration-2 underline-offset-[3px]'
                       : m.greve === 'desvio' ? 'underline decoration-dashed decoration-[1.5px] underline-offset-[3px]' : ''}`}
                 >
                   {m.min}
-                  {m.letra && <sup className="ml-px text-[10px] font-semibold text-[#6B6B6B]">{m.letra}</sup>}
+                  {m.letra && <sup className="ml-px text-[11px] font-semibold text-[#5C5C5C]">{m.letra}</sup>}
                   {m.greve && <span className="sr-only"> ({textoGreve(m.greve)})</span>}
                 </span>
               ))}
@@ -197,7 +197,7 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
         ))}
       </div>
       {legenda.length > 0 && (
-        <div className="pt-1 space-y-0.5 text-[11px] text-[#6B6B6B]">
+        <div className="pt-1 space-y-0.5 text-[12px] text-[#5C5C5C]">
           {legenda.map(([l, d]) => (
             <p key={l}><span className="font-semibold text-[#111111]">{l}</span> {destinoLegivel(d, nomeLinha) || d}</p>
           ))}

@@ -8,7 +8,7 @@
     --bg-surface: #F4F4F2;
     --border-subtle: #E6E6E3;
     --text-primary: #111111;
-    --text-secondary: #6B6B6B;
+    --text-secondary: #5C5C5C;
     --brand-orange: #FF6B1A;
     --brand-orange-dark: #C2410C;
     --state-error: #D92D20;
@@ -225,7 +225,7 @@ h1, h2, h3, h4 {
 /* texto da janela dos pontos do mapa (cores por tema em temas.css) */
 .pp-t, .pp-d, .pp-a { color: #111111; }
 .pp-s { color: #4B4B4B; }
-.pp-f { color: #6B6B6B; }
+.pp-f { color: #5C5C5C; }
 
 .leaflet-tooltip {
   background: #111111 !important;
@@ -254,8 +254,9 @@ h1, h2, h3, h4 {
 
 /* Leaflet OpenStreetMap Tile Pane Filter - Crisp, light, neutral grayscale */
 .leaflet-tile-pane {
-  filter: grayscale(1) brightness(1.06) contrast(0.92);
-  -webkit-filter: grayscale(1) brightness(1.06) contrast(0.92);
+  /* nomes das terras e das ruas legíveis por cima do mapa (antes 2,2–2,4:1): sem clarear e com mais contraste */
+  filter: grayscale(1) contrast(1.08);
+  -webkit-filter: grayscale(1) contrast(1.08);
 }
 
 .leaflet-container {
@@ -265,8 +266,8 @@ h1, h2, h3, h4 {
 }
 
 .leaflet-control-attribution {
-  background-color: rgba(255, 255, 255, 0.85) !important;
-  color: #6B6B6B !important;
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  color: #4A4A4A !important;
   font-size: 11px !important;
   font-family: var(--font-sans) !important;
   padding: 2px 6px !important;
@@ -340,7 +341,9 @@ html[data-tema="porto"] .bus-pin--stcp { --bus-fundo: #0B46B0; }
 .bus-pin__num--3 { font-size: 15px; }
 .bus-pin__num--4 { font-size: 13px; }
 .bus-pin__num--5 { font-size: 11px; }
-.bus-pin--esbatido { opacity: 0.55; }
+/* esbatido (sem posição recente): só a roda fica translúcida; o número continua branco a 100 % */
+.bus-pin--esbatido .bus-pin__seta { opacity: 0.55; }
+.bus-pin--esbatido .bus-pin__num { background-color: color-mix(in srgb, var(--bus-fundo) 60%, #8A8A86); border-style: dashed; }
 .bus-pin--meu .bus-pin__num { box-shadow: 0 0 0 3px #111111, 0 0 0 5px #FFFFFF, 0 3px 8px rgba(0, 0, 0, 0.4); }
 html[data-tema="escuro"] .bus-pin--meu .bus-pin__num { box-shadow: 0 0 0 3px #F2F2F0, 0 0 0 5px #161618, 0 3px 8px rgba(0, 0, 0, 0.5); }
 /* Mapa afastado (zoom até 14, vendo todos os autocarros da zona): a roda encolhe para uma bola pequena, MAS COM O NÚMERO DA LINHA, para se ver onde
@@ -397,3 +400,6 @@ html[data-tema="escuro"] .bus-pin--meu .bus-pin__num { box-shadow: 0 0 0 3px #F2
     font-size: 16px !important;
   }
 }
+
+/* Com a folha de uma linha aberta, o convite para instalar a app não tapa o horário nem o comprovativo */
+html[data-folha-aberta] [data-teste="convite-instalar"] { display: none; }

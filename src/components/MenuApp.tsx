@@ -87,7 +87,7 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
             </div>
 
             <section className="mt-5" aria-labelledby="menu-idioma-titulo">
-              <h3 id="menu-idioma-titulo" className="text-[13px] font-semibold text-[#6B6B6B]">{t('Idioma')}</h3>
+              <h3 id="menu-idioma-titulo" className="text-[13px] font-semibold text-[#5C5C5C]">{t('Idioma')}</h3>
               <div role="radiogroup" aria-labelledby="menu-idioma-titulo" className="mt-2 grid grid-cols-2 gap-2" data-teste="menu-idioma">
                 {IDIOMAS.map((l) => {
                   const ativo = l === idioma;
@@ -111,7 +111,7 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
             </section>
 
             <section className="mt-5" aria-labelledby="menu-tema-titulo">
-              <h3 id="menu-tema-titulo" className="text-[13px] font-semibold text-[#6B6B6B]">{t('Tema')}</h3>
+              <h3 id="menu-tema-titulo" className="text-[13px] font-semibold text-[#5C5C5C]">{t('Tema')}</h3>
               <div role="radiogroup" aria-labelledby="menu-tema-titulo" className="mt-2 grid grid-cols-4 gap-2" data-teste="menu-tema">
                 {temasDisponiveis().map((x) => {
                   const ativo = x.id === tema;
@@ -143,23 +143,23 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
               <nav className="mt-5 pt-2 border-t border-[#E6E6E3] lg:hidden" aria-label={t('Mais')}>
                 {onAbrir && (
                   <button type="button" onClick={() => ir('reclamacoes')} className={ligacao}>
-                    <MessageSquare className="w-5 h-5 stroke-[2] text-[#6B6B6B]" aria-hidden="true" />
+                    <MessageSquare className="w-5 h-5 stroke-[2] text-[#5C5C5C]" aria-hidden="true" />
                     <span className="flex-1">{t('Reclamações')}</span>
-                    <ChevronRight className="w-4 h-4 stroke-[2.25] text-[#6B6B6B]" aria-hidden="true" />
+                    <ChevronRight className="w-4 h-4 stroke-[2.25] text-[#5C5C5C]" aria-hidden="true" />
                   </button>
                 )}
                 {onAbrir && (
                   <button type="button" onClick={() => ir('catalogo')} className={ligacao}>
-                    <Database className="w-5 h-5 stroke-[2] text-[#6B6B6B]" aria-hidden="true" />
+                    <Database className="w-5 h-5 stroke-[2] text-[#5C5C5C]" aria-hidden="true" />
                     <span className="flex-1">{t('Catálogo')}</span>
-                    <ChevronRight className="w-4 h-4 stroke-[2.25] text-[#6B6B6B]" aria-hidden="true" />
+                    <ChevronRight className="w-4 h-4 stroke-[2.25] text-[#5C5C5C]" aria-hidden="true" />
                   </button>
                 )}
                 {onAbrirFontes && (
                   <button type="button" onClick={() => { fechar(false); onAbrirFontes(); }} className={ligacao}>
-                    <Radio className="w-5 h-5 stroke-[2] text-[#6B6B6B]" aria-hidden="true" />
+                    <Radio className="w-5 h-5 stroke-[2] text-[#5C5C5C]" aria-hidden="true" />
                     <span className="flex-1">{t('Fontes')}</span>
-                    <ChevronRight className="w-4 h-4 stroke-[2.25] text-[#6B6B6B]" aria-hidden="true" />
+                    <ChevronRight className="w-4 h-4 stroke-[2.25] text-[#5C5C5C]" aria-hidden="true" />
                   </button>
                 )}
               </nav>

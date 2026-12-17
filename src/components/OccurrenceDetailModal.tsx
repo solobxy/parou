@@ -67,15 +67,15 @@ export const OccurrenceDetailModal: React.FC<OccurrenceDetailModalProps> = ({
         {/* Header */}
         <div className="p-4 border-b border-[#E6E6E3] flex items-center justify-between gap-3 bg-[#FFFFFF]">
           <div className="flex items-center gap-2 min-w-0">
-            {isSevere && <AlertTriangle className="w-4 h-4 text-[#D92D20] stroke-[2] shrink-0" />}
-            <span className="text-xs font-semibold text-[#6B6B6B] uppercase">
+            {isSevere && <AlertTriangle className="w-4 h-4 text-[#B42318] stroke-[2] shrink-0" />}
+            <span className="text-xs font-semibold text-[#5C5C5C] uppercase">
               {rotuloTipoOcorrencia(occurrence.type, occurrence.companyOrService)} · {t(occurrence.severity)}
             </span>
           </div>
 
           <button
             onClick={onClose}
-            className="p-1 text-[#6B6B6B] hover:text-[#111111] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+            className="p-1 text-[#5C5C5C] hover:text-[#111111] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
             aria-label={t('Fechar')}
           >
             <X className="w-5 h-5 stroke-[2]" />
@@ -100,11 +100,11 @@ export const OccurrenceDetailModal: React.FC<OccurrenceDetailModalProps> = ({
             {occurrence.title}
           </h2>
 
-          <p className="text-sm text-[#6B6B6B] leading-relaxed whitespace-pre-line">
+          <p className="text-sm text-[#5C5C5C] leading-relaxed whitespace-pre-line">
             {occurrence.description}
           </p>
 
-          <div className="pt-2 border-t border-[#E6E6E3] space-y-1.5 text-xs text-[#6B6B6B]">
+          <div className="pt-2 border-t border-[#E6E6E3] space-y-1.5 text-xs text-[#5C5C5C]">
             <div className="flex items-center gap-1.5">
               <MapPin className="w-4 h-4 text-[#111111] stroke-[2] shrink-0" />
               <span>{occurrence.locationDetails || `${t(occurrence.concelho)}, ${t(occurrence.district)}`}</span>

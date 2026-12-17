@@ -67,7 +67,7 @@ function Sobre({ onAbrir }: { onAbrir: (p: PaginaInfo) => void }) {
 function Privacidade() {
   return (
     <>
-      <p className="text-[13px] text-[#6B6B6B]">Última atualização: {ATUALIZADO}</p>
+      <p className="text-[13px] text-[#5C5C5C]">Última atualização: {ATUALIZADO}</p>
       <p>
         Esta política explica que dados a PAROU (parou.pt e a app PAROU) usa, para quê e quais são os teus direitos, nos termos do
         Regulamento Geral sobre a Proteção de Dados (RGPD). Usamos o mínimo possível: a maior parte da app funciona sem conta e
@@ -192,7 +192,7 @@ function Privacidade() {
 function Termos() {
   return (
     <>
-      <p className="text-[13px] text-[#6B6B6B]">Última atualização: {ATUALIZADO}</p>
+      <p className="text-[13px] text-[#5C5C5C]">Última atualização: {ATUALIZADO}</p>
       <Secao titulo="O serviço">
         <p>
           A PAROU é um serviço gratuito e sem fins lucrativos de informação sobre transportes públicos e mobilidade em Portugal. Ao
@@ -271,21 +271,21 @@ function Contactar() {
         <MessageCircle className="w-5 h-5 text-[#FF6B1A] shrink-0 mt-0.5" />
         <div className="text-[14px] text-[#111111] leading-snug">
           <div className="font-bold text-[16px]">Dinis Sousa</div>
-          <div className="text-[#6B6B6B]">Autor da PAROU.PT</div>
+          <div className="text-[#5C5C5C]">Autor da PAROU.PT</div>
         </div>
       </div>
       <div className="space-y-2">
         <a href={`mailto:${CONTACTO}?subject=PAROU`} className={linha}>
           <Mail className="w-5 h-5 text-[#111111] shrink-0" />
           <span className="flex flex-col leading-tight">
-            <span className="text-[12px] text-[#6B6B6B]">Email</span>
+            <span className="text-[12px] text-[#5C5C5C]">Email</span>
             <span className="text-[15px] font-semibold text-[#111111] break-all">{CONTACTO}</span>
           </span>
         </a>
         <a href={`tel:${TELEFONE_LINK}`} className={linha}>
           <Phone className="w-5 h-5 text-[#111111] shrink-0" />
           <span className="flex flex-col leading-tight">
-            <span className="text-[12px] text-[#6B6B6B]">Telemóvel</span>
+            <span className="text-[12px] text-[#5C5C5C]">Telemóvel</span>
             <span className="text-[15px] font-semibold text-[#111111]">{TELEFONE}</span>
           </span>
         </a>
@@ -302,7 +302,7 @@ function ApagarConta() {
   const botao = 'flex items-center gap-3 min-h-[56px] px-4 py-2 rounded-[14px] border border-[#E6E6E3] bg-[#FFFFFF] active:bg-[#F4F4F2]';
   return (
     <>
-      <p className="text-[13px] text-[#6B6B6B]">Última atualização: {ATUALIZADO}</p>
+      <p className="text-[13px] text-[#5C5C5C]">Última atualização: {ATUALIZADO}</p>
       <p>
         Aqui explicamos como apagar a tua conta da <strong>PAROU</strong> (a app PAROU para Android e o site parou.pt) e os dados
         que ficam ligados a ela. Não precisas de conta para usar a PAROU: se nunca criaste uma, não há nada a apagar.
@@ -321,7 +321,7 @@ function ApagarConta() {
         <a href={`mailto:${CONTACTO}?subject=Apagar%20conta%20PAROU&body=Quero%20apagar%20a%20minha%20conta%20da%20PAROU.%20O%20email%20da%20conta%20%C3%A9%3A%20`} className={botao}>
           <Mail className="w-5 h-5 text-[#111111] shrink-0" />
           <span className="flex flex-col leading-tight">
-            <span className="text-[12px] text-[#6B6B6B]">Pedir por email</span>
+            <span className="text-[12px] text-[#5C5C5C]">Pedir por email</span>
             <span className="text-[15px] font-semibold text-[#111111] break-all">{CONTACTO}</span>
           </span>
         </a>
@@ -376,7 +376,7 @@ export const PaginaInformativa: React.FC<Props> = ({ pagina, onVoltar, onAbrir }
   const titulo = t(TITULOS[pagina].titulo);
   return (
     <article className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-4 pb-10 space-y-5 text-[14.5px] text-[#2B2B2B] leading-relaxed">
-      <button onClick={onVoltar} className="inline-flex items-center gap-1.5 h-9 pr-3 text-[13px] font-semibold text-[#6B6B6B] cursor-pointer">
+      <button onClick={onVoltar} className="inline-flex items-center gap-1.5 h-9 pr-3 text-[13px] font-semibold text-[#5C5C5C] cursor-pointer">
         <ArrowLeft className="w-4 h-4" /> {t('Voltar')}
       </button>
       <h1 className="text-[28px] leading-tight font-bold tracking-tight text-[#111111]">{titulo}</h1>

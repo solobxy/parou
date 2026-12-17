@@ -136,7 +136,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
             {t('Ocorrências')}
           </h1>
-          <p className="text-xs text-[#6B6B6B] mt-0.5">
+          <p className="text-xs text-[#5C5C5C] mt-0.5">
             {t('Reportadas pela comunidade nas últimas 24 horas.')}
           </p>
         </div>
@@ -154,19 +154,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* Filter and Search Bar */}
       <div className="p-3 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] space-y-2.5">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B6B6B] stroke-[2]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5C5C5C] stroke-[2]" />
           <input
             type="text"
             value={activeFilters.searchQuery}
             onChange={(e) => handleFilterUpdate('searchQuery', e.target.value)}
             placeholder={t('Pesquisar por título, estrada, concelho...')}
-            className="w-full pl-9 pr-9 py-2 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111] min-h-[44px]"
+            className="w-full pl-9 pr-9 py-2 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111] min-h-[44px]"
           />
           {activeFilters.searchQuery && (
             <button
               aria-label={t('Limpar pesquisa')}
               onClick={() => handleFilterUpdate('searchQuery', '')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B6B6B] hover:text-[#111111] p-1"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5C5C5C] hover:text-[#111111] p-1"
             >
               ✕
             </button>
@@ -219,11 +219,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         {/* Sort and Reset */}
         <div className="flex items-center justify-between pt-1 text-xs">
           <div className="flex items-center gap-1.5">
-            <span className="text-[#6B6B6B]">{t('Ordenar:')}</span>
+            <span className="text-[#5C5C5C]">{t('Ordenar:')}</span>
             <button
               onClick={() => setSortBy('recentes')}
               className={`px-2 py-1 rounded-[6px] font-semibold cursor-pointer min-h-[32px] ${
-                sortBy === 'recentes' ? 'bg-[#111111] text-[#FFFFFF]' : 'text-[#6B6B6B] hover:text-[#111111]'
+                sortBy === 'recentes' ? 'bg-[#111111] text-[#FFFFFF]' : 'text-[#5C5C5C] hover:text-[#111111]'
               }`}
             >
               {t('Mais recentes')}
@@ -231,7 +231,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <button
               onClick={() => setSortBy('gravidade')}
               className={`px-2 py-1 rounded-[6px] font-semibold cursor-pointer min-h-[32px] ${
-                sortBy === 'gravidade' ? 'bg-[#111111] text-[#FFFFFF]' : 'text-[#6B6B6B] hover:text-[#111111]'
+                sortBy === 'gravidade' ? 'bg-[#111111] text-[#FFFFFF]' : 'text-[#5C5C5C] hover:text-[#111111]'
               }`}
             >
               {t('Gravidade')}
@@ -241,7 +241,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           {activeCount > 0 && (
             <button
               onClick={handleReset}
-              className="text-[#6B6B6B] hover:text-[#111111] underline cursor-pointer min-h-[28px] px-1"
+              className="text-[#5C5C5C] hover:text-[#111111] underline cursor-pointer min-h-[28px] px-1"
             >
               {t('Limpar filtros')}
             </button>
@@ -252,7 +252,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* Occurrences List: 1px dividing lines */}
       <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
         {filteredAndSortedOccurrences.length === 0 ? (
-          <div className="p-8 text-center text-sm text-[#6B6B6B] space-y-1">
+          <div className="p-8 text-center text-sm text-[#5C5C5C] space-y-1">
             {activeCount > 0 ? (
               <p>{t('Sem ocorrências para os filtros indicados.')}</p>
             ) : (
@@ -293,18 +293,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     {isSevere && (
-                      <AlertTriangle className="w-4 h-4 text-[#D92D20] stroke-[2] shrink-0" />
+                      <AlertTriangle className="w-4 h-4 text-[#B42318] stroke-[2] shrink-0" />
                     )}
                     <p className="text-base font-semibold text-[#111111] leading-tight truncate">
                       {occ.title}
                     </p>
                   </div>
 
-                  <p className="text-xs text-[#6B6B6B] mt-1 line-clamp-1">
+                  <p className="text-xs text-[#5C5C5C] mt-1 line-clamp-1">
                     {occ.description}
                   </p>
 
-                  <div className="flex items-center gap-2 text-xs text-[#6B6B6B] mt-1">
+                  <div className="flex items-center gap-2 text-xs text-[#5C5C5C] mt-1">
                     <span className="flex items-center gap-1">
                       <MapPin className="w-3.5 h-3.5 text-[#111111] stroke-[2] shrink-0" />
                       <span>{t(occ.district)}{occ.concelho ? ` · ${t(occ.concelho)}` : ''}</span>
@@ -314,10 +314,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </div>
 
                 <div className="shrink-0 flex items-center gap-2 text-right">
-                  <span className="font-condensada text-xs text-[#6B6B6B] tabular-nums">
+                  <span className="font-condensada text-[13px] text-[#5C5C5C] tabular-nums">
                     {quandoAconteceu(occ)}
                   </span>
-                  <ChevronRight className="w-4 h-4 text-[#6B6B6B] stroke-[2]" />
+                  <ChevronRight className="w-4 h-4 text-[#5C5C5C] stroke-[2]" />
                 </div>
               </div>
             );

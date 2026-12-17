@@ -160,7 +160,7 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
               <MessageCircle className="w-4 h-4 stroke-[2.4]" aria-hidden="true" />Abrir o canal<ExternalLink className="w-4 h-4" aria-hidden="true" />
             </a>
           ) : (
-            <p className="text-[13px] text-[#6B6B6B]">Ainda falta ligar o canal: quando tiveres o link, envia-o e fica aqui um botão para o abrir.</p>
+            <p className="text-[13px] text-[#5C5C5C]">Ainda falta ligar o canal: quando tiveres o link, envia-o e fica aqui um botão para o abrir.</p>
           )}
         </div>
 
@@ -188,12 +188,12 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
               <button type="button" onClick={() => setSoImportantes(false)} aria-pressed={!soImportantes} className={`h-11 px-4 rounded-full text-[14px] font-semibold cursor-pointer border-2 ${!soImportantes ? 'border-[#111111] bg-[#F4F4F2]' : 'border-[#E6E6E3]'}`}>Ver todos</button>
               <button type="button" onClick={() => void carregar()} className="h-11 w-11 rounded-full bg-[#F4F4F2] flex items-center justify-center cursor-pointer hover:bg-[#E6E6E3]" aria-label="Atualizar a lista"><RefreshCw className="w-4 h-4 stroke-[2.2]" aria-hidden="true" /></button>
             </div>
-            {avisos === null && <p className="text-[14px] text-[#6B6B6B] py-6 text-center">A carregar…</p>}
+            {avisos === null && <p className="text-[14px] text-[#5C5C5C] py-6 text-center">A carregar…</p>}
             {erro && <p role="alert" className="text-[14px] font-semibold text-[#9F1D14] py-3">{erro}</p>}
             {avisos !== null && !erro && lista.length === 0 && (
               <div className="rounded-[12px] bg-[#F4F4F2] border border-[#E6E6E3] p-4 text-center">
                 <p className="text-[15px] font-bold text-[#111111]">Nada importante neste momento</p>
-                <p className="text-[13.5px] text-[#6B6B6B] mt-1">{soImportantes ? 'Quando houver uma greve, um incêndio, um acidente ou uma interrupção grave, aparece aqui.' : 'Não há avisos por publicar neste momento.'}</p>
+                <p className="text-[13.5px] text-[#5C5C5C] mt-1">{soImportantes ? 'Quando houver uma greve, um incêndio, um acidente ou uma interrupção grave, aparece aqui.' : 'Não há avisos por publicar neste momento.'}</p>
               </div>
             )}
             {avisos !== null && semCanal && !erro && (
@@ -224,12 +224,12 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
           <div role="tabpanel" className="space-y-3">
             <div>
               <h3 className="text-[15px] font-bold text-[#111111]">Prontas a publicar</h3>
-              <p className="text-[13px] text-[#6B6B6B] leading-snug mt-0.5">Escritas por mim a partir do que sai na app. Publica por ordem, uma ou duas por dia, e carrega em <strong>Já publiquei</strong> para saírem da lista.</p>
+              <p className="text-[13px] text-[#5C5C5C] leading-snug mt-0.5">Escritas por mim a partir do que sai na app. Publica por ordem, uma ou duas por dia, e carrega em <strong>Já publiquei</strong> para saírem da lista.</p>
             </div>
             {pendentesNov.length === 0 ? (
               <div className="rounded-[12px] bg-[#F4F4F2] border border-[#E6E6E3] p-4 text-center">
                 <p className="text-[15px] font-bold text-[#111111]">Tudo publicado</p>
-                <p className="text-[13.5px] text-[#6B6B6B] mt-1">Quando sair algo novo na app, o texto aparece aqui.</p>
+                <p className="text-[13.5px] text-[#5C5C5C] mt-1">Quando sair algo novo na app, o texto aparece aqui.</p>
               </div>
             ) : (
               <ul className="space-y-3">
@@ -248,7 +248,7 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
             )}
             <div className="pt-3 border-t border-[#E6E6E3]">
               <h3 className="text-[15px] font-bold text-[#111111]">Escrever à mão</h3>
-              <p className="text-[13px] font-semibold text-[#6B6B6B] mt-2 mb-1.5">Começar de um rascunho</p>
+              <p className="text-[13px] font-semibold text-[#5C5C5C] mt-2 mb-1.5">Começar de um rascunho</p>
               <div className="flex flex-wrap gap-2">
                 {RASCUNHOS.map((r, i) => <button key={r.nome} type="button" onClick={() => escolherRascunho(i)} className="h-11 px-4 rounded-full bg-[#F4F4F2] hover:bg-[#E6E6E3] text-[14px] font-semibold cursor-pointer">{r.nome}</button>)}
               </div>
@@ -267,7 +267,7 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
               <textarea id="wa-texto" value={texto} onChange={(e) => setTexto(e.target.value)} rows={6} maxLength={1200} className="w-full px-3 py-2 rounded-[10px] border-2 border-[#E6E6E3] text-[16px] leading-snug text-[#111111] focus:border-[#111111] outline-none resize-none" />
             </div>
             <div>
-              <p className="text-[13px] font-semibold text-[#6B6B6B] mb-1">Assim fica no WhatsApp</p>
+              <p className="text-[13px] font-semibold text-[#5C5C5C] mb-1">Assim fica no WhatsApp</p>
               <pre className="whitespace-pre-wrap break-words rounded-[12px] bg-[#E7F3E3] border border-[#D3E7CD] p-3 text-[14.5px] leading-snug text-[#111111] font-[inherit]" data-teste="pre-visualizacao">{textoNovidade}</pre>
             </div>
             <SeletorImagemAviso id="wa-img-manual" valor={imagemManual} onMudar={setImagemManual} />
@@ -288,14 +288,14 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
         {aba === 'publicados' && (
           <div role="tabpanel">
             {nPublicados === 0 ? (
-              <p className="text-[14px] text-[#6B6B6B] py-6 text-center">Ainda não marcaste nada como publicado.</p>
+              <p className="text-[14px] text-[#5C5C5C] py-6 text-center">Ainda não marcaste nada como publicado.</p>
             ) : (
               <ul className="space-y-2">
                 {Object.entries(publicados).sort((a, b) => b[1].em - a[1].em).map(([id, p]) => (
                   <li key={id} className="flex items-center gap-3 rounded-[12px] border border-[#E6E6E3] p-3">
                     <div className="flex-1 min-w-0">
                       <p className="text-[14.5px] font-semibold text-[#111111] leading-snug">{p.titulo}</p>
-                      <p className="text-[12.5px] text-[#6B6B6B]">Publicado a {new Date(p.em).toLocaleDateString('pt-PT')}</p>
+                      <p className="text-[12.5px] text-[#5C5C5C]">Publicado a {new Date(p.em).toLocaleDateString('pt-PT')}</p>
                     </div>
                     <button type="button" onClick={() => desfazer(id)} className="h-11 px-3 rounded-[10px] bg-[#F4F4F2] hover:bg-[#E6E6E3] text-[13.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"><Undo2 className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />Voltar à lista</button>
                   </li>
@@ -354,15 +354,15 @@ const SeletorImagemAviso: React.FC<{ id: string; valor: EscolhaImagem; onMudar: 
         ) : <span className="sr-only">A preparar a imagem…</span>}
       </a>
     ) : (
-      <div className="shrink-0 w-[88px] h-[88px] rounded-[12px] border-2 border-dashed border-[#E6E6E3] flex items-center justify-center text-[12px] font-semibold text-[#6B6B6B] text-center px-2">Sem imagem</div>
+      <div className="shrink-0 w-[88px] h-[88px] rounded-[12px] border-2 border-dashed border-[#E6E6E3] flex items-center justify-center text-[12px] font-semibold text-[#5C5C5C] text-center px-2">Sem imagem</div>
     )}
     <div className="min-w-0 flex-1">
-      <label htmlFor={id} className="block text-[12.5px] font-semibold text-[#6B6B6B] mb-1">Imagem</label>
+      <label htmlFor={id} className="block text-[12.5px] font-semibold text-[#5C5C5C] mb-1">Imagem</label>
       <select id={id} value={valor} onChange={(e) => onMudar(e.target.value as EscolhaImagem)} className="w-full h-11 rounded-[10px] border-2 border-[#E6E6E3] bg-[#FFFFFF] px-2 text-[16px] font-semibold text-[#111111]">
         {CATEGORIAS_AVISO.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
         <option value="nenhuma">Sem imagem</option>
       </select>
-      {valor !== 'nenhuma' && <p className="text-[12.5px] text-[#6B6B6B] mt-1">Toca na imagem para a guardar.</p>}
+      {valor !== 'nenhuma' && <p className="text-[12.5px] text-[#5C5C5C] mt-1">Toca na imagem para a guardar.</p>}
     </div>
   </div>
 );
@@ -381,7 +381,7 @@ const CartaoNovidade: React.FC<{
       <div className="flex flex-wrap items-center gap-1.5 mb-2">
         <span className={`px-2 h-6 inline-flex items-center rounded-full text-[12px] font-bold ${primeiro ? 'bg-[#FF6B1A] text-[#111111]' : 'bg-[#E7F3E3] text-[#14693A]'}`}>{n.etiqueta}</span>
         <span className="text-[13.5px] font-semibold text-[#111111]">{n.titulo}</span>
-        <span className="text-[12.5px] text-[#6B6B6B]">· {dia}</span>
+        <span className="text-[12.5px] text-[#5C5C5C]">· {dia}</span>
       </div>
       {temImagens && (
         <div className="mb-2" data-teste="imagens-novidade">
@@ -392,7 +392,7 @@ const CartaoNovidade: React.FC<{
               </a>
             ))}
           </div>
-          <p className="text-[12.5px] text-[#6B6B6B] mt-1">Toca na imagem para a guardar e junta-a ao texto no WhatsApp.</p>
+          <p className="text-[12.5px] text-[#5C5C5C] mt-1">Toca na imagem para a guardar e junta-a ao texto no WhatsApp.</p>
         </div>
       )}
       <label className="sr-only" htmlFor={`wa-nov-${n.id}`}>Texto para o WhatsApp: {n.titulo}</label>
@@ -445,7 +445,7 @@ const CartaoFesta: React.FC<{
       <div className="flex flex-wrap items-center gap-1.5 mb-2">
         <span className="px-2 h-6 inline-flex items-center rounded-full text-[12px] font-bold bg-[#E7F3E3] text-[#14693A]">Festa</span>
         <span className="text-[13.5px] font-semibold text-[#111111]">{f.nome}</span>
-        <span className="text-[12.5px] text-[#6B6B6B]">· {dia}</span>
+        <span className="text-[12.5px] text-[#5C5C5C]">· {dia}</span>
       </div>
       <div className="mb-2 flex items-center gap-3">
         {img.url ? (
@@ -455,7 +455,7 @@ const CartaoFesta: React.FC<{
         ) : (
           <div className="shrink-0 w-[88px] h-[88px] rounded-[12px] bg-[#F4F4F2] border border-[#E6E6E3]" aria-hidden="true" />
         )}
-        <p className="text-[12.5px] text-[#6B6B6B]">Sai sozinho na Comunidade no dia. Toca na imagem para a guardar.</p>
+        <p className="text-[12.5px] text-[#5C5C5C]">Sai sozinho na Comunidade no dia. Toca na imagem para a guardar.</p>
       </div>
       <label className="sr-only" htmlFor={`wa-festa-${f.id}`}>Texto para o WhatsApp: {f.titulo}</label>
       <textarea
@@ -496,7 +496,7 @@ const CartaoAviso: React.FC<{
       <div className="flex flex-wrap items-center gap-1.5 mb-2">
         <span className={`px-2 h-6 inline-flex items-center rounded-full text-[12px] font-bold ${cor}`}>{eDoCanal(a) ? 'Importante' : (a.severity || 'Informativo')}</span>
         <span className="px-2 h-6 inline-flex items-center rounded-full bg-[#F4F4F2] text-[12px] font-semibold text-[#4A4A4A]">{eDoCanal(a) ? nomeDaCategoria(categoriaDoPainel(a)) : a.tipo}</span>
-        {!eDoCanal(a) && <span className="text-[12.5px] text-[#6B6B6B]">{a.status === 'Futuro' ? 'Vai começar' : 'Ativo'}{quandoDoAviso(a) ? ` · ${quandoDoAviso(a)}` : ''}</span>}
+        {!eDoCanal(a) && <span className="text-[12.5px] text-[#5C5C5C]">{a.status === 'Futuro' ? 'Vai começar' : 'Ativo'}{quandoDoAviso(a) ? ` · ${quandoDoAviso(a)}` : ''}</span>}
       </div>
       <SeletorImagemAviso id={`wa-img-${a.id}`} valor={imagem} onMudar={setImagem} imagem={cartaz} />
       <label className="sr-only" htmlFor={`wa-${a.id}`}>Texto para o WhatsApp: {a['título']}</label>

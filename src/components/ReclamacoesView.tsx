@@ -187,7 +187,7 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
           <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
             {t('Reclamações')}
           </h1>
-          <p className="text-xs text-[#6B6B6B] mt-0.5">
+          <p className="text-xs text-[#5C5C5C] mt-0.5">
             {t('Partilha e consulta experiências com os operadores.')}
           </p>
         </div>
@@ -204,13 +204,13 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
       {/* Search and Filters */}
       <div className="p-3 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] space-y-2">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B6B6B] stroke-[2]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5C5C5C] stroke-[2]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('Pesquisar por assunto ou operador...')}
-            className="w-full pl-9 pr-3 py-2 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111] min-h-[44px]"
+            className="w-full pl-9 pr-3 py-2 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111] min-h-[44px]"
           />
         </div>
 
@@ -222,7 +222,7 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
               className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold whitespace-nowrap min-h-[36px] transition-colors cursor-pointer ${
                 filterOperator === op
                   ? 'bg-[#111111] text-[#FFFFFF]'
-                  : 'bg-[#FFFFFF] text-[#6B6B6B] hover:text-[#111111] border border-[#E6E6E3]'
+                  : 'bg-[#FFFFFF] text-[#5C5C5C] hover:text-[#111111] border border-[#E6E6E3]'
               }`}
             >
               {t(op)}
@@ -234,11 +234,11 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
       {/* List */}
       <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-xs text-[#6B6B6B]">
+          <div className="p-8 text-center text-xs text-[#5C5C5C]">
             {t('A carregar reclamações...')}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="p-8 text-center text-sm text-[#6B6B6B]">
+          <div className="p-8 text-center text-sm text-[#5C5C5C]">
             {t('Sem reclamações registadas.')}
           </div>
         ) : (
@@ -251,7 +251,7 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
               <div key={item.id} className="p-4 hover:bg-[#F4F4F2]/50 transition-colors">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-2 text-xs text-[#6B6B6B]">
+                    <div className="flex items-center gap-2 text-xs text-[#5C5C5C]">
                       <strong className="text-[#111111]">{t(item.company || item.companyOrService || "")}</strong>
                       <span>·</span>
                       <span>{item.district}</span>
@@ -265,7 +265,7 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
                       {item.title}
                     </h3>
 
-                    <p className="text-sm text-[#6B6B6B] leading-relaxed">
+                    <p className="text-sm text-[#5C5C5C] leading-relaxed">
                       {item.text}
                     </p>
                   </div>
@@ -301,7 +301,7 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
                       <div className="space-y-1.5 divide-y divide-[#E6E6E3]">
                         {comments.map((com) => (
                           <div key={com.id} className="pt-1.5 text-xs">
-                            <div className="flex items-center gap-2 text-[#6B6B6B]">
+                            <div className="flex items-center gap-2 text-[#5C5C5C]">
                               <strong className="text-[#111111]">{t(com.authorName)}</strong>
                               <span className="font-condensada tabular-nums">
                                 {new Date(com.timestamp).toLocaleTimeString(LOCALE)}
@@ -346,18 +346,18 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
               <h2 className="text-base font-bold text-[#111111]">{t('Nova reclamação')}</h2>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-1 text-[#6B6B6B] hover:text-[#111111]"
+                className="p-1 text-[#5C5C5C] hover:text-[#111111]"
               >
                 <X className="w-5 h-5 stroke-[2]" />
               </button>
             </div>
 
-            {formError && <p role="alert" className="text-xs text-[#D92D20]">{t(formError)}</p>}
+            {formError && <p role="alert" className="text-xs text-[#B42318]">{t(formError)}</p>}
 
             <form onSubmit={handleSubmitComplaint} className="space-y-3 text-xs">
               <CampoIsco />
               <div>
-                <label className="block text-[#6B6B6B] font-semibold mb-1">{t('Operador')}</label>
+                <label className="block text-[#5C5C5C] font-semibold mb-1">{t('Operador')}</label>
                 <select aria-label={t('Operador')}
                   value={formCompany}
                   onChange={(e) => setFormCompany(e.target.value)}
@@ -370,7 +370,7 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-[#6B6B6B] font-semibold mb-1">{t('Título')}</label>
+                <label className="block text-[#5C5C5C] font-semibold mb-1">{t('Título')}</label>
                 <input
                   type="text"
                   required
@@ -382,7 +382,7 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-[#6B6B6B] font-semibold mb-1">{t('Descrição')}</label>
+                <label className="block text-[#5C5C5C] font-semibold mb-1">{t('Descrição')}</label>
                 <textarea
                   rows={4}
                   required
@@ -394,7 +394,7 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-[#6B6B6B] font-semibold mb-1">{t('Distrito')}</label>
+                <label className="block text-[#5C5C5C] font-semibold mb-1">{t('Distrito')}</label>
                 <select aria-label={t('Distrito')}
                   value={formDistrict}
                   onChange={(e) => setFormDistrict(e.target.value)}
