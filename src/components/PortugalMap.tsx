@@ -82,6 +82,8 @@ interface PortugalMapProps {
   incendiosAtualizado?: string | null;
 }
 
+const eDoIpma = (o: Occurrence) => /^IPMA\b/.test(String(o.companyOrService || ''));
+
 export const PortugalMap: React.FC<PortugalMapProps> = ({
   selectedDistrict,
   onSelectDistrict,
@@ -104,7 +106,9 @@ export const PortugalMap: React.FC<PortugalMapProps> = ({
   const [aLocalizar, setALocalizar] = useState(false);
   const [erroLocalizar, setErroLocalizar] = useState<string | null>(null);
   const contagemCamadas = useMemo(() => {
-    const c: Record<GrupoCamada, number> = { incendios: 0, tempo: 0, estrada: 0, transportes: 0, comunidade: occurrences.length };
+    // avisos do IPMA que chegam como ocorrências: contam em «Tempo» (é assim que aparecem), não em «Comunidade»
+    const doIpma = occurrences.filter(eDoIpma).length;
+    const c: Record<GrupoCamada, number> = { incendios: 0, tempo: doIpma, estrada: 0, transportes: 0, comunidade: occurrences.length - doIpma };
     for (const p of pontos) c[grupoDoPonto(p.tipo)] += 1;
     return c;
   }, [pontos, occurrences]);
@@ -426,7 +430,7 @@ export const PortugalMap: React.FC<PortugalMapProps> = ({
     }
 
     // 2. Marcadores Individuais de Ocorrências (em zoom aproximado ou modos concelhos/cidades)
-    if ((!showDistricts || isZoomedIn) && !camadasOcultas.has('comunidade')) {
+    if ((!showDistricts || isZoomedIn) && !(camadasOcultas.has('comunidade') && camadasOcultas.has('tempo'))) {
       // Cada ocorrência no sítio dela (coordenadas da fonte, de quem reportou, ou da localidade/concelho); sem posição fica só
       // na lista e na contagem do distrito. Várias no mesmo ponto (mesma localidade) abrem-se um pouco em espiral (~80 m).
       const noMesmoPonto = new Map<string, number>();
@@ -434,6 +438,7 @@ export const PortugalMap: React.FC<PortugalMapProps> = ({
       const idsPontos = new Set(pontos.map((p) => p.id));
       occurrences.forEach((occ) => {
         if (!Number.isFinite(occ.latitude) || !Number.isFinite(occ.longitude)) return;
+        if (camadasOcultas.has(eDoIpma(occ) ? 'tempo' : 'comunidade')) return;
         if (occ.externalId?.startsWith('anepc-') && idsPontos.has(`pc:${occ.externalId.slice(6)}`)) return;
         const chave = `${occ.latitude!.toFixed(4)},${occ.longitude!.toFixed(4)}`;
         const n = noMesmoPonto.get(chave) || 0;

@@ -181,7 +181,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
         {estado === 'erro' && <p className="mt-2 text-[13px] font-semibold text-[#111111]" data-teste="comprovativo-erro">{erro}</p>}
       </div>
       {paragens && paragens.length > 0 && (
-        <ul className="mt-2 max-h-[220px] overflow-y-auto overscroll-contain rounded-[10px] bg-[#F4F4F2]">
+        <ul className="mt-2 rounded-[10px] bg-[#F4F4F2]">
           {paragens.map((x) => (
             <li key={x.id}>
               <button type="button" disabled={estado === 'a-calcular'} onClick={() => pedir(x)} data-teste="comprovativo-paragem-saida"
@@ -221,7 +221,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
         <p className="mt-2 text-[13px] text-[#6B6B6B]">{dia === 0 ? t('Hoje ainda não chegou a hora de nenhuma partida desta linha.') : registadas ? t('O horário desse dia já não está na PAROU e não ficou nenhum autocarro desta linha registado: não dá para fazer o comprovativo desse dia.') : t('Nenhuma partida desta linha nesse dia.')}</p>
       )}
       {partidas && partidas.length > 0 && (
-        <div ref={listaRef} className="mt-2 max-h-[148px] overflow-y-auto overscroll-contain flex flex-wrap gap-2 content-start">
+        <div ref={listaRef} className="mt-2 max-h-[148px] overflow-y-auto flex flex-wrap gap-2 content-start">
           {partidas.map((p) => (
             <button key={p.s} type="button" onClick={() => escolherPartida(p)} data-teste="comprovativo-partida" className={chip}>
               {p.hora}
