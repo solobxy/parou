@@ -72,13 +72,13 @@ const ESCURO: Tema = {
   texto: {
     '111111': '#F2F2F0', '1F1F1F': '#EAEAE7', '2B2B2B': '#E2E2DF', '4A4A4A': '#C6C6C2', '6B6B6B': '#B5B5BA', '5C5C5C': '#B5B5BA', '000000': '#FFFFFF',
     D9D9D6: '#55555C',
-    C2410C: '#FF8A4D', '9A3412': '#FFA166', '8A4B00': '#FFC27A', A16207: '#F2C15C',
-    D92D20: '#FF7468', B42318: '#FF8A80', '9F1D14': '#FFB4AC',
+    C2410C: '#FFA066', '9A3412': '#FFA166', '8A4B00': '#FFC27A', A16207: '#F2C15C',
+    D92D20: '#FF7468', B42318: '#FFA39B', '9F1D14': '#FFB4AC',
     '14693A': '#6FD79A', '1F7A3A': '#6FD79A', '16A34A': '#4ADE80', '1B4DB1': '#9DB8FF',
   },
   borda: {
     E6E6E3: '#2E2E33', EFEFEC: '#2A2A2E', D5D5D0: '#3C3C42', D3E7CD: '#25402B', C9C9C4: '#46464C', F3C5C1: '#5A2C28', FFEDD5: '#4A2D14',
-    '111111': '#F2F2F0', FFFFFF: '#161618', '6B6B6B': '#8A8A90', '000000': '#FFFFFF',
+    '111111': '#F2F2F0', FFFFFF: '#161618', '6B6B6B': '#8A8A90', '8A8A86': '#77777D', '000000': '#FFFFFF',
   },
   alternativa(papel, r, g, b) {
     const [L, C, h] = paraOklch(r, g, b);
@@ -121,6 +121,7 @@ const AMBAR: Tema = {
   },
   texto: {
     '111111': '#2A170B', '1F1F1F': '#33200F', '2B2B2B': '#3B2616', '4A4A4A': '#5C4332', '6B6B6B': '#6E5240', '5C5C5C': '#6E5240',
+    C2410C: '#A8380A',
     FF6B1A: '#C24A0A', // laranja em texto pequeno sobre creme precisa de mais corpo (4,7:1); em fundos e botões continua #FF6B1A
   },
   borda: {
@@ -238,13 +239,13 @@ function temaClaro(o: OpcoesClaro): Tema {
 // Vermelho: carmim (#A3123A, 7,8:1 com branco), diferente do vermelho dos avisos (#D92D20)
 const VERMELHO = temaClaro({
   id: 'vermelho', destaque: '#A3123A', escuro: '#4A0A1C', texto: '#1F0E12', tom: 15, croma: 0.012, suave: '#FBE7EC',
-  mapa: '#F6E4E6', filtroMapa: 'grayscale(0.7) sepia(0.25) hue-rotate(-25deg) saturate(1.3) contrast(1.04)',
+  mapa: '#F6E4E6', filtroMapa: 'grayscale(0.7) sepia(0.25) hue-rotate(-25deg) saturate(1.3) contrast(1.12)',
 });
 
 // Verde: verde-garrafa (#17703F, 6,1:1 com branco)
 const VERDE = temaClaro({
   id: 'verde', destaque: '#17703F', escuro: '#0B3320', texto: '#0E1C14', tom: 155, croma: 0.012, suave: '#E4F3E9',
-  mapa: '#E2EFE5', filtroMapa: 'grayscale(0.7) sepia(0.3) hue-rotate(60deg) saturate(1.2) contrast(1.04)',
+  mapa: '#E2EFE5', filtroMapa: 'grayscale(0.7) sepia(0.3) hue-rotate(60deg) saturate(1.2) contrast(1.12)',
 });
 
 // Windows XP: janelas bege (#ECE9D8), azul «Luna» (#0A55D6, 6,4:1 com branco; 5,2:1 sobre o bege), barra de título em
@@ -253,7 +254,7 @@ const XP = temaClaro({
   id: 'xp', destaque: '#0A55D6', escuro: '#0A246A', texto: '#000000', tom: 95, croma: 0.018, suave: '#E3ECFB',
   fundo: { F4F4F2: '#ECE9D8', FAFAF8: '#F5F4EA', F9F9F7: '#F5F4EA', F1F1EE: '#E6E2CE', EFEFEC: '#E3DFCB', ECECE8: '#E0DCC6', E6E6E3: '#DCD8C2' },
   // sobre o bege, o cinzento do texto secundário escurece para manter ≥ 4,5:1
-  textoExtra: { '6B6B6B': '#55534A', '5C5C5C': '#55534A', '4A4A4A': '#3D3B34' },
+  textoExtra: { '6B6B6B': '#4B4940', '5C5C5C': '#4B4940', '4A4A4A': '#3D3B34' },
   bordaExtra: { E6E6E3: '#CFCBB4', EFEFEC: '#D8D4BE', D5D5D0: '#ACA899', C9C9C4: '#ACA899' },
   mapa: '#EAE8DA',
   extra: `
@@ -271,7 +272,7 @@ html[data-tema="xp"] ::-webkit-scrollbar-thumb{background:#B9CCF4;border:1px sol
 const NATAL = temaClaro({
   id: 'natal', destaque: '#B3122E', escuro: '#0F4D2C', texto: '#1F1A17', tom: 70, croma: 0.014, suave: '#FBE6E9',
   fundo: { F4F4F2: '#F8F1E7', FAFAF8: '#FCF8F1', F9F9F7: '#FCF8F1' },
-  mapa: '#F3EEE4', filtroMapa: 'grayscale(0.5) sepia(0.25) saturate(1.1) contrast(1.04)',
+  mapa: '#F3EEE4', filtroMapa: 'grayscale(0.5) sepia(0.25) saturate(1.1) contrast(1.12)',
   extra: `
 html[data-tema="natal"] body,html[data-tema="natal"] #root{background-color:#F8F1E7}
 html[data-tema="natal"] header.sticky{box-shadow:none;background-image:repeating-linear-gradient(90deg,#B3122E 0 18px,#0F4D2C 18px 36px,#C99A1E 36px 54px);background-size:100% 4px;background-repeat:no-repeat}

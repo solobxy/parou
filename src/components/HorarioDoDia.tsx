@@ -188,7 +188,7 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
                       : m.greve === 'desvio' ? 'underline decoration-dashed decoration-[1.5px] underline-offset-[3px]' : ''}`}
                 >
                   {m.min}
-                  {m.letra && <sup className="ml-px text-[11px] font-semibold text-[#5C5C5C]">{m.letra}</sup>}
+                  {m.letra && <sup className={`ml-px text-[12px] font-semibold ${m.s === proxima ? 'text-current' : 'text-[#5C5C5C]'}`}>{m.letra}</sup>}
                   {m.greve && <span className="sr-only"> ({textoGreve(m.greve)})</span>}
                 </span>
               ))}

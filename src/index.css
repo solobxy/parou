@@ -255,8 +255,8 @@ h1, h2, h3, h4 {
 /* Leaflet OpenStreetMap Tile Pane Filter - Crisp, light, neutral grayscale */
 .leaflet-tile-pane {
   /* nomes das terras e das ruas legíveis por cima do mapa (antes 2,2–2,4:1): sem clarear e com mais contraste */
-  filter: grayscale(1) contrast(1.08);
-  -webkit-filter: grayscale(1) contrast(1.08);
+  filter: grayscale(1) contrast(1.18);
+  -webkit-filter: grayscale(1) contrast(1.18);
 }
 
 .leaflet-container {
@@ -403,3 +403,5 @@ html[data-tema="escuro"] .bus-pin--meu .bus-pin__num { box-shadow: 0 0 0 3px #F2
 
 /* Com a folha de uma linha aberta, o convite para instalar a app não tapa o horário nem o comprovativo */
 html[data-folha-aberta] [data-teste="convite-instalar"] { display: none; }
+/* Na folha de uma linha, o aviso de precisão da posição (que agora ocupa 2 linhas) tapava o aviso da linha */
+html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }

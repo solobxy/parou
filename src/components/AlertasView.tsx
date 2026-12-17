@@ -720,7 +720,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
             aria-label={t('Mostrar o tempo completo')}
             className="w-full min-h-[56px] px-3.5 py-2.5 flex items-center gap-3 text-left cursor-pointer"
           >
-            <IconeTempo icone={agora?.icone || hoje?.icone || 'nuvens'} className="w-8 h-8 text-[#FF6B1A] shrink-0" />
+            <IconeTempo icone={agora?.icone || hoje?.icone || 'nuvens'} className="w-8 h-8 text-white/90 shrink-0" />
             <span className="font-condensada text-[34px] leading-none font-bold tabular-nums shrink-0">
               {agora ? `${agora.temperatura}°` : `${hoje?.tMax}°`}
             </span>
@@ -739,7 +739,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
         <section className="rounded-[16px] bg-[#111111] text-[#FFFFFF] overflow-hidden shadow-[0_8px_24px_rgba(17,17,17,0.18)]">
           <div className="p-4 pb-3 flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[12px] uppercase tracking-[0.12em] text-white/60 font-semibold">
+              <div className="text-[12px] uppercase tracking-[0.12em] text-white/75 font-semibold">
                 {agora ? t('Tempo agora') : t('Hoje')} · {dados.local.distrito}
               </div>
               <div className="flex items-end gap-2 mt-1">
@@ -753,13 +753,13 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
                     )}
                   </>
                 ) : hoje ? (
-                  <span className="font-condensada text-[52px] leading-[0.85] font-bold tabular-nums">
-                    {hoje.tMin}°<span className="text-white/60"> / </span>{hoje.tMax}°
+                  <span className="font-condensada text-[52px] leading-[0.85] font-bold tabular-nums whitespace-nowrap">
+                    {hoje.tMin}°<span className="text-white/75"> / </span>{hoje.tMax}°
                   </span>
                 ) : null}
               </div>
               <div className="text-[15px] font-semibold mt-2 truncate">{t(agora?.descricao || hoje?.descricao || '')}</div>
-              <div className="text-xs text-white/60 mt-0.5 flex items-center gap-2">
+              <div className="text-xs text-white/75 mt-0.5 flex items-center gap-2">
                 {agora?.sensacao !== undefined && <span>{t('Sensação {t}°', { t: agora.sensacao })}</span>}
                 {agora?.vento !== undefined && (
                   <span className="inline-flex items-center gap-1"><Wind className="w-3 h-3" /> {agora.vento} km/h</span>
@@ -767,7 +767,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
                 {hoje && hoje.probChuva > 0 && <span>{t('Chuva {p}%', { p: hoje.probChuva })}</span>}
               </div>
             </div>
-            <IconeTempo icone={agora?.icone || hoje?.icone || 'nuvens'} className="w-16 h-16 text-[#FF6B1A] shrink-0" />
+            <IconeTempo icone={agora?.icone || hoje?.icone || 'nuvens'} className="w-16 h-16 text-white/90 shrink-0" />
           </div>
 
           {dias.length > 1 && (
@@ -777,8 +777,8 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
                   <IconeTempo icone={d.icone} className="w-5 h-5 text-white/80 shrink-0" />
                   <div className="min-w-0">
                     <div className="text-[12px] text-white/75 capitalize truncate">{t(d.rotulo)}</div>
-                    <div className="font-condensada text-[15px] font-bold tabular-nums leading-tight">
-                      {d.tMin}°<span className="text-white/60"> / </span>{d.tMax}°
+                    <div className="font-condensada text-[15px] font-bold tabular-nums leading-tight whitespace-nowrap">
+                      {d.tMin}°<span className="text-white/75"> / </span>{d.tMax}°
                     </div>
                   </div>
                 </div>

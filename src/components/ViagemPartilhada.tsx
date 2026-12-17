@@ -106,7 +106,7 @@ export function ViagemPartilhada({ id }: { id: string }) {
       {estado === 'ok' && vista && (
         <main className="flex-1 flex flex-col lg:flex-row min-h-0" data-teste="viagem-partilhada">
           <section className="px-4 pt-4 pb-3 lg:w-[420px] lg:shrink-0 lg:border-r lg:border-[#E6E6E3] lg:overflow-y-auto">
-            <p className="text-[13px] text-[#5C5C5C]">{t('Viagem até')}</p>
+            <p className="text-[14px] text-[#5C5C5C]">{t('Viagem até')}</p>
             <h1 className="font-condensada text-[26px] font-bold leading-tight break-words">{vista.destino.nome}</h1>
             {vista.estado === 'chegou' ? (
               <p className="mt-2 flex items-center gap-2 text-[17px] font-semibold" data-teste="viagem-chegou">
@@ -116,7 +116,7 @@ export function ViagemPartilhada({ id }: { id: string }) {
             ) : (
               <p className="mt-2 text-[17px] font-semibold tabular-nums" data-teste="viagem-chegada">{t('Chegada prevista às {h}', { h: hora(vista.chegada) })}</p>
             )}
-            <p className="mt-1 text-[12.5px] text-[#5C5C5C] leading-snug" data-teste="viagem-atualizado">
+            <p className="mt-1 text-[14px] text-[#5C5C5C] leading-snug" data-teste="viagem-atualizado">
               {vista.estado === 'chegou'
                 ? t('A partilha acaba sozinha daqui a pouco.')
                 : vista.pos
@@ -126,7 +126,7 @@ export function ViagemPartilhada({ id }: { id: string }) {
                     : t('Ainda sem posição: aparece quando a PAROU estiver aberta no telemóvel de quem partilha.')}
             </p>
 
-            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-[#5C5C5C]" aria-hidden="true">
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-[#5C5C5C]" aria-hidden="true">
               {vista.pos && vista.estado === 'a-caminho' && (
                 <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-[#FF6B1A] border-2 border-[#FFFFFF] shadow-[0_0_0_1px_#E6E6E3]" />{t('Posição')}</span>
               )}
@@ -137,7 +137,7 @@ export function ViagemPartilhada({ id }: { id: string }) {
                 {vista.trocos.map((x, i) => (
                   <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 items-start">
                     <LineChip number={x.linha || '—'} color={x.cor} />
-                    <span className="text-[13px] leading-snug min-w-0">
+                    <span className="text-[14px] leading-snug min-w-0">
                       <span className="font-semibold tabular-nums">{x.sai}</span> {x.de}
                       <span className="text-[#5C5C5C]"> → </span>
                       <span className="font-semibold tabular-nums">{x.chega}</span> {x.para}
@@ -152,7 +152,7 @@ export function ViagemPartilhada({ id }: { id: string }) {
             <button
               type="button"
               onClick={centrar}
-              className="absolute right-3 bottom-8 z-[500] inline-flex items-center gap-1.5 h-11 px-3.5 rounded-[12px] bg-[#FFFFFF] border border-[#E6E6E3] text-[13px] font-semibold text-[#111111] shadow-[0_4px_12px_rgba(17,17,17,0.12)] cursor-pointer"
+              className="absolute right-3 bottom-8 z-[500] inline-flex items-center gap-1.5 h-11 px-3.5 rounded-[12px] bg-[#FFFFFF] border border-[#E6E6E3] text-[14px] font-semibold text-[#111111] shadow-[0_4px_12px_rgba(17,17,17,0.12)] cursor-pointer"
             >
               <MapPin className="w-4 h-4 stroke-[2.25]" aria-hidden="true" />
               {vista.pos ? t('Ver a posição') : t('Ver o destino')}

@@ -439,6 +439,36 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
 // Portugal, perto de quem pesquisa primeiro, com cache de 30 min e limite de tempo de 4 s.
 // ---------------------------------------------------------------------------
 const cacheMoradas = new Map<string, { quando: number; dados: DestinationSuggestion[] }>();
+/**
+ * Morada escrita como as pessoas a escrevem («Rua de Egas Moniz 49 Porto 4050-236»): separa o código postal e o número
+ * da porta. Antes, o número da porta era o último número do texto, o «236» do código postal.
+ */
+export function partesDaMorada(texto: string): { semCodigo: string; numero: string; codigo: string; rua: string } {
+  let t = String(texto || '').trim().replace(/\s+/g, ' ');
+  const cp = t.match(/\b(\d{4})\s*[-‐–]\s*(\d{3})\b/);
+  const codigo = cp ? `${cp[1]}-${cp[2]}` : '';
+  if (cp) t = t.replace(cp[0], ' ').replace(/\s+/g, ' ').replace(/\s*,\s*$/, '').trim();
+  const nums = [...t.matchAll(/\b(\d{1,4}[a-z]?)\b/gi)];
+  const numero = nums.length ? nums[nums.length - 1][1] : '';
+  const rua = numero ? t.replace(new RegExp(`(^|[\\s,])${numero}(?=$|[\\s,])`), ' ').replace(/[\s,]+/g, ' ').trim() : t;
+  return { semCodigo: t.replace(/\s*,\s*/g, ', ').trim(), numero, codigo, rua };
+}
+
+async function pedirPhoton(q: string, userLat: number | undefined, userLon: number | undefined, limiteMs: number): Promise<any[]> {
+  const params = new URLSearchParams({ q, limit: '12' });
+  if (userLat && userLon) { params.set('lat', String(userLat)); params.set('lon', String(userLon)); params.set('location_bias_scale', '0.3'); }
+  params.set('bbox', '-31.6,32.3,-6.1,42.2'); // Portugal continental e ilhas
+  try {
+    const res = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, {
+      headers: { 'User-Agent': 'PAROU.PT/1.0 (https://parou.pt)', Accept: 'application/json' },
+      signal: AbortSignal.timeout(limiteMs),
+    });
+    if (!res.ok) return [];
+    const json: any = await res.json();
+    return Array.isArray(json?.features) ? json.features : [];
+  } catch { return []; }
+}
+
 async function procurarMoradas(query: string, userLat?: number, userLon?: number, limiteMs = 4000): Promise<DestinationSuggestion[]> {
   const q = query.trim().replace(/\s+/g, ' ');
   if (q.length < 3) return [];
@@ -447,19 +477,18 @@ async function procurarMoradas(query: string, userLat?: number, userLon?: number
   const guardado = cacheMoradas.get(chave);
   if (guardado && Date.now() - guardado.quando < 30 * 60_000) return guardado.dados;
   try {
-    const params = new URLSearchParams({ q, limit: '12' });
-    if (userLat && userLon) { params.set('lat', String(userLat)); params.set('lon', String(userLon)); params.set('location_bias_scale', '0.3'); }
-    // Portugal continental e ilhas
-    params.set('bbox', '-31.6,32.3,-6.1,42.2');
-    const res = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, {
-      headers: { 'User-Agent': 'PAROU.PT/1.0 (https://parou.pt)', Accept: 'application/json' },
-      signal: AbortSignal.timeout(limiteMs),
-    });
-    if (!res.ok) return [];
-    const json: any = await res.json();
+    const m = partesDaMorada(q);
+    // Sem o código postal no pedido (o Photon trocava-o pelo código mais parecido e escolhia a rua errada); com número de
+    // porta, pede também só a rua: o OpenStreetMap não tem todos os números, e sem isto aparecia o mesmo número noutra
+    // terra (Rua Doutor Egas Moniz 49, no Alentejo, para quem está no Porto)
+    const pedidos = [pedirPhoton(m.semCodigo || q, userLat, userLon, limiteMs)];
+    if (m.numero && m.rua.length >= 3) pedidos.push(pedirPhoton(m.rua, userLat, userLon, limiteMs));
+    const features = (await Promise.all(pedidos)).flat();
     const vistos = new Set<string>();
     const dados: DestinationSuggestion[] = [];
-    for (const f of json?.features || []) {
+    const prefixo = m.codigo.slice(0, 4);
+    const candidatos: Array<DestinationSuggestion & { _pref: number; _unico: string }> = [];
+    for (const f of features) {
       const p = f?.properties || {};
       const [lon, lat] = f?.geometry?.coordinates || [];
       if (p.countrycode && p.countrycode !== 'PT') continue;
@@ -471,24 +500,37 @@ async function procurarMoradas(query: string, userLat?: number, userLon?: number
       else if (rua) titulo = rua;
       if (!titulo) continue;
       // Pesquisou um número de porta e só há a rua: mostra o número pedido (fica perto o suficiente)
-      const numeroPedido = q.match(/\b(\d{1,4}[a-z]?)\s*$/i)?.[1];
+      const numeroPedido = m.numero;
       if (numeroPedido && p.type === 'street' && !p.housenumber) titulo = `${titulo} ${numeroPedido}`;
       const sitio = [p.locality || p.district, p.city || p.county].filter(Boolean)
         .filter((v: string, i: number, a: string[]) => a.indexOf(v) === i && v !== titulo);
       const subtitulo = [...sitio, p.postcode].filter(Boolean).join(' · ') || 'Portugal';
       const unico = `${titulo.toLowerCase()}|${(p.city || p.county || '').toLowerCase()}`;
-      if (vistos.has(unico)) continue;
-      vistos.add(unico);
       const eLocalidade = p.osm_key === 'place' && ['city', 'town', 'village', 'hamlet', 'suburb', 'neighbourhood', 'quarter'].includes(p.osm_value);
-      dados.push({
-        id: `osm-${p.osm_type || ''}${p.osm_id || dados.length}`,
+      const dist = userLat && userLon ? calculateDistanceMeters(userLat, userLon, lat, lon) : undefined;
+      // preferência: o código postal pedido (pelo menos os 4 primeiros algarismos), o número da porta e a proximidade
+      const pref = (prefixo && String(p.postcode || '').startsWith(prefixo) ? 3 : 0) + (m.codigo && p.postcode === m.codigo ? 1 : 0)
+        // a mesma rua em troços com códigos diferentes: o troço com o código mais parecido (4050-236 → 4050-121, não 4050-586)
+        - (m.codigo && /^\d{4}-\d{3}$/.test(String(p.postcode || '')) && String(p.postcode).startsWith(prefixo) ? Math.abs(Number(String(p.postcode).slice(5)) - Number(m.codigo.slice(5))) / 1000 : 0)
+        + (m.numero && String(p.housenumber || '').toLowerCase() === m.numero.toLowerCase() ? 1.5 : 0)
+        + (dist !== undefined ? (dist < 30_000 ? 2 : dist > 100_000 ? -1 : 0) : 0);
+      candidatos.push({
+        _pref: pref, _unico: unico,
+        id: `osm-${p.osm_type || ''}${p.osm_id || candidatos.length}`,
         title: titulo,
         subtitle: subtitulo,
         latitude: lat,
         longitude: lon,
         type: eLocalidade ? 'CITY' : 'PLACE',
-        distanceFromUserMeters: userLat && userLon ? Math.round(calculateDistanceMeters(userLat, userLon, lat, lon)) : undefined,
+        distanceFromUserMeters: dist !== undefined ? Math.round(dist) : undefined,
       });
+    }
+    candidatos.sort((a, b) => b._pref - a._pref);
+    // a mesma rua na mesma terra só uma vez (o melhor troço, que ficou primeiro)
+    for (const { _pref, _unico, ...c } of candidatos) {
+      if (vistos.has(_unico)) continue;
+      vistos.add(_unico);
+      dados.push(c);
       if (dados.length >= 8) break;
     }
     if (cacheMoradas.size > 2000) cacheMoradas.clear();

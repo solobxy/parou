@@ -1,3 +1,4 @@
+import { chipLegivel } from '../utils/contraste';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import L from 'leaflet';
 import { 
@@ -361,13 +362,14 @@ function desenharPercurso(grupo: L.LayerGroup, legs: TransitRouteOption['legs'],
 
     // Número da linha a meio do percurso
     const meio = linha[Math.floor(linha.length / 2)];
-    const fundo = leg.lineColor || '#111111';
+    // as mesmas cores do chip da lista (5,5:1): antes, branco sobre o azul claro do metro (3:1)
+    const { fundo, texto: textoChip } = chipLegivel(leg.lineColor || '#111111');
     L.marker(meio, {
       interactive: false,
       zIndexOffset: 500,
       icon: L.divIcon({
         className: 'parou-rota-linha',
-        html: `<div style="display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:22px;padding:0 6px;border-radius:5px;background:${fundo};color:${corTextoSobre(fundo)};border:2px solid #FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.35);font:700 13px/1 'Barlow Condensed',Inter,sans-serif;white-space:nowrap">${escaparHtmlMapa(leg.lineCode || '')}</div>`,
+        html: `<div style="display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:22px;padding:0 6px;border-radius:5px;background:${fundo};color:${textoChip};border:2px solid #FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.35);font:700 13px/1 'Barlow Condensed',Inter,sans-serif;white-space:nowrap">${escaparHtmlMapa(leg.lineCode || '')}</div>`,
         iconSize: [40, 22],
         iconAnchor: [20, 11],
       }),
@@ -2998,7 +3000,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                           {formatTransitName(stop.name)}
                         </h2>
                         {stop.direction && (
-                          <div className={`text-[12.5px] leading-tight truncate mt-0.5 ${stop.arrivalsOnly ? 'text-[#5C5C5C]' : 'text-[#111111]/70 font-medium'}`}>
+                          <div className={`text-[12.5px] leading-tight truncate mt-0.5 ${stop.arrivalsOnly ? 'text-[#5C5C5C]' : 'text-[#111111]/80 font-medium'}`}>
                             {textoSentido(stop)}
                           </div>
                         )}
@@ -3695,7 +3697,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             ? (gpsStatus === 'denied' || gpsStatus === 'unavailable' || pedidoLento
                 ? (ajudaLocalizacao ? 'h-[84%]' : 'h-[62%] min-h-[340px]')
                 : 'h-[52%] min-h-[320px] max-h-[460px]')
-            : mapaExpandido ? (linhaAberta ? 'h-[78%]' : 'h-[68%]') : 'h-[42%] min-h-[230px] max-h-[400px]'
+            : mapaExpandido ? (linhaAberta ? 'h-[78%]' : 'h-[68%]') : 'h-[42%] min-h-[230px] max-h-[400px] [@media(max-height:780px)]:h-[34%] [@media(max-height:780px)]:min-h-[170px]'
         }`}
       >
         {/* Linha aberta sem nenhum autocarro a enviar a posição (por cima do mapa: não empurra nada) */}

@@ -161,11 +161,11 @@ export const NationalTransitCatalogView: React.FC<NationalTransitCatalogViewProp
                   className="w-full text-left p-3.5 hover:bg-[#F4F4F2] transition-colors cursor-pointer flex items-center justify-between gap-3 min-h-[44px]"
                 >
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-[15px] font-semibold text-[#111111] truncate">{titulo}</h3>
+                    <h2 className="text-[15px] font-semibold text-[#111111] line-clamp-2">{titulo}</h2>
                     {temCurto && (
-                      <div className="text-xs text-[#5C5C5C] truncate">{op.official_name}</div>
+                      <div className="text-[13px] text-[#5C5C5C] line-clamp-2">{op.official_name}</div>
                     )}
-                    <div className="text-xs text-[#5C5C5C] mt-0.5 truncate">
+                    <div className="text-[13px] text-[#5C5C5C] mt-0.5 line-clamp-2">
                       {op.region} · {op.transport_modes.join(', ')}
                     </div>
                   </div>

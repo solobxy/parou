@@ -164,7 +164,7 @@ header.topo{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px so
 .btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:12px;background:#111;color:#fff;text-decoration:none;font-weight:600;font-size:15px;line-height:1.25}
 .btn.laranja{background:#FF6B1A;color:#111}.btn.claro{background:#F4F4F2;color:#111}
 nav.migalhas{font-size:14px;color:#5C5C5C;margin:4px 0 10px;display:flex;flex-wrap:wrap;gap:4px}nav.migalhas a{color:#5C5C5C;text-decoration:none;display:inline-flex;align-items:center;min-height:24px}nav.migalhas a:hover{text-decoration:underline}
-h1{font-size:30px;line-height:1.12;margin:6px 0 10px;letter-spacing:-.01em}h2{font-size:20px;margin:28px 0 10px;line-height:1.2}h3{font-size:17px;margin:18px 0 8px}main p{max-width:70ch}
+h1{font-size:30px;line-height:1.12;margin:6px 0 10px;letter-spacing:-.01em}h2{font-size:20px;margin:28px 0 10px;line-height:1.2}h3{font-size:17px;margin:18px 0 8px}main p{max-width:66ch}
 .sub{color:#4A4A4A;margin:0 0 14px}.resposta{font-size:16px;line-height:1.55;color:#1A1A1A;max-width:62ch}.nota{font-size:14px;color:#5C5C5C;max-width:70ch}
 .chip{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:28px;padding:2px 8px;border-radius:7px;font:700 15px/1 "Barlow Condensed",Barlow,sans-serif;letter-spacing:.02em;color:#fff;background:#111;flex-shrink:0}
 .cartao{border:1px solid #E6E6E3;border-radius:16px;padding:14px 16px;margin:12px 0;background:#fff}
@@ -177,7 +177,7 @@ ul.lista a:hover{background:#FAFAF8}.lista .t{flex:1;min-width:0}.lista .t small
 .lista .dir{color:#5C5C5C;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 ol.percurso{list-style:none;margin:0;padding:0 0 0 6px}ol.percurso li{position:relative;padding:6px 0 6px 22px;border-left:3px solid #E6E6E3}
 ol.percurso li:before{content:"";position:absolute;left:-7px;top:13px;width:11px;height:11px;border-radius:50%;background:#fff;border:3px solid #111}
-ol.percurso a{text-decoration:none;display:block;margin:-6px 0;padding:6px 0}ol.percurso a:hover{text-decoration:underline}ol.percurso small{color:#5C5C5C;margin-left:6px;font-variant-numeric:tabular-nums}
+ol.percurso a{text-decoration:none;display:block;margin:-6px 0;padding:6px 0}ol.percurso a:hover{text-decoration:underline}ol.percurso small{color:#5C5C5C;margin-left:6px;font-variant-numeric:tabular-nums;font-size:14px}
 table.horas{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}table.horas td{padding:5px 8px;border-top:1px solid #EEE;vertical-align:top}
 table.horas td:first-child{font:700 17px/1.4 "Barlow Condensed",Barlow,sans-serif;width:44px;color:#111}table.horas td:last-child{color:#2B2B2B;word-spacing:6px}
 details{border:1px solid #E6E6E3;border-radius:14px;margin:10px 0;overflow:hidden}details>summary{cursor:pointer;padding:12px 14px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:8px}
@@ -1474,9 +1474,11 @@ function tituloGreves(estados: Array<{ nome: string; estado: string; dias: strin
   const curto = (e: { nome: string; dias: string }) => `${e.nome.replace(/\s*\(.*\)/, '')} ${e.dias.split(/,| e | and | und | et /)[0].trim()}`;
   const partes: string[] = [];
   if (ativas.length) partes.push(L(`Greve hoje: ${ativas.map((e) => e.nome).join(', ')}`, `Strike today: ${ativas.map((e) => e.nome).join(', ')}`, `Streik heute: ${ativas.map((e) => e.nome).join(', ')}`, `Grève aujourd'hui : ${ativas.map((e) => e.nome).join(', ')}`));
-  if (anunciadas.length) partes.push(L('Próximas: ', 'Next: ', 'Nächste: ', 'Prochaines : ') + anunciadas.slice(0, 2).map(curto).join(', '));
-  const t = partes.join(' · ');
-  return t.length <= 62 ? `${t} | PAROU` : `${cortar(t, 62)} | PAROU`;
+  // do mais completo ao mais curto (sem «…» a meio): 2 próximas, 1 próxima, só quem está em greve
+  const proximas = (n: number) => anunciadas.length ? [L('Próximas: ', 'Next: ', 'Nächste: ', 'Prochaines : ') + anunciadas.slice(0, n).map(curto).join(', ')] : [];
+  const opcoes = [[...partes, ...proximas(2)], [...partes, ...proximas(1)], partes.length ? partes : proximas(1)].map((x) => x.join(' · '));
+  const t = opcoes.find((x) => x && x.length <= 62) || cortar(opcoes[opcoes.length - 1] || '', 62);
+  return t ? `${t} | PAROU` : geral;
 }
 
 async function paginaGreves(): Promise<string> {

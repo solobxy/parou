@@ -64,7 +64,7 @@ export const LineCard: React.FC<LineCardProps> = ({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             {/* com letra grande (Android a 130 %) o destino partia-se em «San…»: passa a 2 linhas em vez de cortar */}
-            <p className="text-[16px] font-semibold text-[#111111] leading-tight line-clamp-2 break-words">
+            <p className="text-[16px] font-semibold text-[#111111] leading-tight line-clamp-2 break-words hyphens-auto">
               {rawDest}
             </p>
           </div>

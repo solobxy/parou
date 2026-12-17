@@ -23,7 +23,7 @@ const LUM_ESCURO = luminancia([17, 17, 17]);
 // Preto só fica quando chega com folga (≥ 6,5:1: amarelos, verdes-lima, laranja da marca); nas cores médias o texto
 // é branco e o fundo escurece um pouco (a mesma cor, uns 15 % mais escura), para a mesma linha ficar igual em todo o lado.
 const ALVO = 5.5;
-const PRETO_COM_FOLGA = 6.5;
+const PRETO_COM_FOLGA = 6;
 
 /** Devolve fundo e texto com contraste >= 5,5:1; o fundo só muda se for preciso e muda pouco. */
 export function chipLegivel(fundoHex?: string, textoPedido?: string): { fundo: string; texto: string } {

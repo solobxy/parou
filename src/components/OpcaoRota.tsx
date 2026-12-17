@@ -127,11 +127,11 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
         </div>
 
         <div className="min-w-0">
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-0.5">
             <span className="text-[15px] font-semibold text-[#111111] tabular-nums leading-snug whitespace-nowrap">
               {diaSaida ? `${diaSaida} ` : ''}{route.departureTime} – {route.arrivalTime}{salto > 0 ? ` +${salto}` : ''}
             </span>
-            <span className="shrink-0 flex items-center gap-1.5 h-[22px]">
+            <span className="ml-auto shrink-0 flex items-center gap-1.5 min-h-[22px]">
               {destaque && (
                 <span className="text-xs font-semibold text-[#5C5C5C] uppercase tracking-wide" data-teste="destaque-rota">
                   {destaque === 'melhor' ? t('Melhor opção') : t('Mais rápido')}

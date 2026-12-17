@@ -1336,7 +1336,7 @@ export default function App() {
           </nav>
         </div>
         <div className="max-w-[1600px] mx-auto mt-4">
-          <nav aria-label={t('Horários por operador')} className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-2 text-[12px]">
+          <nav aria-label={t('Horários por operador')} className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1 text-[13px]">
             <span className="text-[#5C5C5C]">{t('Horários:')}</span>
             {[
               ['carris-metropolitana', 'Carris Metropolitana'], ['metro-de-lisboa', 'Metro de Lisboa'], ['carris', 'Carris'], ['cp', 'CP'],
@@ -1347,7 +1347,7 @@ export default function App() {
             ))}
           </nav>
         </div>
-        <div className="max-w-[1600px] mx-auto mt-3 text-center sm:text-left text-[12px] text-[#5C5C5C]">
+        <div className="max-w-[1600px] mx-auto mt-3 text-center sm:text-left text-[13px] text-[#5C5C5C]">
           {t('Gratuita e sem fins lucrativos · Dados dos operadores, IPMA, Fogos.pt/ANEPC · Mapas © OpenStreetMap')}
           {' · '}
           <a href="https://dinissousa.pt" target="_blank" rel="noopener" className="hover:text-[#111111] transition-colors">{t('Feito por dinissousa.pt')}</a>
