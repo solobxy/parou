@@ -317,6 +317,8 @@ const MESES_CURTOS = idioma === 'en'
       : ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 function filtroDaComunidade(o: Occurrence): Exclude<Filtro, 'tudo'> {
+  // avisos do IPMA que chegam como ocorrências: contam em «Tempo», como a etiqueta diz
+  if (/^IPMA\b/.test(String(o.companyOrService || ''))) return 'tempo';
   switch (o.type) {
     case 'GREVE': return 'greves';
     case 'OBRAS': return 'obras';
@@ -939,7 +941,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
           <div className="space-y-2">
             {[0, 1, 2].map((i) => <div key={i} className="h-[86px] rounded-[14px] bg-[#F4F4F2] animate-pulse" />)}
           </div>
-        ) : destaquesFiltrados.length === 0 ? (
+        ) : !dados && erro ? null : destaquesFiltrados.length === 0 ? (
           <div className="rounded-[14px] border border-dashed border-[#E6E6E3] px-4 py-5 text-[13px] text-[#6B6B6B] flex items-center gap-2.5">
             <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0" />
             <span>
