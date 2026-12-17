@@ -28,7 +28,8 @@ import {
   ArrowLeft,
   ChevronRight,
   Plus,
-  RotateCcw
+  RotateCcw,
+  History
 } from 'lucide-react';
 import { useUserLocation, jaDeuLocalizacao, ultimaPosicaoDoAparelho } from '../hooks/useUserLocation';
 import FonteOperador from './FonteOperador';
@@ -1083,15 +1084,15 @@ export const PertoView: React.FC<PertoViewProps> = ({
   })();
 
   const handleSelectDestination = (sug: DestinationSuggestion) => {
-    // Sem localização, na pesquisa «Para onde vais?»: guarda o destino e parte da última posição conhecida (ou pergunta de onde)
+    // Sem localização, na pesquisa «Para onde vais?»: guarda o destino e pergunta de onde se parte
     if (!localizacaoPronta && !pesquisarLocal && pesquisaDestinoSemLocRef.current) {
       pesquisaDestinoSemLocRef.current = false;
       destinoPendenteRef.current = sug;
       setDestinationQuery('');
       setSuggestions([]);
       setSearchFocused(false);
-      if (ultimaPosAparelho) setManualLocation(ultimaPosAparelho.lat, ultimaPosAparelho.lon, t('Última posição conhecida'));
-      else { setPesquisarLocal(true); setConviteCompleto(true); }
+      // não se parte sozinho da última posição: pergunta de onde (a última posição é uma das opções)
+      setPesquisarLocal(true); setConviteCompleto(true);
       return;
     }
     // Sem GPS (ou a escolher um local): o local escolhido passa a ser o ponto de partida
@@ -2386,7 +2387,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
               {destinoPendenteRef.current && <span className="block truncate text-[12px] font-medium text-[#6B6B6B]" data-teste="destino-pendente">{t('Para {d}', { d: destinoPendenteRef.current.title })}</span>}
             </span>
             <button
-              onClick={() => { setPesquisarLocal(false); setDestinationQuery(''); }}
+              onClick={() => { destinoPendenteRef.current = null; setPesquisarLocal(false); setDestinationQuery(''); }}
               className="text-[12px] font-semibold text-[#6B6B6B] cursor-pointer px-1 py-1"
             >
               {t('Voltar')}
@@ -2402,6 +2403,20 @@ export const PertoView: React.FC<PertoViewProps> = ({
               className="w-full pl-9 pr-3 h-11 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[10px] text-[14px] text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111]"
             />
           </div>
+          {destinoPendenteRef.current && ultimaPosAparelho && suggestions.length === 0 && (
+            <button
+              type="button"
+              data-teste="partir-ultima-posicao"
+              onClick={() => setManualLocation(ultimaPosAparelho.lat, ultimaPosAparelho.lon, t('Última posição conhecida'))}
+              className="mt-2 w-full min-h-[44px] px-3 rounded-[10px] bg-[#F4F4F2] active:bg-[#E6E6E3] flex items-center gap-2.5 text-left cursor-pointer"
+            >
+              <History className="w-4 h-4 shrink-0 text-[#6B6B6B] stroke-[2.25]" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-semibold text-[#111111] truncate">{t('Última posição conhecida')}</span>
+                <span className="block text-[12px] text-[#6B6B6B] truncate">{(() => { const min = Math.max(0, Math.round((Date.now() - ultimaPosAparelho.timestamp) / 60_000)); return min < 60 ? t('há {n} min', { n: min }) : min < 48 * 60 ? t('há {n} h', { n: Math.round(min / 60) }) : t('há {n} dias', { n: Math.round(min / 1440) }); })()}</span>
+              </span>
+            </button>
+          )}
           {suggestions.length > 0 && <div className="mt-2">{listaSugestoes(true)}</div>}
         </div>
       );
@@ -2619,9 +2634,22 @@ export const PertoView: React.FC<PertoViewProps> = ({
               </button>
               <div className="min-w-0 flex-1">
                 <h2 className="font-condensada text-[22px] leading-none font-bold text-[#111111]">{t('Como chegar')}</h2>
+                {userCoords?.isManual && destinosViagem.length <= 1 && selectedDestination ? (
+                  // partida escolhida à mão (sem GPS): diz de onde e deixa mudar
+                  <button
+                    type="button"
+                    data-teste="mudar-partida"
+                    onClick={() => { destinoPendenteRef.current = selectedDestination; setDestinationQuery(''); setPesquisarLocal(true); setConviteCompleto(true); }}
+                    className="mt-1 max-w-full flex items-center gap-1 text-left text-[12px] text-[#6B6B6B] cursor-pointer"
+                  >
+                    <span className="truncate">{t('De {o} a {d}', { o: userCoords.locationLabel === t('Última posição conhecida') ? t('última posição conhecida') : (userCoords.locationLabel || t('local escolhido')), d: selectedDestination.title })}</span>
+                    <span className="shrink-0 font-semibold text-[#111111] underline">{t('Mudar')}</span>
+                  </button>
+                ) : (
                 <p className="text-[12px] text-[#6B6B6B] mt-1 truncate">
                   {destinosViagem.length > 1 ? tn(destinosViagem.length, '{n} paragem', '{n} paragens') : t('a {d}', { d: (destinosViagem[0]?.dest ?? selectedDestination)?.title || '' })}
                 </p>
+                )}
               </div>
               {(emViagem || calculatedRoutes.length > 0) && (
                 <button
@@ -3804,7 +3832,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         )}
 
         {/* Convite completo para ativar a localização: depois de tocar em «Ativar», a pedir, ou a procurar um local */}
-        {!localizacaoPronta && (conviteCompleto || pesquisarLocal || aPedirLocalizacao) && (
+        {(!localizacaoPronta || (pesquisarLocal && userCoords?.isManual)) && (conviteCompleto || pesquisarLocal || aPedirLocalizacao) && (
           <div className="absolute inset-0 z-[25] bg-[#FFFFFF]/35 flex flex-col items-center px-4 pb-8 pt-3 overflow-y-auto overscroll-contain">
             {/* my-auto: ao centro quando cabe; se não couber (passos de ajuda), desliza */}
             <div className="my-auto w-full flex flex-col items-center">
