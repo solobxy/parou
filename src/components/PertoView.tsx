@@ -3409,7 +3409,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 </div>
                 )}
                 {linhaAberta.paragemId && (
-                  <div className="shrink-0 px-4 pb-3">
+                  // desliza sozinha quando o comprovativo cresce (passo «Onde saíste?»): nunca passa de metade da folha,
+                  // para o percurso continuar à vista e os últimos botões não ficarem debaixo da barra de baixo
+                  <div className="shrink min-h-0 max-h-[50%] overflow-y-auto overscroll-contain px-4 pb-3" data-teste="rodape-linha">
                     {linhaAberta.id && temComprovativo(linhaAberta.id) && <ComprovativoAtraso lineId={linhaAberta.id} stopId={linhaAberta.paragemId} viagem={linhaAberta.viagem} />}
                     <AutocarroNaoPassou stopId={linhaAberta.paragemId} linha={linhaAberta.linha} rotulo={rotuloNaoPassou(linhaAberta.id, linhaAberta.linha)} />
                   </div>

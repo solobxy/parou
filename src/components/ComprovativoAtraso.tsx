@@ -49,6 +49,12 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
   const [res, setRes] = useState<Resultado | null>(null);
   const [copiado, setCopiado] = useState(false);
   const listaRef = useRef<HTMLDivElement>(null);
+  const estadoRef = useRef<HTMLDivElement>(null);
+  // «A procurar…» e o erro: trazê-los à vista (a folha pode estar deslizada para as últimas paragens)
+  useEffect(() => {
+    if (estado !== 'a-calcular' && estado !== 'erro') return;
+    try { estadoRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch { /* browsers antigos */ }
+  }, [estado]);
   useEffect(() => { setAberto(false); setDia(0); setPartidas(null); setPartida(null); setParagens(null); setEstado('idle'); setErro(''); setRes(null); }, [lineId, stopId, viagem]);
 
   const consulta = (extra: Record<string, string> = {}) => {
@@ -170,7 +176,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
       </button>
       {estado === 'a-carregar' && <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('A carregar…')}</p>}
       {/* por cima da lista: em baixo ficava escondido atrás da barra de navegação */}
-      <div aria-live="polite">
+      <div aria-live="polite" ref={estadoRef} className="scroll-mt-2">
         {estado === 'a-calcular' && <p className="mt-2 text-[13px] text-[#6B6B6B]">{t('A procurar nos dados em direto…')}</p>}
         {estado === 'erro' && <p className="mt-2 text-[13px] font-semibold text-[#111111]" data-teste="comprovativo-erro">{erro}</p>}
       </div>
