@@ -92,6 +92,8 @@ import { EtiquetaAtraso } from './EtiquetaAtraso';
 import { AvisoMesmaHora } from './AvisoMesmaHora';
 import { InputPesquisa } from './InputPesquisa';
 import { ConteudoSugestao } from './SugestaoDestino';
+import { PesquisaEcraInteiro, type EstadoPesquisa } from './PesquisaEcraInteiro';
+import { useEcraLargo } from '../hooks/useEcraLargo';
 import { OpcaoRota } from './OpcaoRota';
 import { usePartilha, usePartilhaPosicao, PartilhaEmCurso } from './PartilhaViagem';
 import type { MapaViagem } from './RotaVariosDestinos';
@@ -631,6 +633,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const [destinationQuery, setDestinationQuery] = useState<string>('');
   const [suggestions, setSuggestions] = useState<DestinationSuggestion[]>([]);
   const [searchFocused, setSearchFocused] = useState<boolean>(false);
+  // Estado da pesquisa de locais (para o ecrã inteiro do telemóvel dizer «A procurar…», «Não encontrámos» ou o erro)
+  const [estadoPesquisa, setEstadoPesquisa] = useState<EstadoPesquisa>('pronto');
+  const [pesquisaNonce, setPesquisaNonce] = useState(0);
+  const ecraLargo = useEcraLargo();
   const [selectedDestination, setSelectedDestination] = useState<DestinationSuggestion | null>(null);
   const [calculatedRoutes, setCalculatedRoutes] = useState<TransitRouteOption[]>([]);
   const [selectedRoute, setSelectedRoute] = useState<TransitRouteOption | null>(null);
@@ -921,11 +927,13 @@ export const PertoView: React.FC<PertoViewProps> = ({
   useEffect(() => {
     if (!destinationQuery.trim() || destinationQuery.length < 2) {
       setSuggestions([]);
+      setEstadoPesquisa('pronto');
       return;
     }
     // O texto é o do destino que acabou de ser escolhido: não reabre a lista de sugestões
     if (destinationQuery === tituloEscolhidoRef.current) {
       setSuggestions([]);
+      setEstadoPesquisa('pronto');
       return;
     }
     tituloEscolhidoRef.current = '';
@@ -938,12 +946,15 @@ export const PertoView: React.FC<PertoViewProps> = ({
       try {
         const c = coordsPesquisaRef.current;
         const results = await searchDestinations(destinationQuery, c?.latitude, c?.longitude, controlo.signal);
-        if (!controlo.signal.aborted) setSuggestions(results);
-      } catch {}
+        if (!controlo.signal.aborted) { setSuggestions(results); setEstadoPesquisa('pronto'); }
+      } catch {
+        if (!controlo.signal.aborted) { setSuggestions([]); setEstadoPesquisa('erro'); }
+      }
     }, 120);
+    setEstadoPesquisa('a-procurar');
 
     return () => { controlo.abort(); clearTimeout(timer); };
-  }, [destinationQuery]);
+  }, [destinationQuery, pesquisaNonce]);
 
   const calculateRoutesToDestination = async (destLat: number, destLon: number, destName = 'Destino') => {
     const lat = userCoords?.latitude ?? 38.7253;
@@ -1091,6 +1102,15 @@ export const PertoView: React.FC<PertoViewProps> = ({
     );
   })();
 
+  // Telemóvel: tocar na pesquisa abre-a em ecrã inteiro. Com um destino já escolhido, volta a mostrar as sugestões
+  // para o texto que lá está (antes ficava a lista vazia até se mudar uma letra)
+  const abrirPesquisa = () => {
+    if (destinationQuery && destinationQuery === tituloEscolhidoRef.current) {
+      tituloEscolhidoRef.current = '';
+      setPesquisaNonce((n) => n + 1);
+    }
+    setSearchFocused(true);
+  };
   const handleSelectDestination = (sug: DestinationSuggestion) => {
     // Sem localização, na pesquisa «Para onde vais?»: guarda o destino e pergunta de onde se parte
     if (!localizacaoPronta && !pesquisarLocal && pesquisaDestinoSemLocRef.current) {
@@ -2385,8 +2405,26 @@ export const PertoView: React.FC<PertoViewProps> = ({
   }, [problemaAppPlay]);
 
   // Convite completo para ativar a localização (por cima do mapa, depois de tocar em «Ativar»)
+  // Partir da última posição do telemóvel (na pergunta «De onde partes?»)
+  const botaoUltimaPosicao = ultimaPosAparelho ? (
+            <button
+              type="button"
+              data-teste="partir-ultima-posicao"
+              onClick={() => setManualLocation(ultimaPosAparelho.lat, ultimaPosAparelho.lon, t('Última posição conhecida'))}
+              className="mt-2 w-full min-h-[44px] px-3 rounded-[10px] bg-[#F4F4F2] active:bg-[#E6E6E3] flex items-center gap-2.5 text-left cursor-pointer"
+            >
+              <History className="w-4 h-4 shrink-0 text-[#5C5C5C] stroke-[2.25]" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-semibold text-[#111111] truncate">{t('Última posição conhecida')}</span>
+                <span className="block text-[12px] text-[#5C5C5C] truncate">{(() => { const min = Math.max(0, Math.round((Date.now() - ultimaPosAparelho.timestamp) / 60_000)); return min < 60 ? t('há {n} min', { n: min }) : min < 48 * 60 ? t('há {n} h', { n: Math.round(min / 60) }) : t('há {n} dias', { n: Math.round(min / 1440) }); })()}</span>
+              </span>
+            </button>
+  ) : null;
+
   const conviteLocalizacao = () => {
     if (pesquisarLocal) {
+      // no telemóvel, a procura do local é o ecrã inteiro (PesquisaEcraInteiro)
+      if (!ecraLargo) return null;
       return (
         <div className="w-full max-w-[360px] rounded-[18px] bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_16px_40px_rgba(17,17,17,0.18)] p-3.5 text-left">
           <div className="flex items-center justify-between mb-2">
@@ -2411,20 +2449,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
               className="w-full pl-9 pr-3 h-11 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[10px] text-[14px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111]"
             />
           </div>
-          {destinoPendenteRef.current && ultimaPosAparelho && suggestions.length === 0 && (
-            <button
-              type="button"
-              data-teste="partir-ultima-posicao"
-              onClick={() => setManualLocation(ultimaPosAparelho.lat, ultimaPosAparelho.lon, t('Última posição conhecida'))}
-              className="mt-2 w-full min-h-[44px] px-3 rounded-[10px] bg-[#F4F4F2] active:bg-[#E6E6E3] flex items-center gap-2.5 text-left cursor-pointer"
-            >
-              <History className="w-4 h-4 shrink-0 text-[#5C5C5C] stroke-[2.25]" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-semibold text-[#111111] truncate">{t('Última posição conhecida')}</span>
-                <span className="block text-[12px] text-[#5C5C5C] truncate">{(() => { const min = Math.max(0, Math.round((Date.now() - ultimaPosAparelho.timestamp) / 60_000)); return min < 60 ? t('há {n} min', { n: min }) : min < 48 * 60 ? t('há {n} h', { n: Math.round(min / 60) }) : t('há {n} dias', { n: Math.round(min / 1440) }); })()}</span>
-              </span>
-            </button>
-          )}
+          {destinoPendenteRef.current && suggestions.length === 0 && botaoUltimaPosicao}
           {suggestions.length > 0 && <div className="mt-2">{listaSugestoes(true)}</div>}
         </div>
       );
@@ -3716,14 +3741,13 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 valor={destinationQuery}
                 onTexto={(v) => { pesquisaDestinoSemLocRef.current = true; setDestinationQuery(v); }}
                 onLimpar={() => { setDestinationQuery(''); setSuggestions([]); }}
-                onFocus={() => { pesquisaDestinoSemLocRef.current = true; setSearchFocused(true); }}
+                onFocus={() => { pesquisaDestinoSemLocRef.current = true; abrirPesquisa(); }}
                 placeholder={t('Para onde vais?')}
                 className="w-full pl-9 pr-8 bg-transparent text-[14px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none h-11"
                 classeLimpar="absolute right-2 text-[#5C5C5C] hover:text-[#111111] p-1.5 cursor-pointer"
                 rotuloLimpar={t('Limpar pesquisa')}
               />
             </div>
-            {searchFocused && suggestions.length > 0 && <div className="mt-1">{listaSugestoes(true)}</div>}
           </div>
         )}
         {/* Pesquisa por cima do mapa (telemóvel), com o "+" para juntar paragens à rota */}
@@ -3736,7 +3760,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                   valor={destinationQuery}
                   onTexto={setDestinationQuery}
                   onLimpar={handleClearDestination}
-                  onFocus={() => setSearchFocused(true)}
+                  onFocus={abrirPesquisa}
                   placeholder={t('Para onde vais?')}
                   className="w-full pl-9 pr-8 bg-transparent text-[14px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none h-11"
                   classeLimpar="absolute right-2 text-[#5C5C5C] hover:text-[#111111] p-1.5 cursor-pointer"
@@ -3754,7 +3778,6 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 <Plus className="w-5 h-5 stroke-[2.5]" />
               </button>
             </div>
-            {searchFocused && suggestions.length > 0 && <div className="mt-1">{listaSugestoes(true)}</div>}
           </div>
         )}
 
@@ -3859,6 +3882,44 @@ export const PertoView: React.FC<PertoViewProps> = ({
           </div>
         )}
       </section>
+
+      {/* Telemóvel: a pesquisa de locais em ecrã inteiro (por cima do mapa a lista ficava espremida e cortada) */}
+      {!ecraLargo && !editor && (() => {
+        const escolherPartida = pesquisarLocal && (!localizacaoPronta || Boolean(userCoords?.isManual));
+        if (escolherPartida) {
+          const pendente = destinoPendenteRef.current;
+          return (
+            <PesquisaEcraInteiro
+              valor={destinationQuery}
+              onTexto={setDestinationQuery}
+              onLimpar={() => { setDestinationQuery(''); setSuggestions([]); }}
+              onFechar={() => { destinoPendenteRef.current = null; setPesquisarLocal(false); setDestinationQuery(''); }}
+              onEscolher={handleSelectDestination}
+              onTentarOutraVez={() => setPesquisaNonce((n) => n + 1)}
+              sugestoes={suggestions}
+              estado={estadoPesquisa}
+              placeholder={t('Rua, localidade ou paragem')}
+              titulo={pendente ? t('De onde partes?') : t('Procurar um local')}
+              subtitulo={pendente ? t('Para {d}', { d: pendente.title }) : undefined}
+              extra={pendente && suggestions.length === 0 && destinationQuery.trim().length < 2 ? botaoUltimaPosicao : undefined}
+            />
+          );
+        }
+        if (!searchFocused || emViagem || pesquisarLocal) return null;
+        return (
+          <PesquisaEcraInteiro
+            valor={destinationQuery}
+            onTexto={(v) => { if (!localizacaoPronta) pesquisaDestinoSemLocRef.current = true; setDestinationQuery(v); }}
+            onLimpar={() => { setDestinationQuery(''); setSuggestions([]); }}
+            onFechar={() => setSearchFocused(false)}
+            onEscolher={handleSelectDestination}
+            onTentarOutraVez={() => setPesquisaNonce((n) => n + 1)}
+            sugestoes={suggestions}
+            estado={estadoPesquisa}
+            placeholder={t('Para onde vais?')}
+          />
+        );
+      })()}
 
       {editor && (
         <React.Suspense fallback={null}><EditorParagens

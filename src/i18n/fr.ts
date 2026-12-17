@@ -1139,6 +1139,7 @@ export const FR: Record<string, string> = {
   'Arrastar para mudar a ordem': 'Faire glisser pour changer l’ordre',
   'Tirar a paragem {n}': 'Retirer l’étape {n}',
   'Tirar esta paragem': 'Retirer cette étape',
+  'Escreve uma rua, uma localidade, uma paragem ou uma estação.': 'Saisis une rue, une localité, un arrêt ou une gare.',
   'A procurar…': 'Recherche en cours…',
   'Não encontrámos «{t}». Tenta outro nome ou morada.': 'Nous n’avons pas trouvé « {t} ». Essayez un autre nom ou une autre adresse.',
   'Não foi possível pesquisar agora. Verifica a ligação e tenta outra vez.': 'La recherche ne fonctionne pas pour le moment. Vérifiez votre connexion et réessayez.',

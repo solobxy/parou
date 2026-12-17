@@ -1139,6 +1139,7 @@ export const DE: Record<string, string> = {
   'Arrastar para mudar a ordem': 'Ziehen, um die Reihenfolge zu ändern',
   'Tirar a paragem {n}': 'Stopp {n} entfernen',
   'Tirar esta paragem': 'Diesen Stopp entfernen',
+  'Escreve uma rua, uma localidade, uma paragem ou uma estação.': 'Gib eine Straße, einen Ort, eine Haltestelle oder einen Bahnhof ein.',
   'A procurar…': 'Suche läuft …',
   'Não encontrámos «{t}». Tenta outro nome ou morada.': 'Wir haben „{t}“ nicht gefunden. Versuche einen anderen Namen oder eine andere Adresse.',
   'Não foi possível pesquisar agora. Verifica a ligação e tenta outra vez.': 'Die Suche funktioniert gerade nicht. Prüfe deine Verbindung und versuche es erneut.',

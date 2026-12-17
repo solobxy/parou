@@ -63,10 +63,28 @@ function distanciaCurta(m: number): string {
   return `${km.toLocaleString(LOCALE, { maximumFractionDigits: km < 10 ? 1 : 0 })} km`;
 }
 
-/** Conteúdo de uma linha da lista (vai dentro do botão de cada sugestão) */
-export const ConteudoSugestao: React.FC<{ s: DestinationSuggestion; grande?: boolean }> = ({ s, grande }) => {
+/** Conteúdo de uma linha da lista (vai dentro do botão de cada sugestão). «ecra»: a pesquisa em ecrã inteiro do
+ *  telemóvel, com letra maior e o subtítulo em até duas linhas (as moradas iguais distinguem-se pelo sítio e código) */
+export const ConteudoSugestao: React.FC<{ s: DestinationSuggestion; grande?: boolean; ecra?: boolean }> = ({ s, grande, ecra }) => {
   const Ic = iconeDe(s);
   const sub = subtituloSugestao(s);
+  const temDistancia = typeof s.distanceFromUserMeters === 'number' && Number.isFinite(s.distanceFromUserMeters);
+  if (ecra) {
+    return (
+      <>
+        <span className="shrink-0 w-10 h-10 rounded-full bg-[#F4F4F2] flex items-center justify-center" aria-hidden="true">
+          <Ic className="w-[18px] h-[18px] text-[#111111] stroke-[2]" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] leading-snug font-semibold text-[#111111] line-clamp-2 break-words">{s.title}</span>
+          {sub && <span className="block mt-0.5 text-[14px] leading-snug text-[#5C5C5C] line-clamp-2 break-words">{sub}</span>}
+        </span>
+        {temDistancia && (
+          <span className="shrink-0 self-start mt-0.5 text-[13px] font-medium text-[#5C5C5C] tabular-nums pl-1 whitespace-nowrap">{distanciaCurta(s.distanceFromUserMeters as number)}</span>
+        )}
+      </>
+    );
+  }
   return (
     <>
       <span className="shrink-0 w-8 h-8 rounded-full bg-[#F4F4F2] flex items-center justify-center" aria-hidden="true">
@@ -76,8 +94,8 @@ export const ConteudoSugestao: React.FC<{ s: DestinationSuggestion; grande?: boo
         <span className={`block ${grande ? 'text-[14px]' : 'text-[13px]'} font-semibold text-[#111111] truncate`}>{s.title}</span>
         {sub && <span className={`block ${grande ? 'text-[12px]' : 'text-[12px]'} text-[#5C5C5C] truncate`}>{sub}</span>}
       </span>
-      {typeof s.distanceFromUserMeters === 'number' && Number.isFinite(s.distanceFromUserMeters) && (
-        <span className="shrink-0 text-[12px] font-medium text-[#5C5C5C] tabular-nums pl-1">{distanciaCurta(s.distanceFromUserMeters)}</span>
+      {temDistancia && (
+        <span className="shrink-0 text-[12px] font-medium text-[#5C5C5C] tabular-nums pl-1">{distanciaCurta(s.distanceFromUserMeters as number)}</span>
       )}
     </>
   );

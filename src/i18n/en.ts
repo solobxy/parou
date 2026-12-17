@@ -1140,6 +1140,7 @@ export const EN: Record<string, string> = {
   'Arrastar para mudar a ordem': 'Drag to change the order',
   'Tirar a paragem {n}': 'Remove stop {n}',
   'Tirar esta paragem': 'Remove this stop',
+  'Escreve uma rua, uma localidade, uma paragem ou uma estação.': 'Type a street, a town, a stop or a station.',
   'A procurar…': 'Searching…',
   'Não encontrámos «{t}». Tenta outro nome ou morada.': 'We couldn\'t find “{t}”. Try another name or address.',
   'Não foi possível pesquisar agora. Verifica a ligação e tenta outra vez.': 'Search isn\'t working right now. Check your connection and try again.',

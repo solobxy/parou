@@ -9,6 +9,7 @@ import { searchDestinations } from '../services/pertoApi';
 import { ConteudoSugestao } from './SugestaoDestino';
 import { MAX_DESTINOS, novoUid, type Ponto } from '../services/rotaVarios';
 import { useVoltarFecha } from '../utils/janelas';
+import { useAreaVisivel } from '../hooks/useAreaVisivel';
 import type { DestinationSuggestion } from '../types/perto';
 
 // A linha do editor e linhaVazia vivem em services/rotaVarios.ts (o Perto usa-as sem carregar o editor)
@@ -31,25 +32,6 @@ interface Props {
 const ALTURA = 56;
 
 const FOCAVEIS = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-function lerVisual(): { top: number; h: number } | null {
-  const vv = typeof window !== 'undefined' ? window.visualViewport : null;
-  return vv ? { top: Math.round(vv.offsetTop), h: Math.round(vv.height) } : null;
-}
-
-/** A parte do ecrã que se vê (o teclado do telemóvel tapa o fundo): o ecrã ajusta-se a ela */
-function useAreaVisivel() {
-  const [v, setV] = useState(lerVisual);
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const f = () => setV(lerVisual());
-    vv.addEventListener('resize', f);
-    vv.addEventListener('scroll', f);
-    return () => { vv.removeEventListener('resize', f); vv.removeEventListener('scroll', f); };
-  }, []);
-  return v;
-}
 
 const limitar = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x));
 

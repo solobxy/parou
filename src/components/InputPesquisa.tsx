@@ -13,6 +13,8 @@ interface Props {
   rotuloLimpar?: string;
   autoFocus?: boolean;
   onFocus?: () => void;
+  /** Tecla «Procurar»/Enter do teclado (com o texto que está escrito, mesmo antes da pausa) */
+  onEnter?: (texto: string) => void;
 }
 
 /**
@@ -21,7 +23,7 @@ interface Props {
  * à app quando se pára de escrever.
  */
 export const InputPesquisa = React.memo(function InputPesquisa({
-  valor, onTexto, onLimpar, placeholder, className, classeLimpar, rotuloLimpar, autoFocus, onFocus,
+  valor, onTexto, onLimpar, placeholder, className, classeLimpar, rotuloLimpar, autoFocus, onFocus, onEnter,
 }: Props) {
   const [txt, setTxt] = useState(valor);
   const ultimo = useRef(valor);
@@ -54,6 +56,13 @@ export const InputPesquisa = React.memo(function InputPesquisa({
     onLimpar?.();
   };
 
+  // Enter: o texto que está por enviar segue já (sem esperar pela pausa)
+  const aoEnter = () => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (txt !== ultimo.current) { ultimo.current = txt; onTexto(txt); }
+    onEnter?.(txt);
+  };
+
   return (
     <>
       <input
@@ -61,6 +70,7 @@ export const InputPesquisa = React.memo(function InputPesquisa({
         value={txt}
         onChange={(e) => mudar(e.target.value)}
         onFocus={onFocus}
+        onKeyDown={onEnter ? (e) => { if (e.key === 'Enter') { e.preventDefault(); aoEnter(); } } : undefined}
         autoFocus={autoFocus}
         placeholder={placeholder}
         className={className}
