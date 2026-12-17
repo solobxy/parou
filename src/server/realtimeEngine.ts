@@ -120,6 +120,12 @@ function nomeCurtoTub(routeId: string): string {
   return nomesCurtosTub.get(routeId) || routeId;
 }
 
+function horaDoRelogio(hhmm: string): string {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm);
+  if (!m) return hhmm;
+  return `${String(Number(m[1]) % 24).padStart(2, '0')}:${m[2]}`;
+}
+
 export class RealtimeEngine {
   public static clearCaches(): void {
     vehiclesCache.data = [];
@@ -350,8 +356,9 @@ export class RealtimeEngine {
         continue;
       }
 
+      // a CM escreve as horas depois da meia-noite como 24:42, 25:23 (estilo GTFS): mostra-se 00:42, 01:23
       const scheduledStr = arr.scheduled_arrival
-        ? arr.scheduled_arrival.slice(0, 5)
+        ? horaDoRelogio(arr.scheduled_arrival.slice(0, 5))
         : depEpoch !== null
         ? DateTime.fromSeconds(depEpoch, { zone: 'Europe/Lisbon' }).toFormat('HH:mm')
         : DateTime.fromSeconds(estEpoch!, { zone: 'Europe/Lisbon' }).toFormat('HH:mm');

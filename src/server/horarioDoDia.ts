@@ -159,8 +159,11 @@ export function horarioDoDia(routeId: string, stopId: string, sentido: number, d
     // com só parte das viagens, por isso conta como ainda não publicado (mostra-se o previsto, avisado)
     // (a base tem de ontem até 8 dias depois do dia em que foi construída)
     if (feedId === 'cmh') {
-      const b = getManifestData()?.built_at;
-      const construida = (b ? DateTime.fromISO(String(b)).setZone(ZONA) : DateTime.now().setZone(ZONA)).startOf('day');
+      // o construtor conta os 8 dias a partir do dia em que COMEÇOU (built_at é o fim: tira-se a duração)
+      const man = getManifestData() as { built_at?: string; duration_s?: number } | null;
+      const b = man?.built_at;
+      const fimConstr = b ? DateTime.fromISO(String(b)).setZone(ZONA) : DateTime.now().setZone(ZONA);
+      const construida = fimConstr.minus({ seconds: Number(man?.duration_s) || 0 }).startOf('day');
       if (d.startOf('day').diff(construida.isValid ? construida : DateTime.now().setZone(ZONA).startOf('day'), 'days').days > 8) return false;
     }
     return Boolean(limites?.ini && limites?.fim && ymd >= limites.ini && ymd <= limites.fim);
