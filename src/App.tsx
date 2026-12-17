@@ -883,7 +883,8 @@ export default function App() {
         {/* Título da página (só para leitores de ecrã e motores de pesquisa) nos separadores que não têm título visível;
             os restantes (Notícias, Comunidade, Favoritos, Catálogo, Cobertura, Reclamações, páginas informativas e detalhe) já têm o seu h1 */}
         {!isNotFound && !paginaInfo && !selectedOccurrence && (activeNavTab === 'perto' || activeNavTab === 'horarios' || activeNavTab === 'mapa') && <h1 className="sr-only">
-          PAROU · {t(activeNavTab === 'perto' ? 'Perto' : activeNavTab === 'horarios' ? 'Horários' : 'Alertas')}
+          {/* o mesmo h1 que o HTML do servidor tinha (o Google lê a página depois de a app arrancar) */}
+          {t(activeNavTab === 'perto' ? 'PAROU — autocarros, metro e comboios em tempo real perto de ti' : activeNavTab === 'horarios' ? 'Horários de autocarros, metro e comboios em Portugal' : 'Alertas nos transportes: greves, mau tempo e perturbações')}
         </h1>}
         {/* Separador Alertas (computador): convite para seguir o canal de WhatsApp. No telemóvel fica no fim da página:
             ali o espaço do topo é do mapa e dos avisos (o convite tinha ~9 toques por mês) */}

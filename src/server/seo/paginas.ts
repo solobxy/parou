@@ -1300,10 +1300,14 @@ async function paginaParagem(op: Operador, g: GrupoParagem): Promise<string> {
   const proximas = dados.proximas;
   const agora = DateTime.now().setZone(ZONA);
   const codigos = Array.from(new Set(linhas.map((x) => x.linha.codigo))).slice(0, 8);
-  const local = dados.concelho ? `, ${dados.concelho}` : '';
+  // concelho do operador (CM, UNIR) ou, sem ele, a cidade onde a paragem fica (títulos «Trindade, Porto: …»)
+  const cidadePerto = CIDADES.filter((c) => naCidade(c, g.lat, g.lon))
+    .sort((a, b) => ((a.lat - g.lat) ** 2 + (a.lon - g.lon) ** 2) - ((b.lat - g.lat) ** 2 + (b.lon - g.lon) ** 2))[0]?.nome || '';
+  const concelho = dados.concelho || (cidadePerto && !g.nome.toLowerCase().includes(cidadePerto.toLowerCase()) ? cidadePerto : '');
+  const local = concelho ? `, ${concelho}` : '';
   const destinos = Array.from(new Set(linhas.flatMap((x) => x.destinos))).slice(0, 4);
   const nomeH1 = lang() === 'en' ? `${html(g.nome)} ${html(tp.palavra)}` : `${tp.palavra} ${html(g.nome)}`;
-  let corpo = `<h1>${nomeH1}${dados.concelho ? ` <span style="font-weight:500;color:#6B6B6B">· ${html(dados.concelho)}</span>` : ''}</h1>
+  let corpo = `<h1>${nomeH1}${concelho ? ` <span style="font-weight:500;color:#6B6B6B">· ${html(concelho)}</span>` : ''}</h1>
 ${respostaParagem({ nome: g.nome, local, op, palavra: tp.palavra, linhas: linhas.map((x) => ({ codigo: x.linha.codigo, primeira: x.primeira, ultima: x.ultima })), destinos })}
 <p><a class="btn laranja" href="${html(urlAppParagem(g))}">${L('Ver em tempo real', 'See in real time', 'In Echtzeit ansehen', 'Voir en temps réel')}</a></p>
 <h2>${L('Próximas partidas', 'Next departures', 'Nächste Abfahrten', 'Prochains départs')}</h2>`;
@@ -1353,9 +1357,19 @@ ${respostaParagem({ nome: g.nome, local, op, palavra: tp.palavra, linhas: linhas
         `Haltestellen und Linien von der AMP – Área Metropolitana do Porto veröffentlicht (Stand: ${html(dataBase())}); Fahrpläne werden live bei der AMP abgefragt.`,
         `Arrêts et lignes publiés par l'AMP – Área Metropolitana do Porto (mis à jour le ${html(dataBase())}) ; horaires demandés à l'AMP en direct.`)}</p>`
     : `<p class="nota">${L(`Horários oficiais da ${html(op.nome)} (atualizados a ${html(dataBase())}).`, `Official timetables from ${html(op.nome)} (updated ${html(dataBase())}).`, `Offizielle Fahrpläne von ${html(op.nome)} (Stand: ${html(dataBase())}).`, `Horaires officiels de ${html(op.nome)} (mis à jour le ${html(dataBase())}).`)}</p>${notaFonte(op.feedId)}`;
-  const tituloLinhas = codigos.length ? ` — ${codigos.slice(0, 4).join(', ')}` : '';
+  // «Trindade, Porto: horários e próximos autocarros · STCP | PAROU»: o que as pessoas procuram (horários), sem cortes
+  const baseTitulo = L(`${g.nome}${local}: horários e próximos ${plural}`, `${g.nome}${local}: timetable and next ${plural}`, `${g.nome}${local}: Fahrplan und nächste ${plural}`, `${g.nome}${local} : horaires et prochains ${plural}`);
+  const comOperador = `${baseTitulo} · ${op.nome}`;
+  // do mais completo ao mais curto, sem cortar a meio: o primeiro que caiba
+  const curtos = [
+    comOperador, baseTitulo,
+    L(`${g.nome}${local}: horários de ${plural}`, `${g.nome}${local}: ${plural} timetable`, `${g.nome}${local}: Fahrplan`, `${g.nome}${local} : horaires`),
+    L(`${g.nome}${local}: horários`, `${g.nome}${local}: timetable`, `${g.nome}${local}: Fahrplan`, `${g.nome}${local} : horaires`),
+    L(`${g.nome}: horários`, `${g.nome}: timetable`, `${g.nome}: Fahrplan`, `${g.nome} : horaires`),
+  ];
+  const titulo = (curtos.find((x) => x.length <= 62) || cortar(curtos[curtos.length - 1], 62)) + ' | PAROU';
   return pagina({
-    titulo: cortar(L(`${g.nome}${local} (${op.nome}): próximos ${plural}${tituloLinhas}`, `${g.nome}${local} (${op.nome}): next ${plural}${tituloLinhas}`, `${g.nome}${local} (${op.nome}): nächste ${plural}${tituloLinhas}`, `${g.nome}${local} (${op.nome}) : prochains ${plural}${tituloLinhas}`), 66) + ' | PAROU',
+    titulo,
     descricao: L(
       `Próximas partidas na ${tp.palavra.toLowerCase()} ${g.nome}${local} da ${op.nome}${codigos.length ? `: linhas ${codigos.join(', ')}` : ''}${destinos.length ? ` para ${destinos.join(', ')}` : ''}. Primeira e última partida de hoje e tempo real na PAROU.`,
       `Next departures at ${g.nome}${local} ${tp.palavra.toLowerCase()} (${op.nome})${codigos.length ? `: lines ${codigos.join(', ')}` : ''}${destinos.length ? ` to ${destinos.join(', ')}` : ''}. First and last departure today and real time on PAROU.`,
@@ -1364,7 +1378,7 @@ ${respostaParagem({ nome: g.nome, local, op, palavra: tp.palavra, linhas: linhas
     caminho: `/paragens/${op.slug}/${g.slug}`,
     // Sem nenhuma linha (paragem desativada ou sem horário publicado): a página fica para quem lá chega, mas não se indexa (o Google tratava-as como «soft 404»)
     // e só as paragens com visitas reais nos últimos 30 dias (paragensVisitadas.ts); as outras ficam abertas, com noindex
-    indexar: (linhas.length > 0 || dados.semResposta === true) && paragemComVisitas(op.slug, g.slug),
+    indexar: (linhas.length > 0 || dados.semResposta === true) && paragemIndexavel(op, g),
     outrasLinguas: false, // dezenas de milhares de paragens: noutras línguas existem para quem lá chega, mas não se indexam
     corpo,
     script: g.feedId === UNIR ? scriptUnir(Object.fromEntries(linhas.map((x) => [x.linha.codigo, `/linhas/${op.slug}/${x.linha.slug}`]))) : undefined,
@@ -1375,7 +1389,7 @@ ${respostaParagem({ nome: g.nome, local, op, palavra: tp.palavra, linhas: linhas
       name: g.nome,
       url: `${SITE}/paragens/${op.slug}/${g.slug}`,
       geo: { '@type': 'GeoCoordinates', latitude: Number(g.lat.toFixed(6)), longitude: Number(g.lon.toFixed(6)) },
-      address: { '@type': 'PostalAddress', ...(dados.concelho ? { addressLocality: dados.concelho } : {}), addressCountry: 'PT' },
+      address: { '@type': 'PostalAddress', ...(concelho ? { addressLocality: concelho } : {}), addressCountry: 'PT' },
       publicAccess: true,
     }],
   });
@@ -1448,6 +1462,23 @@ function diasDasGreves(gs: GreveResumo[]): string {
   return vistos.length <= 1 ? (vistos[0] || '') : `${vistos.slice(0, -1).join(', ')} ${L('e', 'and', 'und', 'et')} ${vistos[vistos.length - 1]}`;
 }
 
+/**
+ * Título de /greves com o que as pessoas procuram nesse dia («greve cp hoje», «greve metro 31 dezembro»):
+ * quem está em greve agora e as próximas datas; sem nada, o título geral
+ */
+function tituloGreves(estados: Array<{ nome: string; estado: string; dias: string }>): string {
+  const geral = L('Greves de transportes hoje: metro, CP, Carris e STCP | PAROU', 'Strikes in Portugal today: metro, CP trains, Carris, STCP | PAROU', 'Streiks im Nahverkehr heute: U-Bahn, CP, Carris und STCP | PAROU', 'Grèves dans les transports aujourd\'hui : métro, CP, Carris et STCP | PAROU');
+  const ativas = estados.filter((e) => e.estado === 'ativa');
+  const anunciadas = estados.filter((e) => e.estado === 'anunciada' && e.dias);
+  if (!ativas.length && !anunciadas.length) return geral;
+  const curto = (e: { nome: string; dias: string }) => `${e.nome.replace(/\s*\(.*\)/, '')} ${e.dias.split(/,| e | and | und | et /)[0].trim()}`;
+  const partes: string[] = [];
+  if (ativas.length) partes.push(L(`Greve hoje: ${ativas.map((e) => e.nome).join(', ')}`, `Strike today: ${ativas.map((e) => e.nome).join(', ')}`, `Streik heute: ${ativas.map((e) => e.nome).join(', ')}`, `Grève aujourd'hui : ${ativas.map((e) => e.nome).join(', ')}`));
+  if (anunciadas.length) partes.push(L('Próximas: ', 'Next: ', 'Nächste: ', 'Prochaines : ') + anunciadas.slice(0, 2).map(curto).join(', '));
+  const t = partes.join(' · ');
+  return t.length <= 62 ? `${t} | PAROU` : `${cortar(t, 62)} | PAROU`;
+}
+
 async function paginaGreves(): Promise<string> {
   const { greves, completo } = await grevesPartilhadas();
   const agora = DateTime.now().setZone(ZONA).setLocale(LOCALE());
@@ -1505,7 +1536,7 @@ ${resposta ? `<p class="sub resposta"><b>${html(resposta)}</b></p>` : ''}
     'Sieh am Streiktag in <a href="/">PAROU</a> nach, was in deiner Nähe wirklich fährt: Wo das Verkehrsunternehmen Echtzeitdaten veröffentlicht (wie Carris Metropolitana, STCP und Metro de Lisboa), siehst du die Fahrzeuge, die tatsächlich unterwegs sind. Schau auch in die <a href="/linhas">Fahrpläne der Linien</a>, um Alternativen zu planen.',
     'Un jour de grève, consultez <a href="/">PAROU</a> pour voir ce qui circule vraiment près de vous : là où l\'opérateur publie le temps réel (comme la Carris Metropolitana, la STCP et le Metro de Lisboa), vous voyez les véhicules réellement en circulation. Consultez aussi les <a href="/linhas">horaires des lignes</a> pour planifier des alternatives.')}</p>`;
   return pagina({
-    titulo: L('Greves de transportes hoje: metro, CP, Carris e STCP | PAROU', 'Strikes in Portugal today: metro, CP trains, Carris, STCP | PAROU', 'Streiks im Nahverkehr heute: U-Bahn, CP, Carris und STCP | PAROU', 'Grèves dans les transports aujourd\'hui : métro, CP, Carris et STCP | PAROU'),
+    titulo: tituloGreves(estados),
     descricao: L(
       'Há greve hoje? Greves anunciadas no metro, na CP, Carris, STCP, Fertagus e outros transportes, com datas e serviços mínimos. Sempre atualizado.',
       'Is there a public transport strike in Portugal today? Strikes announced on the Lisbon and Porto metro, CP trains, Carris, STCP and Fertagus, with dates.',
@@ -2117,9 +2148,16 @@ function paginaPesquisa(q: string): string {
 // ------------------------------------------------------------------------------------
 const POR_SITEMAP = 40000;
 /** Paragens no sitemap: as mesmas que a página deixa indexar por visitas (paragensVisitadas.ts) */
+/**
+ * Paragem que vai para o Google: estações de metro, comboio, barco e elétrico sempre (são poucas, as pessoas procuram-nas
+ * pelo nome e várias já estavam indexadas, ex.: Rossio, Cais do Sodré); paragens de autocarro só com visitas reais
+ */
+function paragemIndexavel(o: { slug: string; modo: string }, g: { slug: string }): boolean {
+  return !/autocarro/i.test(o.modo || 'Autocarro') || paragemComVisitas(o.slug, g.slug);
+}
 function paragensDoSitemap(ix: NonNullable<ReturnType<typeof obterIndice>>): string[] {
   const r: string[] = [];
-  for (const o of ix.operadores) for (const g of o.paragens) if (paragemComVisitas(o.slug, g.slug)) r.push(`/paragens/${o.slug}/${g.slug}`);
+  for (const o of ix.operadores) for (const g of o.paragens) if (paragemIndexavel(o, g)) r.push(`/paragens/${o.slug}/${g.slug}`);
   return r;
 }
 /**
@@ -2826,13 +2864,12 @@ export function registarPaginasSeo(app: Express) {
     const ix = isDadosProntosPronto() ? obterIndice() : null;
     const n = ix ? Math.max(1, Math.ceil(paragensDoSitemap(ix).length / POR_SITEMAP)) : 0;
     const hoje = DateTime.now().toISODate();
-    const dd = dataDados();
-    const mapas = [`<sitemap><loc>${SITE}/sitemap-paginas.xml</loc><lastmod>${hoje}</lastmod></sitemap>`];
-    for (const l of LINGUAS_PREFIXO) mapas.push(`<sitemap><loc>${SITE}/sitemap-paginas-${l}.xml</loc><lastmod>${hoje}</lastmod></sitemap>`);
+    const mapas = [`<sitemap><loc>${SITE}/sitemap-paginas.xml</loc></sitemap>`];
+    for (const l of LINGUAS_PREFIXO) mapas.push(`<sitemap><loc>${SITE}/sitemap-paginas-${l}.xml</loc></sitemap>`);
     if (ix) {
-      mapas.push(`<sitemap><loc>${SITE}/sitemap-linhas.xml</loc><lastmod>${dd}</lastmod></sitemap>`);
-      for (const l of LINGUAS_PREFIXO) mapas.push(`<sitemap><loc>${SITE}/sitemap-linhas-${l}.xml</loc><lastmod>${dd}</lastmod></sitemap>`);
-      for (let i = 1; i <= n; i++) mapas.push(`<sitemap><loc>${SITE}/sitemap-paragens-${i}.xml</loc><lastmod>${dd}</lastmod></sitemap>`);
+      mapas.push(`<sitemap><loc>${SITE}/sitemap-linhas.xml</loc></sitemap>`);
+      for (const l of LINGUAS_PREFIXO) mapas.push(`<sitemap><loc>${SITE}/sitemap-linhas-${l}.xml</loc></sitemap>`);
+      for (let i = 1; i <= n; i++) mapas.push(`<sitemap><loc>${SITE}/sitemap-paragens-${i}.xml</loc></sitemap>`);
     }
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
@@ -2849,24 +2886,23 @@ export function registarPaginasSeo(app: Express) {
     ...DISTRITOS.map((d) => ({ loc: `/incendios/${d.slug}`, lastmod: hoje, freq: 'hourly', pri: '0.6' })),
     ...CIDADES.map((c) => ({ loc: `/cidade/${c.slug}`, freq: 'weekly', pri: '0.8' })),
     { loc: '/aeroportos', freq: 'weekly', pri: '0.6' },
-    ...AEROPORTOS.map((a) => ({ loc: `/aeroporto/${a.slug}`, lastmod: hoje, freq: 'daily', pri: '0.8' })),
+    ...AEROPORTOS.map((a) => ({ loc: `/aeroporto/${a.slug}`, freq: 'daily', pri: '0.8' })),
     ...(['hospital', 'universidade'] as TipoLugar[]).flatMap((tipo) => [
       { loc: `/${PLURAL_LUGAR[tipo]}`, freq: 'weekly', pri: '0.5' },
       // A mesma regra da página: linhas hoje e uma paragem perto com o nome do sítio (os outros têm noindex)
-      ...(obterIndice() ? LUGARES[tipo].filter(lugarIndexavel) : []).map((x) => ({ loc: `/${tipo}/${x.slug}`, lastmod: hoje, freq: 'daily', pri: '0.7' })),
+      ...(obterIndice() ? LUGARES[tipo].filter(lugarIndexavel) : []).map((x) => ({ loc: `/${tipo}/${x.slug}`, freq: 'daily', pri: '0.7' })),
     ]),
   ];
   const linhasDoSitemap = () => {
     const ix = obterIndice()!;
-    const dd = dataDados();
     const urls: UrlSitemap[] = [];
     for (const o of ix.operadores) {
-      urls.push({ loc: `/linhas/${o.slug}`, lastmod: dd, freq: 'weekly', pri: '0.8' });
-      urls.push({ loc: `/paragens/${o.slug}`, lastmod: dd, freq: 'weekly', pri: '0.5', soPt: true });
+      urls.push({ loc: `/linhas/${o.slug}`, freq: 'weekly', pri: '0.8' });
+      urls.push({ loc: `/paragens/${o.slug}`, freq: 'weekly', pri: '0.5', soPt: true });
       const pags = Math.ceil(o.paragens.length / POR_PAGINA);
-      for (let i = 2; i <= pags; i++) urls.push({ loc: `/paragens/${o.slug}?p=${i}`, lastmod: dd, freq: 'weekly', pri: '0.3', soPt: true });
+      for (let i = 2; i <= pags; i++) urls.push({ loc: `/paragens/${o.slug}?p=${i}`, freq: 'weekly', pri: '0.3', soPt: true });
       const noSitemap = linhasDoSitemapDe(o);
-      for (const l of o.linhas) if (noSitemap.has(l)) urls.push({ loc: `/linhas/${o.slug}/${l.slug}`, lastmod: dd, freq: 'weekly', pri: '0.7' });
+      for (const l of o.linhas) if (noSitemap.has(l)) urls.push({ loc: `/linhas/${o.slug}/${l.slug}`, freq: 'weekly', pri: '0.7' });
     }
     return urls;
   };
@@ -2921,7 +2957,7 @@ export function registarPaginasSeo(app: Express) {
     const dd = dataDados();
     const corpo = guardado(`paragens-${n}|${dd}`, () => {
       const todas: Array<{ loc: string; lastmod?: string; freq?: string; pri?: string }> = [];
-      for (const loc of paragensDoSitemap(ix)) todas.push({ loc, lastmod: dd, freq: 'daily', pri: '0.6' });
+      for (const loc of paragensDoSitemap(ix)) todas.push({ loc, freq: 'daily', pri: '0.6' });
       const fatia = todas.slice((n - 1) * POR_SITEMAP, n * POR_SITEMAP);
       return fatia.length ? xml(fatia) : '';
     });

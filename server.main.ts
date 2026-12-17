@@ -1869,6 +1869,8 @@ app.post('/_e', (_req: Request, res: Response) => { res.status(204).end(); });
 // ==========================================
 // SEO TECHNICAL ENDPOINTS: robots.txt & sitemap.xml
 // ==========================================
+// /favicon.ico (pedido por browsers antigos e por ferramentas de SEO): o ícone é o SVG
+app.get('/favicon.ico', (_req: Request, res: Response) => res.redirect(301, '/favicon.svg'));
 app.get('/robots.txt', (req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=86400');
@@ -1877,7 +1879,7 @@ app.get('/robots.txt', (req: Request, res: Response) => {
   if (host && !/(^|\.)parou\.pt(:\d+)?$/.test(host) && !host.startsWith('localhost')) {
     return res.send('User-agent: *\nDisallow: /\n');
   }
-  res.send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /debug/\nDisallow: /pesquisa\nDisallow: /en/pesquisa\nDisallow: /de/pesquisa\nDisallow: /fr/pesquisa\nDisallow: /_estado\nDisallow: /*?reportId=\n\nSitemap: https://parou.pt/sitemap.xml\n`);
+  res.send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /debug/\nDisallow: /pesquisa\nDisallow: /en/pesquisa\nDisallow: /de/pesquisa\nDisallow: /fr/pesquisa\nDisallow: /_estado\nDisallow: /*?reportId=\nDisallow: /*?local=\n\nSitemap: https://parou.pt/sitemap.xml\n`);
 });
 
 // Relatórios automáticos do planeador quando uma ligação UNIR falha (só linhas e códigos de paragens, sem dados pessoais).
