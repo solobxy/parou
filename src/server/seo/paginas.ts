@@ -210,7 +210,7 @@ html[data-tema=escuro] header.topo{background:#161618;border-color:#2A2A2E}
 html[data-tema=escuro] .btn{background:#F2F2F0;color:#111}
 html[data-tema=escuro] .btn.laranja{background:#FF6B1A;color:#111}
 html[data-tema=escuro] .btn.claro{background:#26262B;color:#F2F2F0}
-html[data-tema=escuro] nav.migalhas,html[data-tema=escuro] nav.migalhas a,html[data-tema=escuro] .nota,html[data-tema=escuro] .resumo span,html[data-tema=escuro] .lista .t small,html[data-tema=escuro] .lista .dir,html[data-tema=escuro] ol.percurso small,html[data-tema=escuro] .partidas .hora small,html[data-tema=escuro] .grelha small,html[data-tema=escuro] .fogo .meta,html[data-tema=escuro] details>summary:after,html[data-tema=escuro] h1 span[style]:not(.chip){color:#A9A9AF!important}html[data-tema=escuro] .proximas .lista .dir{color:#F2F2F0!important}
+html[data-tema=escuro] nav.migalhas,html[data-tema=escuro] nav.migalhas a,html[data-tema=escuro] .nota,html[data-tema=escuro] .resumo span,html[data-tema=escuro] .lista .t small,html[data-tema=escuro] .lista .dir,html[data-tema=escuro] ol.percurso small,html[data-tema=escuro] .partidas .hora small,html[data-tema=escuro] .grelha small,html[data-tema=escuro] .fogo .meta,html[data-tema=escuro] details>summary:after,html[data-tema=escuro] h1 span[style]:not(.chip){color:#B5B5BA!important}html[data-tema=escuro] .proximas .lista .dir{color:#F2F2F0!important}
 html[data-tema=escuro] .sub{color:#C9C9CD}
 html[data-tema=escuro] .chip{box-shadow:0 0 0 1px rgba(255,255,255,.22)}
 html[data-tema=escuro] .cartao,html[data-tema=escuro] details{background:#1E1E21;border-color:#34343A}
@@ -225,7 +225,7 @@ html[data-tema=escuro] table.horas td{border-color:#2A2A2E}
 html[data-tema=escuro] table.horas td:first-child{color:#F2F2F0}
 html[data-tema=escuro] table.horas td:last-child{color:#D2D2D6}
 html[data-tema=escuro] form.pesquisa input{background:#26262B;border-color:#34343A;color:#F2F2F0}
-html[data-tema=escuro] form.pesquisa input::placeholder{color:#A9A9AF}
+html[data-tema=escuro] form.pesquisa input::placeholder{color:#B5B5BA}
 html[data-tema=escuro] .paginas a{background:#26262B}
 html[data-tema=escuro] .paginas span{background:#F2F2F0;color:#111}
 html[data-tema=escuro] .aviso{background:#2B1C12;border-color:#5A3A22}

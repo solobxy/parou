@@ -55,10 +55,10 @@ export const LineCard: React.FC<LineCardProps> = ({
       onClick={onClick}
       data-linha={line.id}
       data-sentido={sentido}
-      className="p-3.5 bg-[#FFFFFF] hover:bg-[#F4F4F2] active:bg-[#E6E6E3] border-b border-[#E6E6E3] transition-colors cursor-pointer flex items-center justify-between gap-3 min-h-[44px]"
+      className="p-3.5 bg-[#FFFFFF] hover:bg-[#F4F4F2] active:bg-[#E6E6E3] border-b border-[#E6E6E3] transition-colors cursor-pointer flex items-center justify-between gap-3 min-h-[44px] max-[340px]:flex-wrap max-[340px]:gap-y-1"
     >
       {/* Left: Line Chip + Details */}
-      <div className="flex items-center gap-3 min-w-0 flex-1">
+      <div className="flex items-center gap-3 min-w-0 flex-1 max-[340px]:basis-full">
         <LineChip number={line.code} color={line.color} />
         
         <div className="min-w-0 flex-1">
@@ -85,7 +85,7 @@ export const LineCard: React.FC<LineCardProps> = ({
       </div>
 
       {/* Right: Next departure or favorite button */}
-      <div className="flex items-center gap-3 shrink-0">
+      <div className="flex items-center gap-3 shrink-0 max-[340px]:ml-auto">
         {proxima && proxima.greve?.cada ? <HoraDeNEmN cada={proxima.greve.cada} /> : proxima && (() => {
           const nextDep = proxima;
           const greve = nextDep.greve;

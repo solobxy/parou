@@ -777,7 +777,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
                   <IconeTempo icone={d.icone} className="w-5 h-5 text-white/80 shrink-0" />
                   <div className="min-w-0">
                     <div className="text-[12px] text-white/75 capitalize truncate">{t(d.rotulo)}</div>
-                    <div className="font-condensada text-[15px] font-bold tabular-nums leading-tight whitespace-nowrap">
+                    <div className="font-condensada text-[15px] max-[340px]:text-[13px] font-bold tabular-nums leading-tight whitespace-nowrap">
                       {d.tMin}°<span className="text-white/75"> / </span>{d.tMax}°
                     </div>
                   </div>
@@ -793,7 +793,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
               style={{ backgroundColor: CORES_NIVEL[a.nivel].fundo, color: CORES_NIVEL[a.nivel].texto }}
             >
               <TriangleAlert className="w-4 h-4 shrink-0 stroke-[2.25]" />
-              <span className="truncate">
+              <span className="line-clamp-2 min-w-0">
                 {maiuscula(t('Aviso {n}', { n: t(NOMES_NIVEL[a.nivel]) }))} · {t(a.tipo)} · {a.ativo ? quandoTermina(a.fim) : t('a partir de {d}, {h}', { d: dataCurta(a.inicio), h: horaLisboa(a.inicio) })}
               </span>
             </div>

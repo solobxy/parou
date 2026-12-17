@@ -54,7 +54,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
               <div className={`relative flex items-center justify-center w-12 h-7 rounded-[8px] transition-colors ${isActive ? 'bg-[#FF6B1A] brand-chamfer' : ''}`}>
                 <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.25]' : 'stroke-[2]'}`} />
               </div>
-              <span className={`text-[12px] min-[360px]:text-[12px] mt-1 leading-none tracking-tight max-w-full truncate ${isActive ? 'font-bold text-[#111111]' : 'font-medium text-[#5C5C5C]'}`}>
+              <span className={`text-[12px] max-[340px]:text-[11px] max-[340px]:tracking-[-0.02em] mt-1 leading-none tracking-tight max-w-full truncate ${isActive ? 'font-bold text-[#111111]' : 'font-medium text-[#5C5C5C]'}`}>
                 {t(tab.label)}
               </span>
             </button>
