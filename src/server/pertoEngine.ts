@@ -412,16 +412,21 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
   const bons = cands.filter((c) => c._texto >= 0.68).length;
   if (comNumero || bons < 3) {
     const moradas = await procurarMoradas(q, userLat, userLon, comNumero ? 2500 : 1500);
+    // Código postal e número da porta escritos no meio da morada ("Rua X 49 Porto 4050-236"): o troço dessa zona e com
+    // esse número passa à frente dos troços mais perto sem número ("Rua X 4-30")
+    const pedida = partesDaMorada(q);
     for (const [ordem, m] of moradas.entries()) {
       const norm = normalizarParaPesquisa(m.title);
       let texto = correspondencia(qNorm, palavras, norm);
+      const bonusMorada = (pedida.codigo && m.subtitle.includes(`${pedida.codigo.slice(0, 4)}-`) ? 0.3 : 0)
+        + (pedida.numero && new RegExp(`\\s${pedida.numero.replace(/[^0-9a-z]/gi, '')}$`, 'i').test(m.title) ? 0.2 : 0);
       // Código postal pedido: só conta como bom o resultado do Photon com esse código ou da mesma zona (os 4 primeiros
       // algarismos: a mesma rua tem troços com códigos diferentes e o OpenStreetMap não tem todos os números)
       const linhaMorada = `${m.title} ${m.subtitle}`;
       const outroCodigo = Boolean(codigoPostal) && !linhaMorada.includes(codigoPostal) && !linhaMorada.includes(`${codigoPostal.slice(0, 4)}-`);
       if (texto <= 0) texto = outroCodigo ? 0.2 : comNumero ? 0.7 : 0.35; // o Photon encontra variações que a comparação simples não apanha
       const imp = outroCodigo ? 0.05 : comNumero && /\d/.test(m.title) ? 0.55 : 0.12;
-      cands.push({ ...m, category: 'morada', place: m.subtitle, _texto: texto, _norm: norm, _pontos: pontuar(texto, imp, m.distanceFromUserMeters) - ordem * 0.001 }); // empate: a ordem das moradas (código e número pedidos primeiro)
+      cands.push({ ...m, category: 'morada', place: m.subtitle, _texto: texto, _norm: norm, _pontos: pontuar(texto, imp, m.distanceFromUserMeters) + bonusMorada - ordem * 0.001 }); // empate: a ordem das moradas (código e número pedidos primeiro)
     }
   }
 
