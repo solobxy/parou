@@ -1361,20 +1361,20 @@ export default function App() {
       {/* Ponto diário: o primeiro aviso quando se abre a app com sessão iniciada */}
       <PontoDiario user={currentUserProfile} />
 
-      {isReportModalOpen && <React.Suspense fallback={null}><ReportModal
+      <React.Suspense fallback={null}><ReportModal
         isOpen={isReportModalOpen}
         onClose={() => setIsReportModalOpen(false)}
         onSubmitReport={handleAddNewReport}
         currentUser={currentUserProfile}
         existingReports={allReportsList}
         onConfirmExisting={(id) => handleVoteOccurrence(id, 'confirm')}
-      /></React.Suspense>}
+      /></React.Suspense>
 
-      {isLoginModalOpen && <React.Suspense fallback={null}><LoginModal
+      <React.Suspense fallback={null}><LoginModal
         isOpen={isLoginModalOpen}
         onClose={() => { setIsLoginModalOpen(false); setCodigoRedefinir(null); }}
         codigoRedefinir={codigoRedefinir}
-      /></React.Suspense>}
+      /></React.Suspense>
 
       {isUserProfileModalOpen && <React.Suspense fallback={null}><UserProfileModal
         isOpen={isUserProfileModalOpen}
@@ -1390,8 +1390,8 @@ export default function App() {
         pendentesModeracao={pendingModerationCount}
       /></React.Suspense>}
 
-      {isWhatsAppOpen && <React.Suspense fallback={null}><PainelWhatsApp aberta={isWhatsAppOpen} onFechar={() => setIsWhatsAppOpen(false)} /></React.Suspense>}
-      {isEstatisticasOpen && <React.Suspense fallback={null}><PainelEstatisticas aberta={isEstatisticasOpen} onFechar={() => setIsEstatisticasOpen(false)} /></React.Suspense>}
+      <React.Suspense fallback={null}><PainelWhatsApp aberta={isWhatsAppOpen} onFechar={() => setIsWhatsAppOpen(false)} /></React.Suspense>
+      <React.Suspense fallback={null}><PainelEstatisticas aberta={isEstatisticasOpen} onFechar={() => setIsEstatisticasOpen(false)} /></React.Suspense>
       {bemVindo && <React.Suspense fallback={null}><BemVindo
         demo={bemVindo.demo}
         passoInicial={bemVindo.passo}

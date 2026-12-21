@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { useVoltarFecha } from '../utils/janelas';
+import { Folha } from './Folha';
 import { 
-  X, 
   AlertTriangle, 
   MapPin, 
   CheckCircle2, 
@@ -199,26 +198,22 @@ export const ReportModal: React.FC<ReportModalProps> = ({
     }
   };
 
-  useVoltarFecha(isOpen, onClose);
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] max-w-lg w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
-        {/* Header */}
-        <div className="p-4 border-b border-[#E6E6E3] flex items-center justify-between gap-3 bg-[#FFFFFF]">
-          <h2 className="text-base font-bold text-[#111111]">
-            {t('Reportar ocorrência')}
-          </h2>
-          <button
-            onClick={onClose}
-            className="p-1 text-[#5C5C5C] hover:text-[#111111] rounded-[6px] min-h-[36px] min-w-[36px] flex items-center justify-center cursor-pointer"
-          >
-            <X className="w-5 h-5 stroke-[2]" />
-          </button>
-        </div>
-
-        {/* Form Body */}
+    <Folha
+      aberta={isOpen}
+      titulo={t('Reportar ocorrência')}
+      onFechar={onClose}
+      rodape={!isSubmitted ? (
+        <button
+          type="submit"
+          form="reportar-ocorrencia"
+          disabled={isSubmitting}
+          className="w-full py-3 bg-[#FF6B1A] text-[#111111] font-bold text-sm rounded-[8px] brand-chamfer min-h-[44px] cursor-pointer transition-opacity disabled:opacity-50"
+        >
+          {isSubmitting ? t('A publicar…') : t('Publicar ocorrência')}
+        </button>
+      ) : undefined}
+    >
         {isSubmitted ? (
           <div className="p-8 text-center space-y-3">
             <CheckCircle2 className="w-10 h-10 text-[#111111] mx-auto stroke-[2]" />
@@ -237,7 +232,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 space-y-4">
+          <form id="reportar-ocorrencia" onSubmit={handleSubmit} className="pt-3 space-y-4">
             <CampoIsco />
             {errorMsg && (
               <div className="p-3 rounded-[8px] bg-[#F4F4F2] border border-[#D92D20] text-xs text-[#B42318]">
@@ -428,22 +423,11 @@ export const ReportModal: React.FC<ReportModalProps> = ({
               />
             </div>
 
-            {/* Submit Primary Button */}
-            <div className="pt-2">
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full py-3 bg-[#FF6B1A] text-[#111111] font-bold text-sm rounded-[8px] brand-chamfer min-h-[44px] cursor-pointer transition-opacity disabled:opacity-50"
-              >
-                {isSubmitting ? t('A publicar…') : t('Publicar ocorrência')}
-              </button>
-              <p className="text-[12px] text-[#5C5C5C] text-center mt-2 leading-snug">
-                {t('Fica visível para todos durante 24 horas. Não incluas dados pessoais (nomes, matrículas, contactos).')}
-              </p>
-            </div>
+            <p className="text-[12px] text-[#5C5C5C] text-center leading-snug">
+              {t('Fica visível para todos durante 24 horas. Não incluas dados pessoais (nomes, matrículas, contactos).')}
+            </p>
           </form>
         )}
-      </div>
-    </div>
+    </Folha>
   );
 };

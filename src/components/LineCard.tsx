@@ -1,5 +1,6 @@
 import React from 'react';
-import { Star, Radio, MapPin } from 'lucide-react';
+import { Star, MapPin } from 'lucide-react';
+import { EstadoPartida } from './EstadoPartida';
 import { ApiLineItem } from '../services/transitApi';
 import { LineChip } from './LineChip';
 import { EtiquetaAtraso } from './EtiquetaAtraso';
@@ -95,17 +96,13 @@ export const LineCard: React.FC<LineCardProps> = ({
           return (
             <div className="flex flex-col items-end text-right">
               <div className="flex items-center gap-1">
-                {parsed.isRealtime && (
-                  <Radio 
-                    className={`w-3.5 h-3.5 stroke-[2] ${parsed.textColorClass}`} 
-                  />
-                )}
                 <span 
                   className={`font-condensada text-xl font-bold tabular-nums leading-none ${greve?.estado === 'sem-servico' ? 'text-[#5C5C5C] line-through decoration-2' : showExactTimeAsBig ? 'text-[#111111]' : parsed.textColorClass}`}
                 >
                   {bigDisplay}
                 </span>
               </div>
+              <EstadoPartida isRealtime={parsed.isRealtime} greve={greve?.estado} />
               {!showExactTimeAsBig && parsed.subText && (
                 <span className="font-condensada text-[13px] font-semibold text-[#4A4A4A] tabular-nums mt-0.5">
                   {parsed.subText}

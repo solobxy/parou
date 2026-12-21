@@ -8,6 +8,9 @@ import { pdfDoComprovativo } from './pdfComprovativo';
 import type { Comprovativo } from './comprovativoAtraso';
 import { estadoFrescura, mostraPrevisto, minutosAtePartida } from '../utils/frescura';
 import { instanteDe } from '../components/AvisoPartida';
+import { readFileSync } from 'node:fs';
+import { folhaDesmontaJa, folhaDeveFechar, velocidadeDoArrasto } from '../utils/folhaGesto';
+import { empilharJanela, janelaNoTopo } from '../components/Folha';
 
 describe('paragens agrupadas', () => {
   it('inclui todas as paragens STCP do grupo, sem cortar a 3', () => {
@@ -128,5 +131,54 @@ describe('hora do aviso de partida', () => {
     const agora = new Date('2026-12-21T10:00:00').getTime();
     const ms = instanteDe('10:20', agora);
     assert.equal(ms != null && new Date(ms).getHours() === 10 && new Date(ms).getMinutes() === 20, true);
+  });
+});
+
+describe('folha, direto e janelas', () => {
+  it('desmonta a folha já quando o movimento está reduzido', () => {
+    assert.equal(folhaDesmontaJa(true), true);
+    assert.equal(folhaDesmontaJa(false), false);
+  });
+
+  it('só fecha a folha com um puxão claro', () => {
+    assert.equal(folhaDeveFechar(20, 1), false);
+    assert.equal(folhaDeveFechar(30, 0.2), false);
+    assert.equal(folhaDeveFechar(30, 0.6), true);
+    assert.equal(folhaDeveFechar(97, 0), true);
+    assert.equal(velocidadeDoArrasto(50, 100), 0.5);
+  });
+
+  it('Esc fica na janela de cima', () => {
+    const baixo = {};
+    const cima = {};
+    const sairBaixo = empilharJanela(baixo);
+    const sairCima = empilharJanela(cima);
+    assert.equal(janelaNoTopo(cima), true);
+    assert.equal(janelaNoTopo(baixo), false);
+    sairCima();
+    assert.equal(janelaNoTopo(baixo), true);
+    sairBaixo();
+  });
+
+  it('a etiqueta Em direto leva o ponto único e as janelas já não usam a animação antiga', () => {
+    const estado = readFileSync(new URL('../components/EstadoPartida.tsx', import.meta.url), 'utf8');
+    assert.match(estado, /parou-live-dot/);
+    assert.match(estado, /text-\[#14693A\]/);
+    assert.doesNotMatch(estado, /bg-\[#14693A\]/);
+    const cartao = readFileSync(new URL('../components/LineCard.tsx', import.meta.url), 'utf8');
+    assert.match(cartao, /EstadoPartida/);
+    assert.doesNotMatch(cartao, /<Radio/);
+    const perto = readFileSync(new URL('../components/PertoView.tsx', import.meta.url), 'utf8');
+    assert.doesNotMatch(perto, /parsed\.isRealtime && \(\s*<Radio/);
+    const toast = readFileSync(new URL('../components/NotificationToast.tsx', import.meta.url), 'utf8');
+    assert.match(toast, /ponto-entra/);
+    assert.match(toast, /w-11 h-11 shrink-0/);
+    const login = readFileSync(new URL('../components/LoginModal.tsx', import.meta.url), 'utf8');
+    assert.match(login, /empilharJanela/);
+    assert.match(login, /min-h-\[44px\]/);
+    const folha = readFileSync(new URL('../components/Folha.tsx', import.meta.url), 'utf8');
+    assert.match(folha, /folha-sai/);
+    assert.match(folha, /createPortal/);
+    assert.match(folha, /useVoltarFecha\(aberta, onFechar\)/);
   });
 });

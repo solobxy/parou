@@ -168,6 +168,8 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
 
   // Line Detail Modal (abre logo se o endereço trouxer ?linha=…, ex.: vindo da página pública da linha)
   const [selectedLineId, setSelectedLineId] = useState<string | null>(() => lerLinhaDoEndereco());
+  const [linhaDaFolha, setLinhaDaFolha] = useState<string | null>(selectedLineId);
+  useEffect(() => { if (selectedLineId) setLinhaDaFolha(selectedLineId); }, [selectedLineId]);
 
   // Quando uma linha é tirada (ou posta) no separador Favoritos, a estrela daqui acompanha
   const linhasNosFavoritos = () => new Set(getLocalFavorites().map((f) => linhaDoFavorito(f.id)?.routeId).filter((id): id is string => !!id));
@@ -1024,16 +1026,17 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
       <SeletorCidades aberto={seletorAberto} onFechar={() => setSeletorAberto(false)} escolhidas={cidades} onMudar={mudarCidades} />
 
       {/* Line Detail Modal */}
-      {selectedLineId && (
+      {linhaDaFolha && (
         <LineDetailModal
-          lineId={selectedLineId}
+          aberta={Boolean(selectedLineId)}
+          lineId={linhaDaFolha}
           onClose={() => { if (linhaDoEndereco) linhaDoEndereco.id = null; setSelectedLineId(null); }}
           userCoords={userCoords}
-          isFavorite={favoriteLineIds.includes(selectedLineId)}
+          isFavorite={favoriteLineIds.includes(linhaDaFolha)}
           onToggleFavorite={(id) => toggleFavoriteLine(id)}
-          sentidosGuardados={sentidosGuardados(favoritosLocais, selectedLineId)}
+          sentidosGuardados={sentidosGuardados(favoritosLocais, linhaDaFolha)}
           sentidoInicial={sentidoAberto}
-          onToggleSentido={(sentido, todos, meta) => toggleSentido(selectedLineId, sentido, todos, meta)}
+          onToggleSentido={(sentido, todos, meta) => toggleSentido(linhaDaFolha, sentido, todos, meta)}
         />
       )}
     </div>

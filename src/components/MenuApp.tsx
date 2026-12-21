@@ -60,7 +60,7 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
         aria-expanded={aberto}
         aria-label={t('Abrir o menu')}
         title={t('Menu')}
-        className="w-10 max-[359px]:w-9 h-10 min-[420px]:w-11 min-[420px]:h-11 flex items-center justify-center rounded-[10px] text-[#111111] hover:bg-[#F4F4F2] transition-colors cursor-pointer"
+        className="relative w-10 max-[359px]:w-9 h-10 min-[420px]:w-11 min-[420px]:h-11 flex items-center justify-center rounded-[10px] text-[#111111] hover:bg-[#F4F4F2] transition-colors cursor-pointer after:content-[''] after:absolute after:-inset-1.5"
         data-teste="botao-menu"
       >
         <Menu className="w-5 h-5 stroke-[2]" aria-hidden="true" />

@@ -780,7 +780,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         type="button"
         data-teste={teste}
         onClick={(e) => { e.stopPropagation(); aoAlternar(); }}
-        className={`shrink-0 w-10 h-10 flex items-center justify-center rounded-full text-[#5C5C5C] hover:text-[#111111] active:bg-[#F4F4F2] cursor-pointer ${extra}`}
+        className={`relative shrink-0 w-10 h-10 flex items-center justify-center rounded-full text-[#5C5C5C] hover:text-[#111111] active:bg-[#F4F4F2] cursor-pointer after:content-[''] after:absolute after:-inset-1.5 ${extra}`}
         title={rotulo}
         aria-label={`${rotulo}: ${nome}`}
         aria-pressed={guardada}
@@ -3108,11 +3108,6 @@ export const PertoView: React.FC<PertoViewProps> = ({
                               {dep.greveCada ? <HoraDeNEmN cada={dep.greveCada} /> : (
 <div className="flex flex-col items-end text-right">
                                 <div className="flex items-center gap-1">
-                                  {parsed.isRealtime && (
-                                    <Radio 
-                                      className={`w-3.5 h-3.5 stroke-[2] ${parsed.textColorClass}`} 
-                                    />
-                                  )}
                                   <span 
                                     className={`font-condensada text-[26px] font-bold leading-none tabular-nums ${dep.greve === 'sem-servico' ? 'text-[#5C5C5C] line-through decoration-2' : parsed.textColorClass}`}
                                   >
@@ -3185,7 +3180,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
               <div className={`flex items-start gap-2.5 ${linhaAberta ? 'max-lg:hidden' : ''}`}>
                 <button
                   onClick={fecharParagem}
-                  className="shrink-0 w-10 h-10 -ml-0.5 rounded-full bg-[#F4F4F2] active:bg-[#E6E6E3] text-[#111111] flex items-center justify-center cursor-pointer"
+                  className="relative shrink-0 w-10 h-10 -ml-0.5 rounded-full bg-[#F4F4F2] active:bg-[#E6E6E3] text-[#111111] flex items-center justify-center cursor-pointer after:content-[''] after:absolute after:-inset-1.5"
                   aria-label={t('Voltar aos transportes perto')}
                 >
                   <ArrowLeft className="w-5 h-5 stroke-[2.25]" />
@@ -3692,11 +3687,6 @@ export const PertoView: React.FC<PertoViewProps> = ({
                             {dep.greveCada ? <HoraDeNEmN cada={dep.greveCada} /> : (
 <div className="flex flex-col items-end text-right">
                               <div className="flex items-center gap-1">
-                                {parsed.isRealtime && (
-                                  <Radio
-                                    className={`w-3.5 h-3.5 stroke-[2] ${parsed.textColorClass}`}
-                                  />
-                                )}
                                 <span
                                   className={`font-condensada text-[22px] font-bold tabular-nums leading-none ${dep.greve === 'sem-servico' ? 'text-[#5C5C5C] line-through decoration-2' : parsed.textColorClass}`}
                                 >
