@@ -57,7 +57,7 @@ export const SeloModoLinha: React.FC<{
       style={{ background: legivel.fundo, color: '#FFFFFF' }}
       aria-hidden="true"
     >
-      <Icone className="w-[18px] h-[18px] stroke-[2.25]" color="#FFFFFF" />
+      <Icone className="w-[20px] h-[20px] stroke-[2.25]" color="#FFFFFF" />
     </span>
   );
 };

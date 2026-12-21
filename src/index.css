@@ -2,47 +2,54 @@
 @import "leaflet/dist/leaflet.css";
 @import "./temas.css";
 
+@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:400;font-display:swap;src:url(/fontes/plusjakarta-400.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:500;font-display:swap;src:url(/fontes/plusjakarta-500.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:600;font-display:swap;src:url(/fontes/plusjakarta-600.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:700;font-display:swap;src:url(/fontes/plusjakarta-700.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:800;font-display:swap;src:url(/fontes/plusjakarta-800.woff2) format("woff2")}
+
 @layer base {
   :root {
     --bg-page: #FFFFFF;
     --bg-surface: #F7F8FA;
     --border-subtle: rgba(11, 22, 44, 0.08);
-    --text-primary: #0B162C;
-    --text-secondary: #4A5568;
+    --text-primary: #0B1528;
+    --text-secondary: #64748B;
     --brand-orange: #FF6B1A;
     --brand-orange-dark: #C2410C;
     --state-error: #D92D20;
 
-    /* Direction 6 — superfícies, vidro, pílulas e cartões tingidos (os 8 temas reescrevem estes valores) */
-    --d6-page: #F7F8FA;
+    /* Direction 6 — superfícies, pílulas e cartões tingidos (os 8 temas reescrevem estes valores) */
+    --d6-page: #F4F6F8;
     --d6-surface: #FFFFFF;
     --d6-card-bg: #FFFFFF;
-    --d6-ink: #0B162C;
-    --d6-ink-soft: #4A5568;
-    --d6-muted: #5B677A;
-    --d6-glass: rgba(255, 255, 255, 0.88);
-    --d6-glass-strong: rgba(255, 255, 255, 0.94);
-    --d6-hairline: rgba(11, 22, 44, 0.08);
-    --d6-hairline-strong: rgba(11, 22, 44, 0.14);
-    --d6-shadow: 0 8px 24px rgba(11, 22, 44, 0.08);
-    --d6-shadow-lg: 0 16px 40px rgba(11, 22, 44, 0.12);
-    --d6-pill: #0B162C;
+    --d6-ink: #0B1528;
+    --d6-ink-soft: #334155;
+    --d6-muted: #64748B;
+    --d6-glass: rgba(255, 255, 255, 0.92);
+    --d6-glass-strong: rgba(255, 255, 255, 0.96);
+    --d6-hairline: rgba(15, 23, 42, 0.06);
+    --d6-hairline-strong: rgba(15, 23, 42, 0.12);
+    --d6-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    --d6-shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.10);
+    --d6-pill: #0B1528;
     --d6-pill-text: #FFFFFF;
     --d6-pill-idle: #FFFFFF;
-    --d6-pill-idle-text: #0B162C;
-    --d6-header: rgba(255, 255, 255, 0.88);
-    --d6-tabbar: rgba(255, 255, 255, 0.90);
-    --d6-live: #157A3A;
-    --d6-live-bg: #157A3A;
-    --d6-previsto: #5B677A;
-    --d6-tint: 10%;
-    --d6-tint-border: 24%;
+    --d6-pill-idle-text: #0B1528;
+    --d6-header: #FFFFFF;
+    --d6-tabbar: #FFFFFF;
+    --d6-live: #229A52;
+    --d6-live-bg: #229A52;
+    --d6-previsto: #64748B;
+    --d6-mode-icon: #2563EB;
+    --d6-tint: 12%;
+    --d6-tint-border: 22%;
     --d6-radius-card: 20px;
     --d6-radius-sheet: 24px;
     --d6-blur: 16px;
 
-    --font-sans: 'Barlow', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-condensed: 'Barlow Condensed', 'Barlow', sans-serif;
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-condensed: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
     --dur-press: 120ms;
@@ -174,26 +181,26 @@ h1, h2, h3, h4 {
   animation-play-state: paused;
 }
 
-/* Letra condensada da marca, com alternativas parecidas enquanto a Barlow ainda não chegou
-   (sem isto o browser mostrava letra com serifas nos primeiros segundos) */
+/* Letra da marca: Plus Jakarta Sans em todo o UI (a classe antiga .font-condensada aponta para a mesma família) */
 @layer utilities {
   .font-condensada {
-    font-family: 'Barlow Condensed', 'Roboto Condensed', 'Arial Narrow', 'Helvetica Neue', system-ui, sans-serif;
+    font-family: var(--font-sans);
+    letter-spacing: -0.01em;
   }
 }
 
 /* Tabular Numbers for Timetable & Countdown */
 .font-tabular {
-  font-family: var(--font-condensed);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 
-/* Line Number Chip Style: 32x28px, 4px radius, Barlow Condensed 700 */
+/* Line Number Chip Style: 32x28px, Plus Jakarta Sans 700 */
 .line-chip {
   min-width: 32px;
   height: 28px;
-  border-radius: 4px;
-  font-family: var(--font-condensed);
+  border-radius: 8px;
+  font-family: var(--font-sans);
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -265,7 +272,7 @@ h1, h2, h3, h4 {
   color: #FFFFFF !important;
   border: none !important;
   border-radius: 4px !important;
-  font-family: var(--font-condensed) !important;
+  font-family: var(--font-sans) !important;
   font-weight: 600 !important;
   font-size: 12px !important;
   padding: 2px 6px !important;
@@ -285,11 +292,10 @@ h1, h2, h3, h4 {
   border-right-color: #111111 !important;
 }
 
-/* Leaflet OpenStreetMap Tile Pane Filter - Crisp, light, neutral grayscale */
+/* Leaflet OpenStreetMap Tile Pane Filter - mapa claro e quente no tema Default */
 .leaflet-tile-pane {
-  /* nomes das terras e das ruas legíveis por cima do mapa (antes 2,2–2,4:1): sem clarear e com mais contraste */
-  filter: grayscale(1) contrast(1.18);
-  -webkit-filter: grayscale(1) contrast(1.18);
+  filter: saturate(1.12) contrast(1.04) brightness(1.03);
+  -webkit-filter: saturate(1.12) contrast(1.04) brightness(1.03);
 }
 
 .leaflet-container {
@@ -409,7 +415,7 @@ html[data-tema="porto"] .bus-pin--stcp { --bus-fundo: #0B46B0; }
   position: relative; width: 36px; height: 36px; padding: 0; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; overflow: hidden; white-space: nowrap;
   background: var(--bus-fundo); color: var(--bus-texto); border: 3px solid var(--bus-borda);
-  font-family: var(--font-condensed); font-weight: 700; font-size: 17px; line-height: 1; letter-spacing: 0; font-variant-numeric: tabular-nums;
+  font-family: var(--font-sans); font-weight: 700; font-size: 15px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 /* Números maiores cabem na roda com letra mais pequena: 801 → 15 px, 4436 → 13 px, 5 ou mais caracteres → 11 px */
@@ -530,17 +536,12 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
 }
 .d6-header {
   background-color: var(--d6-header) !important;
-  -webkit-backdrop-filter: blur(var(--d6-blur));
-  backdrop-filter: blur(var(--d6-blur));
   border-bottom: 1px solid var(--d6-hairline) !important;
-  box-shadow: 0 1px 0 var(--d6-hairline);
 }
 .d6-tabbar {
   background-color: var(--d6-tabbar) !important;
-  -webkit-backdrop-filter: blur(var(--d6-blur));
-  backdrop-filter: blur(var(--d6-blur));
   border-top: 1px solid var(--d6-hairline) !important;
-  box-shadow: 0 -8px 24px rgba(11, 22, 44, 0.06);
+  box-shadow: none;
 }
 .d6-icon-btn {
   width: 44px;
@@ -559,9 +560,9 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   justify-content: center;
   gap: 6px;
   min-height: 32px;
-  padding: 0 12px;
+  padding: 0 9px;
   border-radius: 9999px;
-  font-weight: 650;
+  font-weight: 600;
   background: var(--d6-pill-idle);
   color: var(--d6-pill-idle-text);
   border: 1px solid var(--d6-hairline);
@@ -569,6 +570,10 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   transition: transform 150ms var(--ease-out-expo), opacity 150ms ease;
 }
 .d6-pill:active { transform: scale(0.95); }
+.d6-pill svg { color: var(--d6-mode-icon); }
+.d6-pill-ativa svg,
+.d6-pill[aria-pressed="true"] svg,
+.d6-pill[aria-current="page"] svg { color: var(--d6-pill-text); }
 .d6-pill-ativa,
 .d6-pill[aria-pressed="true"],
 .d6-pill[aria-current="page"] {
@@ -594,7 +599,7 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
 .d6-sheet {
   background: var(--d6-surface);
   border-radius: var(--d6-radius-sheet) var(--d6-radius-sheet) 0 0;
-  box-shadow: 0 -12px 32px rgba(11, 22, 44, 0.10);
+  box-shadow: 0 -10px 28px rgba(15, 23, 42, 0.08);
 }
 .d6-grabber {
   display: block;
@@ -608,7 +613,7 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   background: var(--d6-card-bg);
   border: 1px solid var(--d6-hairline);
   border-radius: var(--d6-radius-card);
-  box-shadow: var(--d6-shadow);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), var(--d6-shadow);
   transition: transform 150ms var(--ease-out-expo);
 }
 .d6-card:active { transform: scale(0.98); }
@@ -625,8 +630,8 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   }
 }
 .d6-selo-modo {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 9999px;
   display: inline-flex;
   align-items: center;
@@ -634,43 +639,124 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   flex-shrink: 0;
   color: #FFFFFF;
   background: var(--d6-line, var(--d6-pill));
-  box-shadow: 0 2px 6px rgba(11, 22, 44, 0.12);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10);
 }
-.d6-selo-modo svg { width: 18px; height: 18px; stroke: #FFFFFF; color: #FFFFFF; }
+.d6-selo-modo svg { width: 20px; height: 20px; stroke: #FFFFFF; color: #FFFFFF; }
 .d6-codigo-linha {
-  font-family: var(--font-condensed);
+  font-family: var(--font-sans);
   font-weight: 700;
+  font-size: 21px;
+  line-height: 1.05;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.02em;
   color: var(--d6-line-text, var(--d6-line, var(--d6-ink)));
+}
+.d6-eta {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--d6-line-text, var(--d6-line, var(--d6-ink)));
+}
+.d6-partida {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  margin: 8px 0 0;
+}
+.folha-paragem-scroll .d6-partida,
+[data-teste="folha-paragem-scroll"] .d6-partida {
+  padding: 10px 12px;
+  margin-top: 6px;
+  gap: 10px;
+}
+[data-teste="folha-paragem-scroll"] .d6-selo-modo {
+  width: 40px;
+  height: 40px;
+}
+[data-teste="folha-paragem-scroll"] .d6-codigo-linha { font-size: 20px; }
+[data-teste="folha-paragem-scroll"] .d6-eta { font-size: 19px; }
+.d6-partida-meio { flex: 1; min-width: 0; }
+.d6-partida-destino {
+  margin-top: 3px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--d6-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.d6-partida-sub {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--d6-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.d6-partida-direita {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  gap: 4px;
+}
+.d6-partida-hora {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--d6-muted);
+  font-variant-numeric: tabular-nums;
 }
 .d6-live {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
   border-radius: 9999px;
-  padding: 2px 8px;
+  padding: 3px 8px;
   background: var(--d6-live-bg);
   color: #FFFFFF !important;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  line-height: 1.4;
+  line-height: 1.3;
 }
-.d6-live .parou-live-dot { background-color: #FFFFFF; }
 .d6-previsto {
   display: inline-flex;
   align-items: center;
   border-radius: 9999px;
-  padding: 2px 8px;
+  padding: 3px 8px;
   background: color-mix(in srgb, var(--d6-previsto) 12%, var(--d6-card-bg));
   color: var(--d6-previsto);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  line-height: 1.4;
+  line-height: 1.3;
+}
+.d6-titulo {
+  font-family: var(--font-sans);
+  font-size: 24px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--d6-ink);
+}
+.d6-secao {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--d6-ink);
 }
 .d6-press {
   transition: transform 150ms var(--ease-out-expo);

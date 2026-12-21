@@ -9,7 +9,7 @@ interface LineChipProps {
 }
 
 /**
- * Line Number Chip: Exactly 32x28px, 4px corners, Barlow Condensed 700.
+ * Line Number Chip: Exactly 32x28px, 4px corners, Plus Jakarta Sans 700.
  * The only place where official line colors appear in the UI.
  */
 export const LineChip: React.FC<LineChipProps> = ({
@@ -28,7 +28,7 @@ export const LineChip: React.FC<LineChipProps> = ({
 
   return (
     <span
-      className={`min-w-[32px] max-w-[7.5rem] h-[28px] px-1.5 rounded-[4px] font-condensada font-bold text-sm tracking-tight inline-flex items-center justify-center leading-none tabular-nums shrink-0 select-none ${className}`}
+      className={`min-w-[32px] max-w-[7.5rem] h-[28px] px-1.5 rounded-[8px] font-bold text-sm tracking-tight inline-flex items-center justify-center leading-none tabular-nums shrink-0 select-none ${className}`}
       style={{
         backgroundColor: bgColor,
         color: resolvedTextColor,

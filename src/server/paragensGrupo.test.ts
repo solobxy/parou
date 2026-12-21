@@ -160,10 +160,10 @@ describe('folha, direto e janelas', () => {
     sairBaixo();
   });
 
-  it('a etiqueta Em direto leva o ponto único e as janelas já não usam a animação antiga', () => {
+  it('a etiqueta Em direto é uma pílula verde sem ponto e as janelas já não usam a animação antiga', () => {
     const estado = readFileSync(new URL('../components/EstadoPartida.tsx', import.meta.url), 'utf8');
-    assert.match(estado, /parou-live-dot/);
-    assert.match(estado, /text-\[#14693A\]/);
+    assert.match(estado, /d6-live/);
+    assert.doesNotMatch(estado, /parou-live-dot/);
     assert.doesNotMatch(estado, /bg-\[#14693A\]/);
     const cartao = readFileSync(new URL('../components/LineCard.tsx', import.meta.url), 'utf8');
     assert.match(cartao, /EstadoPartida/);

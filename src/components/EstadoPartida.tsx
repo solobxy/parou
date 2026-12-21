@@ -6,8 +6,7 @@ import { mostraPrevisto } from '../utils/frescura';
 export const EstadoPartida: React.FC<{ isRealtime: boolean; greve?: string }> = ({ isRealtime, greve }) => {
   if (isRealtime) {
     return (
-      <span data-teste="estado-tempo-real" className="d6-live text-[#14693A]">
-        <span className="parou-live-dot" aria-hidden="true" />
+      <span data-teste="estado-tempo-real" className="d6-live">
         {t('Em direto')}
       </span>
     );

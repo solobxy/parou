@@ -65,7 +65,7 @@ export const LineCard: React.FC<LineCardProps> = ({
         
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="d6-codigo-linha text-[18px] leading-none shrink-0">{codigoLinhaCurto(line.code)}</span>
+            <span className="d6-codigo-linha shrink-0">{codigoLinhaCurto(line.code)}</span>
             {/* com letra grande (Android a 130 %) o destino partia-se em «San…»: passa a 2 linhas em vez de cortar */}
             <p className="text-[16px] font-bold text-[var(--d6-ink)] leading-tight line-clamp-2 break-words hyphens-auto">
               {rawDest}
@@ -99,14 +99,14 @@ export const LineCard: React.FC<LineCardProps> = ({
             <div className="flex flex-col items-end text-right">
               <div className="flex items-center gap-1">
                 <span 
-                  className={`font-condensada text-xl font-bold tabular-nums leading-none ${greve?.estado === 'sem-servico' ? 'text-[#5C5C5C] line-through decoration-2' : showExactTimeAsBig ? 'text-[#111111]' : parsed.textColorClass}`}
+                  className={`d6-eta ${greve?.estado === 'sem-servico' ? 'text-[#5C5C5C] line-through decoration-2' : showExactTimeAsBig ? 'text-[#111111]' : ''}`}
                 >
                   {bigDisplay}
                 </span>
               </div>
               <EstadoPartida isRealtime={parsed.isRealtime} greve={greve?.estado} />
               {!showExactTimeAsBig && parsed.subText && (
-                <span className="font-condensada text-[13px] font-semibold text-[#4A4A4A] tabular-nums mt-0.5">
+                <span className="text-[12px] font-medium text-[var(--d6-muted)] tabular-nums mt-0.5">
                   {parsed.subText}
                 </span>
               )}
