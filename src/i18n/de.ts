@@ -565,6 +565,8 @@ export const DE: Record<string, string> = {
   'Sentido': 'Richtung',
   'Sem localização · as tuas paragens': 'Kein Standort · deine Haltestellen',
   'As tuas paragens': 'Deine Haltestellen',
+  'Qual paragem?': 'Welche Haltestelle?',
+  'Várias paragens neste sítio': 'Mehrere Haltestellen hier',
   'Sem localização': 'Kein Standort',
   'Ativar': 'Aktivieren',
   'Voltar ao mapa': 'Zurück zur Karte',

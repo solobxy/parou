@@ -116,6 +116,8 @@ import { carregarCelulas, celulasDosLimites, paragensNosLimites, aoChegarCelula,
 import { observarRumo, ligarBussola, rumoAtual } from '../utils/bussola';
 import { observarPosicaoSuave, posicaoSuaveAtiva } from '../utils/posicaoSuave';
 import { NotaLocalizacao, FolhaLocalizacao } from './PrivacidadeLocalizacao';
+import { Folha } from './Folha';
+import { desvioSobrepostos, pinosNoRaio, type PontoEcra } from '../utils/desvioParagens';
 import { VeiculosNoMapa } from './VeiculosNoMapa';
 import { useABordo, PerguntaABordo, PainelABordo, ABordoNoMapa, CartaoAutocarro } from './ABordo';
 import type { VeiculoLeve } from '../types/aBordo';
@@ -200,17 +202,28 @@ function isValidCoordinate(lat: unknown, lon: unknown): lat is number {
 // Ícones das paragens partilhados (um por tipo e estado): criar um novo por marcador a cada
 // atualização era a maior fatia do trabalho do mapa
 const iconesParagem = new Map<string, L.DivIcon>();
-function iconeParagem(modo: 'Autocarro' | 'Metro' | 'Comboio' | 'Barco', selecionada: boolean, extra = false): L.DivIcon {
-  const chave = `${modo}|${selecionada ? 1 : 0}|${extra ? 1 : 0}`;
+function iconeParagem(
+  modo: 'Autocarro' | 'Metro' | 'Comboio' | 'Barco',
+  selecionada: boolean,
+  extra = false,
+  rumo?: number,
+  nOperadores = 1,
+): L.DivIcon {
+  const rumoChave = rumo != null && Number.isFinite(rumo) ? String(Math.round(rumo)) : '';
+  const chave = `${modo}|${selecionada ? 1 : 0}|${extra ? 1 : 0}|${rumoChave}|${nOperadores > 1 ? nOperadores : 1}`;
   let icone = iconesParagem.get(chave);
   if (!icone) {
     const estilo = ESTILO_MODO[modo] || ESTILO_MODO.Autocarro;
     const tamanho = selecionada ? 34 : 26;
+    const chevron = rumoChave
+      ? `<span class="parou-pg-rumo" style="transform:rotate(${rumoChave}deg)"></span>`
+      : '';
+    const ops = nOperadores > 1 ? `<span class="parou-pg-ops">${nOperadores}</span>` : '';
     icone = L.divIcon({
       className: 'custom-stop-marker-icon',
       html: `
         <div class="parou-pg${selecionada ? ' parou-pg-sel' : ''}${extra ? ' parou-pg-extra' : ''}" title="${estilo.plural}" style="width:${tamanho}px;height:${tamanho}px;background:${estilo.cor};border:2px solid #FFFFFF;border-radius:9999px;display:flex;align-items:center;justify-content:center;box-shadow:${selecionada ? '0 0 0 3px var(--cor-destaque,#FF6B1A), 0 4px 10px rgba(0,0,0,0.3)' : '0 2px 6px rgba(0,0,0,0.28)'};cursor:pointer;transition:transform .15s">
-          ${estilo.simbolo}
+          ${estilo.simbolo}${chevron}${ops}
         </div>
       `,
       iconSize: [tamanho, tamanho],
@@ -219,6 +232,11 @@ function iconeParagem(modo: 'Autocarro' | 'Metro' | 'Comboio' | 'Barco', selecio
     iconesParagem.set(chave, icone);
   }
   return icone;
+}
+
+function nOperadoresDe(stop: { operators?: string[]; operatorName?: string; op?: string }): number {
+  if (stop.operators && stop.operators.length) return new Set(stop.operators).size;
+  return 1;
 }
 
 // Paragens por onde se arrasta o mapa (além das que já vêm "perto de ti")
@@ -262,6 +280,8 @@ function itemDeParagemLeve(p: ParagemLeve, de: { latitude: number; longitude: nu
     nextDepartures: [],
     activeAlerts: [],
     ...(p.unir?.length ? { unirIds: p.unir } : {}),
+    ...(p.operators?.length ? { operators: p.operators } : {}),
+    ...(typeof p.bearingDeg === 'number' ? { bearingDeg: p.bearingDeg } : {}),
   };
 }
 
@@ -707,9 +727,15 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const linhaNoMapa = Boolean(linhaAberta?.percurso) || aBordoNoMapa;
   const stopsMarkersRef = useRef<Map<string, { marker: L.Marker; modo: string; sel: boolean; lat: number; lon: number }>>(new Map());
   const paragensPorIdRef = useRef<Map<string, NearbyStopItem>>(new Map());
+  const gpsAncorasRef = useRef<Map<string, L.CircleMarker>>(new Map());
+  const aplicarDesvioRef = useRef<() => void>(() => {});
+  const mapaToqueRef = useRef<(ev: L.LeafletMouseEvent) => void>(() => {});
+  const ignorarVoltarRef = useRef(false);
+  const [escolhaNoMapa, setEscolhaNoMapa] = useState<NearbyStopItem[] | null>(null);
   // Paragens de outras zonas do mapa (as que se vão descobrindo ao arrastar); separadas das de perto de ti,
   // que nunca são tocadas por este mecanismo
   const extrasMarkersRef = useRef<Map<string, { marker: L.Marker; modo: string; sel: boolean; lat: number; lon: number }>>(new Map());
+  const extrasPorIdRef = useRef<Map<string, ParagemLeve>>(new Map());
   const filaExtrasRef = useRef<ParagemLeve[]>([]);
   const desenhandoExtrasRef = useRef(false);
   const contextoExtrasRef = useRef<{ vista: Limites; centro: { lat: number; lng: number }; cosLat: number; selecionadaId?: string } | null>(null);
@@ -1345,6 +1371,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
       } catch {}
     }
     const aoVoltar = () => {
+      if (ignorarVoltarRef.current) return;
       historicoParagemRef.current = false;
       setSelectedStop(null);
     };
@@ -1424,6 +1451,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
     };
     ajustarEscala();
     map.on('zoomend', ajustarEscala);
+    map.on('zoomend', () => aplicarDesvioRef.current());
+    map.on('moveend', () => aplicarDesvioRef.current());
+    map.on('click', (ev) => mapaToqueRef.current(ev));
 
     map.on('dragstart', () => setFollowMode(false));
     map.on('moveend', () => {
@@ -1984,6 +2014,125 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const haTempoReal = useMemo(() => paragensVisiveis.some((st: any) => (st.nextDepartures || []).some((d: any) =>
     d?.isRealtime || d?.is_realtime || d?.state === 'Tempo Real' || d?.state === 'REALTIME' || d?.state === 'TEMPO REAL')), [paragensVisiveis]);
 
+  const pontosDosPinos = (map: L.Map, renderizados = false): PontoEcra[] => {
+    const pontos: PontoEcra[] = [];
+    const por = (m: { marker: L.Marker; lat: number; lon: number }, id: string) => {
+      const ll = renderizados ? m.marker.getLatLng() : L.latLng(m.lat, m.lon);
+      const pt = map.latLngToContainerPoint(ll);
+      pontos.push({ id, x: pt.x, y: pt.y, lat: m.lat, lon: m.lon });
+    };
+    stopsMarkersRef.current.forEach((m, id) => por(m, id));
+    extrasMarkersRef.current.forEach((m, id) => {
+      if (stopsMarkersRef.current.has(id)) return;
+      por(m, id);
+    });
+    return pontos;
+  };
+
+  const paragemPorIdNoMapa = (id: string): NearbyStopItem | null => {
+    const perto = paragensPorIdRef.current.get(id);
+    if (perto) return perto;
+    const extra = extrasPorIdRef.current.get(id);
+    if (extra) return itemDeParagemLeve(extra, coordsRef.current);
+    return null;
+  };
+
+  aplicarDesvioRef.current = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const zoom = map.getZoom();
+    const pontos = pontosDosPinos(map, false);
+    const desvios = desvioSobrepostos(pontos, zoom);
+    const ancoras = gpsAncorasRef.current;
+    const vivos = new Set<string>();
+
+    const aplicar = (id: string, marker: L.Marker, lat: number, lon: number) => {
+      const d = desvios.get(id);
+      vivos.add(id);
+      if (!d || (d.dx === 0 && d.dy === 0)) {
+        marker.setLatLng([lat, lon]);
+        const velha = ancoras.get(id);
+        if (velha) { velha.remove(); ancoras.delete(id); }
+        return;
+      }
+      const origem = map.latLngToContainerPoint([lat, lon]);
+      const destino = map.containerPointToLatLng([origem.x + d.dx, origem.y + d.dy]);
+      marker.setLatLng(destino);
+      if (d.metros > 4) {
+        let ancora = ancoras.get(id);
+        if (!ancora) {
+          ancora = L.circleMarker([lat, lon], {
+            radius: 1.5,
+            color: '#111111',
+            weight: 1,
+            fillColor: '#111111',
+            fillOpacity: 1,
+            interactive: false,
+            className: 'parou-pg-gps',
+          }).addTo(map);
+          ancoras.set(id, ancora);
+        } else {
+          ancora.setLatLng([lat, lon]);
+        }
+      } else {
+        const velha = ancoras.get(id);
+        if (velha) { velha.remove(); ancoras.delete(id); }
+      }
+    };
+
+    stopsMarkersRef.current.forEach((m, id) => aplicar(id, m.marker, m.lat, m.lon));
+    extrasMarkersRef.current.forEach((m, id) => aplicar(id, m.marker, m.lat, m.lon));
+    ancoras.forEach((a, id) => {
+      if (!vivos.has(id)) { a.remove(); ancoras.delete(id); }
+    });
+  };
+
+  const escolherPinoNoToque = (map: L.Map, x: number, y: number, fallback: NearbyStopItem) => {
+    const pontos = pontosDosPinos(map, true);
+    const perto = pinosNoRaio(pontos, x, y, 22);
+    if (perto.length < 2) {
+      setSelectedStop(fallback);
+      setFollowMode(false);
+      safeFlyTo(map, fallback.latitude, fallback.longitude, 16.5);
+      return;
+    }
+    const itens: NearbyStopItem[] = [];
+    for (const p of perto) {
+      const st = paragemPorIdNoMapa(p.id);
+      if (st) itens.push(st);
+      else itens.push({
+        id: p.id,
+        name: p.id,
+        operatorId: '',
+        operatorName: '',
+        transportMode: 'Autocarro',
+        latitude: p.lat,
+        longitude: p.lon,
+        locality: '',
+        district: '',
+        distanceMeters: 0,
+        formattedDistance: '',
+        walkingMinutes: 0,
+        lines: [],
+        nextDepartures: [],
+        activeAlerts: [],
+      });
+    }
+    setEscolhaNoMapa(itens);
+  };
+
+  mapaToqueRef.current = (ev) => {
+    const map = mapRef.current;
+    if (!map || linhaNoMapa) return;
+    const ponto = ev.originalEvent
+      ? map.mouseEventToContainerPoint(ev.originalEvent as MouseEvent)
+      : ev.containerPoint;
+    const perto = pinosNoRaio(pontosDosPinos(map, true), ponto.x, ponto.y, 22);
+    if (perto.length < 2) return;
+    const itens = perto.map((p) => paragemPorIdNoMapa(p.id)).filter((s): s is NearbyStopItem => Boolean(s));
+    if (itens.length >= 2) setEscolhaNoMapa(itens);
+  };
+
   // Render Stops on Map — só se mexe no que mudou (novo, saiu, mudou de estado), não em todos
   useEffect(() => {
     const map = mapRef.current;
@@ -2015,26 +2164,32 @@ export const PertoView: React.FC<PertoViewProps> = ({
       const modo = normalizeTransportMode(stop.transportMode);
       const sel = selecionadaId === id;
       const atual = marcadores.get(id);
+      const icone = iconeParagem(modo, sel, false, stop.bearingDeg, nOperadoresDe(stop));
       if (atual) {
         if (atual.lat !== lat || atual.lon !== lon) { atual.marker.setLatLng([lat, lon]); atual.lat = lat; atual.lon = lon; }
-        if (atual.modo !== modo || atual.sel !== sel) {
-          atual.marker.setIcon(iconeParagem(modo, sel));
-          atual.marker.setZIndexOffset(sel ? 1000 : 0);
-          atual.modo = modo; atual.sel = sel;
-        }
+        atual.marker.setIcon(icone);
+        atual.marker.setZIndexOffset(sel ? 1000 : 0);
+        atual.modo = modo; atual.sel = sel;
         return;
       }
       const estilo = ESTILO_MODO[modo] || ESTILO_MODO.Autocarro;
-      const marker = L.marker([lat, lon], { icon: iconeParagem(modo, sel), zIndexOffset: sel ? 1000 : 0, title: `${estilo.plural} – ${formatTransitName(stop.name)}` }).addTo(map);
-      // Lê a paragem mais recente (os dados vão sendo atualizados de 30 em 30 s)
-      marker.on('click', () => {
+      const marker = L.marker([lat, lon], { icon: icone, zIndexOffset: sel ? 1000 : 0, title: `${estilo.plural} – ${formatTransitName(stop.name)}` }).addTo(map);
+      marker.on('click', (ev) => {
+        if (ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+        const mapa = mapRef.current;
         const maisRecente = paragensPorIdRef.current.get(id) || stop;
-        setSelectedStop(maisRecente);
-        setFollowMode(false);
-        safeFlyTo(mapRef.current, Number(maisRecente.latitude), Number(maisRecente.longitude), 16.5);
+        if (!mapa) {
+          setSelectedStop(maisRecente);
+          return;
+        }
+        const ponto = ev.originalEvent
+          ? mapa.mouseEventToContainerPoint(ev.originalEvent)
+          : (ev.containerPoint || mapa.latLngToContainerPoint(ev.latlng));
+        escolherPinoNoToque(mapa, ponto.x, ponto.y, maisRecente);
       });
       marcadores.set(id, { marker, modo, sel, lat, lon });
     });
+    aplicarDesvioRef.current();
   }, [filteredStops, selectedStop?.id, linhaNoMapa]);
 
   // Ajusta o mapa quando muda de altura
@@ -2224,17 +2379,34 @@ export const PertoView: React.FC<PertoViewProps> = ({
         const sel = p.id === ctx.selecionadaId;
         const estilo = ESTILO_MODO[p.modo] || ESTILO_MODO.Autocarro;
         const marker = L.marker([p.lat, p.lon], {
-          icon: iconeParagem(p.modo, sel, true),
+          icon: iconeParagem(p.modo, sel, true, p.bearingDeg, nOperadoresDe(p)),
           zIndexOffset: sel ? 1000 : 0,
           keyboard: false,
           title: `${estilo.plural} – ${formatTransitName(p.nome)}`,
         }).addTo(map);
-        marker.on('click', () => abrirParagemLeveRef.current(p));
+        marker.on('click', (ev) => {
+          if (ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+          const mapa = mapRef.current;
+          if (mapa) {
+            const ponto = ev.originalEvent
+              ? mapa.mouseEventToContainerPoint(ev.originalEvent)
+              : (ev.containerPoint || mapa.latLngToContainerPoint(ev.latlng));
+            if (pinosNoRaio(pontosDosPinos(mapa, true), ponto.x, ponto.y, 22).length >= 2) {
+              escolherPinoNoToque(mapa, ponto.x, ponto.y, itemDeParagemLeve(p, coordsRef.current));
+              return;
+            }
+          }
+          abrirParagemLeveRef.current(p);
+        });
+        extrasPorIdRef.current.set(p.id, p);
         marcadores.set(p.id, { marker, modo: p.modo, sel, lat: p.lat, lon: p.lon });
         feitas++;
       }
       if (fila.length > 0) requestAnimationFrame(passo);
-      else desenhandoExtrasRef.current = false;
+      else {
+        desenhandoExtrasRef.current = false;
+        aplicarDesvioRef.current();
+      }
     };
     requestAnimationFrame(passo);
   };
@@ -3970,6 +4142,44 @@ export const PertoView: React.FC<PertoViewProps> = ({
         onDesligar={() => { stopLocation(); setSelectedStop(null); }}
         onPrivacidade={onAbrirPrivacidade}
       />
+
+      <Folha
+        aberta={Boolean(escolhaNoMapa && escolhaNoMapa.length)}
+        titulo={t('Qual paragem?')}
+        onFechar={() => setEscolhaNoMapa(null)}
+      >
+        <p className="px-1 pb-2 text-[13px] text-[#5C5C5C]">{t('Várias paragens neste sítio')}</p>
+        <div className="divide-y divide-[#E6E6E3] rounded-[14px] border border-[#E6E6E3] overflow-hidden">
+          {(escolhaNoMapa || []).map((st) => {
+            const eta = st.nextDepartures?.[0];
+            const ops = (st.operators && st.operators.length ? st.operators : [st.operatorName]).filter(Boolean);
+            return (
+              <button
+                key={st.id}
+                type="button"
+                data-teste="escolher-paragem-mapa"
+                onClick={() => {
+                  // A folha, ao fechar, recua no histórico; esse "voltar" não pode fechar a paragem acabada de escolher
+                  ignorarVoltarRef.current = true;
+                  window.setTimeout(() => { ignorarVoltarRef.current = false; }, 900);
+                  setEscolhaNoMapa(null);
+                  setSelectedStop(st);
+                  setFollowMode(false);
+                  safeFlyTo(mapRef.current, Number(st.latitude), Number(st.longitude), 16.5);
+                }}
+                className="w-full min-h-[44px] px-3 py-2.5 text-left bg-[#FFFFFF] active:bg-[#F4F4F2] cursor-pointer"
+              >
+                <span className="block text-[15px] font-bold text-[#111111]">{formatTransitName(st.name)}</span>
+                <span className="mt-0.5 block text-[12px] text-[#5C5C5C]">
+                  {[st.direction, ops.join(' · '), eta ? (eta.departureTime || `${eta.etaMinutes} min`) : '']
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Folha>
     </div>
   );
 };

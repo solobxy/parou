@@ -565,6 +565,8 @@ export const EN: Record<string, string> = {
   'Sentido': 'Direction',
   'Sem localização · as tuas paragens': 'No location · your stops',
   'As tuas paragens': 'Your stops',
+  'Qual paragem?': 'Which stop?',
+  'Várias paragens neste sítio': 'Several stops here',
   'Sem localização': 'No location',
   'Ativar': 'Turn on',
   'Voltar ao mapa': 'Back to the map',

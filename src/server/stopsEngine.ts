@@ -10,6 +10,13 @@ import {
   getDatabase,
   registerCacheClearCallback
 } from './db/gtfsDatabase';
+import {
+  agruparMesmoPoste,
+  idsParaCalcularRumo,
+  obterRumosParagens,
+  rumoDoGrupo,
+  type ParagemAgrupavel,
+} from './stopClustering';
 registerCacheClearCallback(() => StopsEngine.clearCache());
 
 export interface StopLine {
@@ -33,6 +40,8 @@ export interface UnifiedStop {
   operators: string[];
   modes: string[];
   lines: StopLine[];
+  /** Rumo de viagem (0–360°), quando o horário ou a sequência da linha o permite */
+  bearingDeg?: number;
 }
 
 /**
@@ -118,8 +127,8 @@ function getModeFromFeed(feedId: string, feedsMap: Map<string, any>): string {
 
 /**
  * 1. UNIFIED STOPS ENGINE
- * Loads all stops, groups by parent_station, matches known hubs,
- * and merges duplicates within 40m with same mode & similar normalized name.
+ * Loads all stops, groups by parent_station,
+ * and merges only the same pole across operators (never the same operator, never opposite sides).
  */
 export class StopsEngine {
   public static calculateDistanceMeters = calculateDistanceMeters;
@@ -160,20 +169,6 @@ export class StopsEngine {
     // Map stop_id -> cluster index for fast assignment
     const stopToClusterIndex = new Map<string, number>();
 
-    // Spatial grid map: cellKey -> array of cluster indexes (cell size ~110m)
-    const gridMap = new Map<string, number[]>();
-    const getGridKey = (lat: number, lon: number) => `${Math.floor(lat * 1000)}_${Math.floor(lon * 1000)}`;
-
-    const registerToGrid = (cIdx: number, lat: number, lon: number) => {
-      const k = getGridKey(lat, lon);
-      let list = gridMap.get(k);
-      if (!list) {
-        list = [];
-        gridMap.set(k, list);
-      }
-      list.push(cIdx);
-    };
-
     // Map parent_station -> cluster index
     const parentStationMap = new Map<string, number>();
     clusters.forEach((c, idx) => {
@@ -181,7 +176,9 @@ export class StopsEngine {
       c.member_stop_ids.forEach((id) => parentStationMap.set(id, idx));
     });
 
-    // Group by parent_station or merge duplicates (same mode, similar name, within 40m)
+    const rumos = obterRumosParagens(idsParaCalcularRumo(rawStops));
+
+    // Group by parent_station; unparented stops stay separate until the same-pole pass
     for (const stop of rawStops) {
       if (stopToClusterIndex.has(stop.stop_id)) continue;
 
@@ -195,34 +192,6 @@ export class StopsEngine {
         targetClusterIdx = parentStationMap.get(stop.parent_station)!;
       }
 
-      // Rule B: Merge duplicates within 40 m (same mode, similar normalized name)
-      // Uses spatial grid cells for O(1) candidate lookup
-      if (targetClusterIdx === -1) {
-        const baseLatBin = Math.floor(stop.stop_lat * 1000);
-        const baseLonBin = Math.floor(stop.stop_lon * 1000);
-
-        for (let dLat = -1; dLat <= 1 && targetClusterIdx === -1; dLat++) {
-          for (let dLon = -1; dLon <= 1 && targetClusterIdx === -1; dLon++) {
-            const key = `${baseLatBin + dLat}_${baseLonBin + dLon}`;
-            const candidateIndexes = gridMap.get(key);
-            if (!candidateIndexes) continue;
-
-            for (const cIdx of candidateIndexes) {
-              const c = clusters[cIdx];
-              if (!c.modes.has(stopMode)) continue;
-
-              const dist = calculateDistanceMeters(stop.stop_lat, stop.stop_lon, c.lat, c.lon);
-              if (dist <= 40) {
-                if (areNamesSimilar(stop.stop_name, c.name)) {
-                  targetClusterIdx = cIdx;
-                  break;
-                }
-              }
-            }
-          }
-        }
-      }
-
       if (targetClusterIdx !== -1) {
         clusters[targetClusterIdx].member_stop_ids.push(stop.stop_id);
         clusters[targetClusterIdx].feed_ids.add(stop.feed_id);
@@ -232,7 +201,6 @@ export class StopsEngine {
         stopToClusterIndex.set(stop.stop_id, targetClusterIdx);
         parentStationMap.set(stop.stop_id, targetClusterIdx);
       } else {
-        // Create new unified cluster
         const newIdx = clusters.length;
         clusters.push({
           id: stop.parent_station || stop.stop_id,
@@ -246,27 +214,73 @@ export class StopsEngine {
           modes: new Set<string>([stopMode]),
           stops: [stop],
         });
-        registerToGrid(newIdx, stop.stop_lat, stop.stop_lon);
         stopToClusterIndex.set(stop.stop_id, newIdx);
         parentStationMap.set(stop.stop_id, newIdx);
         if (stop.parent_station) parentStationMap.set(stop.parent_station, newIdx);
       }
     }
 
-    // Convert to UnifiedStop with lines
-    // Convert to UnifiedStop (lines populated on demand for high performance)
-    const result: UnifiedStop[] = clusters.map((c) => ({
-      id: c.id,
-      name: c.name,
-      lat: c.lat,
-      lon: c.lon,
-      parent_station: c.parent_station || null,
-      member_stop_ids: c.member_stop_ids,
-      feed_ids: Array.from(c.feed_ids),
-      operators: Array.from(c.operators),
-      modes: Array.from(c.modes),
-      lines: [],
-    }));
+    // Same-pole merge across operators, only for clusters that are still a single unparented stop
+    const candidatos: ParagemAgrupavel[] = [];
+    const indiceCluster: number[] = [];
+    clusters.forEach((c, idx) => {
+      if (c.parent_station || c.member_stop_ids.length !== 1) return;
+      const s = c.stops[0];
+      candidatos.push({
+        stop_id: s.stop_id,
+        feed_id: s.feed_id,
+        stop_name: s.stop_name,
+        stop_lat: s.stop_lat,
+        stop_lon: s.stop_lon,
+        mode: getModeFromFeed(s.feed_id, feedsMap),
+        bearingDeg: rumos.get(s.stop_id) ?? null,
+      });
+      indiceCluster.push(idx);
+    });
+    const grupos = agruparMesmoPoste(candidatos);
+    const absorvidos = new Set<number>();
+    for (const g of grupos) {
+      if (g.length < 2) continue;
+      const dest = clusters[indiceCluster[g[0]]];
+      for (let k = 1; k < g.length; k++) {
+        const srcIdx = indiceCluster[g[k]];
+        const src = clusters[srcIdx];
+        dest.member_stop_ids.push(...src.member_stop_ids);
+        src.feed_ids.forEach((f) => dest.feed_ids.add(f));
+        src.operators.forEach((o) => dest.operators.add(o));
+        src.modes.forEach((m) => dest.modes.add(m));
+        dest.stops.push(...src.stops);
+        dest.lat = dest.stops.reduce((acc, s) => acc + s.stop_lat, 0) / dest.stops.length;
+        dest.lon = dest.stops.reduce((acc, s) => acc + s.stop_lon, 0) / dest.stops.length;
+        absorvidos.add(srcIdx);
+      }
+    }
+    const clustersFinais = clusters.filter((_, idx) => !absorvidos.has(idx));
+
+    const result: UnifiedStop[] = clustersFinais.map((c) => {
+      const bearing = rumoDoGrupo(c.stops.map((s) => ({
+        stop_id: s.stop_id,
+        feed_id: s.feed_id,
+        stop_name: s.stop_name,
+        stop_lat: s.stop_lat,
+        stop_lon: s.stop_lon,
+        mode: '',
+        bearingDeg: rumos.get(s.stop_id) ?? null,
+      })));
+      return {
+        id: c.id,
+        name: c.name,
+        lat: c.lat,
+        lon: c.lon,
+        parent_station: c.parent_station || null,
+        member_stop_ids: c.member_stop_ids,
+        feed_ids: Array.from(c.feed_ids),
+        operators: Array.from(c.operators),
+        modes: Array.from(c.modes),
+        lines: [],
+        ...(bearing != null ? { bearingDeg: bearing } : {}),
+      };
+    });
 
     this.cachedUnifiedStops = result;
     this.cacheTime = now;
@@ -315,6 +329,9 @@ export class StopsEngine {
         feed_ids: [dbStop.feed_id],
         operators: [getOperatorNameFromFeed(dbStop.feed_id, feedsMap)],
         modes: [getModeFromFeed(dbStop.feed_id, feedsMap)],
+        ...(obterRumosParagens([dbStop.stop_id]).get(dbStop.stop_id) != null
+          ? { bearingDeg: obterRumosParagens([dbStop.stop_id]).get(dbStop.stop_id) }
+          : {}),
         lines: lines.map((l) => ({
           route_id: l.route_id,
           route_short_name: l.route_short_name || l.route_id,
@@ -355,10 +372,9 @@ export class StopsEngine {
    * Perto / Nearby stops from unified stops table of ALL feeds with status OK:
    * - Bounding-box prefilter on indexed lat/lon in SQLite
    * - Default radius 500m; if fewer than 15 stops, widen to 1 km (1000m)
-   * - Stops with empty parent_station must NEVER be grouped together
-   * - Group ONLY stops that share a real, non-empty parent_station
-   * - Merge rule: ONLY IF same mode AND within 15 m AND same normalized name
-   * - Never merge different modes or opposite-direction stops on the same street
+   * - Group stops that share a real, non-empty parent_station
+   * - Unparented stops merge only as the same pole across operators (same mode, same bearing)
+   * - Never merge the same operator, opposite sides of the road, or multi-bay hubs
    * - No hidden result limit below 100
    * - Sorted by distance ascending
    */
@@ -416,6 +432,7 @@ export class StopsEngine {
 
     const parentStationClusters = new Map<string, TempCluster>();
     const unparentedStops: DbStop[] = [];
+    const rumos = obterRumosParagens(idsParaCalcularRumo(rawStops));
 
     for (const stop of rawStops) {
       if (stop.stop_lat === null || stop.stop_lon === null || stop.stop_lat === 0) continue;
@@ -493,27 +510,46 @@ export class StopsEngine {
 
     const clusters: TempCluster[] = Array.from(parentStationClusters.values());
 
-    // Rule: Unparented stops must never be merged by similar name or distance
-    for (const stop of unparentedStops) {
-      const stopMode = getModeFromFeed(stop.feed_id, feedsMap);
-      const stopOp = getOperatorNameFromFeed(stop.feed_id, feedsMap);
-      clusters.push({
-        id: stop.stop_id,
-        name: stop.stop_name,
-        lat: stop.stop_lat,
-        lon: stop.stop_lon,
+    const agrupaveis: ParagemAgrupavel[] = unparentedStops.map((stop) => ({
+      stop_id: stop.stop_id,
+      feed_id: stop.feed_id,
+      stop_name: stop.stop_name,
+      stop_lat: stop.stop_lat,
+      stop_lon: stop.stop_lon,
+      mode: getModeFromFeed(stop.feed_id, feedsMap),
+      bearingDeg: rumos.get(stop.stop_id) ?? null,
+    }));
+    for (const grupo of agruparMesmoPoste(agrupaveis)) {
+      const membros = grupo.map((i) => unparentedStops[i]);
+      const primeiro = membros[0];
+      const stopMode = getModeFromFeed(primeiro.feed_id, feedsMap);
+      const cluster: TempCluster = {
+        id: primeiro.stop_id,
+        name: primeiro.stop_name,
+        lat: membros.reduce((a, s) => a + s.stop_lat, 0) / membros.length,
+        lon: membros.reduce((a, s) => a + s.stop_lon, 0) / membros.length,
         parent_station: null,
-        member_stop_ids: [stop.stop_id],
-        feed_ids: new Set<string>([stop.feed_id]),
-        operators: new Set<string>([stopOp]),
-        modes: new Set<string>([stopMode]),
-        stops: [stop],
-      });
+        member_stop_ids: membros.map((s) => s.stop_id),
+        feed_ids: new Set(membros.map((s) => s.feed_id)),
+        operators: new Set(membros.map((s) => getOperatorNameFromFeed(s.feed_id, feedsMap))),
+        modes: new Set(membros.map((s) => getModeFromFeed(s.feed_id, feedsMap) || stopMode)),
+        stops: membros,
+      };
+      clusters.push(cluster);
     }
 
     // 4. Calculate exact distances and sort by distance
     const candidates = clusters.map((c) => {
       const dist = Math.round(calculateDistanceMeters(userLat, userLon, c.lat, c.lon));
+      const bearing = rumoDoGrupo(c.stops.map((s) => ({
+        stop_id: s.stop_id,
+        feed_id: s.feed_id,
+        stop_name: s.stop_name,
+        stop_lat: s.stop_lat,
+        stop_lon: s.stop_lon,
+        mode: '',
+        bearingDeg: rumos.get(s.stop_id) ?? null,
+      })));
       return {
         id: c.id,
         name: c.name,
@@ -526,6 +562,7 @@ export class StopsEngine {
         modes: Array.from(c.modes),
         lines: [] as StopLine[],
         distance_meters: dist,
+        ...(bearing != null ? { bearingDeg: bearing } : {}),
       };
     });
 

@@ -565,6 +565,8 @@ export const FR: Record<string, string> = {
   'Sentido': 'Sens',
   'Sem localização · as tuas paragens': 'Pas de localisation · tes arrêts',
   'As tuas paragens': 'Tes arrêts',
+  'Qual paragem?': 'Quel arrêt ?',
+  'Várias paragens neste sítio': 'Plusieurs arrêts ici',
   'Sem localização': 'Pas de localisation',
   'Ativar': 'Activer',
   'Voltar ao mapa': 'Retour à la carte',

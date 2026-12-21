@@ -15,7 +15,7 @@ import {
 import { StopsEngine, UnifiedStop } from './stopsEngine';
 import { RealtimeEngine, LiveDeparture } from './realtimeEngine';
 import { getUnirStopDepartures } from './unirQiHorasService';
-import { codigosUnirDoGrupo, pedeTempoReal } from './paragensGrupo';
+import { idsUnirParaPartidas, pedeTempoReal } from './paragensGrupo';
 import { getFeedTimezone } from './dadosProntos';
 import { podarMapa } from './cacheLimitada';
 
@@ -522,13 +522,10 @@ export class DepartureEngine {
       }
     }
 
-    // Direct UNIR integration if stop is UNIR or has UNIR member stops
-    const unirMemberStops = stop.member_stop_ids.filter((id) => id.startsWith('unir:') || stop!.feed_ids.includes('unir'));
+    // Direct UNIR integration: only `unir:*` member ids, never an STCP primary id on a merged pole
+    const uniqueUnirCodes = idsUnirParaPartidas(stop);
     let unirDirectDepartures: LiveDeparture[] = [];
-    if (unirMemberStops.length > 0 && !longeDeAgora) {
-      const uniqueUnirCodes = stop.feed_ids.includes('unir')
-        ? [...new Set(unirMemberStops.map((id) => id.replace(/^unir:/, '').trim()).filter(Boolean))]
-        : codigosUnirDoGrupo(unirMemberStops);
+    if (uniqueUnirCodes.length > 0 && !longeDeAgora) {
       const listasUnir = await Promise.all(uniqueUnirCodes.map(async (unirCode) => ({
         unirCode,
         directList: await comPrazo(getUnirStopDepartures(unirCode), 5000, []),

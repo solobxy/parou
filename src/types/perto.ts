@@ -31,6 +31,10 @@ export interface NearbyStopItem {
   name: string;
   operatorId: string;
   operatorName: string;
+  /** Operadores distintos neste poste (STCP + UNIR, etc.) */
+  operators?: string[];
+  /** Rumo de viagem (0–360°), quando o servidor o conhece */
+  bearingDeg?: number;
   transportMode: 'Metro' | 'Comboio' | 'Autocarro' | 'Barco' | 'Elétrico';
   latitude: number;
   longitude: number;

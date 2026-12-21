@@ -1427,6 +1427,8 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
         name: stop.name,
         operatorId: stop.feed_ids[0] || 'transportes',
         operatorName: opName,
+        operators: stop.operators,
+        ...(typeof stop.bearingDeg === 'number' ? { bearingDeg: stop.bearingDeg } : {}),
         transportMode: primaryMode as any,
         latitude: stop.lat,
         longitude: stop.lon,
@@ -1653,6 +1655,8 @@ async function corpoDaCelula(i: number, j: number): Promise<string> {
       lon: p.lon,
       modo: modoPrincipalParagem(p.modes[0]),
       op: p.operators[0] || 'Transportes',
+      operators: p.operators,
+      ...(typeof p.bearingDeg === 'number' ? { bearingDeg: p.bearingDeg } : {}),
       ...(unir.length ? { unir } : {}),
     };
   });

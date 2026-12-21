@@ -29,6 +29,14 @@ export function pedeTempoReal(stop: { member_stop_ids?: readonly string[]; feed_
   return (stop.feed_ids || []).some((f) => f === 'stcp' || f === 'carris_metropolitana' || f === 'tub_braga');
 }
 
+/**
+ * Códigos UNIR a pedir à AMP: só membros `unir:*`.
+ * Um poste STCP+UNIR nunca envia o id STCP (`stcp:RF1`) como se fosse código UNIR.
+ */
+export function idsUnirParaPartidas(stop: { member_stop_ids?: readonly string[]; feed_ids?: readonly string[] }): string[] {
+  return codigosUnirDoGrupo(stop.member_stop_ids);
+}
+
 /** Códigos UNIR da AMP de um grupo (`unir:vng:255` → `vng:255`), sem tecto. */
 export function codigosUnirDoGrupo(memberStopIds: readonly string[] | undefined): string[] {
   const vistos = new Set<string>();
