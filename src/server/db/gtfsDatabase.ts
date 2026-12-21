@@ -478,7 +478,8 @@ function initSchema(db: DatabaseSync) {
       arrival_secs INTEGER,
       departure_secs INTEGER,
       stop_sequence INTEGER,
-      pickup_type INTEGER DEFAULT 0
+      pickup_type INTEGER DEFAULT 0,
+      drop_off_type INTEGER DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS idx_stop_times_stop ON stop_times (stop_id, departure_secs);
     CREATE INDEX IF NOT EXISTS idx_stop_times_trip ON stop_times (trip_id);
@@ -488,6 +489,9 @@ function initSchema(db: DatabaseSync) {
 
   try {
     db.exec('ALTER TABLE stop_times ADD COLUMN pickup_type INTEGER DEFAULT 0;');
+  } catch {}
+  try {
+    db.exec('ALTER TABLE stop_times ADD COLUMN drop_off_type INTEGER DEFAULT 0;');
   } catch {}
 
   // 7. Calendar table (service_id schedule per day of week & date range)
@@ -1209,40 +1213,97 @@ export function searchStopsInDb(query: string, limit = 40): DbStop[] {
   }
 }
 
-export function getActiveServiceIds(feedId: string, dateStr: string, dayOfWeekName: string): Set<string> {
+const DIAS_SEMANA = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
+
+function classeDoDia(dayOfWeekName: string): 'saturday' | 'sunday' | 'weekday' {
+  if (dayOfWeekName === 'saturday') return 'saturday';
+  if (dayOfWeekName === 'sunday') return 'sunday';
+  return 'weekday';
+}
+
+function nomeDoDiaUtc(dateStr: string): string {
+  const y = Number(dateStr.slice(0, 4)), m = Number(dateStr.slice(4, 6)), d = Number(dateStr.slice(6, 8));
+  const utc = new Date(Date.UTC(y, m - 1, d));
+  return DIAS_SEMANA[(utc.getUTCDay() + 6) % 7];
+}
+
+function servicosNaData(db: ReturnType<typeof getDatabase>, feedId: string, dateStr: string, dayOfWeekName: string): Set<string> {
   const active = new Set<string>();
+  const hasCalStmt = db.prepare('SELECT count(*) as c FROM calendar WHERE feed_id = ?');
+  const calCount = (hasCalStmt.get(feedId) as any)?.c || 0;
+
+  if (calCount > 0) {
+    const validCol = DIAS_SEMANA.includes(dayOfWeekName as any) ? dayOfWeekName : 'monday';
+    const calStmt = db.prepare(`
+      SELECT service_id FROM calendar
+      WHERE feed_id = ? AND ${validCol} = 1 AND start_date <= ? AND end_date >= ?
+    `);
+    const calRows = calStmt.all(feedId, dateStr, dateStr) as { service_id: string }[];
+    for (const r of calRows) {
+      active.add(r.service_id);
+    }
+  }
+
+  const datesStmt = db.prepare(`
+    SELECT service_id, exception_type FROM calendar_dates
+    WHERE feed_id = ? AND date = ?
+  `);
+  const dateExceptions = datesStmt.all(feedId, dateStr) as { service_id: string; exception_type: number }[];
+  for (const ex of dateExceptions) {
+    if (ex.exception_type === 1) {
+      active.add(ex.service_id);
+    } else if (ex.exception_type === 2) {
+      active.delete(ex.service_id);
+    }
+  }
+  return active;
+}
+
+/** Data mais recente (calendar_dates ou calendar) da mesma classe: dia útil / sábado / domingo. */
+function dataFallbackMesmaClasse(db: ReturnType<typeof getDatabase>, feedId: string, dateStr: string, dayOfWeekName: string): string | null {
+  const classe = classeDoDia(dayOfWeekName);
+  const candidatas = new Set<string>();
   try {
-    const db = getDatabase();
-
-    // 1. Check calendar.txt for this feed
-    const hasCalStmt = db.prepare('SELECT count(*) as c FROM calendar WHERE feed_id = ?');
-    const calCount = (hasCalStmt.get(feedId) as any)?.c || 0;
-
-    if (calCount > 0) {
-      const validCol = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].includes(dayOfWeekName) 
-        ? dayOfWeekName 
-        : 'monday';
-      const calStmt = db.prepare(`
-        SELECT service_id FROM calendar
-        WHERE feed_id = ? AND ${validCol} = 1 AND start_date <= ? AND end_date >= ?
-      `);
-      const calRows = calStmt.all(feedId, dateStr, dateStr) as { service_id: string }[];
-      for (const r of calRows) {
-        active.add(r.service_id);
+    for (const r of db.prepare('SELECT DISTINCT date FROM calendar_dates WHERE feed_id = ?').all(feedId) as { date: string }[]) {
+      if (r.date) candidatas.add(String(r.date));
+    }
+  } catch { /* tabela em falta */ }
+  try {
+    const cal = db.prepare('SELECT MIN(start_date) AS s, MAX(end_date) AS e FROM calendar WHERE feed_id = ?').get(feedId) as { s?: string; e?: string } | undefined;
+    if (cal?.s && cal?.e) {
+      const fim = cal.e < dateStr ? cal.e : dateStr;
+      let y = Number(fim.slice(0, 4)), m = Number(fim.slice(4, 6)), d = Number(fim.slice(6, 8));
+      for (let i = 0; i < 21; i++) {
+        const dt = new Date(Date.UTC(y, m - 1, d - i));
+        const ds = `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}${String(dt.getUTCDate()).padStart(2, '0')}`;
+        if (ds < cal.s) break;
+        candidatas.add(ds);
       }
     }
+  } catch { /* tabela em falta */ }
+  const ordenadas = Array.from(candidatas).filter((d) => d !== dateStr).sort().reverse();
+  for (const d of ordenadas) {
+    if (classeDoDia(nomeDoDiaUtc(d)) !== classe) continue;
+    const s = servicosNaData(db, feedId, d, nomeDoDiaUtc(d));
+    if (s.size > 0) return d;
+  }
+  return null;
+}
 
-    // 2. Overlay calendar_dates.txt: 1 = add, 2 = remove
-    const datesStmt = db.prepare(`
-      SELECT service_id, exception_type FROM calendar_dates
-      WHERE feed_id = ? AND date = ?
-    `);
-    const dateExceptions = datesStmt.all(feedId, dateStr) as { service_id: string; exception_type: number }[];
-    for (const ex of dateExceptions) {
-      if (ex.exception_type === 1) {
-        active.add(ex.service_id);
-      } else if (ex.exception_type === 2) {
-        active.delete(ex.service_id);
+export function getActiveServiceIds(feedId: string, dateStr: string, dayOfWeekName: string): Set<string> {
+  let active = new Set<string>();
+  try {
+    const db = getDatabase();
+    active = servicosNaData(db, feedId, dateStr, dayOfWeekName);
+    // Calendário caducado ou ainda no futuro: sem isto a cidade ficava sem horários. Usa-se o último dia da mesma classe.
+    if (active.size === 0) {
+      const temViagens = db.prepare('SELECT 1 AS x FROM trips WHERE feed_id = ? LIMIT 1').get(feedId);
+      if (temViagens) {
+        const fallback = dataFallbackMesmaClasse(db, feedId, dateStr, dayOfWeekName);
+        if (fallback) {
+          console.warn(`[GTFS] ${feedId}: sem serviços em ${dateStr}; a usar ${fallback} (mesma classe de dia).`);
+          active = servicosNaData(db, feedId, fallback, nomeDoDiaUtc(fallback));
+        }
       }
     }
   } catch (err: any) {
@@ -1250,6 +1311,12 @@ export function getActiveServiceIds(feedId: string, dateStr: string, dayOfWeekNa
   }
 
   return active;
+}
+
+/** Fecha a ligação (testes com bases temporárias). */
+export function _fecharDbParaTeste(): void {
+  try { dbInstance?.close(); } catch { /* já fechada */ }
+  dbInstance = null;
 }
 
 export interface RawDepartureRow {
