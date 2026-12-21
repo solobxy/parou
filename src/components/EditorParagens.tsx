@@ -98,17 +98,18 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
   useEffect(() => {
     if (!linhaAtiva || !aPesquisar) return;
     let atual = true;
+    const controlo = new AbortController();
     const texto = linhaAtiva.texto.trim();
     const chave = chaveAtiva;
     const id = setTimeout(async () => {
       try {
-        const lista = await searchDestinations(texto, origem.lat, origem.lon);
+        const lista = await searchDestinations(texto, origem.lat, origem.lon, controlo.signal);
         if (atual) setResultado({ chave, lista, falhou: false });
       } catch {
-        if (atual) setResultado({ chave, lista: [], falhou: true });
+        if (atual && !controlo.signal.aborted) setResultado({ chave, lista: [], falhou: true });
       }
     }, 120);
-    return () => { atual = false; clearTimeout(id); };
+    return () => { atual = false; controlo.abort(); clearTimeout(id); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chaveAtiva, aPesquisar]);
 

@@ -202,6 +202,11 @@ export function createDatabaseBackupVacuum(): void {
   }
 }
 
+/** Só para testes: injecta uma base em memória no sítio de gtfs.db */
+export function definirBaseParaTestes(db: DatabaseSync | null): void {
+  dbInstance = db;
+}
+
 export function getDatabase(): DatabaseSync {
   if (dbInstance) {
     try {

@@ -940,7 +940,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
     // Só conta a resposta da última pesquisa (as antigas são canceladas e não baralham a lista)
     const controlo = new AbortController();
-    const timer = setTimeout(async () => {
+    // InputPesquisa já espera 180 ms depois da última letra; aqui pede-se logo, para a lista não atrasar outra vez
+    (async () => {
       // Só se envia a localização quando a pessoa a tem (ou a escolheu): com ela, os locais vêm por ordem de distância;
       // sem ela, vêm os que melhor correspondem ao que escreveu (e não os "mais perto de Lisboa", que ninguém pediu)
       try {
@@ -950,10 +951,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
       } catch {
         if (!controlo.signal.aborted) { setSuggestions([]); setEstadoPesquisa('erro'); }
       }
-    }, 120);
+    })();
     setEstadoPesquisa('a-procurar');
 
-    return () => { controlo.abort(); clearTimeout(timer); };
+    return () => { controlo.abort(); };
   }, [destinationQuery, pesquisaNonce]);
 
   const calculateRoutesToDestination = async (destLat: number, destLon: number, destName = 'Destino') => {
