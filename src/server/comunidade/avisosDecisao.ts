@@ -1,12 +1,14 @@
 // Decide, sem base de dados e sem relógio próprio, que avisos graves a Comunidade deve publicar agora.
 // Fica à parte de avisos.ts para se poder testar com dados inventados. Regras (pedidas pelo Criador):
-//   • incêndios gravíssimos e avisos vermelhos do IPMA: a qualquer hora, com dicas de segurança;
+//   • incêndios gravíssimos e avisos laranja/vermelhos do IPMA: a qualquer hora, com dicas de segurança;
+//   • avisos do IPMA: um único post consolidado por episódio; agravamentos atualizam esse post;
 //   • greves e feriados nacionais: só de dia, com intervalo entre posts e um máximo por dia;
 //   • festas e épocas do ano (Natal, Páscoa, 25 de Abril, Santos Populares…, ver src/utils/festas.ts): uma vez por ano,
 //     na janela de horas de cada uma, com imagem própria; depois das greves e antes do «Amanhã é feriado».
 import type { PostAviso, IncendioGrave } from './avisosTextos';
-import { postIncendios, postAvisoVermelho, postGreve, postFeriado, postFesta } from './avisosTextos';
+import { postIncendios, postAvisosTempo, postGreve, postFeriado, postFesta, zonasDoAvisoTempo } from './avisosTextos';
 import type { Festa } from '../../utils/festas';
+import { chaveIpmaEstavel, type EstadoTempoEvento, type NivelTempo } from './avisosTempoEstado';
 
 export interface CandidatoLike {
   id: string;
@@ -50,9 +52,22 @@ export interface EstadoAvisos {
   ultimoNaoUrgenteMs: number;
   fogos24h: number;
   ultimoFogoMs: number;
+  /** Episódio IPMA em curso (persistido). Sem isto, reconstrói-se a partir dos ids já publicados. */
+  tempo?: EstadoTempoEvento | null;
+  ultimoTempoMs?: number;
+  publicacaoTempoId?: string | null;
 }
 
 export type TipoProposta = 'fogo' | 'tempo' | 'greve' | 'feriado' | 'festa';
+
+export interface SnapshotTempo {
+  nivelMax: NivelTempo;
+  chaves: string[];
+  distritos: string[];
+  tipos: string[];
+  vermelhos: string[];
+  laranjas: string[];
+}
 
 export interface Proposta {
   tipo: TipoProposta;
@@ -60,6 +75,9 @@ export interface Proposta {
   /** Tudo o que este post cobre (para não voltar a publicar) */
   ids: Array<{ id: string; grupo: string }>;
   post: PostAviso;
+  /** Se existir, actualiza este post em vez de criar outro */
+  atualizarPublicacaoId?: string;
+  tempoSnapshot?: SnapshotTempo;
 }
 
 export const LIMITES = {
@@ -75,14 +93,155 @@ export const LIMITES = {
   DIA_FIM: 23,
   FERIADO_DE: 16,
   FERIADO_ATE: 22,
+  /** Sem avisos laranja/vermelhos durante este tempo, o episódio dá-se por terminado */
+  TEMPO_FIM_EPISODIO_MS: 6 * 3600_000,
+  /** Novo post de um episódio novo: espera se o anterior ainda é recente */
+  TEMPO_COOLDOWN_MS: 6 * 3600_000,
+  /** Sem post activo para actualizar, no máximo um post de agravamento após este intervalo */
+  TEMPO_UPDATE_COOLDOWN_MS: 3 * 3600_000,
 };
 
 const HORA = 3600_000;
+
+/** Distritos com muita gente nos transportes: um aviso vermelho novo aqui é agravamento. */
+export const DISTRITOS_MAIORES = new Set([
+  'Lisboa', 'Porto', 'Setúbal', 'Braga', 'Faro', 'Coimbra', 'Aveiro', 'Funchal', 'Ponta Delgada',
+  'Madeira (costa sul)', 'Madeira (costa norte)', 'Açores (grupo oriental)',
+]);
 
 export function incendioGravissimo(i: IncidenteLike): boolean {
   if (i.tipo !== 'incendio' || i.aAcalmar || !i.distrito) return false;
   const m = i.meios;
   return m.humanos >= LIMITES.FOGO_OPERACIONAIS || (i.importante && m.humanos >= LIMITES.FOGO_OPERACIONAIS_COM_AEREOS && m.aereos >= LIMITES.FOGO_AEREOS);
+}
+
+interface AvisoTempoCandidato {
+  chave: string;
+  nivel: NivelTempo;
+  distritos: string[];
+  tipos: string[];
+  quando?: string;
+  idOriginal: string;
+  grupo: string;
+}
+
+export function avisoTempoDeCandidato(c: CandidatoLike): AvisoTempoCandidato | null {
+  if (!c.id.startsWith('ipma:')) return null;
+  const chaveGrupo = chaveIpmaEstavel(c.grupo || '') || chaveIpmaEstavel(c.id);
+  let nivel: NivelTempo | null = chaveGrupo?.endsWith(':red') ? 'red' : chaveGrupo?.endsWith(':orange') ? 'orange' : null;
+  if (!nivel) {
+    if (c.urgente || /vermelho/i.test(c.titulo)) nivel = 'red';
+    else if (/laranja/i.test(c.titulo)) nivel = 'orange';
+  }
+  if (!nivel) return null;
+  const area = (chaveGrupo || '').split(':')[1] || c.distritos[0] || 'PT';
+  const [tiposTxt, ...resto] = String(c.corpo || '').split(' · ');
+  return {
+    chave: `ipma:${area}:${nivel}`,
+    nivel,
+    distritos: zonasDoAvisoTempo(c.distritos),
+    tipos: (tiposTxt || '').split(', ').map((t) => t.trim()).filter(Boolean),
+    quando: resto.join(' · ') || undefined,
+    idOriginal: c.id,
+    grupo: c.grupo || `ipma:${area}:${nivel}`,
+  };
+}
+
+export function snapshotDosAvisos(avisos: AvisoTempoCandidato[]): SnapshotTempo | null {
+  if (!avisos.length) return null;
+  const vermelhos = zonasDoAvisoTempo(avisos.filter((a) => a.nivel === 'red').flatMap((a) => a.distritos));
+  const laranjas = zonasDoAvisoTempo(avisos.filter((a) => a.nivel === 'orange').flatMap((a) => a.distritos)).filter((d) => !vermelhos.includes(d));
+  return {
+    nivelMax: vermelhos.length ? 'red' : 'orange',
+    chaves: Array.from(new Set(avisos.map((a) => a.chave))).sort(),
+    distritos: Array.from(new Set([...vermelhos, ...laranjas])),
+    tipos: Array.from(new Set(avisos.flatMap((a) => a.tipos))).sort(),
+    vermelhos,
+    laranjas,
+  };
+}
+
+function mesmoConjunto(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  const s = new Set(a);
+  return b.every((x) => s.has(x));
+}
+
+/** Mudança de timestamps ou de texto de janela não conta: só distrito, nível e fenómeno. */
+export function conteudoTempoIgual(a: SnapshotTempo, b: Pick<EstadoTempoEvento, 'chaves' | 'tipos' | 'nivelMax' | 'distritos'>): boolean {
+  if (a.nivelMax !== b.nivelMax || !mesmoConjunto(a.chaves, b.chaves)) return false;
+  // Estado recuperado de ids antigos ainda não tem fenómenos nem distritos: as chaves chegam.
+  if (!b.tipos.length && !b.distritos.length) return true;
+  return mesmoConjunto(a.tipos, b.tipos);
+}
+
+export function agravamentoMaterial(atual: SnapshotTempo, anterior: Pick<EstadoTempoEvento, 'chaves' | 'nivelMax' | 'distritos' | 'tipos'>): boolean {
+  if (anterior.nivelMax !== 'red' && atual.nivelMax === 'red') return true;
+  const chavesAntes = new Set(anterior.chaves);
+  const vermelhosNovos = atual.chaves.filter((c) => c.endsWith(':red') && !chavesAntes.has(c));
+  if (vermelhosNovos.length) return true;
+  const distritosAntes = new Set(anterior.distritos);
+  if (anterior.distritos.length && atual.vermelhos.some((d) => DISTRITOS_MAIORES.has(d) && !distritosAntes.has(d))) return true;
+  const tiposAntes = new Set(anterior.tipos.map((t) => t.toLowerCase()));
+  if (anterior.tipos.length && atual.nivelMax === 'red' && atual.tipos.some((t) => !tiposAntes.has(t.toLowerCase()))) return true;
+  return false;
+}
+
+function idsDoSnapshot(avisos: AvisoTempoCandidato[]): Array<{ id: string; grupo: string }> {
+  const ids: Array<{ id: string; grupo: string }> = [{ id: 'tempo:evento', grupo: 'tempo' }];
+  const vistos = new Set<string>(['tempo:evento']);
+  for (const a of avisos) {
+    if (!vistos.has(a.chave)) { ids.push({ id: a.chave, grupo: 'tempo' }); vistos.add(a.chave); }
+    if (!vistos.has(a.idOriginal)) { ids.push({ id: a.idOriginal, grupo: a.grupo }); vistos.add(a.idOriginal); }
+  }
+  return ids;
+}
+
+function quandoComum(avisos: AvisoTempoCandidato[]): string | undefined {
+  const q = new Set(avisos.map((a) => a.quando).filter(Boolean) as string[]);
+  return q.size === 1 ? Array.from(q)[0] : undefined;
+}
+
+function estadoTempoDe(s: EstadoAvisos): EstadoTempoEvento | null {
+  if (s.tempo) return s.tempo;
+  const chaves = new Set<string>();
+  for (const id of s.jaPublicados) {
+    const c = chaveIpmaEstavel(id);
+    if (c) chaves.add(c);
+  }
+  const ultimo = s.ultimoTempoMs || s.ultimoPorGrupo.get('tempo') || 0;
+  if (!chaves.size && !ultimo) return null;
+  return {
+    publicacaoId: s.publicacaoTempoId || null,
+    ultimoMs: ultimo,
+    nivelMax: [...chaves].some((c) => c.endsWith(':red')) ? 'red' : chaves.size ? 'orange' : null,
+    chaves: [...chaves],
+    distritos: [],
+    tipos: [],
+    ativo: ultimo > 0 && s.agoraMs - ultimo < 24 * HORA,
+  };
+}
+
+function propostaTempo(
+  avisos: AvisoTempoCandidato[],
+  snap: SnapshotTempo,
+  atualizacao: boolean,
+  publicacaoId?: string | null,
+): Proposta {
+  return {
+    tipo: 'tempo',
+    urgente: snap.nivelMax === 'red',
+    ids: idsDoSnapshot(avisos),
+    atualizarPublicacaoId: publicacaoId || undefined,
+    tempoSnapshot: snap,
+    post: postAvisosTempo({
+      vermelhos: snap.vermelhos,
+      laranjas: snap.laranjas,
+      tipos: snap.tipos,
+      quando: quandoComum(avisos),
+      atualizacao,
+    }),
+  };
 }
 
 export function decidirAvisos(
@@ -107,19 +266,26 @@ export function decidirAvisos(
     propostas.push({ tipo: 'fogo', urgente: true, ids: top.map((i) => ({ id: `fogo:${i.id}`, grupo: 'fogo' })), post: postIncendios(lista) });
   }
 
-  // 2. Avisos vermelhos do IPMA: juntos num só post
-  const vermelhos = e.candidatos.filter((c) => c.id.startsWith('ipma:') && c.urgente && novo(c));
-  if (vermelhos.length) {
-    const partes = vermelhos.map((c) => {
-      const [tipos, ...resto] = c.corpo.split(' · ');
-      return { tipos: (tipos || '').split(', ').filter(Boolean), quando: resto.join(' · ') };
-    });
-    const quandos = new Set(partes.map((p) => p.quando).filter(Boolean));
-    propostas.push({
-      tipo: 'tempo', urgente: true,
-      ids: vermelhos.map((c) => ({ id: c.id, grupo: grupoDe(c) })),
-      post: postAvisoVermelho({ distritos: vermelhos.flatMap((c) => c.distritos), tipos: partes.flatMap((p) => p.tipos), quando: quandos.size === 1 ? Array.from(quandos)[0] : undefined }),
-    });
+  // 2. Avisos laranja e vermelhos do IPMA: um post por episódio, sem repetir timestamps
+  const avisosTempo = e.candidatos.map(avisoTempoDeCandidato).filter((a): a is AvisoTempoCandidato => Boolean(a));
+  const snap = snapshotDosAvisos(avisosTempo);
+  const anterior = estadoTempoDe(s);
+  if (snap) {
+    const episodioAberto = Boolean(anterior && (anterior.ativo || (anterior.ultimoMs > 0 && s.agoraMs - anterior.ultimoMs < LIMITES.TEMPO_FIM_EPISODIO_MS)));
+    const postActivo = anterior?.publicacaoId || s.publicacaoTempoId || null;
+    if (!anterior || !episodioAberto) {
+      const emCooldown = Boolean(anterior && anterior.ultimoMs > 0 && s.agoraMs - anterior.ultimoMs < LIMITES.TEMPO_COOLDOWN_MS);
+      if (!emCooldown) propostas.push(propostaTempo(avisosTempo, snap, false));
+      else if (anterior && postActivo && !conteudoTempoIgual(snap, anterior)) propostas.push(propostaTempo(avisosTempo, snap, true, postActivo));
+    } else if (!conteudoTempoIgual(snap, anterior)) {
+      const grave = agravamentoMaterial(snap, anterior);
+      if (postActivo) {
+        propostas.push(propostaTempo(avisosTempo, snap, grave, postActivo));
+      } else if (grave && s.agoraMs - (anterior.ultimoMs || 0) >= LIMITES.TEMPO_UPDATE_COOLDOWN_MS) {
+        propostas.push(propostaTempo(avisosTempo, snap, true));
+      }
+      // Sem post para actualizar e sem agravamento (ou ainda em cooldown): não se cria outro post.
+    }
   }
 
   // 3. Greves e feriados: só de dia, um por passagem, com intervalo e máximo por dia
@@ -142,4 +308,29 @@ export function decidirAvisos(
     }
   }
   return propostas;
+}
+
+/** Aplica o resultado de uma decisão ao estado em memória (testes e persistência). */
+export function estadoTempoAposDecisao(
+  anterior: EstadoTempoEvento | null | undefined,
+  propostas: Proposta[],
+  agoraMs: number,
+  publicacaoId: string | null,
+  aindaHaAvisos: boolean,
+): EstadoTempoEvento {
+  const p = propostas.find((x) => x.tipo === 'tempo' && x.tempoSnapshot);
+  if (p?.tempoSnapshot) {
+    return {
+      publicacaoId: p.atualizarPublicacaoId || publicacaoId,
+      ultimoMs: p.atualizarPublicacaoId ? (anterior?.ultimoMs || agoraMs) : agoraMs,
+      nivelMax: p.tempoSnapshot.nivelMax,
+      chaves: p.tempoSnapshot.chaves,
+      distritos: p.tempoSnapshot.distritos,
+      tipos: p.tempoSnapshot.tipos,
+      ativo: true,
+    };
+  }
+  if (!aindaHaAvisos && anterior) return { ...anterior, ativo: false };
+  if (anterior) return { ...anterior, ativo: aindaHaAvisos || anterior.ativo };
+  return { publicacaoId: null, ultimoMs: 0, nivelMax: null, chaves: [], distritos: [], tipos: [], ativo: false };
 }
