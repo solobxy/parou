@@ -86,6 +86,7 @@ import {
 } from '../types/perto';
 import { CentralAlert } from '../types/alerts';
 import { LineChip } from './LineChip';
+import { SeloModoLinha, estiloTintaLinha, codigoLinhaCurto } from './SeloLinha';
 import { FavoritasSemLocalizacao, ParagensRapidas, paragensFavoritas, type ParagemFavorita } from './FavoritasSemLocalizacao';
 import { AvisoPartida, AvisoPartidaParagem } from './AvisoPartida';
 import { EstadoPartida } from './EstadoPartida';
@@ -2832,12 +2833,13 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
   return (
     <div
-      className="relative flex flex-col lg:flex-row w-full h-full bg-[#FFFFFF] overflow-hidden"
+      className="relative flex flex-col lg:flex-row w-full h-full bg-[var(--d6-page)] overflow-hidden"
       // O ecrã do Perto nunca desliza como um todo (só as listas lá dentro)
       onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } }}
     >
       {/* Painel: Transportes perto */}
-      <aside className="relative z-10 -mt-4 lg:mt-0 flex-1 min-h-0 lg:flex-none lg:w-[460px] lg:h-full flex flex-col bg-[#FFFFFF] rounded-t-[20px] lg:rounded-none shadow-[0_-8px_24px_rgba(17,17,17,0.08)] lg:shadow-none lg:border-r lg:border-[#E6E6E3]">
+      <aside className="d6-sheet relative z-10 -mt-4 lg:mt-0 flex-1 min-h-0 lg:flex-none lg:w-[460px] lg:h-full flex flex-col lg:rounded-none lg:shadow-none lg:border-r lg:border-[var(--d6-hairline)]">
+        <span className="d6-grabber lg:hidden" aria-hidden="true" />
         {/* Cabeçalho (telemóvel): na rota, seta para voltar aos transportes perto */}
         {emRota && (selectedDestination || emViagem) && (
           <div className="lg:hidden shrink-0 px-4 pt-2 pb-2.5">
@@ -2886,7 +2888,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         <div className={`${emRota ? 'hidden ' : ''}lg:hidden shrink-0 px-4 pt-2 pb-2.5`}>
           <div className="mt-2.5 flex items-end justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="font-condensada text-[22px] leading-none font-bold text-[#111111]">
+              <h2 className="font-condensada text-[24px] leading-none font-bold text-[var(--d6-ink)]">
                 {t('Transportes perto')}
               </h2>
               <p className="text-[12px] text-[#5C5C5C] mt-1 truncate">{subtitulo}</p>
@@ -3000,12 +3002,11 @@ export const PertoView: React.FC<PertoViewProps> = ({
               key={tab}
               onClick={() => setActiveFilterTab(tab)}
               disabled={!localizacaoPronta}
-              className={`shrink-0 h-8 px-3 text-[13px] font-semibold rounded-full capitalize whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-default ${
-                activeFilterTab === tab
-                  ? 'bg-[#111111] text-[#FFFFFF]'
-                  : 'bg-[#F4F4F2] text-[#111111]'
+              className={`d6-pill shrink-0 h-8 px-3 text-[13px] font-semibold capitalize whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-default ${
+                activeFilterTab === tab ? 'd6-pill-ativa' : ''
               }`}
             >
+              {tab === 'autocarro' ? <Bus className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'metro' ? <TrainFrontTunnel className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'comboio' ? <TrainFront className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'barco' ? <Ship className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'favoritos' ? <Star className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : null}
               {tab === 'todos' ? t('Todos') : tab === 'favoritos' ? t('Favoritas') : t(tab)}
             </button>
           ))}
@@ -3199,9 +3200,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 <div
                   key={stop.id}
                   data-teste="paragem-perto"
-                  className={`rounded-[14px] border p-3.5 transition-[background-color,border-color,transform] duration-150 active:scale-[0.985] cursor-pointer ${
-                    isSelected ? 'border-[#111111] bg-[#F4F4F2]/60' : 'border-[#E6E6E3] bg-[#FFFFFF] active:bg-[#F4F4F2]'
+                  className={`d6-card d6-linha-tint p-3.5 cursor-pointer ${
+                    isSelected ? 'ring-2 ring-[var(--d6-pill)]' : ''
                   }`}
+                  style={estiloTintaLinha(stop.nextDepartures?.[0]?.lineColor || stop.lines?.[0]?.color)}
                   onClick={() => {
                     setSelectedStop(stop);
                     const lat = Number(stop.latitude);
@@ -3239,7 +3241,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
                   {/* Partidas */}
                   {stopDeps.length > 0 ? (
-                    <div className="mt-2 divide-y divide-[#E6E6E3]">
+                    <div className="mt-2">
                       {outdatedNotice && (
                         <div className="py-1 px-1 mb-1 bg-[#F4F4F2] rounded-[6px] text-[12px] text-[#5C5C5C] flex items-center gap-1.5">
                           <AlertTriangle className="w-3 h-3 text-[#5C5C5C] stroke-[2] shrink-0" />
@@ -3265,12 +3267,14 @@ export const PertoView: React.FC<PertoViewProps> = ({
                             onClick={podeAbrir ? (e) => { e.stopPropagation(); abrir(); } : undefined}
                             onKeyDown={podeAbrir ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); abrir(); } } : undefined}
                             aria-label={podeAbrir ? rotuloPercurso(lineCode, destination) : undefined}
-                            className={`py-2 flex items-center justify-between gap-3 ${podeAbrir ? 'cursor-pointer active:bg-[#F4F4F2]' : ''}`}
+                            className={`d6-linha-tint d6-press my-1.5 px-2.5 py-2 flex items-center justify-between gap-3 ${podeAbrir ? 'cursor-pointer' : ''}`}
+                            style={estiloTintaLinha(lineColor)}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <LineChip number={lineCode} color={lineColor} />
+                              <SeloModoLinha modo={stop.transportMode} color={lineColor} />
                               <div className="min-w-0">
-                                <div className="text-[15px] font-medium text-[#111111] leading-tight truncate">
+                                <div className="d6-codigo-linha text-[18px] leading-none">{codigoLinhaCurto(lineCode)}</div>
+                                <div className="text-[15px] font-bold text-[var(--d6-ink)] leading-tight truncate mt-0.5">
                                   {destinoReal(dep, destination)}
                                 </div>
                                 {etiquetaGreve(dep, destination)}
@@ -3349,12 +3353,12 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
         {/* Detalhe da paragem escolhida */}
         {selectedStop && (
-          <div className="painel-paragem absolute inset-0 z-20 flex flex-col bg-[#FFFFFF] rounded-t-[20px] lg:rounded-none">
-            <div className={`shrink-0 px-3 pt-2 border-b border-[#E6E6E3] ${linhaAberta ? 'pb-1 max-lg:border-b-0' : 'pb-3'}`}>
-              <div className={`flex items-start gap-2.5 ${linhaAberta ? 'max-lg:hidden' : ''}`}>
+          <div className="painel-paragem d6-sheet absolute inset-0 z-20 flex flex-col lg:rounded-none">
+            <div className={`shrink-0 px-3 pt-1.5 border-b border-[var(--d6-hairline)] ${linhaAberta ? 'pb-1 max-lg:border-b-0' : 'pb-1.5'}`}>
+              <div className={`flex items-start gap-2 ${linhaAberta ? 'max-lg:hidden' : ''}`}>
                 <button
                   onClick={fecharParagem}
-                  className="relative shrink-0 w-10 h-10 -ml-0.5 rounded-full bg-[#F4F4F2] active:bg-[#E6E6E3] text-[#111111] flex items-center justify-center cursor-pointer after:content-[''] after:absolute after:-inset-1.5"
+                  className="relative shrink-0 w-10 h-10 -ml-0.5 rounded-full bg-[var(--d6-page)] text-[var(--d6-ink)] flex items-center justify-center cursor-pointer after:content-[''] after:absolute after:-inset-1.5"
                   aria-label={t('Voltar aos transportes perto')}
                 >
                   <ArrowLeft className="w-5 h-5 stroke-[2.25]" />
@@ -3363,7 +3367,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                   {(() => {
                     const estilo = ESTILO_MODO[normalizeTransportMode(selectedStop.transportMode)] || ESTILO_MODO.Autocarro;
                     return (
-                      <h2 className="flex items-center gap-2 font-semibold text-[17px] text-[#111111] leading-tight min-w-0">
+                      <h2 className="flex items-center gap-2 font-bold text-[17px] text-[var(--d6-ink)] leading-tight min-w-0">
                         <span
                           className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center [&_svg]:w-[13px] [&_svg]:h-[13px] [&_span]:!text-[12px]"
                           style={{ background: estilo.cor }}
@@ -3375,169 +3379,26 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     );
                   })()}
                   {selectedStop.direction && (
-                    <div className="text-[13px] font-medium text-[#111111]/75 mt-0.5 truncate">
+                    <div className="text-[12.5px] font-medium text-[var(--d6-ink-soft)] mt-0.5 truncate">
                       {textoSentido(selectedStop)}
                     </div>
                   )}
-                  <div className="text-xs text-[#5C5C5C] mt-0.5">
-                    {selectedStop.operatorName || normalizeTransportMode(selectedStop.transportMode)} · {distanciaViva(userCoords, selectedStop)?.texto ?? traduzirDistancia(selectedStop.formattedDistance)}
-                    {(distanciaViva(userCoords, selectedStop)?.minutos ?? selectedStop.walkingMinutes) ? ` · ${t('{n} min a pé', { n: distanciaViva(userCoords, selectedStop)?.minutos ?? selectedStop.walkingMinutes })}` : ''}
+                  <div className="text-xs text-[var(--d6-ink-soft)] mt-0.5 flex items-center gap-1.5 min-w-0 flex-nowrap">
+                    <span className="truncate">
+                      {[
+                        selectedStop.operatorName || normalizeTransportMode(selectedStop.transportMode),
+                        distanciaViva(userCoords, selectedStop)?.texto ?? traduzirDistancia(selectedStop.formattedDistance),
+                        (distanciaViva(userCoords, selectedStop)?.minutos ?? selectedStop.walkingMinutes)
+                          ? t('{n} min a pé', { n: distanciaViva(userCoords, selectedStop)?.minutos ?? selectedStop.walkingMinutes })
+                          : '',
+                      ].filter(Boolean).join(' · ')}
+                    </span>
+                    <FrescuraDados compacto quando={lastStopFetchedAt || lastFetchedAt} aoAtualizar={() => setAtualizacaoParagem((n) => n + 1)} />
                   </div>
-                  <FrescuraDados quando={lastStopFetchedAt || lastFetchedAt} aoAtualizar={() => setAtualizacaoParagem((n) => n + 1)} />
                 </div>
                 {botaoFavorito(selectedStop, '-mr-1')}
               </div>
-              {/* Outras paragens no mesmo sítio (ex.: STCP e UNIR no mesmo poste): trocar sem voltar à lista */}
-              {(() => {
-                const comExtra = [...filteredStops];
-                [...grupoExtra, selectedStop].forEach((g) => { if (!comExtra.some((f) => f.id === g.id)) comExtra.push(g); });
-                const grupo = comExtra
-                  .filter((s) => s.id === selectedStop.id || metrosEntre(s, selectedStop) <= 30)
-                  .sort((x, y) => String(x.operatorName || '').localeCompare(String(y.operatorName || '')) || String(x.id).localeCompare(String(y.id)));
-                if (grupo.length < 2 || linhaAberta) return null;
-                // Etiqueta de cada poste. Se dois ficam iguais (mesmo operador e sem sentido), distingue-os
-                // pela distância e, em último caso, por um número, para nunca haver dois botões "STCP" iguais.
-                const baseEtiqueta = (s: typeof grupo[number]) => {
-                  const sentido = s.direction && !s.arrivalsOnly ? ` · ${formatTransitName(s.direction.split(' · ')[0])}` : '';
-                  return `${s.operatorName || 'Paragem'}${sentido}`;
-                };
-                const contagem = new Map<string, number>();
-                grupo.forEach((s) => contagem.set(baseEtiqueta(s), (contagem.get(baseEtiqueta(s)) || 0) + 1));
-                const vistas = new Map<string, number>();
-                const etiquetas = new Map<string, string>();
-                grupo.forEach((s) => {
-                  const b = baseEtiqueta(s);
-                  if ((contagem.get(b) || 0) < 2) { etiquetas.set(s.id, b); return; }
-                  const n = (vistas.get(b) || 0) + 1;
-                  vistas.set(b, n);
-                  etiquetas.set(s.id, `${b} · ${t('poste')} ${n}`);
-                });
-                return (
-                  <div className="mt-2.5 -mx-3 px-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-teste="paragens-mesmo-sitio">
-                    {grupo.map((s) => {
-                      const ativa = s.id === selectedStop.id;
-                      return (
-                        <button
-                          key={s.id}
-                          onClick={() => { if (!ativa) setSelectedStop(s); }}
-                          aria-pressed={ativa}
-                          className={`shrink-0 max-w-[230px] h-9 px-3 rounded-full border text-[13px] font-semibold truncate cursor-pointer ${
-                            ativa ? 'bg-[#111111] border-[#111111] text-[#FFFFFF]' : 'bg-[#FFFFFF] border-[#E6E6E3] text-[#111111] active:bg-[#F4F4F2]'
-                          }`}
-                        >
-                          {etiquetas.get(s.id)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
             </div>
-
-            {/* Ver a outra hora: botão discreto no cabeçalho; ao tocar abre por baixo os dias e dois modos («A partir das» uma
-                hora, ou a última de cada linha). Fecha sozinho depois de escolher. */}
-            {!linhaAberta && !selectedStop.arrivalsOnly && (() => {
-              const dias = proximosDias(7);
-              const idxDia = horaVer ? Math.max(0, dias.findIndex((d) => d.data === horaVer.data)) : 0;
-              const rotuloDia = dias[idxDia]?.rotulo || '';
-              const rotulo = seletorHora ? t('Escolher dia e hora')
-                : !horaVer ? t('Agora')
-                : horaVer.modo === 'hora' ? `${rotuloDia}, ${horaVer.hora}`
-                : `${t('Últimas')} · ${rotuloDia}`;
-              const horaAgora = () => {
-                const d = new Date(Date.now() + 5 * 60_000);
-                const [h, m] = d.toLocaleTimeString('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', hour12: false }).split(':').map(Number);
-                const arred = Math.floor(m / 5) * 5;
-                return `${String(h).padStart(2, '0')}:${String(arred).padStart(2, '0')}`;
-              };
-              const horaAtual = horaVer?.modo === 'hora' ? horaVer.hora : horaAgora();
-              const modoUltimas = horaVer?.modo === 'ultimas';
-              const cheio = Boolean(horaVer) && !seletorHora;
-              return (
-                <div className="shrink-0 px-3 py-2 border-b border-[#E6E6E3]" data-teste="escolher-hora">
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setSeletorHora((v) => !v)}
-                      aria-expanded={seletorHora}
-                      aria-label={horaVer && !seletorHora ? `${t('Escolher dia e hora')}: ${rotulo}` : t('Escolher dia e hora')}
-                      data-teste="botao-hora"
-                      className={`h-10 pl-3 pr-2.5 rounded-full text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer min-w-0 ${
-                        cheio ? 'bg-[#111111] text-[#FFFFFF]' : 'bg-[#F4F4F2] text-[#111111] active:bg-[#E6E6E3]'
-                      }`}
-                    >
-                      <Clock className="w-4 h-4 stroke-[2.25] shrink-0" aria-hidden="true" />
-                      <span className="truncate">{rotulo}</span>
-                      <ChevronDown className={`w-4 h-4 stroke-[2.25] shrink-0 transition-transform duration-200 motion-reduce:transition-none ${seletorHora ? 'rotate-180' : ''}`} aria-hidden="true" />
-                    </button>
-                    {horaVer && (
-                      <button
-                        type="button"
-                        onClick={() => { setHoraVer(null); setSeletorHora(false); }}
-                        aria-label={t('Voltar a agora')}
-                        data-teste="voltar-agora"
-                        className="h-10 px-2.5 rounded-full text-[13px] font-semibold text-[#111111] flex items-center gap-1.5 cursor-pointer active:bg-[#F4F4F2] shrink-0 underline underline-offset-4 decoration-[#E6E6E3]"
-                      >
-                        <RotateCcw className="w-4 h-4 stroke-[2.25]" aria-hidden="true" />
-                        {t('Agora')}
-                      </button>
-                    )}
-                  </div>
-                  {seletorHora && (
-                    <div className="mt-2 space-y-2" data-teste="seletor-hora">
-                      {/* dias: esbatido na ponta direita (há mais para o lado); no computador passam para a linha de baixo */}
-                      <div className="[mask-image:linear-gradient(to_right,#000_85%,transparent)] lg:[mask-image:none] lg:[&>div]:flex-wrap">
-                        <SeletorDias
-                          dias={dias}
-                          escolhido={idxDia}
-                          onEscolher={(i) => setHoraVer((h) => (h?.modo === 'ultimas'
-                            ? { modo: 'ultimas', data: dias[i].data }
-                            : { modo: 'hora', data: dias[i].data, hora: h?.modo === 'hora' ? h.hora : horaAgora() }))}
-                        />
-                      </div>
-                      {/* dois modos lado a lado: a partir de uma hora, ou a última de cada linha */}
-                      <div role="group" aria-label={t('O que ver')} className="flex items-stretch gap-1.5">
-                        {modoUltimas ? (
-                          <button
-                            type="button"
-                            onClick={() => setHoraVer((h) => ({ modo: 'hora', data: h?.data || dias[0].data, hora: horaAgora() }))}
-                            aria-pressed={false}
-                            data-teste="modo-a-partir"
-                            className="h-10 px-3 rounded-[10px] border border-[#E6E6E3] bg-[#FFFFFF] text-[13px] font-semibold text-[#111111] whitespace-nowrap cursor-pointer active:bg-[#F4F4F2]"
-                          >
-                            {t('A partir das')}…
-                          </button>
-                        ) : (
-                          <label className="h-10 pl-3 pr-2 rounded-[10px] border border-[#E6E6E3] bg-[#FFFFFF] flex items-center gap-2 min-w-0 cursor-pointer">
-                            {/* em ecrãs estreitos fica só a hora (o rótulo continua para o leitor de ecrã) */}
-                            <span className="text-[13px] font-medium text-[#5C5C5C] whitespace-nowrap max-[359px]:sr-only">{t('A partir das')}</span>
-                            <CampoHora
-                              valor={horaAtual}
-                              aoMudar={(v) => setHoraVer((h) => ({ modo: 'hora', data: h?.data || dias[0].data, hora: v }))}
-                              aoConfirmar={() => setSeletorHora(false)}
-                              rotulo={t('Hora')}
-                              teste="hora-escolhida"
-                            />
-                          </label>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => { setHoraVer((h) => ({ modo: 'ultimas', data: h?.data || dias[0].data })); setSeletorHora(false); }}
-                          aria-pressed={modoUltimas}
-                          data-teste="ultima-partida"
-                          className={`h-10 px-3 rounded-[10px] border text-[13px] font-semibold whitespace-nowrap cursor-pointer ${
-                            modoUltimas ? 'bg-[#111111] border-[#111111] text-[#FFFFFF]' : 'bg-[#FFFFFF] border-[#E6E6E3] text-[#111111] active:bg-[#F4F4F2]'
-                          }`}
-                        >
-                          {t('Última de cada linha')}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-
             {/* Percurso da linha escolhida (também desenhado no mapa) */}
             {linhaAberta && (
               <div className="flex-1 min-h-0 flex flex-col" data-teste="percurso-linha">
@@ -3671,8 +3532,161 @@ export const PertoView: React.FC<PertoViewProps> = ({
               </div>
             )}
 
+            {!linhaAberta && (
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-24" data-teste="folha-paragem-scroll">
+              <div className="px-3 pt-1">
+              {/* Outras paragens no mesmo sítio (ex.: STCP e UNIR no mesmo poste): trocar sem voltar à lista */}
+              {(() => {
+                const comExtra = [...filteredStops];
+                [...grupoExtra, selectedStop].forEach((g) => { if (!comExtra.some((f) => f.id === g.id)) comExtra.push(g); });
+                const grupo = comExtra
+                  .filter((s) => s.id === selectedStop.id || metrosEntre(s, selectedStop) <= 30)
+                  .sort((x, y) => String(x.operatorName || '').localeCompare(String(y.operatorName || '')) || String(x.id).localeCompare(String(y.id)));
+                if (grupo.length < 2 || linhaAberta) return null;
+                // Etiqueta de cada poste. Se dois ficam iguais (mesmo operador e sem sentido), distingue-os
+                // pela distância e, em último caso, por um número, para nunca haver dois botões "STCP" iguais.
+                const baseEtiqueta = (s: typeof grupo[number]) => {
+                  const sentido = s.direction && !s.arrivalsOnly ? ` · ${formatTransitName(s.direction.split(' · ')[0])}` : '';
+                  return `${s.operatorName || 'Paragem'}${sentido}`;
+                };
+                const contagem = new Map<string, number>();
+                grupo.forEach((s) => contagem.set(baseEtiqueta(s), (contagem.get(baseEtiqueta(s)) || 0) + 1));
+                const vistas = new Map<string, number>();
+                const etiquetas = new Map<string, string>();
+                grupo.forEach((s) => {
+                  const b = baseEtiqueta(s);
+                  if ((contagem.get(b) || 0) < 2) { etiquetas.set(s.id, b); return; }
+                  const n = (vistas.get(b) || 0) + 1;
+                  vistas.set(b, n);
+                  etiquetas.set(s.id, `${b} · ${t('poste')} ${n}`);
+                });
+                return (
+                  <div className="mt-1 -mx-3 px-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-teste="paragens-mesmo-sitio">
+                    {grupo.map((s) => {
+                      const ativa = s.id === selectedStop.id;
+                      return (
+                        <button
+                          key={s.id}
+                          onClick={() => { if (!ativa) setSelectedStop(s); }}
+                          aria-pressed={ativa}
+                          className={`d6-pill shrink-0 max-w-[230px] h-8 px-3 text-[12.5px] font-semibold truncate cursor-pointer ${
+                            ativa ? 'd6-pill-ativa' : ''
+                          }`}
+                        >
+                          {etiquetas.get(s.id)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+              </div>
+
+            {/* Ver a outra hora: botão discreto no cabeçalho; ao tocar abre por baixo os dias e dois modos («A partir das» uma
+                hora, ou a última de cada linha). Fecha sozinho depois de escolher. */}
+            {!selectedStop.arrivalsOnly && (() => {
+              const dias = proximosDias(7);
+              const idxDia = horaVer ? Math.max(0, dias.findIndex((d) => d.data === horaVer.data)) : 0;
+              const rotuloDia = dias[idxDia]?.rotulo || '';
+              const rotulo = seletorHora ? t('Escolher dia e hora')
+                : !horaVer ? t('Agora')
+                : horaVer.modo === 'hora' ? `${rotuloDia}, ${horaVer.hora}`
+                : `${t('Últimas')} · ${rotuloDia}`;
+              const horaAgora = () => {
+                const d = new Date(Date.now() + 5 * 60_000);
+                const [h, m] = d.toLocaleTimeString('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', hour12: false }).split(':').map(Number);
+                const arred = Math.floor(m / 5) * 5;
+                return `${String(h).padStart(2, '0')}:${String(arred).padStart(2, '0')}`;
+              };
+              const horaAtual = horaVer?.modo === 'hora' ? horaVer.hora : horaAgora();
+              const modoUltimas = horaVer?.modo === 'ultimas';
+              const cheio = Boolean(horaVer) && !seletorHora;
+              return (
+                <div className="px-3 py-1" data-teste="escolher-hora">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSeletorHora((v) => !v)}
+                      aria-expanded={seletorHora}
+                      aria-label={horaVer && !seletorHora ? `${t('Escolher dia e hora')}: ${rotulo}` : t('Escolher dia e hora')}
+                      data-teste="botao-hora"
+                      className={`h-8 pl-3 pr-2.5 rounded-full text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer min-w-0 ${
+                        cheio ? 'bg-[#111111] text-[#FFFFFF]' : 'bg-[#F4F4F2] text-[#111111] active:bg-[#E6E6E3]'
+                      }`}
+                    >
+                      <Clock className="w-4 h-4 stroke-[2.25] shrink-0" aria-hidden="true" />
+                      <span className="truncate">{rotulo}</span>
+                      <ChevronDown className={`w-4 h-4 stroke-[2.25] shrink-0 transition-transform duration-200 motion-reduce:transition-none ${seletorHora ? 'rotate-180' : ''}`} aria-hidden="true" />
+                    </button>
+                    {horaVer && (
+                      <button
+                        type="button"
+                        onClick={() => { setHoraVer(null); setSeletorHora(false); }}
+                        aria-label={t('Voltar a agora')}
+                        data-teste="voltar-agora"
+                        className="h-10 px-2.5 rounded-full text-[13px] font-semibold text-[#111111] flex items-center gap-1.5 cursor-pointer active:bg-[#F4F4F2] shrink-0 underline underline-offset-4 decoration-[#E6E6E3]"
+                      >
+                        <RotateCcw className="w-4 h-4 stroke-[2.25]" aria-hidden="true" />
+                        {t('Agora')}
+                      </button>
+                    )}
+                  </div>
+                  {seletorHora && (
+                    <div className="mt-2 space-y-2" data-teste="seletor-hora">
+                      {/* dias: esbatido na ponta direita (há mais para o lado); no computador passam para a linha de baixo */}
+                      <div className="[mask-image:linear-gradient(to_right,#000_85%,transparent)] lg:[mask-image:none] lg:[&>div]:flex-wrap">
+                        <SeletorDias
+                          dias={dias}
+                          escolhido={idxDia}
+                          onEscolher={(i) => setHoraVer((h) => (h?.modo === 'ultimas'
+                            ? { modo: 'ultimas', data: dias[i].data }
+                            : { modo: 'hora', data: dias[i].data, hora: h?.modo === 'hora' ? h.hora : horaAgora() }))}
+                        />
+                      </div>
+                      {/* dois modos lado a lado: a partir de uma hora, ou a última de cada linha */}
+                      <div role="group" aria-label={t('O que ver')} className="flex items-stretch gap-1.5">
+                        {modoUltimas ? (
+                          <button
+                            type="button"
+                            onClick={() => setHoraVer((h) => ({ modo: 'hora', data: h?.data || dias[0].data, hora: horaAgora() }))}
+                            aria-pressed={false}
+                            data-teste="modo-a-partir"
+                            className="h-10 px-3 rounded-[10px] border border-[#E6E6E3] bg-[#FFFFFF] text-[13px] font-semibold text-[#111111] whitespace-nowrap cursor-pointer active:bg-[#F4F4F2]"
+                          >
+                            {t('A partir das')}…
+                          </button>
+                        ) : (
+                          <label className="h-10 pl-3 pr-2 rounded-[10px] border border-[#E6E6E3] bg-[#FFFFFF] flex items-center gap-2 min-w-0 cursor-pointer">
+                            {/* em ecrãs estreitos fica só a hora (o rótulo continua para o leitor de ecrã) */}
+                            <span className="text-[13px] font-medium text-[#5C5C5C] whitespace-nowrap max-[359px]:sr-only">{t('A partir das')}</span>
+                            <CampoHora
+                              valor={horaAtual}
+                              aoMudar={(v) => setHoraVer((h) => ({ modo: 'hora', data: h?.data || dias[0].data, hora: v }))}
+                              aoConfirmar={() => setSeletorHora(false)}
+                              rotulo={t('Hora')}
+                              teste="hora-escolhida"
+                            />
+                          </label>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => { setHoraVer((h) => ({ modo: 'ultimas', data: h?.data || dias[0].data })); setSeletorHora(false); }}
+                          aria-pressed={modoUltimas}
+                          data-teste="ultima-partida"
+                          className={`h-10 px-3 rounded-[10px] border text-[13px] font-semibold whitespace-nowrap cursor-pointer ${
+                            modoUltimas ? 'bg-[#111111] border-[#111111] text-[#FFFFFF]' : 'bg-[#FFFFFF] border-[#E6E6E3] text-[#111111] active:bg-[#F4F4F2]'
+                          }`}
+                        >
+                          {t('Última de cada linha')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
             {/* Partidas da paragem */}
-            <div className={`flex-1 min-h-0 px-4 pb-4 divide-y divide-[#E6E6E3] overflow-y-auto overscroll-contain ${linhaAberta ? 'hidden' : ''}`}>
+            <div className="px-3 pb-3">
               {(() => {
                 if (horaVer) {
                   const ex = partidasExtra?.id === selectedStop.id ? partidasExtra : null;
@@ -3839,12 +3853,14 @@ export const PertoView: React.FC<PertoViewProps> = ({
                           onClick={podeAbrir ? () => abrirLinha(dep) : undefined}
                           onKeyDown={podeAbrir ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirLinha(dep); } } : undefined}
                           aria-label={podeAbrir ? rotuloPercurso(dep.lineCode || '', destination) : undefined}
-                          className={`py-2.5 flex items-center justify-between gap-2 ${podeAbrir ? 'cursor-pointer active:bg-[#F4F4F2]' : ''}`}
+                          className={`d6-linha-tint d6-press my-1 px-2.5 py-1.5 flex items-center justify-between gap-2 ${podeAbrir ? 'cursor-pointer' : ''}`}
+                          style={estiloTintaLinha(dep.lineColor)}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <LineChip number={dep.lineCode || dep.route_short_name || '—'} color={dep.lineColor} />
+                            <SeloModoLinha modo={selectedStop.transportMode} color={dep.lineColor} />
                             <div className="min-w-0">
-                              <div className="text-[15px] font-medium text-[#111111] truncate">
+                              <div className="d6-codigo-linha text-[18px] leading-none">{codigoLinhaCurto(dep.lineCode || dep.route_short_name || '—')}</div>
+                              <div className="text-[15px] font-bold text-[var(--d6-ink)] truncate mt-0.5">
                                 {destinoReal(dep, destination)}
                               </div>
                               {(dep.operatorName || parsed.delayMinutes != null) && (
@@ -3895,7 +3911,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 );
               })()}
             </div>
-            {!linhaAberta && <div className="shrink-0 px-4 pb-3"><AutocarroNaoPassou stopId={selectedStop.id} /></div>}
+            <div className="px-4 pb-3"><AutocarroNaoPassou stopId={selectedStop.id} /></div>
+            </div>
+            )}
           </div>
         )}
         {/* A bordo: ocupa o painel enquanto vais num autocarro */}
@@ -3920,8 +3938,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
       <section
         aria-label={t('Mapa')}
         ref={mapaElRef}
-        className={`perto-mapa relative order-first lg:order-none w-full shrink-0 lg:shrink lg:flex-1 lg:h-full lg:max-h-none bg-[#F4F4F2] overflow-hidden select-none transition-[height] duration-300 ${
-          !localizacaoPronta && !(localizacaoJaDada && gpsStatus !== 'denied' && gpsStatus !== 'unavailable' && !pedidoLento)
+        className={`perto-mapa relative order-first lg:order-none w-full shrink-0 lg:shrink lg:flex-1 lg:h-full lg:max-h-none bg-[var(--d6-page)] overflow-hidden select-none transition-[height] duration-300 ${
+          selectedStop || emRota
+            ? 'h-[26dvh] min-h-[148px] max-h-[30dvh] [@media(max-height:700px)]:h-[18dvh] [@media(max-height:700px)]:min-h-[112px] [@media(max-height:700px)]:max-h-[20dvh]'
+            : !localizacaoPronta && !(localizacaoJaDada && gpsStatus !== 'denied' && gpsStatus !== 'unavailable' && !pedidoLento)
             ? (gpsStatus === 'denied' || gpsStatus === 'unavailable' || pedidoLento
                 ? (ajudaLocalizacao ? 'h-[84%]' : 'h-[62%] min-h-[340px]')
                 : 'h-[52%] min-h-[320px] max-h-[460px]')
@@ -3938,7 +3958,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         {/* Sem localização: a pesquisa continua à vista (o percurso parte da última posição conhecida ou do local que escolheres) */}
         {!localizacaoPronta && !conviteCompleto && !pesquisarLocal && !aPedirLocalizacao && !emViagem && (
           <div className="lg:hidden absolute top-3 left-3 right-3 z-[26]" data-teste="pesquisa-sem-localizacao">
-            <div className="relative flex items-center bg-[#FFFFFF] rounded-[12px] shadow-[0_4px_14px_rgba(17,17,17,0.12)]">
+            <div className="d6-mapa-pill relative flex items-center">
               <Search className="absolute left-3 w-4 h-4 text-[#5C5C5C] stroke-[2] pointer-events-none" />
               <InputPesquisa
                 valor={destinationQuery}
@@ -3957,7 +3977,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         {localizacaoPronta && !emViagem && (
           <div className="lg:hidden absolute top-3 left-3 right-[60px] z-20">
             <div className="flex items-center gap-2">
-              <div className="relative flex-1 min-w-0 flex items-center bg-[#FFFFFF] rounded-[12px] shadow-[0_4px_14px_rgba(17,17,17,0.12)]">
+              <div className="d6-mapa-pill relative flex-1 min-w-0 flex items-center">
                 <Search className="absolute left-3 w-4 h-4 text-[#5C5C5C] stroke-[2] pointer-events-none" />
                 <InputPesquisa
                   valor={destinationQuery}
@@ -3974,7 +3994,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 type="button"
                 onClick={abrirEditor}
                 data-teste="juntar-paragem"
-                className="shrink-0 w-11 h-11 rounded-full bg-[#FFFFFF] text-[#111111] flex items-center justify-center shadow-[0_4px_14px_rgba(17,17,17,0.12)] cursor-pointer active:bg-[#F4F4F2]"
+                className="d6-mapa-pill shrink-0 w-11 h-11 rounded-full text-[var(--d6-ink)] flex items-center justify-center cursor-pointer active:scale-95 transition-transform duration-150"
                 aria-label={t('Adicionar paragens à rota')}
                 title={t('Adicionar paragens à rota')}
               >
@@ -3993,14 +4013,21 @@ export const PertoView: React.FC<PertoViewProps> = ({
           />
         </div>
 
+        {localizacaoPronta && !selectedStop && (
+          <div className="lg:hidden absolute left-3 bottom-6 z-20 d6-mapa-pill h-8 px-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--d6-ink)]" data-teste="gps-pilula">
+            <span className={`w-2 h-2 rounded-full ${gpsStatus === 'active' ? 'bg-[#16A34A]' : 'bg-[#6B6B6B]'}`} aria-hidden="true" />
+            {t(gpsStatus === 'active' ? (userCoords?.isManual ? 'Local escolhido' : 'GPS') : gpsStatus === 'requesting' ? 'A localizar…' : 'GPS')}
+          </div>
+        )}
+
         {/* Controlos do mapa (sem localização: só o zoom, por baixo do aviso) */}
         {(localizacaoPronta || (!conviteCompleto && !pesquisarLocal && !aPedirLocalizacao)) && (
           <div className={`absolute right-3 z-20 flex flex-col gap-2 ${localizacaoPronta ? 'top-3' : 'top-[116px] lg:top-[68px]'}`}>
             {localizacaoPronta && (
             <button
               onClick={handleRecenterClick}
-              className={`w-11 h-11 rounded-[12px] flex items-center justify-center shadow-[0_4px_14px_rgba(17,17,17,0.12)] cursor-pointer transition-colors ${
-                followMode ? 'bg-[#FF6B1A] text-[#111111]' : 'bg-[#FFFFFF] text-[#111111]'
+              className={`d6-mapa-pill w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-transform duration-150 active:scale-95 ${
+                followMode ? 'bg-[#FF6B1A] text-[#111111]' : 'text-[var(--d6-ink)]'
               }`}
               title={t('Centrar na minha posição')}
               aria-label={t('Centrar na minha posição')}
@@ -4149,7 +4176,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         onFechar={() => setEscolhaNoMapa(null)}
       >
         <p className="px-1 pb-2 text-[13px] text-[#5C5C5C]">{t('Várias paragens neste sítio')}</p>
-        <div className="divide-y divide-[#E6E6E3] rounded-[14px] border border-[#E6E6E3] overflow-hidden">
+        <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
           {(escolhaNoMapa || []).map((st) => {
             const eta = st.nextDepartures?.[0];
             const ops = (st.operators && st.operators.length ? st.operators : [st.operatorName]).filter(Boolean);

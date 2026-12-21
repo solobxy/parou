@@ -69,8 +69,8 @@ export const FavoritasSemLocalizacao: React.FC<{ paragens: ParagemFavorita[]; ao
 
   return (
     <div data-teste="favoritas-sem-localizacao">
-      <p className="px-1 pt-1 pb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5C5C5C]">{t('As tuas paragens')}</p>
-      <div className="rounded-[14px] border border-[#E6E6E3] divide-y divide-[#E6E6E3] overflow-hidden">
+      <p className="px-1 pt-1 pb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--d6-ink-soft)]">{t('As tuas paragens')}</p>
+      <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
         {paragens.map((p) => {
           const est = estados[p.id] || { estado: 'a-calcular' as const };
           return (
@@ -157,7 +157,7 @@ export const ParagensRapidas: React.FC<{
   if (!paragens.length) return null;
   return (
     <div data-teste="paragens-rapidas" className="shrink-0 px-3 pt-1 pb-2">
-      <p className="px-1 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5C5C5C]">{t('As tuas paragens')}</p>
+      <p className="px-1 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--d6-ink-soft)]">{t('As tuas paragens')}</p>
       <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {paragens.map((p) => {
           const est = estados[p.id] || { estado: 'a-calcular' as const };
@@ -167,7 +167,7 @@ export const ParagensRapidas: React.FC<{
               type="button"
               data-teste="paragem-rapida"
               onClick={() => aoAbrir(p)}
-              className="shrink-0 w-[220px] rounded-[14px] border border-[#E6E6E3] bg-[#FFFFFF] px-3 py-2.5 text-left active:bg-[#F4F4F2] cursor-pointer"
+              className="d6-card d6-press shrink-0 w-[220px] px-3 py-2.5 text-left cursor-pointer"
             >
               <span className="block text-[14px] font-bold text-[#111111] truncate">{formatTransitName(p.nome)}</span>
               <span className="mt-1.5 block space-y-1">

@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { estadoFrescura } from '../utils/frescura';
 
 /** «Atualizado agora» / «há Xs», a âmbar se passou mais de 2 min, com um toque para atualizar. */
-export const FrescuraDados: React.FC<{ quando: number | null; aoAtualizar: () => void }> = ({ quando, aoAtualizar }) => {
+export const FrescuraDados: React.FC<{ quando: number | null; aoAtualizar: () => void; compacto?: boolean }> = ({ quando, aoAtualizar, compacto = false }) => {
   const [agora, setAgora] = useState(() => Date.now());
   useEffect(() => {
     const i = window.setInterval(() => setAgora(Date.now()), 5000);
@@ -14,15 +14,15 @@ export const FrescuraDados: React.FC<{ quando: number | null; aoAtualizar: () =>
   const f = estadoFrescura(quando, agora);
   const texto = f.texto === 'há {n} s' ? t('há {n} s', { n: f.segundos }) : t(f.texto);
   return (
-    <div className="mt-1 flex items-center gap-1.5" data-teste="frescura-dados">
-      <span className={`text-[12px] font-semibold ${f.stale ? 'text-[#8A4B00]' : 'text-[#5C5C5C]'}`}>{texto}</span>
+    <div className={`${compacto ? 'inline-flex' : 'mt-1 flex'} items-center gap-1.5`} data-teste="frescura-dados">
+      <span className={`text-[12px] font-semibold ${compacto ? 'max-[379px]:hidden' : ''} ${f.stale ? 'text-[#8A4B00]' : 'text-[#5C5C5C]'}`}>{texto}</span>
       <button
         type="button"
         onClick={aoAtualizar}
         aria-label={t('Atualizar')}
         title={t('Atualizar')}
         data-teste="frescura-atualizar"
-        className="w-8 h-8 -my-1 rounded-full text-[#5C5C5C] flex items-center justify-center cursor-pointer active:bg-[#F4F4F2]"
+        className={`${compacto ? 'w-7 h-7' : 'w-8 h-8 -my-1'} rounded-full text-[#5C5C5C] flex items-center justify-center cursor-pointer active:bg-[#F4F4F2]`}
       >
         <RefreshCw className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" />
       </button>

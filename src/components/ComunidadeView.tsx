@@ -376,7 +376,7 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
                     <article
                       data-teste="cartao-publicacao"
                       onClick={(e) => { if (!(e.target as HTMLElement).closest('button, a, select, input')) abrir(p.id); }}
-                      className="rounded-[16px] bg-[#FFFFFF] border border-[#E6E6E3] p-4 hover:border-[#C9C9C4] cursor-pointer"
+                      className="d6-card p-4 hover:border-[var(--d6-hairline-strong)] cursor-pointer"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <AutorLinha autor={p.autor} momento={p.criado} />

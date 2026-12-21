@@ -3,11 +3,11 @@
    Onde é preciso ganhar a regras de fora (Leaflet, cores fixas da app) usa-se !important. */
 
 /* =========================================================================================== ESCURO */
-html[data-tema="escuro"] { color-scheme: dark; background-color: #0F0F10; }
+html[data-tema="escuro"] { color-scheme: dark; background-color: #0E1420; }
 html[data-tema="escuro"] body,
-html[data-tema="escuro"] #root { background-color: #0F0F10; color: #F2F2F0; }
+html[data-tema="escuro"] #root { background-color: #0E1420; color: #F3F6FA; }
 html[data-tema="escuro"] .app-raiz.app-raiz,
-html[data-tema="escuro"] .pagina-raiz.pagina-raiz { background-color: #0F0F10; }
+html[data-tema="escuro"] .pagina-raiz.pagina-raiz { background-color: #0E1420; }
 html[data-tema="escuro"] ::selection { background: #FF6B1A; color: #111111; }
 
 /* barras de deslizar */
@@ -205,3 +205,177 @@ html[data-tema="porto"] .leaflet-tooltip-right:before { border-right-color: #0A1
 html[data-tema="porto"] .leaflet-control-attribution { background-color: rgba(255,255,255,.85) !important; color: #4F5C76 !important; }
 html[data-tema="porto"] .leaflet-control-attribution a { color: #0B46B0 !important; }
 html[data-tema="porto"] .leaflet-bar a { border-color: #DAE3F1; color: #0A1F4D; }
+
+/* ===========================================================================================
+   Direction 6 — tokens por tema. As classes .d6-* leem estas variáveis; o plugin do build
+   continua a trocar as classes hexadecimais do Tailwind.
+   =========================================================================================== */
+html[data-tema="escuro"] {
+  --d6-page: #0E1420;
+  --d6-surface: #161E2E;
+  --d6-card-bg: #161E2E;
+  --d6-ink: #F3F6FA;
+  --d6-ink-soft: #B7C0CE;
+  --d6-muted: #9AA6B8;
+  --d6-glass: rgba(22, 30, 46, 0.84);
+  --d6-glass-strong: rgba(22, 30, 46, 0.94);
+  --d6-hairline: rgba(243, 246, 250, 0.10);
+  --d6-hairline-strong: rgba(243, 246, 250, 0.18);
+  --d6-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+  --d6-shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.48);
+  --d6-pill: #F3F6FA;
+  --d6-pill-text: #0E1420;
+  --d6-pill-idle: #1C2638;
+  --d6-pill-idle-text: #F3F6FA;
+  --d6-header: rgba(14, 20, 32, 0.86);
+  --d6-tabbar: rgba(14, 20, 32, 0.90);
+  --d6-live: #3DDC84;
+  --d6-live-bg: #1F8A4C;
+  --d6-previsto: #B7C0CE;
+  --d6-tint: 14%;
+  --d6-tint-border: 28%;
+  --bg-page: #0E1420;
+  --bg-surface: #161E2E;
+  --text-primary: #F3F6FA;
+  --text-secondary: #B7C0CE;
+}
+html[data-tema="escuro"] .d6-tabbar { box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35); }
+html[data-tema="escuro"] .d6-selo-modo { box-shadow: 0 0 0 1px rgba(243, 246, 250, 0.12); }
+html[data-tema="escuro"] .d6-codigo-linha { filter: saturate(1.08) brightness(1.12); }
+html[data-tema="escuro"] .leaflet-container { background-color: #121A28 !important; }
+
+html[data-tema="ambar"] {
+  --d6-page: #FFF3E6;
+  --d6-surface: #FFFAF4;
+  --d6-card-bg: #FFFAF4;
+  --d6-ink: #2A170B;
+  --d6-ink-soft: #6E5240;
+  --d6-muted: #8A6B55;
+  --d6-glass: rgba(255, 247, 238, 0.86);
+  --d6-glass-strong: rgba(255, 250, 244, 0.94);
+  --d6-hairline: rgba(160, 90, 40, 0.14);
+  --d6-hairline-strong: rgba(160, 90, 40, 0.24);
+  --d6-shadow: 0 8px 24px rgba(190, 90, 20, 0.12);
+  --d6-shadow-lg: 0 16px 40px rgba(160, 70, 10, 0.18);
+  --d6-pill: #C24A0A;
+  --d6-pill-text: #FFFFFF;
+  --d6-pill-idle: #FFFAF4;
+  --d6-pill-idle-text: #2A170B;
+  --d6-header: rgba(255, 247, 238, 0.82);
+  --d6-tabbar: rgba(255, 247, 238, 0.88);
+  --d6-live-bg: #157A3A;
+  --d6-previsto: #6E5240;
+  --d6-tint: 12%;
+  --d6-tint-border: 26%;
+}
+
+html[data-tema="porto"] {
+  --d6-page: #EDF2FA;
+  --d6-surface: #FFFFFF;
+  --d6-card-bg: #FFFFFF;
+  --d6-ink: #0B1A36;
+  --d6-ink-soft: #4F5C76;
+  --d6-muted: #4F5C76;
+  --d6-glass: rgba(255, 255, 255, 0.88);
+  --d6-glass-strong: rgba(255, 255, 255, 0.94);
+  --d6-hairline: rgba(10, 31, 77, 0.10);
+  --d6-hairline-strong: rgba(10, 31, 77, 0.18);
+  --d6-shadow: 0 8px 24px rgba(10, 31, 77, 0.10);
+  --d6-shadow-lg: 0 16px 40px rgba(10, 31, 77, 0.14);
+  --d6-pill: #0B46B0;
+  --d6-pill-text: #FFFFFF;
+  --d6-pill-idle: #FFFFFF;
+  --d6-pill-idle-text: #0B1A36;
+  --d6-header: rgba(255, 255, 255, 0.88);
+  --d6-tabbar: rgba(255, 255, 255, 0.92);
+  --d6-live-bg: #157A3A;
+  --d6-previsto: #4F5C76;
+}
+
+html[data-tema="vermelho"] {
+  --d6-page: #F8F1F2;
+  --d6-surface: #FFFFFF;
+  --d6-card-bg: #FFFFFF;
+  --d6-ink: #1F0E12;
+  --d6-ink-soft: #6B4A52;
+  --d6-muted: #6B4A52;
+  --d6-glass: rgba(255, 255, 255, 0.88);
+  --d6-glass-strong: rgba(255, 255, 255, 0.94);
+  --d6-hairline: rgba(74, 10, 28, 0.10);
+  --d6-hairline-strong: rgba(74, 10, 28, 0.18);
+  --d6-shadow: 0 8px 24px rgba(74, 10, 28, 0.10);
+  --d6-pill: #A3123A;
+  --d6-pill-text: #FFFFFF;
+  --d6-pill-idle: #FFFFFF;
+  --d6-pill-idle-text: #1F0E12;
+  --d6-header: rgba(255, 255, 255, 0.88);
+  --d6-tabbar: rgba(255, 255, 255, 0.92);
+  --d6-live-bg: #157A3A;
+  --d6-previsto: #6B4A52;
+}
+
+html[data-tema="verde"] {
+  --d6-page: #EEF4F0;
+  --d6-surface: #FFFFFF;
+  --d6-card-bg: #FFFFFF;
+  --d6-ink: #0E1C14;
+  --d6-ink-soft: #3F5A4A;
+  --d6-muted: #3F5A4A;
+  --d6-glass: rgba(255, 255, 255, 0.88);
+  --d6-glass-strong: rgba(255, 255, 255, 0.94);
+  --d6-hairline: rgba(11, 51, 32, 0.10);
+  --d6-hairline-strong: rgba(11, 51, 32, 0.18);
+  --d6-shadow: 0 8px 24px rgba(11, 51, 32, 0.10);
+  --d6-pill: #17703F;
+  --d6-pill-text: #FFFFFF;
+  --d6-pill-idle: #FFFFFF;
+  --d6-pill-idle-text: #0E1C14;
+  --d6-header: rgba(255, 255, 255, 0.88);
+  --d6-tabbar: rgba(255, 255, 255, 0.92);
+  --d6-live-bg: #14693A;
+  --d6-previsto: #3F5A4A;
+}
+
+html[data-tema="xp"] {
+  --d6-page: #ECE9D8;
+  --d6-surface: #F5F4EA;
+  --d6-card-bg: #FFFEF6;
+  --d6-ink: #000000;
+  --d6-ink-soft: #3D3B34;
+  --d6-muted: #4B4940;
+  --d6-glass: rgba(245, 244, 234, 0.90);
+  --d6-glass-strong: rgba(255, 254, 246, 0.96);
+  --d6-hairline: rgba(10, 36, 106, 0.16);
+  --d6-hairline-strong: rgba(10, 36, 106, 0.28);
+  --d6-shadow: 0 8px 20px rgba(10, 36, 106, 0.14);
+  --d6-pill: #0A55D6;
+  --d6-pill-text: #FFFFFF;
+  --d6-pill-idle: #FFFEF6;
+  --d6-pill-idle-text: #000000;
+  --d6-header: rgba(236, 233, 216, 0.92);
+  --d6-tabbar: rgba(236, 233, 216, 0.94);
+  --d6-live-bg: #157A3A;
+  --d6-previsto: #4B4940;
+}
+
+html[data-tema="natal"] {
+  --d6-page: #F8F1E7;
+  --d6-surface: #FFFCF7;
+  --d6-card-bg: #FFFCF7;
+  --d6-ink: #1F1A17;
+  --d6-ink-soft: #5C5148;
+  --d6-muted: #5C5148;
+  --d6-glass: rgba(255, 252, 247, 0.90);
+  --d6-glass-strong: rgba(255, 252, 247, 0.96);
+  --d6-hairline: rgba(179, 18, 46, 0.12);
+  --d6-hairline-strong: rgba(15, 77, 44, 0.18);
+  --d6-shadow: 0 8px 24px rgba(179, 18, 46, 0.10);
+  --d6-pill: #B3122E;
+  --d6-pill-text: #FFFFFF;
+  --d6-pill-idle: #FFFCF7;
+  --d6-pill-idle-text: #1F1A17;
+  --d6-header: rgba(248, 241, 231, 0.90);
+  --d6-tabbar: rgba(248, 241, 231, 0.94);
+  --d6-live-bg: #0F4D2C;
+  --d6-previsto: #5C5148;
+}

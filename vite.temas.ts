@@ -1,7 +1,8 @@
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
-// Temas da PAROU (Escuro, Âmbar e Azul), gerados no build a partir do CSS que o Tailwind já produziu.
+// Temas da PAROU (Escuro, Âmbar, Azul, Vermelho, Verde, XP e Natal), gerados no build a partir do CSS que o Tailwind já produziu.
+// Direction 6: os tokens (--d6-*) vivem em src/index.css e src/temas.css; este plugin continua a trocar as classes hex do Tailwind.
 //
 // A app usa as cores da marca escritas nas próprias classes (bg-[#F4F4F2], text-[#6B6B6B], border-[#E6E6E3]…).
 // Em vez de reescrever milhares de classes, este módulo lê o CSS final, encontra cada regra que usa uma
@@ -59,26 +60,26 @@ function deOklch(L: number, C: number, h: number): string {
 const limitar = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
 // ---------------------------------------------------------------- Escuro ----------------------------------------------------------------
-// Cinzentos neutros e quentes; o laranja da marca mantém-se; o que era preto passa a claro (botões, separadores ativos).
+// Direction 6: ardósia/tinta (#0E1420 / #161E2E), texto #F3F6FA; o que era preto passa a claro (pílulas ativas).
 const ESCURO: Tema = {
   id: 'escuro',
   fundo: {
-    FFFFFF: '#161618', FAFAF8: '#1B1B1E', F9F9F7: '#1B1B1E', F4F4F2: '#222225', F1F1EE: '#242427', EFEFEC: '#2A2A2E', ECECE8: '#2A2A2E',
-    E6E6E3: '#2F2F34', D9D9D6: '#3A3A40', D6D6D2: '#3A3A40', D4D4D0: '#3A3A40', C9C9C4: '#44444A', B5B5B0: '#55555C', '6B6B6B': '#8A8A90',
-    '111111': '#F2F2F0', '1F1F1F': '#E8E8E5', '2B2B2B': '#D8D8D5', '000000': '#FFFFFF',
+    FFFFFF: '#161E2E', FAFAF8: '#1A2333', F9F9F7: '#1A2333', F4F4F2: '#1C2638', F7F8FA: '#1C2638', F1F1EE: '#223044', EFEFEC: '#243248', ECECE8: '#243248',
+    E6E6E3: '#2A3850', D9D9D6: '#354560', D6D6D2: '#354560', D4D4D0: '#354560', C9C9C4: '#415272', B5B5B0: '#526484', '6B6B6B': '#8A97AB',
+    '111111': '#F3F6FA', '0B162C': '#F3F6FA', '1F1F1F': '#E6EBF3', '2B2B2B': '#D5DCE8', '000000': '#FFFFFF',
     FDECEA: '#3B1D1A', FDE8E6: '#3B1D1A', FDF2F1: '#331A18', E6F6EC: '#15301F', E7F3E3: '#17301E', E8F0FE: '#172544',
     FFF1E8: '#3A2314', FFF4EC: '#3A2314', FFF7ED: '#34210F', FFF4E0: '#382A10', FFF1DC: '#382A10',
   },
   texto: {
-    '111111': '#F2F2F0', '1F1F1F': '#EAEAE7', '2B2B2B': '#E2E2DF', '4A4A4A': '#C6C6C2', '6B6B6B': '#B5B5BA', '5C5C5C': '#B5B5BA', '000000': '#FFFFFF',
-    D9D9D6: '#55555C',
+    '111111': '#F3F6FA', '0B162C': '#F3F6FA', '1F1F1F': '#E8EDF5', '2B2B2B': '#DCE3EE', '4A4A4A': '#C5CEDB', '6B6B6B': '#B7C0CE', '5C5C5C': '#B7C0CE', '4A5568': '#B7C0CE', '000000': '#FFFFFF',
+    D9D9D6: '#526484',
     C2410C: '#FFA066', '9A3412': '#FFA166', '8A4B00': '#FFC27A', A16207: '#F2C15C',
     D92D20: '#FF7468', B42318: '#FFA39B', '9F1D14': '#FFB4AC',
-    '14693A': '#6FD79A', '1F7A3A': '#6FD79A', '16A34A': '#4ADE80', '1B4DB1': '#9DB8FF',
+    '14693A': '#6FD79A', '1F7A3A': '#6FD79A', '16A34A': '#4ADE80', '157A3A': '#6FD79A', '1B4DB1': '#9DB8FF',
   },
   borda: {
-    E6E6E3: '#2E2E33', EFEFEC: '#2A2A2E', D5D5D0: '#3C3C42', D3E7CD: '#25402B', C9C9C4: '#46464C', F3C5C1: '#5A2C28', FFEDD5: '#4A2D14',
-    '111111': '#F2F2F0', FFFFFF: '#161618', '6B6B6B': '#8A8A90', '8A8A86': '#77777D', '000000': '#FFFFFF',
+    E6E6E3: '#2A3850', EFEFEC: '#243248', D5D5D0: '#354560', D3E7CD: '#25402B', C9C9C4: '#415272', F3C5C1: '#5A2C28', FFEDD5: '#4A2D14',
+    '111111': '#F3F6FA', '0B162C': '#F3F6FA', FFFFFF: '#161E2E', F7F8FA: '#1C2638', '6B6B6B': '#8A97AB', '8A8A86': '#738198', '000000': '#FFFFFF',
   },
   alternativa(papel, r, g, b) {
     const [L, C, h] = paraOklch(r, g, b);
@@ -98,9 +99,9 @@ const ESCURO: Tema = {
     const T = 'html[data-tema="escuro"] ';
     const lista = (f: (p: string) => string) => PRETOS.map(f).join(',');
     return `
-${lista((p) => `${T}${p}${GRANDES}`)}{background-color:#26262B;border-color:#34343A}
-${lista((p) => `${T}${p}${PEQUENOS}`)}{background-color:#F2F2F0}
-${lista((p) => `${T}${p}${PEQUENOS}`)},${lista((p) => `${T}${p}${PEQUENOS} .text-\\[\\#FFFFFF\\],${T}${p}${PEQUENOS} .text-white`)}{color:#111111!important}
+${lista((p) => `${T}${p}${GRANDES}`)}{background-color:#1C2638;border-color:#2A3850}
+${lista((p) => `${T}${p}${PEQUENOS}`)}{background-color:#F3F6FA}
+${lista((p) => `${T}${p}${PEQUENOS}`)},${lista((p) => `${T}${p}${PEQUENOS} .text-\\[\\#FFFFFF\\],${T}${p}${PEQUENOS} .text-white`)}{color:#0E1420!important}
 `;
   })(),
 };
@@ -112,7 +113,7 @@ const AMBAR: Tema = {
   // Fundos opacos e quentes: o vidro (translúcido, desfocado) fica só no cabeçalho, na barra de baixo, nas janelas e nos cartões
   // redondos (ver temas.css). Um ecrã inteiro por cima de outro (ex.: detalhe de uma paragem) tem de tapar o que está por baixo.
   fundo: {
-    FFFFFF: '#FFFAF4', FAFAF8: '#FFF6EC', F9F9F7: '#FFF6EC', F4F4F2: '#FFF0E1',
+    FFFFFF: '#FFFAF4', FAFAF8: '#FFF6EC', F9F9F7: '#FFF6EC', F4F4F2: '#FFF0E1', F7F8FA: '#FFF3E6',
     F1F1EE: '#FFEAD7', ECECE8: '#FFE4CC', EFEFEC: '#F8E6D4', E6E6E3: '#F3DCC7',
     D9D9D6: '#ECD0B6', D6D6D2: '#ECD0B6', D4D4D0: '#ECD0B6', C9C9C4: '#DFB995', B5B5B0: '#DFB995',
     '6B6B6B': '#8A6B55', '111111': '#2B170A', '1F1F1F': '#33200F', '2B2B2B': '#4A2C16',
@@ -120,13 +121,13 @@ const AMBAR: Tema = {
     E8F0FE: '#E2ECFF', FFF1E8: '#FFE5CE', FFF4EC: '#FFE9D4', FFF7ED: '#FFEDDA', FFF4E0: '#FFEBC6', FFF1DC: '#FFEBC6',
   },
   texto: {
-    '111111': '#2A170B', '1F1F1F': '#33200F', '2B2B2B': '#3B2616', '4A4A4A': '#5C4332', '6B6B6B': '#6E5240', '5C5C5C': '#6E5240',
+    '111111': '#2A170B', '0B162C': '#2A170B', '1F1F1F': '#33200F', '2B2B2B': '#3B2616', '4A4A4A': '#5C4332', '6B6B6B': '#6E5240', '5C5C5C': '#6E5240',
     C2410C: '#A8380A',
     FF6B1A: '#C24A0A', // laranja em texto pequeno sobre creme precisa de mais corpo (4,7:1); em fundos e botões continua #FF6B1A
   },
   borda: {
     E6E6E3: 'rgba(160,90,40,.16)', EFEFEC: 'rgba(160,90,40,.1)', D5D5D0: 'rgba(160,90,40,.28)', C9C9C4: 'rgba(160,90,40,.36)', D3E7CD: 'rgba(60,140,70,.3)',
-    '111111': '#2B170A', FFFFFF: 'rgba(255,255,255,.9)', '6B6B6B': '#8A6B55',
+    '111111': '#2B170A', '0B162C': '#2B170A', FFFFFF: 'rgba(255,255,255,.9)', '6B6B6B': '#8A6B55',
   },
   alternativa(papel, r, g, b) {
     const [L, C, h] = paraOklch(r, g, b);
@@ -144,17 +145,17 @@ const AZUL = '#0B46B0';
 const PORTO: Tema = {
   id: 'porto',
   fundo: {
-    FAFAF8: '#F7FAFE', F9F9F7: '#F7FAFE', F4F4F2: '#EDF2FA', F1F1EE: '#E8EEF8', EFEFEC: '#E4EBF6', ECECE8: '#E1E8F4', E6E6E3: '#DAE3F1',
+    FAFAF8: '#F7FAFE', F9F9F7: '#F7FAFE', F4F4F2: '#EDF2FA', F7F8FA: '#EDF2FA', F1F1EE: '#E8EEF8', EFEFEC: '#E4EBF6', ECECE8: '#E1E8F4', E6E6E3: '#DAE3F1',
     D9D9D6: '#CCD8EA', D6D6D2: '#CCD8EA', D4D4D0: '#CCD8EA', C9C9C4: '#B8C8E0', B5B5B0: '#A3B6D3', '6B6B6B': '#4F5C76',
-    '111111': '#0A1F4D', '1F1F1F': '#0F2860', '2B2B2B': '#1B3D78', '000000': '#06183A',
+    '111111': '#0A1F4D', '0B162C': '#0B46B0', '1F1F1F': '#0F2860', '2B2B2B': '#1B3D78', '000000': '#06183A',
     FF6B1A: AZUL, FFF1E8: '#E6EEFA', FFF4EC: '#EAF1FB',
   },
   texto: {
-    '111111': '#0B1A36', '1F1F1F': '#101E3C', '2B2B2B': '#1B2B4B', '4A4A4A': '#3C4B68', '6B6B6B': '#4F5C76', '5C5C5C': '#4F5C76', D9D9D6: '#A9B7D0',
+    '111111': '#0B1A36', '0B162C': '#0B1A36', '1F1F1F': '#101E3C', '2B2B2B': '#1B2B4B', '4A4A4A': '#3C4B68', '6B6B6B': '#4F5C76', '5C5C5C': '#4F5C76', D9D9D6: '#A9B7D0',
     FF6B1A: AZUL,
   },
   borda: {
-    E6E6E3: '#DAE3F1', EFEFEC: '#E4EBF6', D5D5D0: '#C5D2E6', C9C9C4: '#B8C8E0', '111111': '#0A1F4D', '6B6B6B': '#4F5C76', '000000': '#06183A',
+    E6E6E3: '#DAE3F1', EFEFEC: '#E4EBF6', D5D5D0: '#C5D2E6', C9C9C4: '#B8C8E0', '111111': '#0A1F4D', '0B162C': '#0A1F4D', '6B6B6B': '#4F5C76', '000000': '#06183A',
     FF6B1A: AZUL,
   },
   alternativa(papel, r, g, b) {
@@ -223,9 +224,9 @@ ${o.extra || ''}
 function temaClaro(o: OpcoesClaro): Tema {
   return {
     id: o.id,
-    fundo: { FF6B1A: o.destaque, FFF1E8: o.suave, FFF4EC: o.suave, '111111': o.escuro, '1F1F1F': o.escuro, '2B2B2B': o.escuro, '000000': o.escuro, ...(o.fundo || {}) },
-    texto: { '111111': o.texto, '1F1F1F': o.texto, FF6B1A: o.destaque, ...(o.textoExtra || {}) },
-    borda: { '111111': o.escuro, '000000': o.escuro, FF6B1A: o.destaque, ...(o.bordaExtra || {}) },
+    fundo: { FF6B1A: o.destaque, FFF1E8: o.suave, FFF4EC: o.suave, F7F8FA: o.suave, '111111': o.escuro, '0B162C': o.escuro, '1F1F1F': o.escuro, '2B2B2B': o.escuro, '000000': o.escuro, ...(o.fundo || {}) },
+    texto: { '111111': o.texto, '0B162C': o.texto, '1F1F1F': o.texto, FF6B1A: o.destaque, ...(o.textoExtra || {}) },
+    borda: { '111111': o.escuro, '0B162C': o.escuro, '000000': o.escuro, FF6B1A: o.destaque, ...(o.bordaExtra || {}) },
     alternativa(papel, r, g, b) {
       const [L, C] = paraOklch(r, g, b);
       if (C > 0.03) return null; // cores com tom próprio (avisos) ficam como estão

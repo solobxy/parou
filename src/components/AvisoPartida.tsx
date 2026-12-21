@@ -157,7 +157,7 @@ export function AvisoPartidaParagem({
         aria-pressed={Boolean(ativo)}
         aria-label={ativo ? t('Cancelar aviso') : t('Avisa-me antes')}
         title={erro || (ativo ? t('Cancelar aviso') : t('Avisa-me antes'))}
-        className={`min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center cursor-pointer ${ativo ? 'bg-[#FFF1DC] text-[#C2410C]' : erro ? 'text-[#B42318]' : 'text-[#5C5C5C] active:bg-[#F4F4F2]'}`}
+        className={`min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center cursor-pointer transition-transform duration-150 active:scale-95 ${ativo ? 'bg-[#FFF1DC] text-[#C2410C]' : erro ? 'text-[#B42318]' : 'text-[var(--d6-ink-soft)]'}`}
       >
         {ativo ? <BellRing className="w-5 h-5 stroke-[2.25]" aria-hidden="true" /> : <Bell className="w-5 h-5 stroke-[2.25]" aria-hidden="true" />}
         <span className="sr-only">{erro || destination}</span>

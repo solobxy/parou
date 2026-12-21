@@ -660,11 +660,11 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
   const hoje = dias[0];
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-4 pb-8 space-y-4">
+    <div className="pagina-raiz w-full max-w-3xl mx-auto px-4 sm:px-6 pt-4 pb-8 space-y-4">
       {/* Cabeçalho */}
       <header className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[28px] leading-none font-bold tracking-tight text-[#111111]">{t('Notícias')}</h1>
+          <h1 className="text-[28px] leading-none font-bold tracking-tight text-[var(--d6-ink)]">{t('Notícias')}</h1>
           <p className="text-[13px] text-[#5C5C5C] mt-1.5 leading-snug">{t('Greves, tempo, trânsito e feriados que mexem com as tuas viagens.')}</p>
         </div>
         <button
