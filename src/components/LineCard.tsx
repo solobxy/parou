@@ -57,11 +57,11 @@ export const LineCard: React.FC<LineCardProps> = ({
       data-linha={line.id}
       data-sentido={sentido}
       className="d6-linha-tint d6-press p-3.5 cursor-pointer flex items-center justify-between gap-3 min-h-[44px] max-[340px]:flex-wrap max-[340px]:gap-y-1"
-      style={estiloTintaLinha(line.color)}
+      style={estiloTintaLinha(line.color, { feedId: line.feed_id || line.operator_id, operatorId: line.operator_id, operatorName: line.operator, lineCode: line.code, lineName: line.name, routeColor: line.color })}
     >
       {/* Left: Line Chip + Details */}
       <div className="flex items-center gap-3 min-w-0 flex-1 max-[340px]:basis-full">
-        <SeloModoLinha modo={line.mode} color={line.color} />
+        <SeloModoLinha modo={line.mode} color={line.color} operatorId={line.operator_id || line.feed_id} operatorName={line.operator} lineCode={line.code} lineName={line.name} />
         
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">

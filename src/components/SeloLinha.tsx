@@ -1,11 +1,17 @@
 import React from 'react';
 import { Bus, Ship, TrainFront, TrainFrontTunnel } from 'lucide-react';
 import { chipLegivel } from '../utils/contraste';
+import { corDaLinha, type PedidoCorLinha } from '../data/coresOperadores';
 
 export function corLinhaCss(color?: string): string {
   if (!color) return 'var(--d6-pill)';
   const c = color.startsWith('#') ? color : `#${color}`;
   return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(c) ? c : 'var(--d6-pill)';
+}
+
+export function corLinhaResolvida(color?: string, pedido?: PedidoCorLinha): string | undefined {
+  if (!pedido && !color) return color;
+  return corDaLinha({ ...pedido, routeColor: pedido?.routeColor ?? color });
 }
 
 function luminanciaHex(hex: string): number {
@@ -26,10 +32,11 @@ export function corTextoLinha(color?: string): string {
   return luminanciaHex(c) > 0.45 ? '#6B4E00' : c;
 }
 
-export function estiloTintaLinha(color?: string): React.CSSProperties {
+export function estiloTintaLinha(color?: string, pedido?: PedidoCorLinha): React.CSSProperties {
+  const resolvida = corLinhaResolvida(color, pedido);
   return {
-    ['--d6-line' as string]: corLinhaCss(color),
-    ['--d6-line-text' as string]: corTextoLinha(color),
+    ['--d6-line' as string]: corLinhaCss(resolvida),
+    ['--d6-line-text' as string]: corTextoLinha(resolvida),
   } as React.CSSProperties;
 }
 
@@ -46,8 +53,13 @@ export const SeloModoLinha: React.FC<{
   modo?: string;
   color?: string;
   className?: string;
-}> = ({ modo, color, className = '' }) => {
-  const fundoPedido = corLinhaCss(color);
+  operatorId?: string;
+  operatorName?: string;
+  lineCode?: string;
+  lineName?: string;
+}> = ({ modo, color, className = '', operatorId, operatorName, lineCode, lineName }) => {
+  const resolvida = corLinhaResolvida(color, { operatorId, feedId: operatorId, operatorName, lineCode, lineName, routeColor: color });
+  const fundoPedido = corLinhaCss(resolvida);
   const legivel = fundoPedido.startsWith('#') ? chipLegivel(fundoPedido) : { fundo: fundoPedido, texto: '#FFFFFF' };
   const m = modoDe(modo);
   const Icone = m === 'Metro' ? TrainFrontTunnel : m === 'Comboio' ? TrainFront : m === 'Barco' ? Ship : Bus;

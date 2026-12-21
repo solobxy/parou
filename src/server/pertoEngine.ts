@@ -7,6 +7,7 @@ import { getTmlVehiclesAudited } from './tmlGoHubService';
 import { getCentralAlerts } from './centralAlertsEngine';
 import { StopsEngine } from './stopsEngine';
 import { DepartureEngine } from './departureEngine';
+import { corDaLinha } from '../data/coresOperadores';
 import { RealtimeEngine } from './realtimeEngine';
 import { 
   NearbyStopItem, 
@@ -89,7 +90,7 @@ export async function getNearbyTransitData(
     const nextDeps: NextDeparture[] = (stop.departures || []).map((d) => ({
       lineCode: d.route_short_name || d.route_id,
       lineName: d.route_long_name || d.route_short_name || '',
-      lineColor: d.route_color || '#3b82f6',
+      lineColor: corDaLinha({ feedId: d.feed_id, operatorName: d.operator_name, routeColor: d.route_color, lineCode: d.route_short_name || d.route_id, lineName: d.route_long_name }),
       destination: d.headsign || 'Terminal',
       operatorName: d.operator_name || opName,
       operatorId: d.feed_id,
@@ -119,7 +120,7 @@ export async function getNearbyTransitData(
       ? stop.lines.map((l) => ({
           code: l.route_short_name || l.route_id,
           name: l.route_long_name || l.route_short_name,
-          color: l.route_color || '#3b82f6',
+          color: corDaLinha({ feedId: l.feed_id, operatorName: l.operator_name, routeColor: l.route_color, lineCode: l.route_short_name || l.route_id, lineName: l.route_long_name }),
           destination: '',
         }))
       : nextDeps.map((d) => ({
@@ -167,7 +168,7 @@ export async function getNearbyTransitData(
         agencyName: v.operator,
         lineCode: v.line_id || 'BUS',
         lineName: `Carreira ${v.line_id}`,
-        lineColor: '#0284c7',
+        lineColor: corDaLinha({ operatorName: v.operator, lineCode: v.line_id }),
         latitude: v.lat,
         longitude: v.lon,
         distanceMeters: vDist,

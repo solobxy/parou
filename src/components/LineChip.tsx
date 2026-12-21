@@ -1,11 +1,15 @@
 import React from 'react';
 import { chipLegivel } from '../utils/contraste';
+import { corDaLinha } from '../data/coresOperadores';
 
 interface LineChipProps {
   number: string;
   color?: string;
   textColor?: string;
   className?: string;
+  operatorId?: string;
+  operatorName?: string;
+  lineName?: string;
 }
 
 /**
@@ -17,14 +21,20 @@ export const LineChip: React.FC<LineChipProps> = ({
   color,
   textColor,
   className = '',
+  operatorId,
+  operatorName,
+  lineName,
 }) => {
-  const corPedida = color ? (color.startsWith('#') ? color : `#${color}`) : '#F4F4F2';
-  const legivel = color ? chipLegivel(corPedida, textColor) : { fundo: corPedida, texto: textColor || '#111111' };
+  const corResolvida = (operatorId || operatorName)
+    ? corDaLinha({ operatorId, feedId: operatorId, operatorName, lineCode: number, lineName, routeColor: color })
+    : color;
+  const corPedida = corResolvida ? (corResolvida.startsWith('#') ? corResolvida : `#${corResolvida}`) : '#F4F4F2';
+  const legivel = corResolvida ? chipLegivel(corPedida, textColor) : { fundo: corPedida, texto: textColor || '#111111' };
   const bgColor = legivel.fundo;
   const resolvedTextColor = legivel.texto;
   // nomes compridos (CP: «Linha de Marco de Canaveses») sem o «Linha de» e com um máximo de largura: o destino tem de caber
   const curto = String(number || '').replace(/^linha (de |do |da |dos |das )?/i, '');
-  const borderStyle = !color || color.toLowerCase() === '#ffffff' ? '1px solid #E6E6E3' : 'none';
+  const borderStyle = !corResolvida || corResolvida.toLowerCase() === '#ffffff' ? '1px solid #E6E6E3' : 'none';
 
   return (
     <span

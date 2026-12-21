@@ -34,6 +34,7 @@ import {
 } from './db/gtfsDatabase';
 import { ingestUnirQiHoras } from './unirQiHorasService';
 import { getLatestStcpGtfsUrl, getLatestMetroPortoGtfsUrl } from './portoOpenDataService';
+import { COR_MARCA_OPERADOR } from '../data/coresOperadores';
 
 const execAsync = promisify(exec);
 
@@ -316,7 +317,7 @@ export async function ingestCarrisMetropolitanaApi(): Promise<void> {
       route_short_name: l.short_name || l.id,
       route_long_name: l.long_name || '',
       route_type: 3,
-      route_color: l.color || '#FBC02D',
+      route_color: COR_MARCA_OPERADOR.carris_metropolitana,
     }));
     batchInsertRoutes(routesToInsert);
 

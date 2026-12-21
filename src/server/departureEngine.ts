@@ -18,6 +18,7 @@ import { getUnirStopDepartures } from './unirQiHorasService';
 import { idsUnirParaPartidas, pedeTempoReal } from './paragensGrupo';
 import { getFeedTimezone } from './dadosProntos';
 import { podarMapa } from './cacheLimitada';
+import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
 
 /** Sem destino no horário do operador (Próximo em Faro, Carris 51E): o nome da última paragem da viagem, em vez de «Destino terminal» */
 const destinoPorViagem = new Map<string, string>();
@@ -292,7 +293,7 @@ export class DepartureEngine {
           route_id: row.route_id,
           route_short_name: row.route_short_name || row.route_id,
           route_long_name: row.route_long_name || '',
-          route_color: row.route_color || '#2563eb',
+          route_color: corDaLinha({ feedId: row.feed_id, routeColor: row.route_color, lineCode: row.route_short_name, lineName: row.route_long_name }),
           headsign: destinoDaViagem(row.trip_id, row.trip_headsign),
           operator_name: feed?.operator_name || feedId.toUpperCase(),
           feed_id: row.feed_id,
@@ -540,7 +541,7 @@ export class DepartureEngine {
               route_short_name: d.route_short_name || 'UNIR',
               route_long_name: d.route_long_name || '',
               route_type: 3,
-              route_color: '#CE9926',
+              route_color: COR_MARCA_OPERADOR.unir,
               headsign: d.trip_headsign ? limparDestino(d.trip_headsign) || d.trip_headsign : 'Destino',
               operator_name: 'UNIR (Área Metropolitana do Porto)',
               feed_id: 'unir',
@@ -595,7 +596,7 @@ export class DepartureEngine {
           route_short_name: c.raw.route_short_name || c.raw.route_id,
           route_long_name: c.raw.route_long_name || '',
           route_type: c.raw.route_type,
-          route_color: c.raw.route_color || '#2563eb',
+          route_color: corDaLinha({ feedId: c.raw.feed_id, operatorName: opName, routeColor: c.raw.route_color, lineCode: c.raw.route_short_name, lineName: c.raw.route_long_name }),
           headsign: destinoDaViagem(c.raw.trip_id, c.raw.trip_headsign),
           operator_name: opName,
           feed_id: c.raw.feed_id,

@@ -264,7 +264,7 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
               >
                 <div className="flex items-center gap-3 min-w-0">
                   {item.lineCode ? (
-                    <LineChip number={item.lineCode} color={item.lineColor} />
+                    <LineChip number={item.lineCode} color={item.lineColor} operatorId={item.operatorId} operatorName={item.operatorName} lineName={item.lineName} />
                   ) : (
                     <div className="w-8 h-7 rounded-[4px] bg-[#F4F4F2] border border-[#E6E6E3] flex items-center justify-center shrink-0">
                       <MapPin className="w-4 h-4 text-[#111111] stroke-[2]" />

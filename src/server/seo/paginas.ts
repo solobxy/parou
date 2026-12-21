@@ -863,8 +863,8 @@ function seg(x){var a=String(x.chegada||'').split(':').map(Number);return a[0]*3
 function hm(s){s=((s%86400)+86400)%86400;return String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s%3600/60)).padStart(2,'0')}
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function limpo(t){return String(t||'').replace(/\\s+/g,' ').trim()}
-function chipT(c){return '<span class="chip" style="background:#CE9926;color:#111">'+esc(c)+'</span>'}
-function chip(c){var u=L[c];return u?'<a class="chip" style="background:#CE9926;color:#111;text-decoration:none" href="'+esc(u)+'">'+esc(c)+'</a>':'<span class="chip" style="background:#CE9926;color:#111">'+esc(c)+'</span>'}
+function chipT(c){return '<span class="chip" style="background:#0C6E6B;color:#fff">'+esc(c)+'</span>'}
+function chip(c){var u=L[c];return u?'<a class="chip" style="background:#0C6E6B;color:#fff;text-decoration:none" href="'+esc(u)+'">'+esc(c)+'</a>':'<span class="chip" style="background:#0C6E6B;color:#fff">'+esc(c)+'</span>'}
 var falha='<p class="nota">'+T.falha+'</p>';
 document.querySelectorAll('[data-unir]').forEach(function(el){
   var cods=(el.getAttribute('data-cods')||'').split(',').filter(Boolean);

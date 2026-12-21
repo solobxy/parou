@@ -20,6 +20,9 @@ export const CartaoPartida: React.FC<{
   tabIndex?: number;
   ariaLabel?: string;
   dataTeste?: string;
+  operatorId?: string;
+  operatorName?: string;
+  lineName?: string;
 }> = ({
   modo,
   color,
@@ -38,7 +41,12 @@ export const CartaoPartida: React.FC<{
   tabIndex,
   ariaLabel,
   dataTeste,
-}) => (
+  operatorId,
+  operatorName,
+  lineName,
+}) => {
+  const pedido = { operatorId, feedId: operatorId, operatorName, lineCode, lineName, routeColor: color };
+  return (
   <div
     data-teste={dataTeste}
     role={role}
@@ -47,9 +55,9 @@ export const CartaoPartida: React.FC<{
     onKeyDown={onKeyDown}
     aria-label={ariaLabel}
     className={`d6-linha-tint d6-press d6-partida ${className}`}
-    style={estiloTintaLinha(color)}
+    style={estiloTintaLinha(color, pedido)}
   >
-    <SeloModoLinha modo={modo} color={color} />
+    <SeloModoLinha modo={modo} color={color} operatorId={operatorId} operatorName={operatorName} lineCode={lineCode} lineName={lineName} />
     <div className="d6-partida-meio min-w-0">
       <div className="d6-codigo-linha">{codigoLinhaCurto(lineCode)}</div>
       <div className="d6-partida-destino">{destination}</div>
@@ -62,4 +70,5 @@ export const CartaoPartida: React.FC<{
     </div>
     {trailing}
   </div>
-);
+  );
+};

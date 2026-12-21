@@ -8,6 +8,7 @@ import { getDatabase, registerCacheClearCallback } from './db/gtfsDatabase';
 import { caminhoDaLinhaUnir, caminhoDaViagem } from './caminhos';
 import { pontuarPercurso } from '../utils/geoPercurso';
 import type { OperadorVeiculos } from '../utils/chaveLinha';
+import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
 
 export interface ParagemDoPercurso {
   id: string;
@@ -74,9 +75,9 @@ export function percursoDeViagem(tripIdPedido: string, paragemId?: string): Perc
     .map((r) => ({ id: r.id, nome: String(r.nome || ''), lat: r.lat, lon: r.lon, hora: hm((r.chega ?? r.parte ?? 0)) }));
   if (paragens.length < 2) return null;
   const info = db.prepare(`
-    SELECT t.trip_headsign AS hs, r.route_id AS rid, r.route_short_name AS curto, r.route_long_name AS longo, r.route_color AS cor
+    SELECT t.trip_headsign AS hs, r.route_id AS rid, r.feed_id AS feed, r.route_short_name AS curto, r.route_long_name AS longo, r.route_color AS cor
     FROM trips t JOIN routes r ON r.route_id = ${LINHA_DA_APP} WHERE t.trip_id = ?
-  `).get(tripId) as { hs?: string; rid?: string; curto?: string; longo?: string; cor?: string } | undefined;
+  `).get(tripId) as { hs?: string; rid?: string; feed?: string; curto?: string; longo?: string; cor?: string } | undefined;
   let indice = paragemId ? paragens.findIndex((p) => p.id === paragemId) : -1;
   if (indice < 0 && paragemId) {
     // Paragem da partida pode ser a "estação" e o percurso usar uma plataforma dela
@@ -88,7 +89,7 @@ export function percursoDeViagem(tripIdPedido: string, paragemId?: string): Perc
   return {
     fonte: 'horarios',
     linha: String(info?.curto || info?.longo || ''),
-    cor: info?.cor ? `#${String(info.cor).replace(/^#/, '')}` : undefined,
+    cor: corDaLinha({ feedId: info?.feed, routeColor: info?.cor, lineCode: info?.curto, lineName: info?.longo }),
     destino: String(info?.hs || paragens[paragens.length - 1].nome),
     ...(info?.rid ? { rota: String(info.rid) } : {}),
     ...(info?.longo ? { nome: String(info.longo) } : {}),
@@ -154,12 +155,12 @@ export function percursoUnir(route: string, paragemId: string, sentido?: string,
     }
   }
   if (!melhor || melhor.paragens.length < 2) return null;
-  const linha = db.prepare('SELECT route_short_name AS curto, route_long_name AS longo, route_color AS cor FROM routes WHERE route_id = ?').get(rotaId) as { curto?: string; longo?: string; cor?: string } | undefined;
+  const linha = db.prepare('SELECT feed_id AS feed, route_short_name AS curto, route_long_name AS longo, route_color AS cor FROM routes WHERE route_id = ?').get(rotaId) as { feed?: string; curto?: string; longo?: string; cor?: string } | undefined;
   const desenho = caminhoDaLinhaUnir(rotaId, melhor.d, melhor.paragens);
   return {
     fonte: 'unir',
     linha: String(linha?.curto || rotaId.replace(/^unir:/, '')),
-    cor: linha?.cor ? `#${String(linha.cor).replace(/^#/, '')}` : '#CE9926',
+    cor: corDaLinha({ feedId: linha?.feed || 'unir', routeColor: linha?.cor, lineCode: linha?.curto, lineName: linha?.longo }) || COR_MARCA_OPERADOR.unir,
     destino: String(destino || melhor.paragens[melhor.paragens.length - 1].nome).trim(),
     rota: rotaId,
     ...(linha?.longo ? { nome: String(linha.longo) } : {}),

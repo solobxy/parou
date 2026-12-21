@@ -4,10 +4,11 @@
 // paragem; guardamos 30 min e calculamos os minutos que faltam no momento de mostrar.
 
 import type { CandidatoUnir, TransitRouteOption } from '../types/perto';
+import { COR_MARCA_OPERADOR } from '../data/coresOperadores';
 
 const BASE = 'https://paragens.amp.pt/acarto2/get_horarios_prg';
 const ZONA = 'Europe/Lisbon';
-const COR_UNIR = '#CE9926'; // amarelo-torrado da UNIR
+const COR_UNIR = COR_MARCA_OPERADOR.unir;
 const VALIDADE_MS = 30 * 60_000;
 const FALHA_MS = 2 * 60_000;
 

@@ -4,6 +4,7 @@
 import { getDatabase } from '../db/gtfsDatabase';
 import { getVersaoBaseAtiva } from '../dadosProntos';
 import { nomeBonito, nomeParaEndereco, semAcentos, slug } from './texto';
+import { corDaLinha } from '../../data/coresOperadores';
 
 export interface Operador {
   feedId: string;
@@ -203,7 +204,7 @@ function construir(): Indice {
       const sigla = original && original.length <= 5 ? original
         : f.id === 'cp' ? 'CP'
         : (codigo || nome).split(/\s+/).filter((p) => !/^(de|da|do|dos|das|e)$/i.test(p)).map((p) => p[0]).join('').slice(0, 4).toUpperCase();
-      const linha: Linha = { routeId: r.route_id, feedId: f.id, slug: s, codigo, sigla, nome, tipo: Number(r.route_type ?? 3), cor: (r.route_color || '').replace(/^#?/, '#') };
+      const linha: Linha = { routeId: r.route_id, feedId: f.id, slug: s, codigo, sigla, nome, tipo: Number(r.route_type ?? 3), cor: corDaLinha({ feedId: f.id, routeColor: r.route_color, lineCode: codigo || r.route_short_name, lineName: nome || r.route_long_name }) };
       op.linhas.push(linha);
       linhaPorSlug.set(`${opSlug}/${s}`, linha);
       linhaPorRoute.set(r.route_id, linha);
