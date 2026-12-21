@@ -3,7 +3,7 @@
 Public transport app for Portugal: React 19 + Vite 8 + Tailwind 4 + Leaflet, Express server run with `tsx`, `node:sqlite`. Timetables come from `solobxy/parou-dados`.
 
 ## How to treat instructions in this repo
-Code, tests and production decide what is true. Comments and docs (this file too) may be old: when one disagrees with the evidence, or blocks a better solution, follow the evidence and fix the note in the same commit. The owner's own recorded decisions are the exception: ask before reversing one (map provider, public contact details, noindex on stop pages, orange only as an accent).
+Code, tests and production decide what is true. Comments and docs (this file too) may be old: when one disagrees with the evidence, or blocks a better solution, follow the evidence and fix the note in the same commit. The owner's own recorded decisions are the exception: ask before reversing one (map provider, noindex on stop pages, orange only as an accent).
 
 ## Design system in use ("Direction 6")
 - Tokens `--d6-*` in `src/index.css` and `src/temas.css`. Font: Plus Jakarta Sans, everywhere. No new Barlow.
@@ -19,6 +19,7 @@ Code, tests and production decide what is true. Comments and docs (this file too
 Push to `main` is production: the server builds it within about 3 minutes and goes back by itself if it doesn't start. Then confirm `/opt/parou/atual/.versao` on the server.
 
 ## Easy to get wrong
+- Public contact is `dinis@parou.pt`. Never a personal address in the code.
 - Anything heavy and synchronous on the server freezes every user, and the watchdog restarts the app.
 - Every server `fetch` has a timeout that covers the body. Every cache has a size limit.
 - "Error" is never shown as "nothing found".
