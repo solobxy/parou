@@ -7,6 +7,7 @@ import { estimativaTub, posicoesTub, viagensTub } from './tubTempoReal';
 import { anotarAnteriores } from './historicoPosicoes';
 import { podarMapa } from './cacheLimitada';
 import { aindaNaOrigem, horaEstimada, soHorario } from './stcpFantasmas';
+import { paragensStcpDoGrupo, pedeTempoReal } from './paragensGrupo';
 
 registerCacheClearCallback(() => RealtimeEngine.clearCaches());
 
@@ -40,6 +41,8 @@ export interface LiveDeparture {
   display_text: string;
   vehicle_id?: string;
   aviso_horario?: string;
+  /** Atraso grande na 1.ª paragem: a viagem ainda não saiu, mas mostra-se com o atraso */
+  ainda_na_origem?: boolean;
   /**
    * Metro com horário (sem tempo real) que, no horário oficial, tem a mesma hora que outra linha no mesmo sentido e na mesma
    * estação: na linha só cabe um metro de cada vez. Traz a letra da outra linha (Metro do Porto: A e F, ver marcarMesmaHora).
@@ -70,7 +73,8 @@ interface CacheEntry<T> {
 }
 
 const vehiclesCache: { data: LiveVehicle[]; timestamp: number } = { data: [], timestamp: 0 };
-const arrivalsCache = new Map<string, CacheEntry<any[]>>();
+let vehiclesInFlight: Promise<LiveVehicle[]> | null = null;
+const arrivalsCache = new Map<string, CacheEntry<any[]> & { ok: boolean }>();
 const metroStatusCache: { data: any; timestamp: number } = { data: null, timestamp: 0 };
 
 // TTLs in Milliseconds strictly according to Rule 4
@@ -79,7 +83,11 @@ const ARRIVALS_CACHE_TTL_MS = 30 * 1000; // 30 s
 // STCP: chegadas em tempo real por paragem. Fonte principal: API oficial da STCP (stcpApi.ts, atualiza de
 // 10 em 10 s, com limite de 15 000 pedidos por dia); reserva: https://stcp.pt/api/stops/{código}/realtime
 const STCP_CACHE_TTL_MS = 30 * 1000; // 30 s por paragem (a API oficial tem limite de 15 000 pedidos por dia)
-const stcpArrivalsCache = new Map<string, { data: any[]; timestamp: number }>();
+const STCP_ERRO_TTL_MS = 5 * 1000; // erro: volta a tentar daqui a pouco, sem gravar «sem autocarros» 30 s
+const STCP_TIMEOUT_MS = 6000;
+const stcpArrivalsCache = new Map<string, { data: any[]; timestamp: number; ok: boolean }>();
+/** Último pedido a esta paragem falhou e não havia dados bons guardados */
+const stcpFalhouSemReserva = new Set<string>();
 // Paragem de origem de cada linha STCP (para reconhecer viagens que ainda não saíram); a base só muda com dados novos
 const origemStcpCache = new Map<string, boolean>();
 const primeiraParagemCache = new Map<string, { stopId: string; seq: number } | null>();
@@ -130,7 +138,10 @@ export class RealtimeEngine {
   public static clearCaches(): void {
     vehiclesCache.data = [];
     vehiclesCache.timestamp = 0;
+    vehiclesInFlight = null;
     arrivalsCache.clear();
+    stcpArrivalsCache.clear();
+    stcpFalhouSemReserva.clear();
     origemStcpCache.clear();
     primeiraParagemCache.clear();
     metroStatusCache.data = null;
@@ -143,10 +154,16 @@ export class RealtimeEngine {
    */
   public static async getLiveVehicles(): Promise<LiveVehicle[]> {
     const now = Date.now();
-    if (vehiclesCache.data.length > 0 && now - vehiclesCache.timestamp < VEHICLES_CACHE_TTL_MS) {
+    if (vehiclesCache.timestamp > 0 && now - vehiclesCache.timestamp < VEHICLES_CACHE_TTL_MS) {
       return vehiclesCache.data;
     }
+    if (vehiclesInFlight) return vehiclesInFlight;
+    vehiclesInFlight = RealtimeEngine.carregarVeiculosEmDireto().finally(() => { vehiclesInFlight = null; });
+    return vehiclesInFlight;
+  }
 
+  private static async carregarVeiculosEmDireto(): Promise<LiveVehicle[]> {
+    const now = Date.now();
     const validVehicles: LiveVehicle[] = [];
 
     // Parallel execution of all operators with complete fault tolerance (Requirement 3 & 4)
@@ -166,7 +183,7 @@ export class RealtimeEngine {
             const vTime = v.timestamp ? (v.timestamp > 1e11 ? v.timestamp / 1000 : v.timestamp) : now / 1000;
             if (now / 1000 - vTime > MAX_STALE_AGE_SECS) continue;
             list.push({
-              id: v.id || `veh_${Math.random().toString(36).slice(2, 7)}`,
+              id: v.id || `cm:${v.line_id}:${v.trip_id || v.route_id}`,
               line_id: v.line_id || v.route_id || '',
               operator: 'Carris Metropolitana',
               lat: Number(v.lat),
@@ -267,14 +284,10 @@ export class RealtimeEngine {
       validVehicles.push(...unirResult.value);
     }
 
-    if (validVehicles.length > 0) {
-      anotarAnteriores(validVehicles, now);
-      vehiclesCache.data = validVehicles;
-      vehiclesCache.timestamp = now;
-      return validVehicles;
-    }
-
-    return vehiclesCache.data;
+    if (validVehicles.length > 0) anotarAnteriores(validVehicles, now);
+    vehiclesCache.data = validVehicles;
+    vehiclesCache.timestamp = now;
+    return validVehicles;
   }
 
   /**
@@ -286,31 +299,32 @@ export class RealtimeEngine {
     const now = Date.now();
 
     const cached = arrivalsCache.get(stopId);
-    if (cached && now - cached.timestamp < ARRIVALS_CACHE_TTL_MS) {
+    const ttl = cached?.ok === false ? 5_000 : ARRIVALS_CACHE_TTL_MS;
+    if (cached && now - cached.timestamp < ttl) {
       return cached.data;
     }
 
     try {
       const res = await fetch(`https://api.carrismetropolitana.pt/v2/arrivals/by_stop/${stopId}`, {
         headers: { 'User-Agent': 'PAROU.PT/2.0' },
-        signal: AbortSignal.timeout(2500),
+        signal: AbortSignal.timeout(5000),
       });
 
       if (!res.ok) {
-        const fallback = cached?.data || [];
-        arrivalsCache.set(stopId, { data: fallback, timestamp: now });
+        const fallback = cached?.ok ? cached.data : (cached?.data || []);
+        arrivalsCache.set(stopId, { data: fallback, timestamp: now, ok: Boolean(cached?.ok && fallback.length) });
         podarMapa(arrivalsCache, 3000);
         return fallback;
       }
 
       const data = (await res.json()) as any[];
       const arrivalsList = Array.isArray(data) ? data : [];
-      arrivalsCache.set(stopId, { data: arrivalsList, timestamp: now });
+      arrivalsCache.set(stopId, { data: arrivalsList, timestamp: now, ok: true });
       podarMapa(arrivalsCache, 3000);
       return arrivalsList;
     } catch {
       const fallback = cached?.data || [];
-      arrivalsCache.set(stopId, { data: fallback, timestamp: now });
+      arrivalsCache.set(stopId, { data: fallback, timestamp: now, ok: Boolean(cached?.ok && fallback.length) });
       podarMapa(arrivalsCache, 3000);
       return fallback;
     }
@@ -373,6 +387,7 @@ export class RealtimeEngine {
       let rtTime: string | undefined = undefined;
       let delaySecs: number | undefined = undefined;
       let isDelayed = false;
+      let aindaNaOrigemAtrasado = false;
 
       // Check if CANCELED
       if (arr.schedule_relationship === 'CANCELED' || arr.schedule_relationship === 'SKIPPED') {
@@ -385,20 +400,23 @@ export class RealtimeEngine {
         const isStale = Math.abs(nowEpochSecs - feedTime) > MAX_STALE_AGE_SECS;
 
         const seqCm = Number(arr.stop_sequence);
-        // 1.ª paragem, hora «agora» e mais de 10 min de atraso: a viagem ainda não saiu (não é um autocarro a chegar)
-        if (!isStale && Number.isFinite(seqCm) && aindaNaOrigem({ estEpoch, atrasoS: estEpoch - depEpoch, agora: nowEpochSecs, naOrigem: seqCm <= 1 })) {
-          continue;
-        }
-        if (!isStale && estEpoch >= nowEpochSecs) {
+        aindaNaOrigemAtrasado = !isStale && Number.isFinite(seqCm) && aindaNaOrigem({ estEpoch, atrasoS: estEpoch - depEpoch, agora: nowEpochSecs, naOrigem: seqCm <= 1 });
+        if (!isStale && (estEpoch >= nowEpochSecs || aindaNaOrigemAtrasado)) {
           state = 'TEMPO REAL';
           isRealtime = true;
-          rtTime = DateTime.fromSeconds(estEpoch, { zone: 'Europe/Lisbon' }).toFormat('HH:mm');
           delaySecs = estEpoch - depEpoch;
-          isDelayed = delaySecs > 90;
-          stateReason = isDelayed
-            ? `Atraso de ${Math.round(delaySecs / 60)} min transmitido por GPS do autocarro`
-            : 'Horário estimado em direto transmitido por GPS do autocarro';
-          depEpoch = estEpoch;
+          isDelayed = delaySecs > 90 || aindaNaOrigemAtrasado;
+          if (aindaNaOrigemAtrasado) {
+            // A hora «agora» da origem atrasada não é uma chegada: fica o horário e o atraso
+            rtTime = scheduledStr;
+            stateReason = `Atraso de ${Math.round(delaySecs / 60)} min · ainda não saiu da origem`;
+          } else {
+            rtTime = DateTime.fromSeconds(estEpoch, { zone: 'Europe/Lisbon' }).toFormat('HH:mm');
+            stateReason = isDelayed
+              ? `Atraso de ${Math.round(delaySecs / 60)} min transmitido por GPS do autocarro`
+              : 'Horário estimado em direto transmitido por GPS do autocarro';
+            depEpoch = estEpoch;
+          }
         } else {
           state = 'PROGRAMADO';
           stateReason = 'Sinal GPS expirado (> 2 min). A usar horário oficial programado';
@@ -409,7 +427,9 @@ export class RealtimeEngine {
       let displayText = `${scheduledStr} · Programado · daqui a ~${Math.max(0, Math.round(diffSecs / 60))} min`;
       if (state === 'TEMPO REAL') {
         const mins = Math.max(0, Math.round(diffSecs / 60));
-        displayText = mins === 0 ? 'a chegar' : `chega em ${mins} min`;
+        displayText = aindaNaOrigemAtrasado
+          ? `Atrasado ${Math.max(1, Math.round((delaySecs || 0) / 60))} min · ainda não saiu`
+          : (mins === 0 ? 'a chegar' : `chega em ${mins} min`);
       } else if (state === 'SUPRIMIDO') {
         displayText = `${scheduledStr} · Suprimido`;
       }
@@ -431,12 +451,13 @@ export class RealtimeEngine {
         scheduled_seconds: (depEpoch % 86400),
         dep_epoch_secs: depEpoch,
         realtime_time: rtTime,
-        realtime_epoch_secs: isRealtime ? depEpoch : undefined,
+        realtime_epoch_secs: isRealtime ? (aindaNaOrigemAtrasado ? Math.max(estEpoch || nowEpochSecs, nowEpochSecs) : depEpoch) : undefined,
         state,
         state_reason: stateReason,
         delay_seconds: delaySecs,
         is_realtime: isRealtime,
         is_delayed: isDelayed,
+        ainda_na_origem: aindaNaOrigemAtrasado || undefined,
         day_label: 'hoje',
         display_text: displayText,
         vehicle_id: arr.vehicle_id,
@@ -458,7 +479,7 @@ export class RealtimeEngine {
     try {
       const res = await fetch('https://app.metrolisboa.pt/status/getLinhas.php', {
         headers: { 'User-Agent': 'PAROU.PT/2.0' },
-        signal: AbortSignal.timeout(2500),
+        signal: AbortSignal.timeout(5000),
       });
       if (res.ok) {
         const json = await res.json();
@@ -487,24 +508,53 @@ export class RealtimeEngine {
   /**
    * Chegadas em tempo real de uma paragem STCP, com cache de 30 s por paragem.
    * Usa a API oficial da STCP e, se ela não responder, a fonte anterior (stcp.pt).
-   * Devolve [] se nenhuma responder em 2,5 s ou se os dados não forem de tempo real.
+   * Em falha devolve os últimos dados bons; nunca grava um erro como «sem autocarros».
    */
   public static async getStcpArrivals(stopId: string): Promise<any[]> {
-    // Só estimativas verdadeiras: sai o que é só horário (sem GPS, atraso 0) e as viagens que ainda não
-    // saíram do início da linha (a STCP dá-as «a chegar agora» com o atraso a crescer). Vale para todos os
-    // ecrãs que usam o tempo real da STCP (Perto, paragem, linhas, favoritos).
+    // Só estimativas verdadeiras: sai o que é só horário (sem GPS, atraso 0). As viagens atrasadas
+    // ainda na origem mantêm-se, marcadas, para se ver o atraso. Vale para todos os ecrãs que usam
+    // o tempo real da STCP (Perto, paragem, linhas, favoritos).
     const brutas = await this.getStcpArrivalsBrutas(stopId);
     const agora = Math.floor(Date.now() / 1000);
     const sid = stopId.startsWith('stcp:') ? stopId : `stcp:${stopId}`;
-    return brutas.filter((a) => {
-      if (/CANCEL/i.test(String(a?.status || ''))) return true;
-      if (soHorario(a)) return false;
+    const saida: any[] = [];
+    for (const a of brutas) {
+      if (/CANCEL/i.test(String(a?.status || ''))) { saida.push(a); continue; }
+      if (soHorario(a)) continue;
       const est = horaEstimada(a, agora);
       const atraso = Number(a?.delay_minutes);
-      if (!Number.isFinite(atraso) || atraso * 60 <= 10 * 60) return true;
-      return !aindaNaOrigem({ estEpoch: est, atrasoS: atraso * 60, agora,
-        naOrigem: this.paragemDeOrigemStcp(sid, String(a?.route_short_name || '').trim(), String(a?.trip_headsign || '')) });
-    });
+      const origem = Number.isFinite(atraso) && aindaNaOrigem({
+        estEpoch: est, atrasoS: atraso * 60, agora,
+        naOrigem: this.paragemDeOrigemStcp(sid, String(a?.route_short_name || '').trim(), String(a?.trip_headsign || '')),
+      });
+      const mins = Number.isFinite(Number(a?.arrival_minutes)) ? Number(a.arrival_minutes) : (est - agora) / 60;
+      saida.push(origem ? { ...a, ainda_na_origem: true, arrival_minutes: mins } : { ...a, arrival_minutes: a.arrival_minutes ?? mins });
+    }
+    return saida;
+  }
+
+  /** true se o último pedido a esta paragem falhou e não havia dados bons para mostrar */
+  public static stcpSemTempoReal(stopId: string): boolean {
+    return stcpFalhouSemReserva.has(stopId.replace(/^stcp:/, '').trim());
+  }
+
+  private static guardarStcpOk(code: string, data: any[]): any[] {
+    stcpArrivalsCache.set(code, { data, timestamp: Date.now(), ok: true });
+    stcpFalhouSemReserva.delete(code);
+    podarMapa(stcpArrivalsCache, 2000);
+    return data;
+  }
+
+  private static guardarStcpFalha(code: string, cached: { data: any[]; timestamp: number; ok: boolean } | undefined): any[] {
+    if (cached?.ok && cached.data) {
+      // Últimos dados bons: mantêm-se, sem renovar os 30 s, para se voltar a tentar já
+      stcpFalhouSemReserva.delete(code);
+      return cached.data;
+    }
+    stcpArrivalsCache.set(code, { data: [], timestamp: Date.now(), ok: false });
+    stcpFalhouSemReserva.add(code);
+    podarMapa(stcpArrivalsCache, 2000);
+    return [];
   }
 
   private static async getStcpArrivalsBrutas(stopId: string): Promise<any[]> {
@@ -512,7 +562,8 @@ export class RealtimeEngine {
     if (!code) return [];
     const now = Date.now();
     const cached = stcpArrivalsCache.get(code);
-    if (cached && now - cached.timestamp < STCP_CACHE_TTL_MS) return cached.data;
+    const ttl = cached?.ok === false ? STCP_ERRO_TTL_MS : STCP_CACHE_TTL_MS;
+    if (cached && now - cached.timestamp < ttl) return cached.data;
     // Vários pedidos à mesma paragem ao mesmo tempo partilham uma só ida à STCP
     const emCurso = stcpPedidosEmCurso.get(code);
     if (emCurso) return emCurso;
@@ -521,8 +572,10 @@ export class RealtimeEngine {
         const oficial = await chegadasStcpOficial(code);
         if (oficial) {
           // Mesmo formato da fonte anterior, com a hora exata (epoch) em vez de minutos
+          const agora = Date.now() / 1000;
           const data = oficial.map((c) => ({
             epoch: c.epoch,
+            arrival_minutes: (c.epoch - agora) / 60,
             route_short_name: c.linha,
             route_id: c.routeId,
             route_long_name: c.longa,
@@ -533,29 +586,19 @@ export class RealtimeEngine {
             status: c.cancelada ? 'CANCELLED' : '',
             com_gps: c.comGps,
           }));
-          stcpArrivalsCache.set(code, { data, timestamp: Date.now() });
-          podarMapa(stcpArrivalsCache, 2000);
-          return data;
+          return this.guardarStcpOk(code, data);
         }
         const res = await fetch(`https://stcp.pt/api/stops/${encodeURIComponent(code)}/realtime`, {
           headers: { 'User-Agent': 'PAROU.PT/2.0 (+https://parou.pt)', Accept: 'application/json' },
-          signal: AbortSignal.timeout(2500),
+          signal: AbortSignal.timeout(STCP_TIMEOUT_MS),
         });
-        if (!res.ok) {
-          stcpArrivalsCache.set(code, { data: [], timestamp: Date.now() });
-          podarMapa(stcpArrivalsCache, 2000);
-          return [];
-        }
+        if (!res.ok) return this.guardarStcpFalha(code, cached);
         const json: any = await res.json();
-        const data = json?.data_source === 'realtime' && Array.isArray(json?.arrivals) ? json.arrivals : [];
-        stcpArrivalsCache.set(code, { data, timestamp: Date.now() });
-        podarMapa(stcpArrivalsCache, 2000);
-        return data;
+        // Sem fonte de tempo real: não é «não há autocarros»; tenta-se a última resposta boa
+        if (json?.data_source !== 'realtime' || !Array.isArray(json?.arrivals)) return this.guardarStcpFalha(code, cached);
+        return this.guardarStcpOk(code, json.arrivals);
       } catch {
-        const fallback = cached?.data || [];
-        stcpArrivalsCache.set(code, { data: fallback, timestamp: Date.now() });
-        podarMapa(stcpArrivalsCache, 2000);
-        return fallback;
+        return this.guardarStcpFalha(code, cached);
       } finally {
         stcpPedidosEmCurso.delete(code);
       }
@@ -623,30 +666,31 @@ export class RealtimeEngine {
 
     // STCP em tempo real: cada chegada com GPS substitui a partida programada da mesma linha
     // mais próxima (até 6 min); as que não têm correspondência entram como partidas novas.
-    const stcpTempoReal = new Map<LiveDeparture, { estEpoch: number; vehicleId?: string; cancelada: boolean; porGps: boolean }>();
+    const stcpTempoReal = new Map<LiveDeparture, { estEpoch: number; vehicleId?: string; cancelada: boolean; porGps: boolean; aindaNaOrigem: boolean }>();
     const stcpNovas: LiveDeparture[] = [];
-    const paragensStcp = (stop.member_stop_ids || []).filter((id) => id.startsWith('stcp:')).slice(0, 3);
-    for (const sid of paragensStcp) {
-      const chegadas = await this.getStcpArrivals(sid);
+    const paragensStcp = paragensStcpDoGrupo(stop.member_stop_ids);
+    const listasStcp = await Promise.all(paragensStcp.map(async (sid) => ({ sid, chegadas: await this.getStcpArrivals(sid) })));
+    for (const { sid, chegadas } of listasStcp) {
       for (const a of chegadas) {
         // API oficial: hora exata (epoch); fonte anterior: hora estimada ou minutos até à chegada
         const estEpoch = horaEstimada(a, nowEpochSecs);
         const mins = (estEpoch - nowEpochSecs) / 60;
-        if (!Number.isFinite(mins) || mins < -0.5 || mins > 180) continue;
         const linha = String(a.route_short_name || '').trim();
         if (!linha) continue;
         const cancelada = /CANCEL/i.test(String(a.status || ''));
+        const atrasoMin = Number(a.delay_minutes);
+        const progEpoch = Number.isFinite(atrasoMin) ? estEpoch - Math.round(atrasoMin * 60) : estEpoch;
+        const naOrigemAtrasado = !cancelada && (Boolean(a.ainda_na_origem) || aindaNaOrigem({
+          estEpoch, atrasoS: estEpoch - progEpoch, agora: nowEpochSecs,
+          naOrigem: this.paragemDeOrigemStcp(sid, linha, String(a.trip_headsign || '')),
+        }));
+        if (!Number.isFinite(mins) || mins > 180) continue;
+        if (mins < -0.5 && !naOrigemAtrasado) continue;
         // Só o horário (sem GPS, atraso 0): fica a partida programada, não é tempo real
         if (!cancelada && soHorario(a)) continue;
         // Daqui a mais de 45 min e sem atraso nenhum: é a hora do horário, não uma previsão do GPS (não se chama «em direto»)
         if (!cancelada && mins > 45 && Math.abs(Number(a.delay_minutes) || 0) < 1) continue;
         const porGps = a.com_gps !== false;
-        const atrasoMin = Number(a.delay_minutes);
-        const progEpoch = Number.isFinite(atrasoMin) ? estEpoch - Math.round(atrasoMin * 60) : estEpoch;
-        // Viagem que ainda não saiu do início da linha: a STCP dá-a «a chegar agora» com o atraso a crescer
-        // minuto a minuto. Não há autocarro a chegar nem hora de saída conhecida: não se mostra.
-        if (!cancelada && aindaNaOrigem({ estEpoch, atrasoS: estEpoch - progEpoch, agora: nowEpochSecs,
-          naOrigem: this.paragemDeOrigemStcp(sid, linha, String(a.trip_headsign || '')) })) continue;
         // Mesma viagem (identificador igual, quando os horários são os oficiais) ou, senão, a partida
         // da mesma linha com a hora mais próxima (até 6 min)
         let melhor: LiveDeparture | null = a.trip_id
@@ -662,12 +706,13 @@ export class RealtimeEngine {
           }
         }
         if (melhor) {
-          stcpTempoReal.set(melhor, { estEpoch, vehicleId: a.vehicle_id || undefined, cancelada, porGps });
+          stcpTempoReal.set(melhor, { estEpoch, vehicleId: a.vehicle_id || undefined, cancelada, porGps, aindaNaOrigem: naOrigemAtrasado });
         } else if (!cancelada) {
           const atraso = estEpoch - progEpoch;
           // Sem partida do horário para juntar e com um atraso enorme (200+ min apareciam em São Bento): é uma previsão
           // estragada da API, não um autocarro. Mais de 60 min de atraso ou de adianto não se mostra.
           if (Math.abs(atraso) > 60 * 60) continue;
+          const vistoEpoch = naOrigemAtrasado ? Math.max(estEpoch, nowEpochSecs) : estEpoch;
           stcpNovas.push({
             trip_id: String(a.trip_id || `stcp-rt:${linha}:${estEpoch}`),
             route_id: `stcp:${a.route_id || linha}`,
@@ -684,13 +729,16 @@ export class RealtimeEngine {
             scheduled_time_iso: DateTime.fromSeconds(progEpoch, { zone: 'Europe/Lisbon' }).toISO() || '',
             scheduled_seconds: 0,
             dep_epoch_secs: progEpoch,
-            realtime_time: DateTime.fromSeconds(estEpoch, { zone: 'Europe/Lisbon' }).toFormat('HH:mm'),
-            realtime_epoch_secs: estEpoch,
+            realtime_time: DateTime.fromSeconds(naOrigemAtrasado ? progEpoch : estEpoch, { zone: 'Europe/Lisbon' }).toFormat('HH:mm'),
+            realtime_epoch_secs: vistoEpoch,
             state: 'TEMPO REAL',
-            state_reason: motivoStcp(atraso, porGps),
+            state_reason: naOrigemAtrasado
+              ? `Atraso de ${Math.round(atraso / 60)} min · ainda não saiu da origem`
+              : motivoStcp(atraso, porGps),
             delay_seconds: atraso,
             is_realtime: true,
-            is_delayed: atraso > 90,
+            is_delayed: atraso > 90 || naOrigemAtrasado,
+            ainda_na_origem: naOrigemAtrasado || undefined,
             display_text: '',
             vehicle_id: a.vehicle_id || undefined,
           } as LiveDeparture);
@@ -771,12 +819,15 @@ export class RealtimeEngine {
           const atraso = rt.estEpoch - dep.dep_epoch_secs;
           mergedDep.state = 'TEMPO REAL';
           mergedDep.is_realtime = true;
-          mergedDep.realtime_epoch_secs = rt.estEpoch;
-          mergedDep.realtime_time = DateTime.fromSeconds(rt.estEpoch, { zone: 'Europe/Lisbon' }).toFormat('HH:mm');
+          mergedDep.realtime_epoch_secs = rt.aindaNaOrigem ? Math.max(rt.estEpoch, nowEpochSecs) : rt.estEpoch;
+          mergedDep.realtime_time = DateTime.fromSeconds(rt.aindaNaOrigem ? dep.dep_epoch_secs : rt.estEpoch, { zone: 'Europe/Lisbon' }).toFormat('HH:mm');
           mergedDep.delay_seconds = atraso;
-          mergedDep.is_delayed = atraso > 90;
+          mergedDep.is_delayed = atraso > 90 || rt.aindaNaOrigem;
+          mergedDep.ainda_na_origem = rt.aindaNaOrigem || undefined;
           mergedDep.vehicle_id = rt.vehicleId;
-          mergedDep.state_reason = motivoStcp(atraso, rt.porGps);
+          mergedDep.state_reason = rt.aindaNaOrigem
+            ? `Atraso de ${Math.round(atraso / 60)} min · ainda não saiu da origem`
+            : motivoStcp(atraso, rt.porGps);
         }
       }
 
@@ -832,13 +883,15 @@ export class RealtimeEngine {
         }
       }
 
-      // Todos os operadores: hora estimada «agora» com mais de 10 min de atraso na 1.ª paragem da viagem
-      // é a hora marcada que já passou, não um autocarro a chegar (não se sabe quando sai)
+      // Atraso grande na 1.ª paragem: mostra-se na mesma, com o atraso; a hora «agora» não é uma chegada
       if (mergedDep.state === 'TEMPO REAL' && mergedDep.realtime_epoch_secs !== undefined
         && aindaNaOrigem({ estEpoch: mergedDep.realtime_epoch_secs, atrasoS: mergedDep.delay_seconds ?? 0, agora: nowEpochSecs,
           naOrigem: this.primeiraParagemDaViagem(dep.trip_id, dep.stop_id, dep.stop_sequence) })) {
-        if (dep.dep_epoch_secs < nowEpochSecs - 60) continue;
-        mergedDep = { ...dep };
+        mergedDep.is_delayed = true;
+        mergedDep.ainda_na_origem = true;
+        mergedDep.realtime_epoch_secs = Math.max(mergedDep.realtime_epoch_secs, nowEpochSecs);
+        mergedDep.realtime_time = dep.scheduled_time;
+        mergedDep.state_reason = `Atraso de ${Math.round((mergedDep.delay_seconds || 0) / 60)} min · ainda não saiu da origem`;
       }
 
       result.push(mergedDep);
@@ -851,5 +904,23 @@ export class RealtimeEngine {
     }
 
     return result;
+  }
+
+  /** A paragem tem operador com tempos em direto (STCP, CM, TUB). */
+  public static pedeTempoReal(stop: UnifiedStop): boolean {
+    return pedeTempoReal(stop);
+  }
+
+  /** A paragem pedia tempo real e as fontes falharam, sem dados bons guardados. */
+  public static tempoRealIndisponivel(stop: UnifiedStop): boolean {
+    if (!pedeTempoReal(stop)) return false;
+    const stcp = paragensStcpDoGrupo(stop.member_stop_ids);
+    if (stcp.length > 0 && stcp.every((sid) => this.stcpSemTempoReal(sid))) return true;
+    const cm = (stop.member_stop_ids || []).filter((id) => id.startsWith('cm:') || id.startsWith('cmh:'));
+    if (cm.length > 0 && cm.every((id) => {
+      const c = arrivalsCache.get(id.replace(/^cm:/, ''));
+      return Boolean(c && c.ok === false && c.data.length === 0);
+    })) return true;
+    return false;
   }
 }

@@ -37,7 +37,7 @@ export function ViagemPartilhada({ id }: { id: string }) {
     let parado = false;
     const ler = async () => {
       try {
-        const r = await fetch(`/api/partilha/${id}`, { cache: 'no-store' });
+        const r = await fetch(`/api/partilha/${id}`, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
         if (parado) return;
         if (r.status === 404) { setEstado('acabou'); return; }
         if (!r.ok) { setEstado((e) => (e === 'ok' ? e : 'erro')); return; }

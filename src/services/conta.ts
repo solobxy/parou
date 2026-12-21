@@ -250,7 +250,8 @@ function acompanhar<T>(url: string, extrair: (json: any) => T, aoReceber: (v: T)
 // Ocorrências
 // ---------------------------------------------------------------------------------------------
 export function subscribeReports(onReportsUpdate: (reports: Occurrence[]) => void, onError?: (err: Error) => void): () => void {
-  return acompanhar('/api/comunidade/ocorrencias', (j) => (Array.isArray(j?.ocorrencias) ? j.ocorrencias as Occurrence[] : []), onReportsUpdate, onError);
+  // Pedido explícito: o servidor, sem ?limit=, devolve só 50. A lista da app continua a poder ir até 400.
+  return acompanhar('/api/comunidade/ocorrencias?limit=400', (j) => (Array.isArray(j?.ocorrencias) ? j.ocorrencias as Occurrence[] : []), onReportsUpdate, onError);
 }
 
 export async function fetchReportById(reportId: string): Promise<Occurrence | null> {

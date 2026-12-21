@@ -130,9 +130,9 @@ export function camadaTempoReal(ix: Indice, diaServico: string): CamadaTempoReal
   const chave = `${diaServico}|${versao}|${fontes.map((f) => f.feed).join(',')}`;
   const ja = camadas.get(chave);
   if (ja) return ja.size ? ja : undefined;
-  const meiaNoite = DateTime.fromFormat(diaServico, 'yyyyMMdd', { zone: 'Europe/Lisbon' }).startOf('day');
-  if (!meiaNoite.isValid) return undefined;
-  const m0 = Math.floor(meiaNoite.toSeconds());
+  const noon = DateTime.fromFormat(diaServico, 'yyyyMMdd', { zone: 'Europe/Lisbon' }).set({ hour: 12, minute: 0, second: 0, millisecond: 0 });
+  if (!noon.isValid) return undefined;
+  const m0 = Math.floor(noon.minus({ hours: 12 }).toSeconds());
   const porViagem = viagensDoIndice(ix);
   const camada: CamadaTempoReal = new Map();
   for (const f of fontes) {

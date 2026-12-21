@@ -337,7 +337,7 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
               <Activity className="w-3.5 h-3.5 text-[#FF6B1A] stroke-[2]" />
               <span>Auditoria UNIR</span>
               {unirDiagnostic && (
-                <span className="px-1.5 py-0.5 rounded-[4px] bg-[#FFFFFF] text-[#111111] border border-[#E6E6E3] text-[10px] font-mono tabular-nums font-semibold">
+                <span className="px-1.5 py-0.5 rounded-[4px] bg-[#FFFFFF] text-[#111111] border border-[#E6E6E3] text-[12px] font-mono tabular-nums font-semibold">
                   {unirDiagnostic.veiculos_recebidos} ativos
                 </span>
               )}
@@ -353,7 +353,7 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
               <ShieldCheck className="w-4 h-4 text-[#111111] stroke-[2]" />
               <span>Auditoria TML Global</span>
               {diagnostic && (
-                <span className="px-1.5 py-0.5 rounded-[4px] bg-[#FFFFFF] text-[#111111] border border-[#E6E6E3] text-[10px] font-mono tabular-nums font-semibold">
+                <span className="px-1.5 py-0.5 rounded-[4px] bg-[#FFFFFF] text-[#111111] border border-[#E6E6E3] text-[12px] font-mono tabular-nums font-semibold">
                   {diagnostic.vehicles_valid}/{diagnostic.vehicles_received} OK
                 </span>
               )}
@@ -373,11 +373,11 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
         {/* Live Audit Counters Strip with Region Switcher */}
         <div className="max-w-7xl mx-auto mt-2.5 pt-2.5 border-t border-[#E6E6E3] flex items-center justify-between flex-wrap gap-2 text-[11px]">
           {/* Quick Region Switcher Buttons */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[#5C5C5C] font-semibold text-[10px] uppercase tracking-wider mr-1">Região no Radar:</span>
+          <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible">
+            <span className="text-[#5C5C5C] font-semibold text-[11px] uppercase tracking-wider mr-1 shrink-0">Região no Radar:</span>
             <button
               onClick={() => handleSelectRegion('nacional')}
-              className={`px-2.5 py-1 rounded-[8px] text-[11px] transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`shrink-0 px-2.5 py-1 rounded-[8px] text-[11px] transition-colors cursor-pointer flex items-center gap-1.5 ${
                 activeRegion === 'nacional' && !selectedDistrictName
                   ? 'bg-[#FF6B1A] text-[#111111] font-bold border border-[#FF6B1A] brand-chamfer'
                   : 'bg-[#FFFFFF] text-[#5C5C5C] hover:text-[#111111] border border-[#E6E6E3]'
@@ -387,7 +387,7 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
             </button>
             <button
               onClick={() => handleSelectRegion('aml')}
-              className={`px-2.5 py-1 rounded-[8px] text-[11px] transition-all cursor-pointer ${
+              className={`shrink-0 px-2.5 py-1 rounded-[8px] text-[11px] transition-colors cursor-pointer ${
                 activeRegion === 'aml' && !selectedDistrictName
                   ? 'bg-[#FF6B1A] text-[#111111] font-bold border border-[#FF6B1A] brand-chamfer'
                   : 'bg-[#FFFFFF] text-[#5C5C5C] hover:text-[#111111] border border-[#E6E6E3]'
@@ -397,7 +397,7 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
             </button>
             <button
               onClick={() => handleSelectRegion('porto')}
-              className={`px-2.5 py-1 rounded-[8px] text-[11px] transition-all cursor-pointer flex items-center gap-1 ${
+              className={`px-2.5 py-1 rounded-[8px] text-[11px] transition-colors cursor-pointer flex items-center gap-1 ${
                 activeRegion === 'porto' && !selectedDistrictName
                   ? 'bg-[#FF6B1A] text-[#111111] font-bold border border-[#FF6B1A] brand-chamfer'
                   : 'bg-[#FFFFFF] text-[#5C5C5C] hover:text-[#111111] border border-[#E6E6E3]'
@@ -405,7 +405,7 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
             >
               <span>Porto (UNIR)</span>
               {unirDiagnostic && (
-                <span className="px-1 py-0.2 text-[9px] rounded-[4px] bg-[#F4F4F2] text-[#111111] font-mono tabular-nums border border-[#E6E6E3]">
+                <span className="px-1 py-0.5 text-[12px] rounded-[4px] bg-[#F4F4F2] text-[#111111] font-mono tabular-nums border border-[#E6E6E3]">
                   {unirDiagnostic.veiculos_recebidos}
                 </span>
               )}
@@ -432,7 +432,7 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
             </div>
 
             {selectedDistrictName && (
-              <span className="px-2 py-0.5 rounded-[4px] bg-[#F4F4F2] border border-[#E6E6E3] text-[#111111] text-[10px] font-bold">
+              <span className="px-2 py-0.5 rounded-[4px] bg-[#F4F4F2] border border-[#E6E6E3] text-[#111111] text-[12px] font-bold">
                 Distrito: {selectedDistrictName}
               </span>
             )}
@@ -715,7 +715,7 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
 
         {/* Selected Vehicle Inspector Drawer */}
         {selectedVehicle && (
-          <div className="absolute bottom-4 left-4 z-20 max-w-sm w-[calc(100%-32px)] bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] shadow-xl p-4 text-[#111111] animate-in slide-in-from-bottom-3 duration-200">
+          <div className="folha-entra absolute bottom-4 left-4 z-20 max-w-sm w-[calc(100%-32px)] bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] shadow-xl p-4 text-[#111111]">
             <div className="flex items-start justify-between gap-3 border-b border-[#E6E6E3] pb-3">
               <div className="flex items-center gap-2.5">
                 <div
@@ -748,17 +748,17 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
             {/* Vehicle Telemetry Details */}
             <div className="py-3 grid grid-cols-2 gap-2 text-xs">
               <div className="p-2 rounded-[8px] bg-[#F4F4F2] border border-[#E6E6E3] space-y-0.5">
-                <span className="text-[10px] text-[#5C5C5C] uppercase font-semibold">Veículo / Frota</span>
+                <span className="text-[11px] text-[#5C5C5C] uppercase font-semibold">Veículo / Frota</span>
                 <div className="font-mono text-[#111111] font-bold tabular-nums">{selectedVehicle.vehicle_id}</div>
               </div>
 
               <div className="p-2 rounded-[8px] bg-[#F4F4F2] border border-[#E6E6E3] space-y-0.5">
-                <span className="text-[10px] text-[#5C5C5C] uppercase font-semibold">Estado do Serviço</span>
+                <span className="text-[11px] text-[#5C5C5C] uppercase font-semibold">Estado do Serviço</span>
                 <div className="text-[#111111] font-semibold">{selectedVehicle.current_status}</div>
               </div>
 
               <div className="p-2 rounded-[8px] bg-[#F4F4F2] border border-[#E6E6E3] space-y-0.5">
-                <span className="text-[10px] text-[#5C5C5C] uppercase font-semibold flex items-center gap-1">
+                <span className="text-[11px] text-[#5C5C5C] uppercase font-semibold flex items-center gap-1">
                   <Gauge className="w-3 h-3 stroke-[2]" /> Velocidade
                 </span>
                 <div className="text-[#111111] font-bold font-mono tabular-nums">
@@ -767,7 +767,7 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
               </div>
 
               <div className="p-2 rounded-[8px] bg-[#F4F4F2] border border-[#E6E6E3] space-y-0.5">
-                <span className="text-[10px] text-[#5C5C5C] uppercase font-semibold flex items-center gap-1">
+                <span className="text-[11px] text-[#5C5C5C] uppercase font-semibold flex items-center gap-1">
                   <Compass className="w-3 h-3 stroke-[2]" /> Rumo (Bearing)
                 </span>
                 <div className="text-[#111111] font-bold font-mono tabular-nums">
@@ -778,7 +778,7 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
 
             {/* Next Stop & Realtime ETA */}
             <div className="p-2.5 rounded-[8px] bg-[#F4F4F2] border border-[#E6E6E3] mb-3 space-y-1">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[#C2410C] flex items-center gap-1">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#C2410C] flex items-center gap-1">
                 <MapPin className="w-3 h-3 stroke-[2]" />
                 <span>Próxima Paragem / ETA</span>
               </div>
@@ -793,14 +793,14 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
                   </span>
                 </div>
               ) : (
-                <div className="text-[10px] text-[#5C5C5C] italic">
+                <div className="text-[12px] text-[#5C5C5C] italic">
                   Tempo real — ETA indisponível no feed
                 </div>
               )}
             </div>
 
             {/* GPS Coordinates & Trip ID */}
-            <div className="space-y-0.5 text-[10px] text-[#5C5C5C] font-mono tabular-nums mb-3">
+            <div className="space-y-0.5 text-[12px] text-[#5C5C5C] font-mono tabular-nums mb-3">
               <div>GPS: {selectedVehicle.latitude.toFixed(6)}, {selectedVehicle.longitude.toFixed(6)}</div>
               {selectedVehicle.trip_id && <div className="truncate">Trip: {selectedVehicle.trip_id}</div>}
             </div>
@@ -832,8 +832,8 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
 
       {/* Internal Audit Diagnostic Modal (Global + UNIR Dedicated) */}
       {showDiagnosticModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden text-[#111111]">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/45 sm:backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-label="Relatório Técnico de Auditoria TML GO Hub">
+          <div className="folha-entra bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden text-[#111111]">
             <div className="p-4 border-b border-[#E6E6E3] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-[8px] bg-[#F4F4F2] text-[#111111] border border-[#E6E6E3]">
@@ -852,7 +852,7 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
                 <div className="flex items-center bg-[#F4F4F2] p-1 rounded-[8px] border border-[#E6E6E3]">
                   <button
                     onClick={() => setDiagnosticTab('unir')}
-                    className={`px-3 py-1 rounded-[6px] text-xs font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1 rounded-[6px] text-xs font-bold transition-colors cursor-pointer ${
                       diagnosticTab === 'unir'
                         ? 'bg-[#FF6B1A] text-[#111111] brand-chamfer'
                         : 'text-[#5C5C5C] hover:text-[#111111]'
@@ -862,7 +862,7 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
                   </button>
                   <button
                     onClick={() => setDiagnosticTab('global')}
-                    className={`px-3 py-1 rounded-[6px] text-xs font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1 rounded-[6px] text-xs font-bold transition-colors cursor-pointer ${
                       diagnosticTab === 'global'
                         ? 'bg-[#FF6B1A] text-[#111111] brand-chamfer'
                         : 'text-[#5C5C5C] hover:text-[#111111]'
@@ -892,26 +892,26 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
                         <Activity className="w-4 h-4 text-[#FF6B1A] stroke-[2]" />
                         <span>Auditoria Crítica UNIR — Área Metropolitana do Porto (AMP)</span>
                       </div>
-                      <span className="text-[10px] text-[#5C5C5C] font-mono">
+                      <span className="text-[12px] text-[#5C5C5C] font-mono">
                         Fonte: go.tmlmobilidade.pt/hub/api/v1
                       </span>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                       <div className="p-3 rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3]">
-                        <div className="text-[10px] text-[#5C5C5C] font-semibold uppercase">Veículos UNIR Recebidos</div>
+                        <div className="text-[11px] text-[#5C5C5C] font-semibold uppercase">Veículos UNIR Recebidos</div>
                         <div className="text-xl font-black text-[#111111] mt-0.5 font-mono tabular-nums">{unirDiagnostic.veiculos_recebidos}</div>
-                        <div className="text-[9px] text-[#5C5C5C]">Em circulação agora</div>
+                        <div className="text-[12px] text-[#5C5C5C]">Em circulação agora</div>
                       </div>
 
                       <div className="p-3 rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3]">
-                        <div className="text-[10px] text-[#5C5C5C] font-semibold uppercase">Viagens UNIR em ETA</div>
+                        <div className="text-[11px] text-[#5C5C5C] font-semibold uppercase">Viagens UNIR em ETA</div>
                         <div className="text-xl font-black text-[#111111] mt-0.5 font-mono tabular-nums">{unirDiagnostic.viagens_recebidas}</div>
-                        <div className="text-[9px] text-[#5C5C5C]">Previsões ativas em /eta</div>
+                        <div className="text-[12px] text-[#5C5C5C]">Previsões ativas em /eta</div>
                       </div>
 
                       <div className="p-3 rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3]">
-                        <div className="text-[10px] text-[#5C5C5C] font-semibold uppercase">Linha 8003 no Feed</div>
+                        <div className="text-[11px] text-[#5C5C5C] font-semibold uppercase">Linha 8003 no Feed</div>
                         <div className="text-xl font-black mt-0.5 font-mono tabular-nums">
                           {unirDiagnostic.linha_8003_encontrada ? (
                             <span className="text-[#111111]">SIM ({unirDiagnostic.veiculos_8003})</span>
@@ -919,11 +919,11 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
                             <span className="text-[#5C5C5C]">NÃO (0)</span>
                           )}
                         </div>
-                        <div className="text-[9px] text-[#5C5C5C]">Lote 4 (VZAS3)</div>
+                        <div className="text-[12px] text-[#5C5C5C]">Lote 4 (VZAS3)</div>
                       </div>
 
                       <div className="p-3 rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3]">
-                        <div className="text-[10px] text-[#5C5C5C] font-semibold uppercase">Linha 8006 no Feed</div>
+                        <div className="text-[11px] text-[#5C5C5C] font-semibold uppercase">Linha 8006 no Feed</div>
                         <div className="text-xl font-black mt-0.5 font-mono tabular-nums">
                           {unirDiagnostic.linha_8006_encontrada ? (
                             <span className="text-[#111111]">SIM ({unirDiagnostic.veiculos_8006})</span>
@@ -931,7 +931,7 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
                             <span className="text-[#5C5C5C]">NÃO (0)</span>
                           )}
                         </div>
-                        <div className="text-[9px] text-[#5C5C5C]">Lote 4 (VZAS3)</div>
+                        <div className="text-[12px] text-[#5C5C5C]">Lote 4 (VZAS3)</div>
                       </div>
                     </div>
 
@@ -953,11 +953,11 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
                   <div className="space-y-2">
                     <div className="font-bold text-[#111111] text-[11px] uppercase tracking-wider flex items-center justify-between">
                       <span>Lista Completa de Veículos UNIR Ativos no Momento ({unirDiagnostic.veiculos_auditados.length})</span>
-                      <span className="text-[10px] text-[#111111] font-semibold font-mono tabular-nums">100% Apresentados no PAROU</span>
+                      <span className="text-[12px] text-[#111111] font-semibold font-mono tabular-nums">100% Apresentados no PAROU</span>
                     </div>
 
                     <div className="border border-[#E6E6E3] rounded-[8px] overflow-x-auto">
-                      <table className="w-full text-left text-[10px] whitespace-nowrap">
+                      <table className="w-full min-w-[360px] text-left text-[12px] whitespace-nowrap">
                         <thead className="bg-[#F4F4F2] text-[#5C5C5C] uppercase font-bold border-b border-[#E6E6E3]">
                           <tr>
                             <th className="p-2">#</th>
@@ -1010,27 +1010,27 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
                   {/* Summary Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div className="p-3 rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3]">
-                      <div className="text-[10px] text-[#5C5C5C] font-semibold uppercase">Operadores</div>
+                      <div className="text-[11px] text-[#5C5C5C] font-semibold uppercase">Operadores</div>
                       <div className="text-lg font-black text-[#111111] mt-0.5 font-mono tabular-nums">{diagnostic.agencies_received}</div>
-                      <div className="text-[9px] text-[#5C5C5C]">Catálogo oficial ativo</div>
+                      <div className="text-[12px] text-[#5C5C5C]">Catálogo oficial ativo</div>
                     </div>
 
                     <div className="p-3 rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3]">
-                      <div className="text-[10px] text-[#5C5C5C] font-semibold uppercase">Veículos Recebidos</div>
+                      <div className="text-[11px] text-[#5C5C5C] font-semibold uppercase">Veículos Recebidos</div>
                       <div className="text-lg font-black text-[#111111] mt-0.5 font-mono tabular-nums">{diagnostic.vehicles_received}</div>
-                      <div className="text-[9px] text-[#5C5C5C]">Total do feed /positions</div>
+                      <div className="text-[12px] text-[#5C5C5C]">Total do feed /positions</div>
                     </div>
 
                     <div className="p-3 rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3]">
-                      <div className="text-[10px] text-[#5C5C5C] font-semibold uppercase">Veículos Válidos</div>
+                      <div className="text-[11px] text-[#5C5C5C] font-semibold uppercase">Veículos Válidos</div>
                       <div className="text-lg font-black text-[#111111] mt-0.5 font-mono tabular-nums">{diagnostic.vehicles_valid}</div>
-                      <div className="text-[9px] text-[#5C5C5C]">Coordenadas GPS confirmadas</div>
+                      <div className="text-[12px] text-[#5C5C5C]">Coordenadas GPS confirmadas</div>
                     </div>
 
                     <div className="p-3 rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3]">
-                      <div className="text-[10px] text-[#5C5C5C] font-semibold uppercase">Veículos Descartados</div>
+                      <div className="text-[11px] text-[#5C5C5C] font-semibold uppercase">Veículos Descartados</div>
                       <div className="text-lg font-black text-[#5C5C5C] mt-0.5 font-mono tabular-nums">{diagnostic.vehicles_discarded}</div>
-                      <div className="text-[9px] text-[#5C5C5C]">Sem coordenadas / NaN</div>
+                      <div className="text-[12px] text-[#5C5C5C]">Sem coordenadas / NaN</div>
                     </div>
                   </div>
 
@@ -1060,14 +1060,14 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
                     <div className="font-bold text-[#111111] text-[11px] uppercase tracking-wider">
                       Operadores Oficiais & Capacidades Técnicas
                     </div>
-                    <div className="border border-[#E6E6E3] rounded-[8px] overflow-hidden">
-                      <div className="grid grid-cols-12 gap-1 p-2 bg-[#F4F4F2] text-[#5C5C5C] font-semibold text-[10px] border-b border-[#E6E6E3]">
+                    <div className="border border-[#E6E6E3] rounded-[8px] overflow-x-auto">
+                      <div className="min-w-[360px] grid grid-cols-12 gap-1 p-2 bg-[#F4F4F2] text-[#5C5C5C] font-semibold text-[12px] border-b border-[#E6E6E3]">
                         <span className="col-span-5">Operador</span>
                         <span className="col-span-2 text-center">Posições</span>
                         <span className="col-span-2 text-center">ETA</span>
                         <span className="col-span-3 text-right">Veículos Ativos</span>
                       </div>
-                      <div className="max-h-52 overflow-y-auto divide-y divide-[#E6E6E3]">
+                      <div className="min-w-[360px] max-h-52 overflow-y-auto divide-y divide-[#E6E6E3]">
                         {diagnostic.agencies_summary.map((ag) => (
                           <div key={ag.code + ag.name} className="grid grid-cols-12 gap-1 p-2 items-center text-[11px] hover:bg-[#F4F4F2]">
                             <span className="col-span-5 font-medium text-[#111111] truncate">{ag.name}</span>

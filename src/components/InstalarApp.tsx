@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Share, X } from 'lucide-react';
 import { t } from '../i18n';
+import { browserIosNoAparelho, eIosNoAparelho } from '../utils/dispositivoIos';
 
 // Convite discreto para instalar a PAROU no ecrã principal (abre como uma app, mais rápida,
 // e no iPhone os dados guardados deixam de ser apagados pelo Safari ao fim de 7 dias).
@@ -66,9 +67,9 @@ export function enderecoChrome(): string {
   } catch { return 'https://parou.pt/'; }
 }
 
+/** iPhone, iPad e iPod em qualquer browser (Safari, Chrome, Firefox, Edge) e iPadOS que se apresenta como Mac. */
 export function eIphone(): boolean {
-  const ua = navigator.userAgent || '';
-  return /iPhone|iPad|iPod/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+  return eIosNoAparelho();
 }
 
 /** Estado partilhado da instalação (o cartão nos Favoritos e o botão no topo usam o mesmo).
@@ -114,13 +115,34 @@ export function useInstalarApp() {
   return { disponivel, podeInstalar, plataforma, iphone: iphone && !podeInstalar, android: android && !podeInstalar, instalar };
 }
 
-export const PassosIphone: React.FC = () => (
-  <ol className="text-[12.5px] text-[#111111] space-y-1 list-decimal pl-4">
-    <li>Toca em <strong>{t('Partilhar')}</strong> <Share className="w-3.5 h-3.5 inline -mt-0.5" /> na barra do Safari.</li>
-    <li>Escolhe <strong>Adicionar ao ecrã principal</strong>.</li>
-    <li>Toca em <strong>{t('Adicionar')}</strong>.</li>
-  </ol>
-);
+export const PassosIphone: React.FC = () => {
+  const browser = browserIosNoAparelho();
+  if (browser === 'chrome') {
+    return (
+      <ol className="text-[13.5px] text-[#111111] space-y-1.5 list-decimal pl-4">
+        <li>{t('Toca em Partilhar na barra de endereço')} <Share className="w-3.5 h-3.5 inline -mt-0.5" /> {t('(ou no menu ⋯).')}</li>
+        <li>{t('Escolhe')} <strong>{t('Adicionar ao ecrã principal')}</strong>.</li>
+        <li>{t('Toca em')} <strong>{t('Adicionar')}</strong>.</li>
+      </ol>
+    );
+  }
+  if (browser === 'firefox' || browser === 'edge') {
+    return (
+      <ol className="text-[13.5px] text-[#111111] space-y-1.5 list-decimal pl-4">
+        <li>{t('Toca no menu do browser e depois em')} <strong>{t('Partilhar')}</strong> <Share className="w-3.5 h-3.5 inline -mt-0.5" />.</li>
+        <li>{t('Escolhe')} <strong>{t('Adicionar ao ecrã principal')}</strong>.</li>
+        <li>{t('Toca em')} <strong>{t('Adicionar')}</strong>.</li>
+      </ol>
+    );
+  }
+  return (
+    <ol className="text-[13.5px] text-[#111111] space-y-1.5 list-decimal pl-4">
+      <li>{t('Toca em')} <strong>⋯</strong> {t('e depois em')} <strong>{t('Partilhar')}</strong> <Share className="w-3.5 h-3.5 inline -mt-0.5" />. {t('Nas versões anteriores, Partilhar está na barra do Safari.')}</li>
+      <li>{t('Escolhe')} <strong>{t('Adicionar ao ecrã principal')}</strong>.</li>
+      <li>{t('Toca em')} <strong>{t('Adicionar')}</strong>.</li>
+    </ol>
+  );
+};
 
 const AvisoSamsung: React.FC<{ onAqui?: () => void }> = ({ onAqui }) => (
   <div className="mb-2.5 rounded-[10px] bg-[#FFF6E5] border border-[#F3DDB0] p-2.5" data-teste="aviso-samsung">
@@ -190,7 +212,7 @@ export const BotaoInstalar: React.FC = () => {
           <div className="fixed right-3 top-[64px] z-50 w-[min(300px,calc(100vw-24px))] rounded-[12px] border border-[#E6E6E3] bg-[#FFFFFF] p-3.5 shadow-lg" role="dialog" aria-label={t('Como instalar')}>
             <div className="flex items-center gap-2.5 mb-2">
               <img src="/icon-192.png" alt="" className="w-8 h-8 rounded-[8px]" />
-              <div className="text-[13.5px] font-semibold text-[#111111] leading-tight">Instalar a PAROU{plataforma === 'iphone' ? ' no iPhone' : ''}</div>
+              <div className="text-[13.5px] font-semibold text-[#111111] leading-tight">Instalar a PAROU{plataforma === 'iphone' ? ` ${t('no iPhone ou iPad')}` : ''}</div>
             </div>
             {plataforma === 'iphone' ? <PassosIphone /> : plataforma === 'android' ? <PassosAndroid onAqui={() => void instalarAqui()} /> : <PassosComputador />}
           </div>
@@ -236,7 +258,7 @@ export const BotaoInstalarPagina: React.FC = () => {
         <div className="mt-2.5 rounded-[12px] border border-[#E6E6E3] bg-[#FFFFFF] p-3.5" role="region" aria-label={t('Como instalar')}>
           <div className="flex items-center gap-2.5 mb-2">
             <img src="/icon-192.png" alt="" className="w-8 h-8 rounded-[8px]" />
-            <div className="text-[13.5px] font-semibold text-[#111111] leading-tight">Instalar a PAROU{plataforma === 'iphone' ? ' no iPhone' : ''}</div>
+            <div className="text-[13.5px] font-semibold text-[#111111] leading-tight">Instalar a PAROU{plataforma === 'iphone' ? ` ${t('no iPhone ou iPad')}` : ''}</div>
           </div>
           {plataforma === 'iphone' ? <PassosIphone /> : plataforma === 'android' ? <PassosAndroid onAqui={() => void instalarAqui()} /> : <PassosComputador />}
         </div>

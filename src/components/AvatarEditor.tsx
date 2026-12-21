@@ -30,11 +30,10 @@ interface AvatarEditorProps {
 }
 
 export const AvatarEditor: React.FC<AvatarEditorProps> = ({ aberta, onFechar, avatar, pontos, tudoAberto, exclusivas, onGuardado }) => {
-  if (!aberta) return null;
-  return <Conteudo onFechar={onFechar} avatar={avatar} pontos={pontos} tudoAberto={tudoAberto} exclusivas={exclusivas} onGuardado={onGuardado} />;
+  return <Conteudo aberta={aberta} onFechar={onFechar} avatar={avatar} pontos={pontos} tudoAberto={tudoAberto} exclusivas={exclusivas} onGuardado={onGuardado} />;
 };
 
-const Conteudo: React.FC<Omit<AvatarEditorProps, 'aberta'>> = ({ onFechar, avatar, pontos: pontosReais, tudoAberto, exclusivas: exclusivasDaConta, onGuardado }) => {
+const Conteudo: React.FC<AvatarEditorProps> = ({ aberta, onFechar, avatar, pontos: pontosReais, tudoAberto, exclusivas: exclusivasDaConta, onGuardado }) => {
   // Na conta de Criador (e nas com distinção) nada fica bloqueado (os pontos mostrados continuam a ser os verdadeiros)
   const exclusivas = exclusivasDaConta ?? (tudoAberto ? ['criador'] : []);
   const pontos = tudoAberto ? 1_000_000 : pontosReais;
@@ -115,7 +114,7 @@ const Conteudo: React.FC<Omit<AvatarEditorProps, 'aberta'>> = ({ onFechar, avata
 
   return (
     <Folha
-      aberta
+      aberta={aberta}
       titulo={t('O teu avatar')}
       onFechar={onFechar}
       largura="larga"

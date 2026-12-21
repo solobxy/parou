@@ -130,7 +130,7 @@ export interface ResultadoUnir { ok: boolean; passagens: PassagemUnir[] }
  * Junta o dia seguinte quando já é tarde, para mostrar as primeiras da manhã.
  */
 export async function passagensUnir(codigos: string[], max = 600): Promise<ResultadoUnir> {
-  const lista = Array.from(new Set(codigos.map((c) => c.replace(/^unir:/, '').trim()).filter(Boolean))).slice(0, 3);
+  const lista = Array.from(new Set(codigos.map((c) => c.replace(/^unir:/, '').trim()).filter(Boolean)));
   if (!lista.length) return { ok: true, passagens: [] };
   const { segundos } = agoraLisboa();
   const hoje = await Promise.all(lista.map((c) => pedir(c, 0)));

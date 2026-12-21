@@ -86,8 +86,12 @@ import {
 } from '../types/perto';
 import { CentralAlert } from '../types/alerts';
 import { LineChip } from './LineChip';
-import { FavoritasSemLocalizacao, paragensFavoritas, type ParagemFavorita } from './FavoritasSemLocalizacao';
-import { AvisoPartida } from './AvisoPartida';
+import { FavoritasSemLocalizacao, ParagensRapidas, paragensFavoritas, type ParagemFavorita } from './FavoritasSemLocalizacao';
+import { AvisoPartida, AvisoPartidaParagem } from './AvisoPartida';
+import { EstadoPartida } from './EstadoPartida';
+import { FrescuraDados } from './FrescuraDados';
+import { minutosAtePartida } from '../utils/frescura';
+import { pushSuportado } from '../services/notifications';
 import { EtiquetaAtraso } from './EtiquetaAtraso';
 import { AvisoMesmaHora } from './AvisoMesmaHora';
 import { InputPesquisa } from './InputPesquisa';
@@ -112,6 +116,8 @@ import { carregarCelulas, celulasDosLimites, paragensNosLimites, aoChegarCelula,
 import { observarRumo, ligarBussola, rumoAtual } from '../utils/bussola';
 import { observarPosicaoSuave, posicaoSuaveAtiva } from '../utils/posicaoSuave';
 import { NotaLocalizacao, FolhaLocalizacao } from './PrivacidadeLocalizacao';
+import { Folha } from './Folha';
+import { desvioSobrepostos, pinosNoRaio, type PontoEcra } from '../utils/desvioParagens';
 import { VeiculosNoMapa } from './VeiculosNoMapa';
 import { useABordo, PerguntaABordo, PainelABordo, ABordoNoMapa, CartaoAutocarro } from './ABordo';
 import type { VeiculoLeve } from '../types/aBordo';
@@ -196,17 +202,28 @@ function isValidCoordinate(lat: unknown, lon: unknown): lat is number {
 // Ícones das paragens partilhados (um por tipo e estado): criar um novo por marcador a cada
 // atualização era a maior fatia do trabalho do mapa
 const iconesParagem = new Map<string, L.DivIcon>();
-function iconeParagem(modo: 'Autocarro' | 'Metro' | 'Comboio' | 'Barco', selecionada: boolean, extra = false): L.DivIcon {
-  const chave = `${modo}|${selecionada ? 1 : 0}|${extra ? 1 : 0}`;
+function iconeParagem(
+  modo: 'Autocarro' | 'Metro' | 'Comboio' | 'Barco',
+  selecionada: boolean,
+  extra = false,
+  rumo?: number,
+  nOperadores = 1,
+): L.DivIcon {
+  const rumoChave = rumo != null && Number.isFinite(rumo) ? String(Math.round(rumo)) : '';
+  const chave = `${modo}|${selecionada ? 1 : 0}|${extra ? 1 : 0}|${rumoChave}|${nOperadores > 1 ? nOperadores : 1}`;
   let icone = iconesParagem.get(chave);
   if (!icone) {
     const estilo = ESTILO_MODO[modo] || ESTILO_MODO.Autocarro;
     const tamanho = selecionada ? 34 : 26;
+    const chevron = rumoChave
+      ? `<span class="parou-pg-rumo" style="transform:rotate(${rumoChave}deg)"></span>`
+      : '';
+    const ops = nOperadores > 1 ? `<span class="parou-pg-ops">${nOperadores}</span>` : '';
     icone = L.divIcon({
       className: 'custom-stop-marker-icon',
       html: `
         <div class="parou-pg${selecionada ? ' parou-pg-sel' : ''}${extra ? ' parou-pg-extra' : ''}" title="${estilo.plural}" style="width:${tamanho}px;height:${tamanho}px;background:${estilo.cor};border:2px solid #FFFFFF;border-radius:9999px;display:flex;align-items:center;justify-content:center;box-shadow:${selecionada ? '0 0 0 3px var(--cor-destaque,#FF6B1A), 0 4px 10px rgba(0,0,0,0.3)' : '0 2px 6px rgba(0,0,0,0.28)'};cursor:pointer;transition:transform .15s">
-          ${estilo.simbolo}
+          ${estilo.simbolo}${chevron}${ops}
         </div>
       `,
       iconSize: [tamanho, tamanho],
@@ -215,6 +232,11 @@ function iconeParagem(modo: 'Autocarro' | 'Metro' | 'Comboio' | 'Barco', selecio
     iconesParagem.set(chave, icone);
   }
   return icone;
+}
+
+function nOperadoresDe(stop: { operators?: string[]; operatorName?: string; op?: string }): number {
+  if (stop.operators && stop.operators.length) return new Set(stop.operators).size;
+  return 1;
 }
 
 // Paragens por onde se arrasta o mapa (além das que já vêm "perto de ti")
@@ -258,6 +280,8 @@ function itemDeParagemLeve(p: ParagemLeve, de: { latitude: number; longitude: nu
     nextDepartures: [],
     activeAlerts: [],
     ...(p.unir?.length ? { unirIds: p.unir } : {}),
+    ...(p.operators?.length ? { operators: p.operators } : {}),
+    ...(typeof p.bearingDeg === 'number' ? { bearingDeg: p.bearingDeg } : {}),
   };
 }
 
@@ -606,7 +630,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const [activeFilterTab, setActiveFilterTab] = useState<'todos' | 'autocarro' | 'metro' | 'comboio' | 'barco' | 'favoritos'>(ultimoFiltro);
   const [selectedStop, setSelectedStop] = useState<NearbyStopItem | null>(null);
   // Partidas pedidas à parte quando a paragem escolhida não as trouxe na lista do "Perto"
-  const [partidasExtra, setPartidasExtra] = useState<{ id: string; deps: any[]; aCarregar: boolean; modo?: string; greves?: ResumoGreve[] } | null>(null);
+  const [partidasExtra, setPartidasExtra] = useState<{ id: string; deps: any[]; aCarregar: boolean; modo?: string; greves?: ResumoGreve[]; tempoRealIndisponivel?: boolean } | null>(null);
   // Ver as partidas a outra hora (26/11/2026: «saio do trabalho às 22:00, como vejo as partidas dessa hora ou a última?»).
   // null = agora (em direto); 'hora' = a partir de um dia e hora; 'ultimas' = a última partida de cada linha nesse dia.
   const [horaVer, setHoraVer] = useState<{ modo: 'hora'; data: string; hora: string } | { modo: 'ultimas'; data: string } | null>(null);
@@ -703,9 +727,15 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const linhaNoMapa = Boolean(linhaAberta?.percurso) || aBordoNoMapa;
   const stopsMarkersRef = useRef<Map<string, { marker: L.Marker; modo: string; sel: boolean; lat: number; lon: number }>>(new Map());
   const paragensPorIdRef = useRef<Map<string, NearbyStopItem>>(new Map());
+  const gpsAncorasRef = useRef<Map<string, L.CircleMarker>>(new Map());
+  const aplicarDesvioRef = useRef<() => void>(() => {});
+  const mapaToqueRef = useRef<(ev: L.LeafletMouseEvent) => void>(() => {});
+  const ignorarVoltarRef = useRef(false);
+  const [escolhaNoMapa, setEscolhaNoMapa] = useState<NearbyStopItem[] | null>(null);
   // Paragens de outras zonas do mapa (as que se vão descobrindo ao arrastar); separadas das de perto de ti,
   // que nunca são tocadas por este mecanismo
   const extrasMarkersRef = useRef<Map<string, { marker: L.Marker; modo: string; sel: boolean; lat: number; lon: number }>>(new Map());
+  const extrasPorIdRef = useRef<Map<string, ParagemLeve>>(new Map());
   const filaExtrasRef = useRef<ParagemLeve[]>([]);
   const desenhandoExtrasRef = useRef(false);
   const contextoExtrasRef = useRef<{ vista: Limites; centro: { lat: number; lng: number }; cosLat: number; selecionadaId?: string } | null>(null);
@@ -731,6 +761,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const [favoriteLineIds, setFavoriteLineIds] = useState<Set<string>>(() => getFavoriteLineIds());
   // Sem localização: as paragens favoritas aparecem logo, com as próximas partidas, e o convite fica pequeno
   const [favoritasSemLoc, setFavoritasSemLoc] = useState<ParagemFavorita[]>(() => paragensFavoritas());
+  const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
+  const [lastStopFetchedAt, setLastStopFetchedAt] = useState<number | null>(null);
+  const [atualizacaoParagem, setAtualizacaoParagem] = useState(0);
   const [conviteCompleto, setConviteCompleto] = useState(false);
   useEffect(() => {
     setFavoriteStopIds(getFavoriteStopIds());
@@ -773,7 +806,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         type="button"
         data-teste={teste}
         onClick={(e) => { e.stopPropagation(); aoAlternar(); }}
-        className={`shrink-0 w-10 h-10 flex items-center justify-center rounded-full text-[#5C5C5C] hover:text-[#111111] active:bg-[#F4F4F2] cursor-pointer ${extra}`}
+        className={`relative shrink-0 w-10 h-10 flex items-center justify-center rounded-full text-[#5C5C5C] hover:text-[#111111] active:bg-[#F4F4F2] cursor-pointer after:content-[''] after:absolute after:-inset-1.5 ${extra}`}
         title={rotulo}
         aria-label={`${rotulo}: ${nome}`}
         aria-pressed={guardada}
@@ -847,6 +880,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
           lastNearbyAlerts = data.alerts;
           setContextualAlerts(data.alerts);
         }
+        setLastFetchedAt(Date.now());
       }
     } catch (err) {
       console.warn('[PertoView] Erro ao carregar paragens:', err);
@@ -940,7 +974,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
     // Só conta a resposta da última pesquisa (as antigas são canceladas e não baralham a lista)
     const controlo = new AbortController();
-    const timer = setTimeout(async () => {
+    // InputPesquisa já espera 180 ms depois da última letra; aqui pede-se logo, para a lista não atrasar outra vez
+    (async () => {
       // Só se envia a localização quando a pessoa a tem (ou a escolheu): com ela, os locais vêm por ordem de distância;
       // sem ela, vêm os que melhor correspondem ao que escreveu (e não os "mais perto de Lisboa", que ninguém pediu)
       try {
@@ -950,10 +985,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
       } catch {
         if (!controlo.signal.aborted) { setSuggestions([]); setEstadoPesquisa('erro'); }
       }
-    }, 120);
+    })();
     setEstadoPesquisa('a-procurar');
 
-    return () => { controlo.abort(); clearTimeout(timer); };
+    return () => { controlo.abort(); };
   }, [destinationQuery, pesquisaNonce]);
 
   const calculateRoutesToDestination = async (destLat: number, destLon: number, destName = 'Destino') => {
@@ -1309,18 +1344,20 @@ export const PertoView: React.FC<PertoViewProps> = ({
             state: d.state,
             statusDescription: d.state_reason || d.state,
             ...(d.is_realtime && typeof d.delay_seconds === 'number' ? { delaySeconds: d.delay_seconds } : {}),
+            ...(d.ainda_na_origem ? { aindaNaOrigem: true } : {}),
             ...(d.mesma_hora_que ? { mesmaHoraQue: d.mesma_hora_que } : {}),
             ...(d.greve?.estado ? { greve: d.greve.estado, ...(d.greve.ate ? { greveAte: d.greve.ate } : {}), ...(d.greve.cada ? { greveCada: d.greve.cada } : {}) } : {}),
           }));
-          setPartidasExtra({ id, deps, aCarregar: false, greves: Array.isArray(data?.greves) ? data.greves : undefined });
+          setPartidasExtra({ id, deps, aCarregar: false, greves: Array.isArray(data?.greves) ? data.greves : undefined, tempoRealIndisponivel: Boolean(data?.tempo_real_indisponivel) });
+          setLastStopFetchedAt(Date.now());
         })
         .catch(() => { if (!cancelado) setPartidasExtra((atual) => ({ id, deps: atual?.id === id ? atual.deps : [], aCarregar: false })); });
     };
     carregar(false);
-    const t = setInterval(() => carregar(true), 30_000);
+    const t = setInterval(() => { if (document.hidden) return; carregar(true); }, 30_000);
     return () => { cancelado = true; clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedStop?.id, Boolean(horaVer)]);
+  }, [selectedStop?.id, Boolean(horaVer), atualizacaoParagem]);
 
   // A paragem aberta ocupa o lugar da lista. O "voltar" do telemóvel (gesto ou botão)
   // fecha-a em vez de sair da app: abre-se com uma entrada no histórico.
@@ -1334,6 +1371,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
       } catch {}
     }
     const aoVoltar = () => {
+      if (ignorarVoltarRef.current) return;
       historicoParagemRef.current = false;
       setSelectedStop(null);
     };
@@ -1386,13 +1424,14 @@ export const PertoView: React.FC<PertoViewProps> = ({
     });
 
     // Mosaicos raster do OpenStreetMap
+    const tatil = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© OpenStreetMap',
-      // Os mosaicos vão chegando enquanto arrastas (em vez de só no fim), com margem extra à volta
-      updateWhenIdle: false,
+      // No telemóvel: menos mosaicos à volta e só quando o gesto pára (menos pedidos OSM e menos bateria)
+      updateWhenIdle: tatil,
       updateWhenZooming: false,
-      keepBuffer: 3,
+      keepBuffer: tatil ? 1 : 3,
     }).addTo(map);
 
     // O filtro dos mosaicos (cinzento neutro; mais escuro ou quente nos outros temas) vem do CSS: .leaflet-tile-pane em index.css e temas.css
@@ -1412,6 +1451,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
     };
     ajustarEscala();
     map.on('zoomend', ajustarEscala);
+    map.on('zoomend', () => aplicarDesvioRef.current());
+    map.on('moveend', () => aplicarDesvioRef.current());
+    map.on('click', (ev) => mapaToqueRef.current(ev));
 
     map.on('dragstart', () => setFollowMode(false));
     map.on('moveend', () => {
@@ -1937,7 +1979,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const temUnir = Object.keys(unirPorParagem).length > 0;
   useEffect(() => {
     if (!temUnir) return;
-    const t = setInterval(() => setTiqueUnir((n) => n + 1), 30_000);
+    const t = setInterval(() => { if (document.hidden) return; setTiqueUnir((n) => n + 1); }, 30_000);
     return () => clearInterval(t);
   }, [temUnir]);
   const partidasUnirDe = (stop: NearbyStopItem | null, todas = false): any[] => {
@@ -1972,6 +2014,125 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const haTempoReal = useMemo(() => paragensVisiveis.some((st: any) => (st.nextDepartures || []).some((d: any) =>
     d?.isRealtime || d?.is_realtime || d?.state === 'Tempo Real' || d?.state === 'REALTIME' || d?.state === 'TEMPO REAL')), [paragensVisiveis]);
 
+  const pontosDosPinos = (map: L.Map, renderizados = false): PontoEcra[] => {
+    const pontos: PontoEcra[] = [];
+    const por = (m: { marker: L.Marker; lat: number; lon: number }, id: string) => {
+      const ll = renderizados ? m.marker.getLatLng() : L.latLng(m.lat, m.lon);
+      const pt = map.latLngToContainerPoint(ll);
+      pontos.push({ id, x: pt.x, y: pt.y, lat: m.lat, lon: m.lon });
+    };
+    stopsMarkersRef.current.forEach((m, id) => por(m, id));
+    extrasMarkersRef.current.forEach((m, id) => {
+      if (stopsMarkersRef.current.has(id)) return;
+      por(m, id);
+    });
+    return pontos;
+  };
+
+  const paragemPorIdNoMapa = (id: string): NearbyStopItem | null => {
+    const perto = paragensPorIdRef.current.get(id);
+    if (perto) return perto;
+    const extra = extrasPorIdRef.current.get(id);
+    if (extra) return itemDeParagemLeve(extra, coordsRef.current);
+    return null;
+  };
+
+  aplicarDesvioRef.current = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const zoom = map.getZoom();
+    const pontos = pontosDosPinos(map, false);
+    const desvios = desvioSobrepostos(pontos, zoom);
+    const ancoras = gpsAncorasRef.current;
+    const vivos = new Set<string>();
+
+    const aplicar = (id: string, marker: L.Marker, lat: number, lon: number) => {
+      const d = desvios.get(id);
+      vivos.add(id);
+      if (!d || (d.dx === 0 && d.dy === 0)) {
+        marker.setLatLng([lat, lon]);
+        const velha = ancoras.get(id);
+        if (velha) { velha.remove(); ancoras.delete(id); }
+        return;
+      }
+      const origem = map.latLngToContainerPoint([lat, lon]);
+      const destino = map.containerPointToLatLng([origem.x + d.dx, origem.y + d.dy]);
+      marker.setLatLng(destino);
+      if (d.metros > 4) {
+        let ancora = ancoras.get(id);
+        if (!ancora) {
+          ancora = L.circleMarker([lat, lon], {
+            radius: 1.5,
+            color: '#111111',
+            weight: 1,
+            fillColor: '#111111',
+            fillOpacity: 1,
+            interactive: false,
+            className: 'parou-pg-gps',
+          }).addTo(map);
+          ancoras.set(id, ancora);
+        } else {
+          ancora.setLatLng([lat, lon]);
+        }
+      } else {
+        const velha = ancoras.get(id);
+        if (velha) { velha.remove(); ancoras.delete(id); }
+      }
+    };
+
+    stopsMarkersRef.current.forEach((m, id) => aplicar(id, m.marker, m.lat, m.lon));
+    extrasMarkersRef.current.forEach((m, id) => aplicar(id, m.marker, m.lat, m.lon));
+    ancoras.forEach((a, id) => {
+      if (!vivos.has(id)) { a.remove(); ancoras.delete(id); }
+    });
+  };
+
+  const escolherPinoNoToque = (map: L.Map, x: number, y: number, fallback: NearbyStopItem) => {
+    const pontos = pontosDosPinos(map, true);
+    const perto = pinosNoRaio(pontos, x, y, 22);
+    if (perto.length < 2) {
+      setSelectedStop(fallback);
+      setFollowMode(false);
+      safeFlyTo(map, fallback.latitude, fallback.longitude, 16.5);
+      return;
+    }
+    const itens: NearbyStopItem[] = [];
+    for (const p of perto) {
+      const st = paragemPorIdNoMapa(p.id);
+      if (st) itens.push(st);
+      else itens.push({
+        id: p.id,
+        name: p.id,
+        operatorId: '',
+        operatorName: '',
+        transportMode: 'Autocarro',
+        latitude: p.lat,
+        longitude: p.lon,
+        locality: '',
+        district: '',
+        distanceMeters: 0,
+        formattedDistance: '',
+        walkingMinutes: 0,
+        lines: [],
+        nextDepartures: [],
+        activeAlerts: [],
+      });
+    }
+    setEscolhaNoMapa(itens);
+  };
+
+  mapaToqueRef.current = (ev) => {
+    const map = mapRef.current;
+    if (!map || linhaNoMapa) return;
+    const ponto = ev.originalEvent
+      ? map.mouseEventToContainerPoint(ev.originalEvent as MouseEvent)
+      : ev.containerPoint;
+    const perto = pinosNoRaio(pontosDosPinos(map, true), ponto.x, ponto.y, 22);
+    if (perto.length < 2) return;
+    const itens = perto.map((p) => paragemPorIdNoMapa(p.id)).filter((s): s is NearbyStopItem => Boolean(s));
+    if (itens.length >= 2) setEscolhaNoMapa(itens);
+  };
+
   // Render Stops on Map — só se mexe no que mudou (novo, saiu, mudou de estado), não em todos
   useEffect(() => {
     const map = mapRef.current;
@@ -2003,26 +2164,32 @@ export const PertoView: React.FC<PertoViewProps> = ({
       const modo = normalizeTransportMode(stop.transportMode);
       const sel = selecionadaId === id;
       const atual = marcadores.get(id);
+      const icone = iconeParagem(modo, sel, false, stop.bearingDeg, nOperadoresDe(stop));
       if (atual) {
         if (atual.lat !== lat || atual.lon !== lon) { atual.marker.setLatLng([lat, lon]); atual.lat = lat; atual.lon = lon; }
-        if (atual.modo !== modo || atual.sel !== sel) {
-          atual.marker.setIcon(iconeParagem(modo, sel));
-          atual.marker.setZIndexOffset(sel ? 1000 : 0);
-          atual.modo = modo; atual.sel = sel;
-        }
+        atual.marker.setIcon(icone);
+        atual.marker.setZIndexOffset(sel ? 1000 : 0);
+        atual.modo = modo; atual.sel = sel;
         return;
       }
       const estilo = ESTILO_MODO[modo] || ESTILO_MODO.Autocarro;
-      const marker = L.marker([lat, lon], { icon: iconeParagem(modo, sel), zIndexOffset: sel ? 1000 : 0, title: `${estilo.plural} – ${formatTransitName(stop.name)}` }).addTo(map);
-      // Lê a paragem mais recente (os dados vão sendo atualizados de 30 em 30 s)
-      marker.on('click', () => {
+      const marker = L.marker([lat, lon], { icon: icone, zIndexOffset: sel ? 1000 : 0, title: `${estilo.plural} – ${formatTransitName(stop.name)}` }).addTo(map);
+      marker.on('click', (ev) => {
+        if (ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+        const mapa = mapRef.current;
         const maisRecente = paragensPorIdRef.current.get(id) || stop;
-        setSelectedStop(maisRecente);
-        setFollowMode(false);
-        safeFlyTo(mapRef.current, Number(maisRecente.latitude), Number(maisRecente.longitude), 16.5);
+        if (!mapa) {
+          setSelectedStop(maisRecente);
+          return;
+        }
+        const ponto = ev.originalEvent
+          ? mapa.mouseEventToContainerPoint(ev.originalEvent)
+          : (ev.containerPoint || mapa.latLngToContainerPoint(ev.latlng));
+        escolherPinoNoToque(mapa, ponto.x, ponto.y, maisRecente);
       });
       marcadores.set(id, { marker, modo, sel, lat, lon });
     });
+    aplicarDesvioRef.current();
   }, [filteredStops, selectedStop?.id, linhaNoMapa]);
 
   // Ajusta o mapa quando muda de altura
@@ -2212,17 +2379,34 @@ export const PertoView: React.FC<PertoViewProps> = ({
         const sel = p.id === ctx.selecionadaId;
         const estilo = ESTILO_MODO[p.modo] || ESTILO_MODO.Autocarro;
         const marker = L.marker([p.lat, p.lon], {
-          icon: iconeParagem(p.modo, sel, true),
+          icon: iconeParagem(p.modo, sel, true, p.bearingDeg, nOperadoresDe(p)),
           zIndexOffset: sel ? 1000 : 0,
           keyboard: false,
           title: `${estilo.plural} – ${formatTransitName(p.nome)}`,
         }).addTo(map);
-        marker.on('click', () => abrirParagemLeveRef.current(p));
+        marker.on('click', (ev) => {
+          if (ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+          const mapa = mapRef.current;
+          if (mapa) {
+            const ponto = ev.originalEvent
+              ? mapa.mouseEventToContainerPoint(ev.originalEvent)
+              : (ev.containerPoint || mapa.latLngToContainerPoint(ev.latlng));
+            if (pinosNoRaio(pontosDosPinos(mapa, true), ponto.x, ponto.y, 22).length >= 2) {
+              escolherPinoNoToque(mapa, ponto.x, ponto.y, itemDeParagemLeve(p, coordsRef.current));
+              return;
+            }
+          }
+          abrirParagemLeveRef.current(p);
+        });
+        extrasPorIdRef.current.set(p.id, p);
         marcadores.set(p.id, { marker, modo: p.modo, sel, lat: p.lat, lon: p.lon });
         feitas++;
       }
       if (fila.length > 0) requestAnimationFrame(passo);
-      else desenhandoExtrasRef.current = false;
+      else {
+        desenhandoExtrasRef.current = false;
+        aplicarDesvioRef.current();
+      }
     };
     requestAnimationFrame(passo);
   };
@@ -2706,6 +2890,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 {t('Transportes perto')}
               </h2>
               <p className="text-[12px] text-[#5C5C5C] mt-1 truncate">{subtitulo}</p>
+              <FrescuraDados quando={lastFetchedAt} aoAtualizar={() => loadNearbyDataRef.current?.()} />
             </div>
             <div className="shrink-0 flex items-center gap-2">
               {botaoFavoritos}
@@ -2731,7 +2916,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
         <div className="hidden lg:flex flex-col p-4 border-b border-[#E6E6E3] bg-[#FFFFFF] gap-3">
           <div className="flex items-center justify-between">
             {/* O logótipo já está no topo: aqui o título do painel, como no telemóvel */}
-            <h2 className="font-condensada text-[22px] leading-none font-bold text-[#111111]">{t('Transportes perto')}</h2>
+            <div>
+              <h2 className="font-condensada text-[22px] leading-none font-bold text-[#111111]">{t('Transportes perto')}</h2>
+              <FrescuraDados quando={lastFetchedAt} aoAtualizar={() => loadNearbyDataRef.current?.()} />
+            </div>
             <div className="flex items-center gap-3">
               {botaoFavoritos}
               <div className="flex items-center gap-1.5">
@@ -2930,10 +3118,18 @@ export const PertoView: React.FC<PertoViewProps> = ({
         {/* Lista de paragens */}
         {!emRota && (
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pt-1 pb-4 lg:px-3 lg:pt-3 space-y-2">
+          {!selectedStop && activeFilterTab === 'todos' && favoritasSemLoc.length > 0 && (
+            <ParagensRapidas
+              paragens={favoritasSemLoc.slice(0, 4)}
+              haMais={paragensFavoritas(20).length > 4}
+              aoAbrir={abrirFavoritaSemLoc}
+              aoVerTodos={onAbrirFavoritos}
+            />
+          )}
           {!localizacaoPronta && gpsStatus !== 'requesting' ? (
             // Sem localização: primeiro as paragens favoritas com as próximas partidas; depois pontos de partida reais
             <>
-            {favoritasSemLoc.length > 0 && <FavoritasSemLocalizacao paragens={favoritasSemLoc} aoAbrir={abrirFavoritaSemLoc} />}
+            {favoritasSemLoc.length > 0 && activeFilterTab !== 'todos' && <FavoritasSemLocalizacao paragens={favoritasSemLoc} aoAbrir={abrirFavoritaSemLoc} />}
             <div data-teste="pontos-partida" className={favoritasSemLoc.length > 0 ? 'pt-3' : undefined}>
               <p className="px-1 pt-1 pb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5C5C5C]">{t('Ou começa por uma estação')}</p>
               <div className="rounded-[14px] border border-[#E6E6E3] divide-y divide-[#E6E6E3] overflow-hidden">
@@ -3078,7 +3274,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                                   {destinoReal(dep, destination)}
                                 </div>
                                 {etiquetaGreve(dep, destination)}
-                                {parsed.delayMinutes != null && <EtiquetaAtraso minutos={parsed.delayMinutes} horario={dep.scheduledTime} className="mt-1" />}
+                                {parsed.delayMinutes != null && <EtiquetaAtraso minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} className="mt-1" />}
                                 {!dep.greve && <AvisoMesmaHora linha={dep.mesmaHoraQue} />}
                               </div>
                             </div>
@@ -3086,11 +3282,6 @@ export const PertoView: React.FC<PertoViewProps> = ({
                               {dep.greveCada ? <HoraDeNEmN cada={dep.greveCada} /> : (
 <div className="flex flex-col items-end text-right">
                                 <div className="flex items-center gap-1">
-                                  {parsed.isRealtime && (
-                                    <Radio 
-                                      className={`w-3.5 h-3.5 stroke-[2] ${parsed.textColorClass}`} 
-                                    />
-                                  )}
                                   <span 
                                     className={`font-condensada text-[26px] font-bold leading-none tabular-nums ${dep.greve === 'sem-servico' ? 'text-[#5C5C5C] line-through decoration-2' : parsed.textColorClass}`}
                                   >
@@ -3102,6 +3293,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                                     {parsed.subText}
                                   </span>
                                 )}
+                                <EstadoPartida isRealtime={parsed.isRealtime} greve={dep.greve} />
                               </div>
 )}
                               {podeAbrir && <ChevronRight className="w-4 h-4 text-[#5C5C5C] stroke-[2] -mr-1" aria-hidden="true" />}
@@ -3162,7 +3354,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
               <div className={`flex items-start gap-2.5 ${linhaAberta ? 'max-lg:hidden' : ''}`}>
                 <button
                   onClick={fecharParagem}
-                  className="shrink-0 w-10 h-10 -ml-0.5 rounded-full bg-[#F4F4F2] active:bg-[#E6E6E3] text-[#111111] flex items-center justify-center cursor-pointer"
+                  className="relative shrink-0 w-10 h-10 -ml-0.5 rounded-full bg-[#F4F4F2] active:bg-[#E6E6E3] text-[#111111] flex items-center justify-center cursor-pointer after:content-[''] after:absolute after:-inset-1.5"
                   aria-label={t('Voltar aos transportes perto')}
                 >
                   <ArrowLeft className="w-5 h-5 stroke-[2.25]" />
@@ -3191,6 +3383,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     {selectedStop.operatorName || normalizeTransportMode(selectedStop.transportMode)} · {distanciaViva(userCoords, selectedStop)?.texto ?? traduzirDistancia(selectedStop.formattedDistance)}
                     {(distanciaViva(userCoords, selectedStop)?.minutos ?? selectedStop.walkingMinutes) ? ` · ${t('{n} min a pé', { n: distanciaViva(userCoords, selectedStop)?.minutos ?? selectedStop.walkingMinutes })}` : ''}
                   </div>
+                  <FrescuraDados quando={lastStopFetchedAt || lastFetchedAt} aoAtualizar={() => setAtualizacaoParagem((n) => n + 1)} />
                 </div>
                 {botaoFavorito(selectedStop, '-mr-1')}
               </div>
@@ -3470,9 +3663,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 </div>
                 )}
                 {linhaAberta.paragemId && (
-                  // desliza sozinha quando o comprovativo cresce (passo «Onde saíste?»): nunca passa de metade da folha,
-                  // para o percurso continuar à vista e os últimos botões não ficarem debaixo da barra de baixo
-                  <div className="shrink min-h-0 max-h-[50%] overflow-y-auto overscroll-contain px-4 pb-3" data-teste="rodape-linha">
+                  <div className="shrink-0 px-4 pb-[calc(12px+env(safe-area-inset-bottom))]" data-teste="rodape-linha">
                     {linhaAberta.id && temComprovativo(linhaAberta.id) && <ComprovativoAtraso lineId={linhaAberta.id} stopId={linhaAberta.paragemId} viagem={linhaAberta.viagem} />}
                     <AutocarroNaoPassou stopId={linhaAberta.paragemId} linha={linhaAberta.linha} rotulo={rotuloNaoPassou(linhaAberta.id, linhaAberta.linha)} />
                   </div>
@@ -3624,6 +3815,12 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 return (
                   <>
                     <AvisosGreve greves={extra?.greves} className="pt-3 pb-2.5" />
+                    {(extra?.tempoRealIndisponivel || (selectedStop as any).tempo_real_indisponivel) && (
+                      <div role="status" data-teste="tempo-real-indisponivel" className="py-1.5 px-2 mt-2 mb-1 bg-[#FFF6E5] rounded-[8px] text-[13px] text-[#111111] flex items-start gap-1.5">
+                        <AlertTriangle className="w-4 h-4 mt-0.5 text-[#8A4B00] stroke-[2] shrink-0" aria-hidden="true" />
+                        <span>{t('Tempo real indisponível. A mostrar o horário oficial.')}</span>
+                      </div>
+                    )}
                     {outdatedNotice && (
                       <div className="py-1 px-1 mt-2 bg-[#F4F4F2] rounded-[6px] text-[12px] text-[#5C5C5C] flex items-center gap-1.5">
                         <AlertTriangle className="w-3 h-3 text-[#5C5C5C] stroke-[2] shrink-0" />
@@ -3652,7 +3849,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                               </div>
                               {(dep.operatorName || parsed.delayMinutes != null) && (
                                 <div className="flex items-center gap-1.5 min-w-0 text-xs text-[#5C5C5C]">
-                                  {parsed.delayMinutes != null && <EtiquetaAtraso minutos={parsed.delayMinutes} horario={dep.scheduledTime} className="my-0.5" />}
+                                  {parsed.delayMinutes != null && <EtiquetaAtraso minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} className="my-0.5" />}
                                   {dep.operatorName && <span className="truncate">{dep.operatorName}</span>}
                                 </div>
                               )}
@@ -3664,11 +3861,6 @@ export const PertoView: React.FC<PertoViewProps> = ({
                             {dep.greveCada ? <HoraDeNEmN cada={dep.greveCada} /> : (
 <div className="flex flex-col items-end text-right">
                               <div className="flex items-center gap-1">
-                                {parsed.isRealtime && (
-                                  <Radio
-                                    className={`w-3.5 h-3.5 stroke-[2] ${parsed.textColorClass}`}
-                                  />
-                                )}
                                 <span
                                   className={`font-condensada text-[22px] font-bold tabular-nums leading-none ${dep.greve === 'sem-servico' ? 'text-[#5C5C5C] line-through decoration-2' : parsed.textColorClass}`}
                                 >
@@ -3680,8 +3872,19 @@ export const PertoView: React.FC<PertoViewProps> = ({
                                   {parsed.subText}
                                 </span>
                               )}
+                              <EstadoPartida isRealtime={parsed.isRealtime} greve={dep.greve} />
                             </div>
 )}
+                            {pushSuportado() && dep.greve !== 'sem-servico' && (minutosAtePartida(dep) ?? parsed.minutesDiff) > 5 && (
+                              <AvisoPartidaParagem
+                                stopId={selectedStop.id}
+                                stopName={selectedStop.name}
+                                lineCode={dep.lineCode || dep.route_short_name || ''}
+                                destination={destination}
+                                departureTimeHHMM={String(dep.scheduledTime || parsed.exactTime || '').slice(0, 5)}
+                                tripId={dep.tripId}
+                              />
+                            )}
                             {podeAbrir && <ChevronRight className="w-4 h-4 text-[#5C5C5C] stroke-[2] -mr-1" aria-hidden="true" />}
                           </div>
                         </div>
@@ -3939,6 +4142,44 @@ export const PertoView: React.FC<PertoViewProps> = ({
         onDesligar={() => { stopLocation(); setSelectedStop(null); }}
         onPrivacidade={onAbrirPrivacidade}
       />
+
+      <Folha
+        aberta={Boolean(escolhaNoMapa && escolhaNoMapa.length)}
+        titulo={t('Qual paragem?')}
+        onFechar={() => setEscolhaNoMapa(null)}
+      >
+        <p className="px-1 pb-2 text-[13px] text-[#5C5C5C]">{t('Várias paragens neste sítio')}</p>
+        <div className="divide-y divide-[#E6E6E3] rounded-[14px] border border-[#E6E6E3] overflow-hidden">
+          {(escolhaNoMapa || []).map((st) => {
+            const eta = st.nextDepartures?.[0];
+            const ops = (st.operators && st.operators.length ? st.operators : [st.operatorName]).filter(Boolean);
+            return (
+              <button
+                key={st.id}
+                type="button"
+                data-teste="escolher-paragem-mapa"
+                onClick={() => {
+                  // A folha, ao fechar, recua no histórico; esse "voltar" não pode fechar a paragem acabada de escolher
+                  ignorarVoltarRef.current = true;
+                  window.setTimeout(() => { ignorarVoltarRef.current = false; }, 900);
+                  setEscolhaNoMapa(null);
+                  setSelectedStop(st);
+                  setFollowMode(false);
+                  safeFlyTo(mapRef.current, Number(st.latitude), Number(st.longitude), 16.5);
+                }}
+                className="w-full min-h-[44px] px-3 py-2.5 text-left bg-[#FFFFFF] active:bg-[#F4F4F2] cursor-pointer"
+              >
+                <span className="block text-[15px] font-bold text-[#111111]">{formatTransitName(st.name)}</span>
+                <span className="mt-0.5 block text-[12px] text-[#5C5C5C]">
+                  {[st.direction, ops.join(' · '), eta ? (eta.departureTime || `${eta.etaMinutes} min`) : '']
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Folha>
     </div>
   );
 };

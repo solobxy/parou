@@ -8,6 +8,8 @@
 // correspondências do índice são as dos locais mais conhecidos.
 import { getDatabase } from './db/gtfsDatabase';
 import { normalizarParaPesquisa } from './pesquisaParagens';
+import { analisarMoradaPT, type MoradaAnalisada } from './moradasPortugal';
+import { AEROPORTOS } from '../seo/aeroportos';
 
 export interface LocalEncontrado {
   id: number;
@@ -105,10 +107,65 @@ function distM(aLat: number, aLon: number, bLat: number, bLon: number): number {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
-export interface LocalPontuado extends LocalEncontrado { texto: number; pontos: number; distancia?: number }
+export interface LocalPontuado extends LocalEncontrado { texto: number; pontos: number; distancia?: number; numeroPedido?: string }
+
+function sitioDaLocalidade(sitio: string, localidade: string): 'igual' | 'outro' | 'desconhecido' {
+  const loc = normalizarParaPesquisa(localidade);
+  if (!loc) return 'desconhecido';
+  const s = normalizarParaPesquisa(sitio);
+  if (!s) return 'desconhecido';
+  const pals = loc.split(' ').filter((p) => p.length >= 3);
+  if (pals.length && pals.every((p) => s.includes(p))) return 'igual';
+  return 'outro';
+}
+
+function aplicarMorada(saida: LocalPontuado[], morada: MoradaAnalisada | null): LocalPontuado[] {
+  if (!morada) return saida;
+  for (const r of saida) {
+    if (morada.localidade) {
+      const onde = sitioDaLocalidade(String(r.sitio || ''), morada.localidade);
+      if (onde === 'igual') r.pontos += 0.6;
+      else if (onde === 'outro') r.pontos -= 0.4;
+    }
+    if (morada.numero && (r.cat === 'rua' || r.cat === 'praca')) r.numeroPedido = morada.numero;
+  }
+  saida.sort((a, b) => b.pontos - a.pontos || a.nome.length - b.nome.length);
+  return saida;
+}
+
+/**
+ * No OpenStreetMap o ponto do aeroporto fica nas pistas, a 1–3 km da aerogare (Porto em Vila do Conde, Lisboa em Loures).
+ * Os POI dos aeroportos com terminal de passageiros passam para as coordenadas do terminal, onde param o metro e os autocarros.
+ */
+export function ancorarPoiAeroporto<T extends { nome: string; cat: string; lat: number; lon: number; alt?: string }>(r: T): T {
+  if (r.cat !== 'aeroporto') return r;
+  const nomes = [r.nome, ...String(r.alt || '').split('|')].map((n) => normalizarParaPesquisa(n)).filter(Boolean);
+  for (const a of AEROPORTOS) {
+    const chaves = [a.nome, a.nomeOficial, a.nomeEn].map((n) => normalizarParaPesquisa(n)).filter(Boolean);
+    const bate = nomes.some((n) => chaves.some((c) => n === c || n.includes(c) || c.includes(n)));
+    if (bate) return { ...r, lat: a.lat, lon: a.lon };
+  }
+  return r;
+}
 
 /** Locais que correspondem à pesquisa, já pontuados e por ordem (melhor primeiro) */
 export function procurarLocais(consulta: string, lat?: number, lon?: number, max = 12): LocalPontuado[] {
+  const morada = analisarMoradaPT(consulta);
+  const consultaRua = morada.pareceMorada && morada.rua ? morada.rua : consulta;
+  const pedido = morada.pareceMorada ? Math.max(max, 24) : max;
+  let saida = procurarLocaisNoIndice(consultaRua, lat, lon, pedido);
+  if (morada.pareceMorada) saida = aplicarMorada(saida, morada).slice(0, max);
+  if (
+    morada.pareceMorada && saida.length === 0 && morada.ruaSemTipo
+    && normalizarParaPesquisa(morada.ruaSemTipo) !== normalizarParaPesquisa(morada.rua)
+  ) {
+    const secundaria = [morada.ruaSemTipo, morada.localidade].filter(Boolean).join(' ');
+    saida = aplicarMorada(procurarLocaisNoIndice(secundaria, lat, lon, pedido), morada).slice(0, max);
+  }
+  return saida;
+}
+
+function procurarLocaisNoIndice(consulta: string, lat?: number, lon?: number, max = 12): LocalPontuado[] {
   let db: any;
   try { db = getDatabase(); } catch { return []; }
   if (!haLocais(db)) return [];
@@ -147,7 +204,8 @@ export function procurarLocais(consulta: string, lat?: number, lon?: number, max
   }
 
   const saida: LocalPontuado[] = [];
-  for (const r of vistos.values()) {
+  for (const bruto of vistos.values()) {
+    const r = ancorarPoiAeroporto(bruto);
     const qTexto = palavras.join(' ');
     const nomeN = normalizarParaPesquisa(r.nome);
     let texto = correspondencia(qTexto, palavras, nomeN);
@@ -179,8 +237,9 @@ export function procurarLocais(consulta: string, lat?: number, lon?: number, max
       let rows: LocalEncontrado[] = [];
       try { rows = db.prepare(sql).all(noIx.map((p) => `"${p.replace(/"/g, '')}"*`).join(' '), 4000) as LocalEncontrado[]; } catch { continue; }
       const qNome = nomeP.join(' ');
-      for (const r of rows) {
-        if (ja.has(r.id)) continue;
+      for (const bruto of rows) {
+        if (ja.has(bruto.id)) continue;
+        const r = ancorarPoiAeroporto(bruto);
         const sitio = ` ${normalizarParaPesquisa(String(r.sitio || ''))} `;
         if (!lugarP.every((p) => sitio.includes(` ${p}`))) continue;
         let texto = correspondencia(qNome, nomeP, normalizarParaPesquisa(r.nome));

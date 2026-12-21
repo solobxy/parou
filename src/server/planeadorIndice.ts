@@ -18,7 +18,7 @@ const MARGEM = 120; // segundos entre sair de uma viagem e entrar noutra
  * PAROU chegava depois eram transbordos de 2 min que os 2 min de margem + o caminho não deixavam fazer.
  */
 export const MARGEM_DIRETO = 60;
-const RAIO_VIZ = 300; // metros a pé entre paragens num transbordo
+const RAIO_VIZ = 400; // metros a pé entre paragens num transbordo
 // Nas estações (metro, comboio, barco) as paragens ficam mais longe umas das outras: Entre Campos (metro) e Entrecampos (CP) estão a
 // mais de 400 m, e com 300 m o planeador apanhava um autocarro de 2 minutos para fazer esse caminho. Até 500 m quando uma delas é estação.
 const RAIO_VIZ_ESTACAO = 500;
@@ -66,6 +66,7 @@ export interface Padrao {
   arr: Int32Array;
   seq: Int32Array;
   pick: Uint8Array; // 1 = não se pode entrar aqui
+  drop?: Uint8Array; // 1 = não se pode sair aqui (drop_off_type = 1)
   tripId: string[];
   service: string[];
   headsign: string[];
@@ -100,7 +101,7 @@ export interface Indice {
   unirComHorarios?: boolean;
 }
 
-export interface Corrida { pat: number; t: number; b: number; a: number }
+export interface Corrida { pat: number; t: number; b: number; a: number; /** 86400 = viagem de ontem (24:xx); -86400 = amanhã */ desvio?: number }
 export interface Jornada { k: number; rides: Corrida[]; destStop: number; chegada: number; /** Previsões em direto usadas na pesquisa (para as horas do percurso) */ rt?: CamadaTempoReal }
 
 function distM(aLat: number, aLon: number, bLat: number, bLon: number): number {
@@ -189,19 +190,23 @@ async function construir(dbAny: any): Promise<Indice> {
 
   // --- horários (por blocos, para não bloquear o servidor)
   const total = Number((dbAny.prepare('SELECT COUNT(*) AS n FROM stop_times').get() as any).n) || 0;
-  const fTrip = new Int32Array(total), fStop = new Int32Array(total), fArr = new Int32Array(total), fDep = new Int32Array(total), fSeq = new Int32Array(total);
-  const fPick = new Uint8Array(total);
+  let temDrop = false;
+  try { temDrop = (dbAny.prepare('PRAGMA table_info(stop_times)').all() as Array<{ name: string }>).some((c) => c.name === 'drop_off_type'); } catch { temDrop = false; }
+  const fTripL: number[] = [], fStopL: number[] = [], fArrL: number[] = [], fDepL: number[] = [], fSeqL: number[] = [];
+  const fPickL: number[] = [], fDropL: number[] = [];
   const q = dbAny.prepare(
-    'SELECT id, trip_id, stop_id, arrival_secs AS a, departure_secs AS d, stop_sequence AS s, pickup_type AS p FROM stop_times WHERE id > ? ORDER BY id LIMIT 80000',
+    temDrop
+      ? 'SELECT id, trip_id, stop_id, arrival_secs AS a, departure_secs AS d, stop_sequence AS s, pickup_type AS p, drop_off_type AS o FROM stop_times WHERE id > ? ORDER BY id LIMIT 80000'
+      : 'SELECT id, trip_id, stop_id, arrival_secs AS a, departure_secs AS d, stop_sequence AS s, pickup_type AS p FROM stop_times WHERE id > ? ORDER BY id LIMIT 80000',
   );
-  let n = 0, ultimoId = 0;
+  let ultimoId = 0;
   for (;;) {
     const rows = q.all(ultimoId) as any[];
     if (!rows.length) break;
     for (const r of rows) {
       ultimoId = r.id;
       const ti = tripMap.get(r.trip_id);
-      if (ti === undefined || n >= total) continue;
+      if (ti === undefined) continue;
       let sid: string = r.stop_id;
       if (tFeed[ti] === 'cmh' && sid.startsWith('cmh:')) sid = `cm:${sid.slice(4)}`;
       else if (tFeed[ti] === 'unirh' && sid.startsWith('unirh:')) sid = `unir:${sid.slice(6)}`; // horários da UNIR (TMP): paragens da AMP
@@ -210,18 +215,58 @@ async function construir(dbAny: any): Promise<Indice> {
       let a = r.a == null ? -1 : Number(r.a), d = r.d == null ? -1 : Number(r.d);
       if (a < 0) a = d;
       if (d < 0) d = a;
-      fTrip[n] = ti; fStop[n] = si; fArr[n] = a; fDep[n] = d; fSeq[n] = Number(r.s) || 0;
-      fPick[n] = Number(r.p) === 1 || d < 0 ? 1 : 0;
-      n++;
+      fTripL.push(ti); fStopL.push(si); fArrL.push(a); fDepL.push(d); fSeqL.push(Number(r.s) || 0);
+      fPickL.push(Number(r.p) === 1 || d < 0 ? 1 : 0);
+      fDropL.push(temDrop && Number(r.o) === 1 ? 1 : 0);
     }
     await cede();
   }
 
+  // frequencies.txt: cada janela vira viagens sintéticas (a viagem-modelo dá os intervalos entre paragens)
+  try {
+    const freqs = dbAny.prepare('SELECT trip_id, start_time_secs AS s, end_time_secs AS e, headway_secs AS h, exact_times AS x FROM frequencies').all() as Array<{ trip_id: string; s: number; e: number; h: number; x: number }>;
+    if (freqs.length) {
+      const porViagem = new Map<number, number[]>();
+      for (let i = 0; i < fTripL.length; i++) {
+        let l = porViagem.get(fTripL[i]);
+        if (!l) { l = []; porViagem.set(fTripL[i], l); }
+        l.push(i);
+      }
+      for (const f of freqs) {
+        const ti = tripMap.get(String(f.trip_id));
+        if (ti === undefined || !(f.h > 0) || f.e <= f.s) continue;
+        const idxs = porViagem.get(ti);
+        if (!idxs || idxs.length < 2) continue;
+        const t0 = fDepL[idxs[0]] >= 0 ? fDepL[idxs[0]] : fArrL[idxs[0]];
+        if (t0 < 0) continue;
+        for (let start = f.s; start < f.e; start += f.h) {
+          if (start === t0) continue; // a viagem-modelo já está no índice
+          const novo = tId.length;
+          tId.push(`${tId[ti]}#${start}`); tFeed.push(tFeed[ti]); tRoute.push(tRoute[ti]); tSvc.push(tSvc[ti]); tHs.push(tHs[ti]);
+          tripMap.set(tId[novo], novo);
+          const delta = start - t0;
+          for (const i of idxs) {
+            fTripL.push(novo); fStopL.push(fStopL[i]);
+            fArrL.push(fArrL[i] < 0 ? -1 : fArrL[i] + delta);
+            fDepL.push(fDepL[i] < 0 ? -1 : fDepL[i] + delta);
+            fSeqL.push(fSeqL[i]); fPickL.push(fPickL[i]); fDropL.push(fDropL[i]);
+          }
+        }
+      }
+    }
+  } catch { /* sem frequencies */ }
+
+  const nTrips2 = tId.length;
+  const n = fTripL.length;
+  const fTrip = Int32Array.from(fTripL), fStop = Int32Array.from(fStopL), fArr = Int32Array.from(fArrL), fDep = Int32Array.from(fDepL), fSeq = Int32Array.from(fSeqL);
+  const fPick = Uint8Array.from(fPickL), fDrop = Uint8Array.from(fDropL);
+  void total;
+
   // --- ordenar por viagem (ordenação por contagem) e agrupar em padrões
-  const off = new Int32Array(nTrips + 1);
+  const off = new Int32Array(nTrips2 + 1);
   for (let i = 0; i < n; i++) off[fTrip[i] + 1]++;
-  for (let i = 0; i < nTrips; i++) off[i + 1] += off[i];
-  const cursor = off.slice(0, nTrips);
+  for (let i = 0; i < nTrips2; i++) off[i + 1] += off[i];
+  const cursor = off.slice(0, nTrips2);
   const ord = new Int32Array(n);
   for (let i = 0; i < n; i++) ord[cursor[fTrip[i]]++] = i;
   await cede();
@@ -232,7 +277,22 @@ async function construir(dbAny: any): Promise<Indice> {
     const modoFeed = new Map<string, string>();
     for (const f of dbAny.prepare('SELECT id, mode FROM feeds').all() as any[]) modoFeed.set(String(f.id), String(f.mode || ''));
     for (const r of dbAny.prepare('SELECT route_id, feed_id, route_type FROM routes').all() as any[]) {
-      classeRota.set(`${r.feed_id}|${r.route_id}`, classeDeTransporte(r.route_type, modoFeed.get(String(r.feed_id))));
+      const feed = String(r.feed_id), route = String(r.route_id);
+      const classe = classeDeTransporte(r.route_type, modoFeed.get(feed) || modoFeed.get(feed === 'carris_metropolitana' ? 'cmh' : feed === 'unir' ? 'unirh' : feed));
+      classeRota.set(`${feed}|${route}`, classe);
+      // As viagens da CM/UNIR vêm como cmh/unirh; as linhas estão em carris_metropolitana/unir
+      if (feed === 'carris_metropolitana' || feed === 'cmh') {
+        classeRota.set(`cmh|${route}`, classe);
+        classeRota.set(`carris_metropolitana|${route}`, classe);
+        if (route.startsWith('cm:')) classeRota.set(`cmh|cmh:${route.slice(3)}`, classe);
+        if (route.startsWith('cmh:')) classeRota.set(`carris_metropolitana|cm:${route.slice(4)}`, classe);
+      }
+      if (feed === 'unir' || feed === 'unirh') {
+        classeRota.set(`unirh|${route}`, classe);
+        classeRota.set(`unir|${route}`, classe);
+        if (route.startsWith('unir:')) classeRota.set(`unirh|unirh:${route.slice(5)}`, classe);
+        if (route.startsWith('unirh:')) classeRota.set(`unir|unir:${route.slice(6)}`, classe);
+      }
     }
   } catch (e: any) {
     console.warn('[Planeador] tipos de transporte das linhas:', e?.message || e);
@@ -240,7 +300,7 @@ async function construir(dbAny: any): Promise<Indice> {
 
   const routeIdxMap = new Map<string, number>();
   const grupos = new Map<string, { feed: string; route: string; stops: Int32Array; trips: number[] }>();
-  for (let t = 0; t < nTrips; t++) {
+  for (let t = 0; t < nTrips2; t++) {
     const ini = off[t], fim = off[t + 1];
     const len = fim - ini;
     if (len < 2) continue;
@@ -277,7 +337,7 @@ async function construir(dbAny: any): Promise<Indice> {
     // Horas de cada viagem (as paragens sem hora herdam a anterior; os inícios sem hora, a primeira conhecida)
     const horas = g.trips.map((t) => {
       const ini = off[t];
-      const d0 = new Int32Array(nS), a0 = new Int32Array(nS), s0 = new Int32Array(nS), p0 = new Uint8Array(nS);
+      const d0 = new Int32Array(nS), a0 = new Int32Array(nS), s0 = new Int32Array(nS), p0 = new Uint8Array(nS), o0 = new Uint8Array(nS);
       let ultimo = -1;
       for (let j = 0; j < nS; j++) {
         const f = ord[ini + j];
@@ -285,12 +345,12 @@ async function construir(dbAny: any): Promise<Indice> {
         let pk = fPick[f];
         if (d < 0) { d = ultimo; a = ultimo; pk = 1; }
         if (d >= 0) ultimo = d;
-        d0[j] = d; a0[j] = a < 0 ? d : a; s0[j] = fSeq[f]; p0[j] = pk;
+        d0[j] = d; a0[j] = a < 0 ? d : a; s0[j] = fSeq[f]; p0[j] = pk; o0[j] = fDrop[f];
       }
       let j = 0;
       while (j < nS && d0[j] < 0) j++;
       if (j > 0 && j < nS) for (let x = 0; x < j; x++) { d0[x] = d0[j]; a0[x] = d0[j]; p0[x] = 1; }
-      return { d0, a0, s0, p0 };
+      return { d0, a0, s0, p0, o0 };
     });
     // O motor (RAPTOR) só funciona se nenhuma viagem ultrapassar a anterior no mesmo padrão: procura a viagem por pesquisa
     // binária na hora de cada paragem. Viagens que ultrapassam (percursos expresso, horários de ponta mais rápidos) vão para
@@ -312,16 +372,18 @@ async function construir(dbAny: any): Promise<Indice> {
     if (ri === undefined) { ri = routeIdxMap.size; routeIdxMap.set(`${g.feed}|${g.route}`, ri); }
     for (const sg of subgrupos) {
       const nT = sg.length;
-      const dep = new Int32Array(nT * nS), arr = new Int32Array(nT * nS), seq = new Int32Array(nT * nS), pick = new Uint8Array(nT * nS);
+      const dep = new Int32Array(nT * nS), arr = new Int32Array(nT * nS), seq = new Int32Array(nT * nS), pick = new Uint8Array(nT * nS), drop = new Uint8Array(nT * nS);
       sg.forEach((k, i) => {
         const h = horas[k];
-        dep.set(h.d0, i * nS); arr.set(h.a0, i * nS); seq.set(h.s0, i * nS); pick.set(h.p0, i * nS);
+        dep.set(h.d0, i * nS); arr.set(h.a0, i * nS); seq.set(h.s0, i * nS); pick.set(h.p0, i * nS); drop.set(h.o0, i * nS);
       });
       const trips = sg.map((k) => g.trips[k]);
       padroes.push({
         feed: g.feed, feedSaida: g.feed === 'cmh' ? 'carris_metropolitana' : g.feed === 'unirh' ? 'unir' : g.feed, route: g.route, routeIdx: ri,
-        modo: classeRota.get(`${g.feed}|${g.route}`) ?? MODO_RODOVIARIO,
-        stops: g.stops, nT, dep, arr, seq, pick,
+        modo: classeRota.get(`${g.feed}|${g.route}`)
+          ?? classeRota.get(`${g.feed === 'cmh' ? 'carris_metropolitana' : g.feed === 'unirh' ? 'unir' : g.feed}|${g.route.startsWith('cmh:') ? `cm:${g.route.slice(4)}` : g.route.startsWith('unirh:') ? `unir:${g.route.slice(6)}` : g.route}`)
+          ?? MODO_RODOVIARIO,
+        stops: g.stops, nT, dep, arr, seq, pick, drop,
         tripId: trips.map((t) => tId[t]), service: trips.map((t) => tSvc[t]), headsign: trips.map((t) => tHs[t]),
       });
     }
@@ -396,6 +458,11 @@ async function construir(dbAny: any): Promise<Indice> {
   return { db: dbAny, construidoEm: Date.now() - t0, stopId, stopIdx, lat, lon, padroes, psStart, psPat, psPos, grelha, grelhaS, viz: new Map(), vizS: new Map(), nRotas: routeIdxMap.size, estacao, unirComHorarios };
 }
 
+/** Constrói o índice a partir de uma base (testes e arranque). */
+export async function construirIndice(dbAny: any): Promise<Indice> {
+  return construir(dbAny);
+}
+
 function vizinhos(ix: Indice, s: number, sint = false): { ids: Int32Array; min: Uint8Array } {
   const cache = sint ? ix.vizS : ix.viz;
   const grade = sint ? ix.grelhaS : ix.grelha;
@@ -427,6 +494,11 @@ export interface PedidoPesquisa {
   origens: Array<{ stop: number; t: number }>; // paragem e hora (s) a que lá se chega a pé
   destinos: Map<number, number>; // paragem -> segundos a pé até ao destino
   ativo: (feed: string) => Set<string>;
+  /**
+   * Vários dias de serviço no mesmo eixo temporal (hoje, ontem com desvio 86400, amanhã com -86400).
+   * Sem isto a pesquisa usa só `ativo` (testes e chamadas antigas).
+   */
+  dias?: Array<{ desvio: number; ativo: (feed: string) => Set<string> }>;
   maxK: number; // máximo de viagens (transbordos + 1)
   limiteSaida: number; // não entra em viagens que partam depois disto
   orcamentoMs: number;
@@ -474,44 +546,62 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
   const sint = !!pedido.sint;
   const prazo = Date.now() + pedido.orcamentoMs;
   const S = ix.stopId.length, P = ix.padroes.length, K = maxK;
-  const tau: Int32Array[] = [], kind: Uint8Array[] = [], pPat: Int32Array[] = [], pT: Int32Array[] = [], pB: Int32Array[] = [], pA: Int32Array[] = [], pFrom: Int32Array[] = [], rk: Int32Array[] = [];
+  const diasPedido = pedido.dias && pedido.dias.length ? pedido.dias : [{ desvio: 0, ativo }];
+  const baseSaida = origens.length ? Math.min(...origens.map((o) => o.t)) : 0;
+  const limiteDaRonda = (k: number) => (k <= 1 ? limiteSaida : Math.max(limiteSaida, baseSaida + 12 * 3600));
+  const tau: Int32Array[] = [], kind: Uint8Array[] = [], pPat: Int32Array[] = [], pT: Int32Array[] = [], pB: Int32Array[] = [], pA: Int32Array[] = [], pFrom: Int32Array[] = [], rk: Int32Array[] = [], pDesvio: Int32Array[] = [];
   for (let k = 0; k <= K; k++) {
     tau.push(new Int32Array(S)); kind.push(new Uint8Array(S)); pPat.push(new Int32Array(S)); pT.push(new Int32Array(S));
-    pB.push(new Int32Array(S)); pA.push(new Int32Array(S)); pFrom.push(new Int32Array(S)); rk.push(new Int32Array(S));
+    pB.push(new Int32Array(S)); pA.push(new Int32Array(S)); pFrom.push(new Int32Array(S)); rk.push(new Int32Array(S)); pDesvio.push(new Int32Array(S));
   }
   const best = new Int32Array(S);
+  const bestTransit = new Int32Array(S);
   const qPos = new Int32Array(P).fill(-1);
   const marca = new Int32Array(S); // carimbo para não repetir paragens numa ronda
   let carimbo = 0;
-  const masks: Array<Uint8Array | undefined> = new Array(P);
-  const mascara = (p: number): Uint8Array => {
-    let m = masks[p];
+  const masks: Array<Array<Uint8Array | undefined>> = diasPedido.map(() => new Array(P));
+  const mascara = (p: number, di: number): Uint8Array => {
+    let m = masks[di][p];
     if (!m) {
       const pd = ix.padroes[p];
-      const ac = ativo(pd.feed);
+      const ac = diasPedido[di].ativo(pd.feed);
       m = new Uint8Array(pd.nT);
       for (let i = 0; i < pd.nT; i++) if (ac.has(pd.service[i])) m[i] = 1;
-      masks[p] = m;
+      masks[di][p] = m;
     }
     return m;
   };
+  const podeSair = (pd: Padrao, t: number, pos: number) => !pd.drop || !pd.drop[t * pd.stops.length + pos];
 
-  /** primeira viagem ativa, com entrada permitida, que parte desta paragem depois de "min" */
-  const acharViagem = (p: number, pos: number, min: number): number => {
+  type ViagemAchada = { t: number; desvio: number; dep: number };
+  /** primeira viagem ativa (hoje / ontem 24:xx / amanhã), com entrada permitida, que parte desta paragem depois de "min" */
+  const acharViagem = (p: number, pos: number, min: number, k: number): ViagemAchada | null => {
     const pd = ix.padroes[p];
-    const nS = pd.stops.length, m = mascara(p);
-    let lo = 0, hi = pd.nT;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (pd.dep[mid * nS + pos] < min) lo = mid + 1; else hi = mid;
+    const nS = pd.stops.length;
+    const limite = limiteDaRonda(k);
+    let melhor: ViagemAchada | null = null;
+    for (let di = 0; di < diasPedido.length; di++) {
+      const desvio = diasPedido[di].desvio;
+      const m = mascara(p, di);
+      const minBruto = min + desvio;
+      let lo = 0, hi = pd.nT;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (pd.dep[mid * nS + pos] < minBruto) lo = mid + 1; else hi = mid;
+      }
+      for (let i = lo; i < pd.nT; i++) {
+        const dBruto = pd.dep[i * nS + pos];
+        if (desvio > 0 && dBruto < 86400) continue; // ontem: só o que passa da meia-noite
+        const d = dBruto - desvio;
+        if (d > limite) break;
+        if (d < min) continue; // nunca uma viagem que já partiu
+        if (m[i] && !pd.pick[i * nS + pos]) {
+          if (!melhor || d < melhor.dep) melhor = { t: i, desvio, dep: d };
+          break;
+        }
+      }
     }
-    for (let i = lo; i < pd.nT; i++) {
-      const d = pd.dep[i * nS + pos];
-      if (d > limiteSaida) return -1;
-      if (d < min) continue; // nunca uma viagem que já partiu
-      if (m[i] && !pd.pick[i * nS + pos]) return i;
-    }
-    return -1;
+    return melhor;
   };
 
   const rt = pedido.rt;
@@ -540,9 +630,10 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
    * Como acharViagem, com as horas previstas: uma viagem atrasada pode partir depois de outras que no horário saíam mais tarde,
    * por isso procura-se desde `min - maior atraso` e fica a que parte primeiro (a partir de `min`) segundo as previsões.
    */
-  const acharViagemRt = (p: number, pos: number, min: number, rp: RtPadrao, minDireto = min): number => {
+  const acharViagemRt = (p: number, pos: number, min: number, rp: RtPadrao, k: number, minDireto = min): number => {
     const pd = ix.padroes[p];
-    const nS = pd.stops.length, m = mascara(p);
+    const nS = pd.stops.length, m = mascara(p, 0);
+    const limite = limiteDaRonda(k);
     const desde = Math.min(min, minDireto) - rp.maxAtraso;
     let lo = 0, hi = pd.nT;
     while (lo < hi) {
@@ -552,11 +643,11 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
     let melhor = -1, melhorH = INF;
     for (let i = lo; i < pd.nT; i++) {
       const d = pd.dep[i * nS + pos];
-      if (d - rp.maxAdianto > melhorH || d - rp.maxAdianto > limiteSaida) break;
+      if (d - rp.maxAdianto > melhorH || d - rp.maxAdianto > limite) break;
       if (!m[i] || pd.pick[i * nS + pos]) continue;
       const h = horaRt(pd, rp, i, pos, false);
       // com previsão nesta viagem (e na que se deixa: minDireto), a margem curta
-      if (h < 0 || h < (rp.viagens.has(i) ? minDireto : min) || h > limiteSaida) continue; // já passou, vai saltar, foi suprimida ou parte antes de se chegar
+      if (h < 0 || h < (rp.viagens.has(i) ? minDireto : min) || h > limite) continue; // já passou, vai saltar, foi suprimida ou parte antes de se chegar
       if (h < melhorH) { melhorH = h; melhor = i; }
     }
     return melhor;
@@ -581,8 +672,8 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
       let passos = 0;
       while (ki === 2) { cur = pFrom[kk][cur]; ki = kind[kk][cur]; if (++passos > 5) return null; }
       if (ki !== 1) return null;
-      const pat = pPat[kk][cur], t = pT[kk][cur], b = pB[kk][cur], a = pA[kk][cur];
-      rides.push({ pat, t, b, a });
+      const pat = pPat[kk][cur], t = pT[kk][cur], b = pB[kk][cur], a = pA[kk][cur], desvio = pDesvio[kk][cur];
+      rides.push({ pat, t, b, a, ...(desvio ? { desvio } : {}) });
       cur = ix.padroes[pat].stops[b];
       kk--;
     }
@@ -594,7 +685,8 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
   /** `modos`: máscara de tipos de transporte permitidos (0 = todos); serve para garantir uma opção de metro, comboio ou barco */
   const correr = function* (banidas: Set<number>, modos = 0): Generator<void, Jornada[], void> {
     best.fill(INF);
-    for (let k = 0; k <= K; k++) { tau[k].fill(INF); kind[k].fill(0); rk[k].fill(-1); }
+    bestTransit.fill(INF);
+    for (let k = 0; k <= K; k++) { tau[k].fill(INF); kind[k].fill(0); rk[k].fill(-1); pDesvio[k].fill(0); }
     let alvo = INF; // melhor hora de chegada ao destino (para podar)
     let referencia = INF; // última chegada já apresentada
     const saida: Jornada[] = [];
@@ -610,6 +702,7 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
       yield;
       tau[k].set(tau[k - 1]); rk[k].set(rk[k - 1]);
       const tocados: number[] = [];
+      const transitoNesta = new Uint8Array(S);
       for (const s of marcados) {
         for (let j = ix.psStart[s]; j < ix.psStart[s + 1]; j++) {
           const p = ix.psPat[j], pos = ix.psPos[j];
@@ -633,16 +726,17 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
             const s = pd.stops[pos];
             if (aBordo) {
               const a = t0 + pos * PASSO_SINT;
-              if (a < best[s] && a < alvo) {
-                tau[k][s] = a; best[s] = a; kind[k][s] = 1;
-                pPat[k][s] = p; pT[k][s] = t0; pB[k][s] = emb0; pA[k][s] = pos; rk[k][s] = pd.routeIdx;
+              if (a < bestTransit[s] && a < alvo) {
+                bestTransit[s] = a; transitoNesta[s] = 1;
+                pPat[k][s] = p; pT[k][s] = t0; pB[k][s] = emb0; pA[k][s] = pos; rk[k][s] = pd.routeIdx; pDesvio[k][s] = 0;
+                if (a < best[s]) { tau[k][s] = a; best[s] = a; kind[k][s] = 1; }
                 if (marca[s] !== carimbo) { marca[s] = carimbo; novos.push(s); }
               }
             }
             const prev = anterior[s];
             if (prev < INF && rk[k - 1][s] !== pd.routeIdx) {
               const min = prev + margem + ESPERA_SINT;
-              if (min <= FIM_SINT && min <= limiteSaida && (!aBordo || min < t0 + pos * PASSO_SINT)) { t0 = min - pos * PASSO_SINT; emb0 = pos; aBordo = true; }
+              if (min <= FIM_SINT && min <= limiteDaRonda(k) && (!aBordo || min < t0 + pos * PASSO_SINT)) { t0 = min - pos * PASSO_SINT; emb0 = pos; aBordo = true; }
             }
           }
           continue;
@@ -653,11 +747,12 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
           let t = -1, emb = 0;
           for (let pos = qPos[p]; pos < nS; pos++) {
             const s = pd.stops[pos];
-            if (t >= 0) {
+            if (t >= 0 && podeSair(pd, t, pos)) {
               const a = horaRt(pd, rp, t, pos, true);
-              if (a >= 0 && a < best[s] && a < alvo) {
-                tau[k][s] = a; best[s] = a; kind[k][s] = 1;
-                pPat[k][s] = p; pT[k][s] = t; pB[k][s] = emb; pA[k][s] = pos; rk[k][s] = pd.routeIdx;
+              if (a >= 0 && a < bestTransit[s] && a < alvo) {
+                bestTransit[s] = a; transitoNesta[s] = 1;
+                pPat[k][s] = p; pT[k][s] = t; pB[k][s] = emb; pA[k][s] = pos; rk[k][s] = pd.routeIdx; pDesvio[k][s] = 0;
+                if (a < best[s]) { tau[k][s] = a; best[s] = a; kind[k][s] = 1; }
                 if (marca[s] !== carimbo) { marca[s] = carimbo; novos.push(s); }
               }
             }
@@ -670,7 +765,7 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
               const min = min0 - (k === 1 ? folgaDe(pd) : 0);
               const ht = t >= 0 ? horaRt(pd, rp, t, pos, false) : -1;
               if (t < 0 || (ht >= 0 && Math.min(min, minDireto) <= ht)) {
-                const t2 = acharViagemRt(p, pos, min, rp, minDireto);
+                const t2 = acharViagemRt(p, pos, min, rp, k, minDireto);
                 if (t2 >= 0) {
                   const h2 = horaRt(pd, rp, t2, pos, false);
                   if (t < 0 || (t2 !== t && h2 < ht)) { t = t2; emb = pos; }
@@ -681,26 +776,28 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
           }
           continue;
         }
-        let t = -1, emb = 0;
+        let t = -1, emb = 0, desvio = 0;
         for (let pos = qPos[p]; pos < nS; pos++) {
           const s = pd.stops[pos];
-          if (t >= 0) {
-            const a = pd.arr[t * nS + pos];
-            if (a >= 0 && a < best[s] && a < alvo) {
-              tau[k][s] = a; best[s] = a; kind[k][s] = 1;
-              pPat[k][s] = p; pT[k][s] = t; pB[k][s] = emb; pA[k][s] = pos; rk[k][s] = pd.routeIdx;
+          if (t >= 0 && podeSair(pd, t, pos)) {
+            const a = pd.arr[t * nS + pos] - desvio;
+            if (a >= 0 && a < bestTransit[s] && a < alvo) {
+              bestTransit[s] = a; transitoNesta[s] = 1;
+              pPat[k][s] = p; pT[k][s] = t; pB[k][s] = emb; pA[k][s] = pos; rk[k][s] = pd.routeIdx; pDesvio[k][s] = desvio;
+              if (a < best[s]) { tau[k][s] = a; best[s] = a; kind[k][s] = 1; }
               if (marca[s] !== carimbo) { marca[s] = carimbo; novos.push(s); }
             }
           }
           const prev = anterior[s];
           if (prev < INF && rk[k - 1][s] !== pd.routeIdx) {
             const min = prev + margem - (k === 1 ? folgaDe(pd) : 0);
-            if (t < 0 || min <= pd.dep[t * nS + pos]) {
-              const t2 = acharViagem(p, pos, min);
-              if (t2 >= 0 && (t < 0 || t2 < t)) { t = t2; emb = pos; }
+            const depAtual = t >= 0 ? pd.dep[t * nS + pos] - desvio : INF;
+            if (t < 0 || min <= depAtual) {
+              const t2 = acharViagem(p, pos, min, k);
+              if (t2 && (t < 0 || t2.dep < depAtual)) { t = t2.t; desvio = t2.desvio; emb = pos; }
               // A mesma viagem apanhada numa paragem mais à frente, mais perto de casa: entra-se nesta (menos a pé, chega igual).
               // Ex.: Parque Nascente → metro F: 5 min a pé até à Levada em vez de 11 até ao Rio Tinto, para o mesmo metro.
-              else if (k === 1 && t2 === t && prev < anterior[pd.stops[emb]]) emb = pos;
+              else if (k === 1 && t2 && t2.t === t && t2.desvio === desvio && prev < anterior[pd.stops[emb]]) emb = pos;
             }
           }
         }
@@ -710,11 +807,12 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
       // transbordos a pé entre paragens próximas
       const aPe: number[] = [];
       for (const s of novos) {
-        if (kind[k][s] !== 1) continue;
+        if (bestTransit[s] >= INF && kind[k][s] !== 1) continue;
         const v = vizinhos(ix, s, sint);
+        const saidaAPe = tau[k][s] < INF ? tau[k][s] : bestTransit[s];
         for (let j = 0; j < v.ids.length; j++) {
           const o = v.ids[j];
-          const c = tau[k][s] + v.min[j] * 60;
+          const c = saidaAPe + v.min[j] * 60;
           if (c < best[o] && c < alvo) {
             tau[k][o] = c; best[o] = c; kind[k][o] = 2; pFrom[k][o] = s; rk[k][o] = rk[k][s];
             aPe.push(o);
@@ -744,15 +842,19 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
         // Só conta quem SAI do transporte numa paragem do destino. Sair noutra e ir a pé a uma do destino (transbordo a pé) e daí ao
         // destino partia o caminho a pé em dois, contava-o mais barato do que é (o castigo do a pé longo só pesava num dos bocados) e o
         // ecrã mostrava depois outra coisa (19 min a pé desde a paragem onde se sai); o percurso bom, com mais um autocarro, ficava de fora.
-        if (kind[k][d] !== 1) continue;
-        const c = tau[k][d] + egress;
+        // bestTransit ignora a chegada a pé: um transbordo a pé até d não tapa a viagem direta que chega a d na ronda seguinte.
+        if (!transitoNesta[d] || bestTransit[d] >= INF) continue;
+        const c = bestTransit[d] + egress;
         if (c < melhorC) { melhorC = c; melhorD = d; }
       }
       if (melhorD >= 0) {
         if (melhorC < alvo) alvo = melhorC;
         const exigido = k === 1 ? 0 : k === 2 ? 3 * 60 : 5 * 60; // cada transbordo tem de poupar tempo
         if (referencia === INF || melhorC <= referencia - exigido) {
+          const kAntes = kind[k][melhorD], tauAntes = tau[k][melhorD];
+          kind[k][melhorD] = 1; tau[k][melhorD] = bestTransit[melhorD];
           const j = reconstruir(k, melhorD);
+          kind[k][melhorD] = kAntes; tau[k][melhorD] = tauAntes;
           if (j) { j.chegada = melhorC; saida.push(j); referencia = melhorC; }
         }
       }
@@ -870,9 +972,10 @@ export function procurarComUnir(ix: Indice, pedido: Omit<PedidoPesquisa, 'sint' 
     }
     return m;
   };
-  const acharViagem = (p: number, pos: number, min: number): number => {
+  const acharViagem = (p: number, pos: number, min: number, k: number): number => {
     const pd = ix.padroes[p];
     const nS = pd.stops.length, m = mascara(p);
+    const limite = k <= 1 ? limiteSaida : Math.max(limiteSaida, (origens[0]?.t ?? 0) + 12 * 3600);
     let lo = 0, hi = pd.nT;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
@@ -880,7 +983,7 @@ export function procurarComUnir(ix: Indice, pedido: Omit<PedidoPesquisa, 'sint' 
     }
     for (let i = lo; i < pd.nT; i++) {
       const d = pd.dep[i * nS + pos];
-      if (d > limiteSaida) return -1;
+      if (d > limite) return -1;
       if (d < min) continue; // nunca uma viagem que já partiu
       if (m[i] && !pd.pick[i * nS + pos]) return i;
     }
@@ -952,14 +1055,14 @@ export function procurarComUnir(ix: Indice, pedido: Omit<PedidoPesquisa, 'sint' 
           const prev = anterior[s + off];
           if (prev < INF && rk[k - 1][s + off] !== pd.routeIdx) {
             const min = prev + margem + ESPERA_SINT;
-            if (min <= FIM_SINT && min <= limiteSaida && (!aBordo || min < t0 + pos * PASSO_SINT)) { t0 = min - pos * PASSO_SINT; emb0 = pos; aBordo = true; }
+            if (min <= FIM_SINT && min <= (k <= 1 ? limiteSaida : Math.max(limiteSaida, (origens[0]?.t ?? 0) + 12 * 3600)) && (!aBordo || min < t0 + pos * PASSO_SINT)) { t0 = min - pos * PASSO_SINT; emb0 = pos; aBordo = true; }
           }
         }
       } else {
         let t = -1, emb = 0;
         for (let pos = qPos[q]; pos < nS; pos++) {
           const s = pd.stops[pos], m = s + off;
-          if (t >= 0) {
+          if (t >= 0 && (!pd.drop || !pd.drop[t * nS + pos])) {
             const a = pd.arr[t * nS + pos];
             if (a >= 0 && a < best[m] && a < alvo) {
               tau[k][m] = a; best[m] = a; kind[k][m] = 1;
@@ -971,7 +1074,7 @@ export function procurarComUnir(ix: Indice, pedido: Omit<PedidoPesquisa, 'sint' 
           if (prev < INF && rk[k - 1][m] !== pd.routeIdx) {
             const min = prev + margem;
             if (t < 0 || min <= pd.dep[t * nS + pos]) {
-              const t2 = acharViagem(p, pos, min);
+              const t2 = acharViagem(p, pos, min, k);
               if (t2 >= 0 && (t < 0 || t2 < t)) { t = t2; emb = pos; }
               else if (k === 1 && t2 === t && prev < anterior[pd.stops[emb] + off]) emb = pos; // a mesma viagem, mais perto de casa
             }

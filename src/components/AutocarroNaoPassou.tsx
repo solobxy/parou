@@ -29,7 +29,8 @@ export const AutocarroNaoPassou: React.FC<{ stopId: string; linha?: string; rotu
     setEstado('a-enviar');
     try {
       const r = await fetch('/api/report-missing', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stop_id: stopId, line: l.trim() || undefined, note: nota.trim() || undefined }) });
+        body: JSON.stringify({ stop_id: stopId, line: l.trim() || undefined, note: nota.trim() || undefined }),
+        signal: AbortSignal.timeout(12000) });
       setEstado(r.ok ? 'ok' : 'erro');
     } catch { setEstado('erro'); }
   };

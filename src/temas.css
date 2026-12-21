@@ -57,6 +57,8 @@ html[data-tema="escuro"] .bg-\[\#1F9D55\], html[data-tema="escuro"] .bg-\[\#1469
 html[data-tema="escuro"] .bg-\[\#D92D20\] .text-\[\#FFFFFF\], html[data-tema="escuro"] .bg-\[\#1F7A3A\] .text-\[\#FFFFFF\],
 html[data-tema="escuro"] .bg-\[\#16A34A\] .text-\[\#FFFFFF\], html[data-tema="escuro"] .bg-\[\#1F9D55\] .text-\[\#FFFFFF\],
 html[data-tema="escuro"] .bg-\[\#14693A\] .text-\[\#FFFFFF\] { color: #FFFFFF !important; }
+html[data-tema="escuro"] .parou-live-dot { background-color: #6FD79A; }
+html[data-tema="escuro"] .text-\[\#14693A\] { color: #6FD79A !important; }
 html[data-tema="escuro"] .bg-\[\#FF6B1A\],
 html[data-tema="escuro"] .bg-\[\#FF6B1A\] .text-\[\#111111\], html[data-tema="escuro"] .bg-\[\#FF6B1A\] .text-\[\#FFFFFF\] { color: #111111 !important; }
 /* legenda do mapa (branco com transparência) e o ponto preto de "Info" */

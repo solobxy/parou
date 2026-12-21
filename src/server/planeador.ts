@@ -42,6 +42,8 @@ const RAIO_LONGE = 1500; // alcance a pé, só quando não há nada mais perto
 const RAIO_MUITO_LONGE = 3000;
 /** As procuras extra (mais a pé, mais transbordos, outros dias) só correm enquanto o pedido não passar disto (ms) */
 const PRAZO_EXTRAS_MS = 7000;
+/** Sem percursos, o resto do dia e o dia seguinte têm este tempo garantido (não depende de PRAZO_EXTRAS_MS). */
+const PRAZO_FALLBACK_MS = 1500;
 /** Com 15+ min de espera pela 1.ª partida, procura-se também nas linhas que só param mais longe (até ~1,5 km e 20 min a pé) */
 const ESPERA_PARA_ALARGAR = 15 * 60;
 const RAIO_ANEL = 1500;
@@ -162,8 +164,10 @@ function paragensPelaRede(lat: number, lon: number, lista: Paragem[]): Paragem[]
   for (const p of alvos) {
     const m = memo.metros.get(p.id);
     if (m === null || m === undefined) continue;
-    // volta enorme (outro lado de um rio, de uma via rápida): fica, mas com o custo de uma volta grande
-    const real = Number.isFinite(m) ? m : p.dist * 3 + 800;
+    // Sem caminho na rede (terminal de aeroporto fora do grafo pedonal): fica a linha reta.
+    // Volta enorme mas finita (outro lado de um rio): fica, com o custo de uma volta grande.
+    if (!Number.isFinite(m)) continue;
+    const real = m;
     const dist = real / DESVIO_RUAS;
     novas.set(p, { ...p, dist, minutos: minutosAPe(dist) });
   }
@@ -195,6 +199,26 @@ function servicosDoDia(dataStr: string, diaSemana: string) {
     if (!s) { s = getActiveServiceIds(feed, dataStr, diaSemana); cache.set(feed, s); }
     return s;
   };
+}
+
+/** Ontem até às 7 h (viagens 24:xx–30:xx) e amanhã a partir das 21 h (transbordo 23:45 → 00:30). */
+export function incluiOntemNoPlaneador(agoraSegs: number): boolean {
+  return agoraSegs < 7 * 3600;
+}
+export function incluiAmanhaNoPlaneador(agoraSegs: number): boolean {
+  return agoraSegs >= 21 * 3600;
+}
+
+/** Há paragens novas (diferença de conjuntos), mesmo quando as duas listas têm o mesmo tamanho (máx. 30). */
+export function haParagensNovas(atuais: Array<{ id: string }>, novas: Array<{ id: string }>): boolean {
+  const ids = new Set(atuais.map((p) => p.id));
+  return novas.some((p) => !ids.has(p.id));
+}
+
+/** Junta paragens novas sem encolher a lista já escolhida. */
+export function juntarParagensNovas<T extends { id: string }>(atuais: T[], novas: T[]): T[] {
+  const ids = new Set(atuais.map((p) => p.id));
+  return [...atuais, ...novas.filter((p) => !ids.has(p.id))];
 }
 
 /** Meios de transporte que têm de aparecer numa lista de opções, quando servem a viagem sem chegar muito depois da melhor */
@@ -229,9 +253,10 @@ function pernasDeJornada(ix: Indice, j: Jornada): Perna[] {
         parte = hp.hora; chega = Math.max(hc.hora, hp.hora); direto = true; atraso = hp.atraso;
       }
     }
+    const desvio = r.desvio || 0;
     return {
       trip: pd.tripId[r.t], route: pd.route, feed: pd.feedSaida, destinoViagem: String(pd.headsign[r.t] || '').trim(),
-      de: ix.stopId[pd.stops[r.b]], para: ix.stopId[pd.stops[r.a]], parte, chega,
+      de: ix.stopId[pd.stops[r.b]], para: ix.stopId[pd.stops[r.a]], parte: parte - desvio, chega: chega - desvio,
       paragens: r.a - r.b, sa: pd.seq[o + r.b], sb: pd.seq[o + r.a],
       ...(direto ? { direto, atraso } : {}),
     };
@@ -453,11 +478,11 @@ export async function planearViagem(
   const nomeOperador = (feed: string) => String(feeds.get(feed)?.operator_name || feed.toUpperCase());
   // Açores: os horários dos operadores estão na hora local (uma hora a menos do que Lisboa); a viagem conta-se nessa hora
   const lis = DateTime.fromJSDate(agora).setZone(oLon < -20 && dLon < -20 ? 'Atlantic/Azores' : ZONA);
-  const meiaNoite = lis.startOf('day');
   const agoraSegs = lis.hour * 3600 + lis.minute * 60 + lis.second;
   /** pedido para sair agora (não para outra hora): só aí se admite que um autocarro venha atrasado */
   const paraAgora = Math.abs(agora.getTime() - Date.now()) <= 5 * 60 * 1000;
-  const epocaMeiaNoite = Math.floor(meiaNoite.toSeconds());
+  // Meio-dia menos 12 h: nos dias de mudança de hora, startOf('day') pode cair na hora errada
+  const epocaMeiaNoite = Math.floor(lis.set({ hour: 12, minute: 0, second: 0, millisecond: 0 }).minus({ hours: 12 }).toSeconds());
   const distTotal = distM(oLat, oLon, dLat, dLon);
   const inicioPlano = Date.now();
 
@@ -505,13 +530,17 @@ export async function planearViagem(
   };
   registarParagens();
 
-  // Dias de serviço: hoje e, de madrugada, as viagens de ontem depois da meia-noite (24:xx)
+  // Dias de serviço: hoje; de madrugada as viagens de ontem depois da meia-noite (24:xx–30:xx); à noite as de amanhã
   const dias: Array<{ desvio: number; ativo: (feed: string) => Set<string>; data?: string }> = [
     { desvio: 0, ativo: servicosDoDia(lis.toFormat('yyyyMMdd'), lis.toFormat('cccc').toLowerCase()), data: lis.toFormat('yyyyMMdd') },
   ];
-  if (agoraSegs < 5 * 3600) {
+  if (incluiOntemNoPlaneador(agoraSegs)) {
     const ontem = lis.minus({ days: 1 });
     dias.push({ desvio: 86400, ativo: servicosDoDia(ontem.toFormat('yyyyMMdd'), ontem.toFormat('cccc').toLowerCase()), data: ontem.toFormat('yyyyMMdd') });
+  }
+  if (incluiAmanhaNoPlaneador(agoraSegs)) {
+    const amanha = lis.plus({ days: 1 });
+    dias.push({ desvio: -86400, ativo: servicosDoDia(amanha.toFormat('yyyyMMdd'), amanha.toFormat('cccc').toLowerCase()), data: amanha.toFormat('yyyyMMdd') });
   }
 
   const linhasCache = new Map<string, Linha>();
@@ -666,20 +695,25 @@ export async function planearViagem(
             });
           }
         };
-        for (const dia of dias) {
-          const base = agoraSegs + dia.desvio;
+        {
+          // Um só RAPTOR no eixo de hoje: ontem (24:xx → 00:xx), hoje e amanhã (23:45 → 00:30) no mesmo percurso
+          const dia = { desvio: 0 };
+          const base = agoraSegs;
           const origensDe = (lista: Paragem[]) => {
             const out: Array<{ stop: number; t: number }> = [];
             for (const p of lista) { const i = ix.stopIdx.get(p.id); if (i !== undefined) out.push({ stop: i, t: base + custoAPe(p.minutos) }); }
             return out;
           };
           const origens = origensDe(O);
-          if (!origens.length || !destinos.size) continue;
+          if (origens.length && destinos.size) {
+          const incluiAmanha = dias.some((d) => d.desvio < 0);
+          const soHoje = dias.length === 1 && dias[0].desvio === 0;
+          const limite = soHoje ? base + janela : Math.max(base + janela, incluiAmanha ? 30 * 3600 : base + janela);
           const pedir = (orig: typeof origens, dest: typeof destinos, orcamentoMs: number, soModos?: number, folgaSemDireto?: number | ((feed: string) => number)) =>
             // Nos dias seguintes procura-se o dia todo (até às 6 h do outro dia): antes só ia até à hora do pedido menos 8 h e,
             // pedido às 09:15 sem nada nesse dia, não chegava às partidas da manhã seguinte (testes de rotas de 16/12/2026)
-            procurarSemPrender(ix, { origens: orig, destinos: dest, ativo: dia.ativo, maxK: maxKAtual, limiteSaida: dia.desvio < 0 ? 30 * 3600 : base + janela, orcamentoMs, soModos, folgaSemDireto, rt: dia.data ? camadaTempoReal(ix, dia.data) : undefined });
-          const jornadas = await pedir(origens, destinos, janela > 3 * 3600 ? 2000 : 2500);
+            procurarSemPrender(ix, { origens: orig, destinos: dest, ativo: dias[0].ativo, dias, maxK: maxKAtual, limiteSaida: janela > 3 * 3600 && incluiAmanha ? 30 * 3600 : limite, orcamentoMs, soModos, folgaSemDireto, rt: dias[0].data ? camadaTempoReal(ix, dias[0].data) : undefined });
+          const jornadas = await pedir(origens, destinos, Math.max(janela > 3 * 3600 ? 2000 : 2500, janela > 3 * 3600 ? PRAZO_FALLBACK_MS : 0));
           juntarJornadas(jornadas, dia);
           // O castigo de andar muito (custoAPe) entra na hora a que se chega à paragem: a 12 min a pé "chegava-se" aos 16 e
           // perdia-se o autocarro que passa aos 13 (Faro, Vamus 59, achado na comparação com o Transitous). Procura-se também
@@ -734,7 +768,8 @@ export async function planearViagem(
           // Pedido para agora: o autocarro sem previsão em direto que passou na hora há pouco costuma vir atrasado (UNIR, 25/11/2026:
           // 2,5 min em média, metade com 2+ min). Procura-se outra vez deixando-o apanhar até à janela medida para o operador;
           // entra como alternativa marcada, nunca como a recomendada.
-          if (dia.desvio === 0 && paraAgora) juntarJornadas(await pedir(origens, destinos, 600, undefined, (feed) => janelaTalvez(feed, lis)), dia, true);
+          if (paraAgora) juntarJornadas(await pedir(origens, destinos, 600, undefined, (feed) => janelaTalvez(feed, lis)), dia, true);
+          }
         }
         feito = true;
       } catch (err: any) {
@@ -921,10 +956,11 @@ export async function planearViagem(
   // Sem nada em transporte a menos de ~900 m a pé de cada lado: tenta com mais caminhada (até ~1,5 km),
   // como faz o Google Maps ("801 e depois 19 min a pé"). As paragens e os minutos a pé ficam à vista.
   if (!opcoes.some((o) => o.id !== 'a-pe')) {
-    const O2 = paragensPelaRede(oLat, oLon, paragensPerto(oLat, oLon, RAIO_LONGE, MAX_PARAGENS, semViagens, classeDoFeed));
-    const D2 = paragensPelaRede(dLat, dLon, paragensPerto(dLat, dLon, RAIO_LONGE, MAX_PARAGENS, semViagens, classeDoFeed));
-    if (O2.length > O.length || D2.length > D.length) {
-      O = O2; D = D2;
+    const O2 = paragensPelaRede(oLat, oLon, paragensPerto(oLat, oLon, RAIO_LONGE, MAX_PARAGENS, semViagens, classeDoFeed, padroesDe));
+    const D2 = paragensPelaRede(dLat, dLon, paragensPerto(dLat, dLon, RAIO_LONGE, MAX_PARAGENS, semViagens, classeDoFeed, padroesDe));
+    const idsO = new Set(O.map((p) => p.id)), idsD = new Set(D.map((p) => p.id));
+    if (O2.some((p) => !idsO.has(p.id)) || D2.some((p) => !idsD.has(p.id))) {
+      O = juntarParagensNovas(O, O2); D = juntarParagensNovas(D, D2);
       registarParagens();
       await executar();
     }
@@ -934,10 +970,11 @@ export async function planearViagem(
   const temTempo = () => Date.now() - inicioPlano < PRAZO_EXTRAS_MS;
   // Ainda nada: até ~3 km a pé de cada lado (a pé fica à vista; quem ordena pesa o esforço)
   if (semNada() && temTempo()) {
-    const O3 = paragensPelaRede(oLat, oLon, paragensPerto(oLat, oLon, RAIO_MUITO_LONGE, MAX_PARAGENS, semViagens, classeDoFeed));
-    const D3 = paragensPelaRede(dLat, dLon, paragensPerto(dLat, dLon, RAIO_MUITO_LONGE, MAX_PARAGENS, semViagens, classeDoFeed));
-    if (O3.length > O.length || D3.length > D.length) {
-      O = O3; D = D3;
+    const O3 = paragensPelaRede(oLat, oLon, paragensPerto(oLat, oLon, RAIO_MUITO_LONGE, MAX_PARAGENS, semViagens, classeDoFeed, padroesDe));
+    const D3 = paragensPelaRede(dLat, dLon, paragensPerto(dLat, dLon, RAIO_MUITO_LONGE, MAX_PARAGENS, semViagens, classeDoFeed, padroesDe));
+    const idsO3 = new Set(O.map((p) => p.id)), idsD3 = new Set(D.map((p) => p.id));
+    if (O3.some((p) => !idsO3.has(p.id)) || D3.some((p) => !idsD3.has(p.id))) {
+      O = juntarParagensNovas(O, O3); D = juntarParagensNovas(D, D3);
       registarParagens();
       await executar();
     }
@@ -951,10 +988,12 @@ export async function planearViagem(
 
   // Nada nas próximas 3 h (o último serviço já passou, linha pouco frequente, fim de semana…): alarga a procura ao
   // resto do dia e ao dia seguinte todo, para a pessoa saber quando há a próxima ligação (a hora e o dia aparecem na opção).
-  if (semNada() && indicePronto() && temTempo()) {
+  if (semNada() && indicePronto()) {
     janela = 16 * 3600;
-    const amanha = lis.plus({ days: 1 });
-    dias.push({ desvio: -86400, ativo: servicosDoDia(amanha.toFormat('yyyyMMdd'), amanha.toFormat('cccc').toLowerCase()) });
+    if (!dias.some((d) => d.desvio === -86400)) {
+      const amanha = lis.plus({ days: 1 });
+      dias.push({ desvio: -86400, ativo: servicosDoDia(amanha.toFormat('yyyyMMdd'), amanha.toFormat('cccc').toLowerCase()), data: amanha.toFormat('yyyyMMdd') });
+    }
     await executar();
   }
   // Nem amanhã (sábado → só há na segunda; ilhas com carreiras raras): o dia a seguir, só esse dia

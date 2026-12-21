@@ -164,7 +164,7 @@ export const ConviteInstalar: React.FC = () => {
                 {iphone
                   ? t('Estás dentro de outra app: abre primeiro esta página no Safari (no menu, «Abrir no Safari»).')
                   : t('Estás dentro de outra app: abre primeiro esta página no Chrome.')}
-                {!iphone && (
+                {!iphone && /Android/i.test(navigator.userAgent || '') && (
                   <a href={enderecoChrome()} className="mt-2 h-10 px-3.5 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[#111111] text-[13px] font-semibold inline-flex items-center" data-teste="convite-abrir-chrome">
                     {t('Abrir no Chrome')}
                   </a>
@@ -180,7 +180,7 @@ export const ConviteInstalar: React.FC = () => {
                   : t('Se o menu não tiver «Instalar app», abre primeiro a página no Chrome.')}
               </p>
             )}
-            {!outraApp && !iphone && (
+            {!outraApp && !iphone && /Android/i.test(navigator.userAgent || '') && (
               <a href={enderecoChrome()} className="mt-2 h-10 px-3.5 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[#111111] text-[13px] font-semibold inline-flex items-center" data-teste="convite-abrir-chrome">
                 {t('Abrir no Chrome')}
               </a>

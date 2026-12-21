@@ -23,6 +23,7 @@ export interface NextDeparture {
   mesmaHoraQue?: string;
   dep_epoch_secs?: number;
   realtime_epoch_secs?: number;
+  aindaNaOrigem?: boolean;
 }
 
 export interface NearbyStopItem {
@@ -30,6 +31,10 @@ export interface NearbyStopItem {
   name: string;
   operatorId: string;
   operatorName: string;
+  /** Operadores distintos neste poste (STCP + UNIR, etc.) */
+  operators?: string[];
+  /** Rumo de viagem (0–360°), quando o servidor o conhece */
+  bearingDeg?: number;
   transportMode: 'Metro' | 'Comboio' | 'Autocarro' | 'Barco' | 'Elétrico';
   latitude: number;
   longitude: number;
@@ -55,6 +60,9 @@ export interface NearbyStopItem {
   wheelchairAccessible?: boolean;
   /** Códigos UNIR da AMP (ex. "vng:255"): as partidas são pedidas à AMP pelo telemóvel */
   unirIds?: string[];
+  status_notice?: string;
+  has_realtime?: boolean;
+  tempo_real_indisponivel?: boolean;
 }
 
 export interface NearbyVehicleItem {

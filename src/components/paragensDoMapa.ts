@@ -19,6 +19,8 @@ export interface ParagemLeve {
   lon: number;
   modo: ModoLeve;
   op: string;
+  operators?: string[];
+  bearingDeg?: number;
   /** Códigos UNIR da AMP (as partidas são pedidas pelo telemóvel) */
   unir?: string[];
 }

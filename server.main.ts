@@ -79,6 +79,7 @@ import { obterAlertas, aquecerAlertas, obterCamadasMapa, candidatosPush } from '
 import {
   getNearbyTransitData,
   searchDestinationSuggestions,
+  cacheControlDestinos,
 } from './src/server/pertoEngine';
 
 dotenv.config();
@@ -874,6 +875,7 @@ app.get('/api/lines', async (req: Request, res: Response) => {
     if (ids) {
       const idList = ids.split(',').map((s) => s.trim()).filter(Boolean);
       const lines = await LinesEngine.getLinesByIds(idList);
+      res.setHeader('Cache-Control', 'public, max-age=120');
       return res.json({ lines, total: lines.length });
     }
 
@@ -886,10 +888,12 @@ app.get('/api/lines', async (req: Request, res: Response) => {
         return res.json({ status: 'loading', isLoading: true, message: 'A preparar as tuas cidades…', lines: [], total: 0, page: 1, total_pages: 1 });
       }
       const filtrado = await LinesEngine.searchLines(q, mode, page, 50, rotas);
+      res.setHeader('Cache-Control', 'public, max-age=120');
       return res.json({ ...filtrado, cidades });
     }
 
     const result = await LinesEngine.searchLines(q, mode, page, 50);
+    res.setHeader('Cache-Control', 'public, max-age=120');
     return res.json(result);
   } catch (err: any) {
     console.error('[API /api/lines] Erro:', err);
@@ -1308,6 +1312,7 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
               departures: semRepetidas(depResult.departures as any[]),
               status_notice: depResult.status_notice,
               has_realtime: depResult.has_realtime,
+              tempo_real_indisponivel: depResult.tempo_real_indisponivel,
             };
           } catch {
             return {
@@ -1366,6 +1371,7 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
         ...((d as any).greve?.estado ? { greve: (d as any).greve.estado, ...((d as any).greve.ate ? { greveAte: (d as any).greve.ate } : {}), ...((d as any).greve.cada ? { greveCada: (d as any).greve.cada } : {}) } : {}),
         // Atraso indicado pela própria fonte em tempo real (GPS / API do operador); sem ele não há aviso de atraso
         ...(d.is_realtime && typeof d.delay_seconds === 'number' ? { delaySeconds: d.delay_seconds } : {}),
+        ...(d.ainda_na_origem ? { aindaNaOrigem: true } : {}),
       }));
 
       // Calculate real frequency between departures of the same line if multiple departures exist
@@ -1421,6 +1427,8 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
         name: stop.name,
         operatorId: stop.feed_ids[0] || 'transportes',
         operatorName: opName,
+        operators: stop.operators,
+        ...(typeof stop.bearingDeg === 'number' ? { bearingDeg: stop.bearingDeg } : {}),
         transportMode: primaryMode as any,
         latitude: stop.lat,
         longitude: stop.lon,
@@ -1437,6 +1445,7 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
         departures: stop.departures || [],
         status_notice: stop.status_notice,
         has_realtime: stop.has_realtime,
+        tempo_real_indisponivel: (stop as any).tempo_real_indisponivel,
         // UNIR: as partidas são pedidas à AMP pelo telemóvel (o servidor está fora de Portugal)
         ...((stop.member_stop_ids || []).some((m: string) => m.startsWith('unir:'))
           ? { unirIds: (stop.member_stop_ids || []).filter((m: string) => m.startsWith('unir:')).map((m: string) => m.slice(5)) }
@@ -1646,6 +1655,8 @@ async function corpoDaCelula(i: number, j: number): Promise<string> {
       lon: p.lon,
       modo: modoPrincipalParagem(p.modes[0]),
       op: p.operators[0] || 'Transportes',
+      operators: p.operators,
+      ...(typeof p.bearingDeg === 'number' ? { bearingDeg: p.bearingDeg } : {}),
       ...(unir.length ? { unir } : {}),
     };
   });
@@ -1709,8 +1720,8 @@ app.get('/api/transit/destinations', async (req: Request, res: Response) => {
     const lon = req.query.lon ? Number(req.query.lon) : undefined;
 
     const suggestions = await searchDestinationSuggestions(q, Number.isFinite(lat) ? lat : undefined, Number.isFinite(lon) ? lon : undefined);
-    // A mesma pesquisa no mesmo sítio (posição arredondada a ~100 m) repete-se muito ao apagar e reescrever
-    res.setHeader('Cache-Control', 'private, max-age=300');
+    // A mesma pesquisa no mesmo sítio repete-se ao apagar e reescrever; respostas vazias não ficam no browser
+    res.setHeader('Cache-Control', cacheControlDestinos(suggestions.length));
     return res.json({ suggestions, total: suggestions.length });
   } catch (err: any) {
     console.error('[Destinations API] Erro:', err);
@@ -1922,6 +1933,7 @@ import { FeedItem } from './src/types/coverage';
 app.get('/api/coverage', (_req: Request, res: Response) => {
   try {
     const report = getCoverageReport();
+    res.setHeader('Cache-Control', 'public, max-age=120');
     // nunca mostrar chaves de acesso dos operadores, mesmo vazias
     return res.json(JSON.parse(JSON.stringify(report, (k, v) => (k === 'auth_key' || k === 'authKey' || k === 'apiKey' ? undefined : v))));
   } catch (err: any) {
@@ -2171,6 +2183,7 @@ app.get('/api/transit/stops', async (req: Request, res: Response) => {
 app.get('/api/transit/vehicles', async (_req: Request, res: Response) => {
   try {
     const vehicles = await RealtimeEngine.getLiveVehicles();
+    res.setHeader('Cache-Control', 'public, max-age=5');
     return res.json({ vehicles, total: vehicles.length, timestamp: new Date().toISOString() });
   } catch (err: any) {
     return res.status(500).json({ error: 'Erro ao obter veículos em direto', details: err?.message });

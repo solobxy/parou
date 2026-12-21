@@ -49,11 +49,14 @@ export const ReportDetailPage: React.FC<ReportDetailPageProps> = ({
     setTimeout(() => setVoteFeedback(null), 2000);
   };
 
-  const handleShareClick = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href);
+  const handleShareClick = async () => {
+    if (!navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // iOS Safari pode recusar a permissão: não mostrar "Copiado" nem deixar a rejeição sem tratamento
     }
   };
 
