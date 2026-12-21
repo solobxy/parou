@@ -75,6 +75,39 @@ interface CacheEntry<T> {
 
 const vehiclesCache: { data: LiveVehicle[]; timestamp: number } = { data: [], timestamp: 0 };
 let vehiclesInFlight: Promise<LiveVehicle[]> | null = null;
+let vehiclesInFlightDesde = 0;
+/** Um operador pendurado não pode deixar o mapa sem autocarros: cada fonte e o pedido conjunto têm prazo. */
+const VEICULOS_PRAZO_OPERADOR_MS = 6_000;
+const VEICULOS_PRAZO_TOTAL_MS = 8_000;
+
+/** Se a promise não assentar a tempo, devolve a alternativa em vez de prender o mapa. */
+function comPrazoVeiculos<T>(pedido: Promise<T>, ms: number, alternativa: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    let feito = false;
+    const timer = setTimeout(() => {
+      if (!feito) {
+        feito = true;
+        resolve(alternativa);
+      }
+    }, ms);
+    pedido.then(
+      (valor) => {
+        if (!feito) {
+          feito = true;
+          clearTimeout(timer);
+          resolve(valor);
+        }
+      },
+      () => {
+        if (!feito) {
+          feito = true;
+          clearTimeout(timer);
+          resolve(alternativa);
+        }
+      },
+    );
+  });
+}
 const arrivalsCache = new Map<string, CacheEntry<any[]> & { ok: boolean }>();
 const metroStatusCache: { data: any; timestamp: number } = { data: null, timestamp: 0 };
 
@@ -140,6 +173,7 @@ export class RealtimeEngine {
     vehiclesCache.data = [];
     vehiclesCache.timestamp = 0;
     vehiclesInFlight = null;
+    vehiclesInFlightDesde = 0;
     arrivalsCache.clear();
     stcpArrivalsCache.clear();
     stcpFalhouSemReserva.clear();
@@ -158,9 +192,23 @@ export class RealtimeEngine {
     if (vehiclesCache.timestamp > 0 && now - vehiclesCache.timestamp < VEHICLES_CACHE_TTL_MS) {
       return vehiclesCache.data;
     }
-    if (vehiclesInFlight) return vehiclesInFlight;
-    vehiclesInFlight = RealtimeEngine.carregarVeiculosEmDireto().finally(() => { vehiclesInFlight = null; });
-    return vehiclesInFlight;
+    // Um pedido anterior que nunca acabou não pode prender todos os seguintes (era isto que esvaziava o mapa).
+    if (vehiclesInFlight && now - vehiclesInFlightDesde < VEICULOS_PRAZO_TOTAL_MS) {
+      return vehiclesInFlight;
+    }
+    vehiclesInFlightDesde = now;
+    const pedido = comPrazoVeiculos(
+      RealtimeEngine.carregarVeiculosEmDireto(),
+      VEICULOS_PRAZO_TOTAL_MS,
+      vehiclesCache.data,
+    ).finally(() => {
+      if (vehiclesInFlight === pedido) {
+        vehiclesInFlight = null;
+        vehiclesInFlightDesde = 0;
+      }
+    });
+    vehiclesInFlight = pedido;
+    return pedido;
   }
 
   private static async carregarVeiculosEmDireto(): Promise<LiveVehicle[]> {
@@ -170,7 +218,7 @@ export class RealtimeEngine {
     // Parallel execution of all operators with complete fault tolerance (Requirement 3 & 4)
     const [cmResult, stcpResult, tubResult, unirResult] = await Promise.allSettled([
       // 1. Carris Metropolitana
-      (async () => {
+      comPrazoVeiculos((async () => {
         const res = await fetch('https://api.carrismetropolitana.pt/v2/vehicles', {
           headers: { 'User-Agent': 'PAROU.PT/2.0' },
           signal: AbortSignal.timeout(5000),
@@ -198,17 +246,17 @@ export class RealtimeEngine {
           }
         }
         return list;
-      })(),
+      })(), VEICULOS_PRAZO_OPERADOR_MS, []),
 
       // 2. STCP (Porto Open Data: urban-platform-bus-location)
-      getStcpLiveVehicles(),
+      comPrazoVeiculos(getStcpLiveVehicles(), VEICULOS_PRAZO_OPERADOR_MS, []),
 
       // 3. TUB (Braga): GTFS-Realtime cedido pela TUB, pedido partilhado e com cache (tubTempoReal.ts)
-      posicoesTub(4000),
+      comPrazoVeiculos(posicoesTub(4000), VEICULOS_PRAZO_OPERADOR_MS, null),
 
       // 4. UNIR (Grande Porto): posições da plataforma GO da TML (organização 53JAZ, a mesma das previsões).
       // Antes a UNIR não aparecia no mapa: só se lia o ficheiro das previsões (15/12/2026).
-      (async () => {
+      comPrazoVeiculos((async () => {
         const res = await fetch('https://go.tmlmobilidade.pt/hub/api/v1/53JAZ/vehicles/positions', {
           headers: { 'User-Agent': 'PAROU.PT/2.0', Accept: 'application/json' },
           signal: AbortSignal.timeout(5000),
@@ -239,7 +287,7 @@ export class RealtimeEngine {
           });
         }
         return saida;
-      })(),
+      })(), VEICULOS_PRAZO_OPERADOR_MS, []),
     ]);
 
     if (cmResult.status === 'fulfilled' && Array.isArray(cmResult.value)) {
