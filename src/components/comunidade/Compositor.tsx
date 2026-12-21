@@ -102,7 +102,7 @@ const Formulario: React.FC<CompositorProps> = ({ aberta, onFechar, onPublicado, 
                 onClick={() => setTipo(x)}
                 className={`min-h-[56px] rounded-[10px] border-2 px-2.5 py-1.5 text-left cursor-pointer ${tipo === x ? 'border-[#111111] bg-[#111111] text-[#FFFFFF]' : 'border-[#E6E6E3] bg-[#FFFFFF] text-[#111111] hover:border-[#C9C9C4]'}`}
               >
-                <span className="block text-[14.5px] font-bold leading-tight">{t(ROTULO_TIPO[x])}</span>
+                <span className="block text-[15px] font-bold leading-tight">{t(ROTULO_TIPO[x])}</span>
                 <span className={`block text-[12px] leading-tight mt-0.5 ${tipo === x ? 'text-[#D9D9D6]' : 'text-[#5C5C5C]'}`}>{t(DICA_TIPO[x])}</span>
               </button>
             ))}
@@ -164,21 +164,21 @@ const Formulario: React.FC<CompositorProps> = ({ aberta, onFechar, onPublicado, 
             />
             <span className="text-[14px] leading-snug text-[#111111]">
               <span className="font-semibold inline-flex items-center gap-1"><MapPin className="w-4 h-4 stroke-[2]" aria-hidden="true" />{t('Mostrar a quem está por perto')}</span>
-              <span className="block text-[12.5px] text-[#5C5C5C] mt-0.5">{t('Guarda só a tua zona aproximada (cerca de 1 km), nunca o sítio exato.')}</span>
+              <span className="block text-[13px] text-[#5C5C5C] mt-0.5">{t('Guarda só a tua zona aproximada (cerca de 1 km), nunca o sítio exato.')}</span>
             </span>
           </label>
-          <div role="status" aria-live="polite" className="text-[12.5px] mt-1 min-h-[18px] pl-8">
+          <div role="status" aria-live="polite" className="text-[13px] mt-1 min-h-[18px] pl-8">
             {estadoZona === 'a-obter' && <span className="text-[#5C5C5C]">{t('A obter a tua zona…')}</span>}
             {estadoZona === 'ok' && <span className="text-[#14693A] inline-flex items-center gap-1 font-semibold"><Check className="w-3.5 h-3.5 stroke-[3]" aria-hidden="true" />{t('Zona aproximada guardada')}</span>}
             {estadoZona === 'erro' && <span className="text-[#9F1D14]">{t('Não foi possível obter a localização. Verifica a permissão no browser.')}</span>}
           </div>
         </div>
 
-        <p className="text-[12.5px] text-[#4A4A4A] leading-snug bg-[#F4F4F2] rounded-[10px] p-3">
+        <p className="text-[13px] text-[#4A4A4A] leading-snug bg-[#F4F4F2] rounded-[10px] p-3">
           {t('Sem links, telefones nem dados de pessoas. Não descrevas nem fotografes pessoas: fala do serviço, não de quem lá está.')}
         </p>
 
-        {erro && <p role="alert" className="text-[13.5px] font-semibold text-[#9F1D14] bg-[#FDECEA] rounded-[10px] p-3">{erro}</p>}
+        {erro && <p role="alert" className="text-[14px] font-semibold text-[#9F1D14] bg-[#FDECEA] rounded-[10px] p-3">{erro}</p>}
       </form>
     </Folha>
   );

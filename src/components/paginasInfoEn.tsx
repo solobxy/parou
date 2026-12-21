@@ -9,7 +9,7 @@ const ATUALIZADO_EN = '15 October 2026';
 export function SobreEn({ onAbrir }: { onAbrir: (p: PaginaInfo) => void }) {
   return (
     <>
-      <p className="text-[15.5px] text-[#2B2B2B] leading-relaxed">
+      <p className="text-[16px] text-[#2B2B2B] leading-relaxed">
         PAROU shows you, in one place, what is running near you — buses, metro, trains and boats — with the expected arrival time,
         timetables from the main operators, strikes, weather warnings, wildfires and whatever else affects your journeys in Portugal.
       </p>
@@ -250,7 +250,7 @@ export function ContactarEn() {
   const linha = 'flex items-center gap-3 min-h-[56px] px-4 py-2 rounded-[14px] border border-[#E6E6E3] bg-[#FFFFFF] active:bg-[#F4F4F2]';
   return (
     <>
-      <p className="text-[15.5px] text-[#2B2B2B] leading-relaxed">
+      <p className="text-[16px] text-[#2B2B2B] leading-relaxed">
         PAROU is a project made by one person, for everyone. If you have a question or a suggestion, found a mistake, want to
         propose a partnership, or are an operator who wants to share data, talk to me — about anything at all. I reply personally,
         usually within a few days.

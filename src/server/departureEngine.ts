@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon';
+import { horarioPreenchido } from './avisoHorario';
 import { 
   queryDeparturesForStop, 
   queryNextByLineForStop,
@@ -120,9 +121,7 @@ export function isFeedOutdated(feed?: any, todayDateStr?: string): boolean {
     const validClean = feed.valid_until.replace(/\D/g, '').slice(0, 8);
     if (validClean && validClean < todayClean) return true;
   }
-  if (feed.last_error && feed.last_error.startsWith('O operador não atualizou as datas do calendário')) {
-    return true;
-  }
+  if (horarioPreenchido(feed.last_error, todayClean)) return true;
   if (feed.id) {
     const bounds = getFeedCalendarBounds();
     const bound = bounds.get(feed.id);

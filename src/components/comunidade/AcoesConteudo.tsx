@@ -49,7 +49,7 @@ const Menu: React.FC<Props & { alvo: AlvoAcoes }> = ({ alvo, onFechar, onMudou, 
     catch (err: any) { setErro(textoDeErro(err)); setATrabalhar(false); }
   };
 
-  const linha = 'w-full min-h-[56px] flex items-center gap-3 px-3 rounded-[12px] text-left cursor-pointer hover:bg-[#F4F4F2] text-[15.5px] font-semibold text-[#111111]';
+  const linha = 'w-full min-h-[56px] flex items-center gap-3 px-3 rounded-[12px] text-left cursor-pointer hover:bg-[#F4F4F2] text-[16px] font-semibold text-[#111111]';
   const entrar = () => { onFechar(); onPedirLogin(); };
 
   const titulo = vista === 'denunciar' ? t('Denunciar') : vista === 'bloquear' ? t('Bloquear utilizador') : vista === 'apagar' ? t('Apagar') : t('Mais opções');
@@ -101,11 +101,11 @@ const Menu: React.FC<Props & { alvo: AlvoAcoes }> = ({ alvo, onFechar, onMudou, 
                 className={`w-full min-h-[56px] rounded-[12px] border-2 px-3 py-2 text-left cursor-pointer ${motivo === m.id ? 'border-[#111111] bg-[#F4F4F2]' : 'border-[#E6E6E3]'}`}
               >
                 <span className="block text-[15px] font-bold text-[#111111]">{t(m.nome)}</span>
-                <span className="block text-[12.5px] text-[#5C5C5C]">{t(m.ajuda)}</span>
+                <span className="block text-[13px] text-[#5C5C5C]">{t(m.ajuda)}</span>
               </button>
             ))}
           </div>
-          {erro && <p role="alert" className="mt-3 text-[13.5px] font-semibold text-[#9F1D14]">{erro}</p>}
+          {erro && <p role="alert" className="mt-3 text-[14px] font-semibold text-[#9F1D14]">{erro}</p>}
           <div className="flex gap-2 mt-4">
             <button type="button" onClick={() => setVista('menu')} className="h-12 px-4 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[15px] font-semibold cursor-pointer">{t('Voltar')}</button>
             <button type="button" disabled={aTrabalhar} onClick={() => executar(() => denunciar(alvo.id, motivo).then(() => undefined), 'denunciado')} className="flex-1 h-12 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[15px] font-bold cursor-pointer disabled:opacity-50">
@@ -117,8 +117,8 @@ const Menu: React.FC<Props & { alvo: AlvoAcoes }> = ({ alvo, onFechar, onMudou, 
 
       {vista === 'bloquear' && (
         <div className="pt-1">
-          <p className="text-[14.5px] text-[#111111] leading-snug">{t('Deixas de ver as publicações e respostas desta pessoa. Ela não sabe que a bloqueaste. Podes desbloquear no teu perfil.')}</p>
-          {erro && <p role="alert" className="mt-3 text-[13.5px] font-semibold text-[#9F1D14]">{erro}</p>}
+          <p className="text-[15px] text-[#111111] leading-snug">{t('Deixas de ver as publicações e respostas desta pessoa. Ela não sabe que a bloqueaste. Podes desbloquear no teu perfil.')}</p>
+          {erro && <p role="alert" className="mt-3 text-[14px] font-semibold text-[#9F1D14]">{erro}</p>}
           <div className="flex gap-2 mt-4">
             <button type="button" onClick={() => setVista('menu')} className="h-12 px-4 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[15px] font-semibold cursor-pointer">{t('Voltar')}</button>
             <button type="button" disabled={aTrabalhar} onClick={() => executar(() => bloquearAutor(alvo.id), 'bloqueado')} className="flex-1 h-12 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[15px] font-bold cursor-pointer disabled:opacity-50">
@@ -130,8 +130,8 @@ const Menu: React.FC<Props & { alvo: AlvoAcoes }> = ({ alvo, onFechar, onMudou, 
 
       {vista === 'apagar' && (
         <div className="pt-1">
-          <p className="text-[14.5px] text-[#111111] leading-snug">{t('O texto desaparece para toda a gente. As respostas dos outros ficam. Isto não se pode desfazer.')}</p>
-          {erro && <p role="alert" className="mt-3 text-[13.5px] font-semibold text-[#9F1D14]">{erro}</p>}
+          <p className="text-[15px] text-[#111111] leading-snug">{t('O texto desaparece para toda a gente. As respostas dos outros ficam. Isto não se pode desfazer.')}</p>
+          {erro && <p role="alert" className="mt-3 text-[14px] font-semibold text-[#9F1D14]">{erro}</p>}
           <div className="flex gap-2 mt-4">
             <button type="button" onClick={() => setVista('menu')} className="h-12 px-4 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[15px] font-semibold cursor-pointer">{t('Voltar')}</button>
             <button type="button" disabled={aTrabalhar} onClick={() => executar(() => apagarConteudo(alvo.id), 'apagado')} className="flex-1 h-12 rounded-[10px] bg-[#D92D20] text-[#FFFFFF] text-[15px] font-bold cursor-pointer disabled:opacity-50">

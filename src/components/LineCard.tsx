@@ -56,20 +56,23 @@ export const LineCard: React.FC<LineCardProps> = ({
       onClick={onClick}
       data-linha={line.id}
       data-sentido={sentido}
-      className="d6-linha-tint d6-press p-3.5 cursor-pointer flex items-center justify-between gap-3 min-h-[44px] max-[340px]:flex-wrap max-[340px]:gap-y-1"
+      className="d6-linha-tint d6-press p-3.5 cursor-pointer flex items-center justify-between gap-3 min-h-[44px] max-[340px]:gap-1.5 max-[340px]:p-3 d6-cartao-linha"
       style={estiloTintaLinha(line.color, { feedId: line.feed_id || line.operator_id, operatorId: line.operator_id, operatorName: line.operator, lineCode: line.code, lineName: line.name, routeColor: line.color })}
     >
       {/* Left: Line Chip + Details */}
-      <div className="flex items-center gap-3 min-w-0 flex-1 max-[340px]:basis-full">
+      <div className="flex items-center gap-3 max-[340px]:gap-2.5 min-w-0 flex-1">
         <SeloModoLinha modo={line.mode} color={line.color} operatorId={line.operator_id || line.feed_id} operatorName={line.operator} lineCode={line.code} lineName={line.name} />
         
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
             <span className="d6-codigo-linha shrink-0">{codigoLinhaCurto(line.code)}</span>
-            {/* com letra grande (Android a 130 %) o destino partia-se em «San…»: passa a 2 linhas em vez de cortar */}
-            <p className="text-[16px] font-bold text-[var(--d6-ink)] leading-tight line-clamp-2 break-words hyphens-auto">
-              {rawDest}
-            </p>
+            {/* destino que não cabe ao lado do número desce inteiro para baixo dele (antes partia-se: «Matosinh os…») */}
+            {/* linhas com o nome do destino (urbanos da CP: «Braga» para Braga) não o repetem */}
+            {rawDest.toLowerCase() !== codigoLinhaCurto(line.code).toLowerCase() && (
+              <p className="text-[16px] font-bold text-[var(--d6-ink)] max-[340px]:text-[15px] leading-tight line-clamp-2 break-words max-w-full">
+                {rawDest}
+              </p>
+            )}
           </div>
           {greveProxima && (
             <EtiquetaGreve estado={greveProxima.estado} ate={greveProxima.ate} destinoDeSempre={greveProxima.ate ? destinoDeSempre : undefined} className="mt-1" />
@@ -88,7 +91,7 @@ export const LineCard: React.FC<LineCardProps> = ({
       </div>
 
       {/* Right: Next departure or favorite button */}
-      <div className="flex items-center gap-3 shrink-0 max-[340px]:ml-auto">
+      <div className="flex items-center gap-3 max-[340px]:gap-0.5 shrink-0">
         {proxima && proxima.greve?.cada ? <HoraDeNEmN cada={proxima.greve.cada} /> : proxima && (() => {
           const nextDep = proxima;
           const greve = nextDep.greve;
@@ -96,7 +99,7 @@ export const LineCard: React.FC<LineCardProps> = ({
           const bigDisplay = showExactTimeAsBig ? (parsed.exactTime || parsed.bigText) : parsed.bigText;
 
           return (
-            <div className="flex flex-col items-end text-right">
+            <div className="d6-partida-direita">
               <div className="flex items-center gap-1">
                 <span 
                   className={`d6-eta ${greve?.estado === 'sem-servico' ? 'text-[#5C5C5C] line-through decoration-2' : showExactTimeAsBig ? 'text-[#111111]' : ''}`}
@@ -104,19 +107,19 @@ export const LineCard: React.FC<LineCardProps> = ({
                   {bigDisplay}
                 </span>
               </div>
-              <EstadoPartida isRealtime={parsed.isRealtime} greve={greve?.estado} />
               {!showExactTimeAsBig && parsed.subText && (
-                <span className="text-[12px] font-medium text-[var(--d6-muted)] tabular-nums mt-0.5">
+                <span className="d6-partida-hora">
                   {parsed.subText}
                 </span>
               )}
+              <EstadoPartida isRealtime={parsed.isRealtime} greve={greve?.estado} />
             </div>
           );
         })()}
 
         <button
           onClick={(e) => onToggleFavorite(e, line.id)}
-          className="p-2 text-[#5C5C5C] hover:text-[#111111] min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+          className="p-2 -mr-2.5 text-[#5C5C5C] hover:text-[#111111] min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
           title={isFavorite ? t('Remover dos favoritos') : t('Guardar nos favoritos')}
           aria-label={isFavorite ? t('Remover dos favoritos') : t('Guardar nos favoritos')}
           aria-pressed={isFavorite}

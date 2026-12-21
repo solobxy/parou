@@ -20,7 +20,7 @@ interface Props {
 function Sobre({ onAbrir }: { onAbrir: (p: PaginaInfo) => void }) {
   return (
     <>
-      <p className="text-[15.5px] text-[#2B2B2B] leading-relaxed">
+      <p className="text-[16px] text-[#2B2B2B] leading-relaxed">
         A PAROU mostra-te, num só sítio, o que passa perto de ti — autocarros, metro, comboios e barcos — com a hora prevista de
         chegada, horários dos principais operadores, greves, avisos de tempo, incêndios e o que mais mexe com as tuas viagens em Portugal.
       </p>
@@ -262,7 +262,7 @@ function Contactar() {
   const linha = 'flex items-center gap-3 min-h-[56px] px-4 py-2 rounded-[14px] border border-[#E6E6E3] bg-[#FFFFFF] active:bg-[#F4F4F2]';
   return (
     <>
-      <p className="text-[15.5px] text-[#2B2B2B] leading-relaxed">
+      <p className="text-[16px] text-[#2B2B2B] leading-relaxed">
         A PAROU é um projeto feito por uma pessoa, para toda a gente. Se tens uma dúvida, uma sugestão, encontraste um erro, queres
         propor uma parceria ou és um operador e queres partilhar dados, fala comigo — para qualquer questão ou assunto.
         Respondo pessoalmente, normalmente em poucos dias.
@@ -375,7 +375,7 @@ const TITULOS: Record<PaginaInfo, { titulo: string; icone: React.ElementType }> 
 export const PaginaInformativa: React.FC<Props> = ({ pagina, onVoltar, onAbrir }) => {
   const titulo = t(TITULOS[pagina].titulo);
   return (
-    <article className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-4 pb-10 space-y-5 text-[14.5px] text-[#2B2B2B] leading-relaxed">
+    <article className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-4 pb-10 space-y-5 text-[15px] text-[#2B2B2B] leading-relaxed">
       <button onClick={onVoltar} className="inline-flex items-center gap-1.5 h-9 pr-3 text-[13px] font-semibold text-[#5C5C5C] cursor-pointer">
         <ArrowLeft className="w-4 h-4" /> {t('Voltar')}
       </button>

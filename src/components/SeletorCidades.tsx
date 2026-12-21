@@ -73,7 +73,7 @@ export const SeletorCidades: React.FC<{
         </div>
       )}
     >
-      <p className="text-[13.5px] text-[#5C5C5C] leading-snug">
+      <p className="text-[14px] text-[#5C5C5C] leading-snug">
         {t('Escolhe as cidades onde viajas. Nos Horários só vês as linhas que passam nelas, sem o resto do país.')}
       </p>
       <div className="relative mt-3">
@@ -88,7 +88,7 @@ export const SeletorCidades: React.FC<{
           className="w-full h-11 pl-9 pr-3 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[10px] text-[14px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111]"
         />
       </div>
-      <p className="mt-2 text-[12.5px] text-[#5C5C5C]" aria-live="polite">
+      <p className="mt-2 text-[13px] text-[#5C5C5C]" aria-live="polite">
         {escolhidas.length === 0
           ? t('Nenhuma escolhida: vês as linhas de todo o país.')
           : cheio
@@ -114,7 +114,7 @@ export const SeletorCidades: React.FC<{
                 <span className="min-w-0 text-[15px] font-medium text-[#111111]">{c.nome}</span>
                 <span className="ml-auto flex items-center gap-3 shrink-0">
                   {numeros && typeof numeros[c.slug] === 'number' && (
-                    <span className="text-[12.5px] text-[#5C5C5C] tabular-nums" data-teste="cidade-linhas">
+                    <span className="text-[13px] text-[#5C5C5C] tabular-nums" data-teste="cidade-linhas">
                       {numeros[c.slug] === 0 ? t('sem linhas ainda') : tn(numeros[c.slug], '{n} linha', '{n} linhas')}
                     </span>
                   )}
@@ -129,7 +129,7 @@ export const SeletorCidades: React.FC<{
             </li>
           );
         })}
-        {lista.length === 0 && <li className="py-6 text-center text-[13.5px] text-[#5C5C5C]">{t('Nenhuma cidade com esse nome.')}</li>}
+        {lista.length === 0 && <li className="py-6 text-center text-[14px] text-[#5C5C5C]">{t('Nenhuma cidade com esse nome.')}</li>}
       </ul>
     </Folha>
   );

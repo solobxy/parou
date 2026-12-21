@@ -265,7 +265,7 @@ export const PerguntaABordo: React.FC<{ controlo: ControloABordo }> = ({ control
             {varias ? t('Em qual destes autocarros estás?') : t('Estás no autocarro {l}?', { l: principal.veiculo.linha })}
           </p>
           {varias
-            ? <p className="text-[12.5px] text-[#5C5C5C] leading-snug mt-0.5">{t('Estás a ir ao lado de mais do que um. Escolhe o teu.')}</p>
+            ? <p className="text-[13px] text-[#5C5C5C] leading-snug mt-0.5">{t('Estás a ir ao lado de mais do que um. Escolhe o teu.')}</p>
             : <p className="sr-only">{t('Parece que vais com ele. Se sim, mostro-te as próximas paragens.')}</p>}
         </div>
       </div>
@@ -293,7 +293,7 @@ export const PerguntaABordo: React.FC<{ controlo: ControloABordo }> = ({ control
           type="button"
           onClick={desligarPerguntas}
           data-teste="a-bordo-desligar"
-          className="ml-auto h-11 px-1 text-[12.5px] font-medium text-[#5C5C5C] underline underline-offset-2 cursor-pointer"
+          className="ml-auto h-11 px-1 text-[13px] font-medium text-[#5C5C5C] underline underline-offset-2 cursor-pointer"
         >
           {t('Não perguntar mais')}
         </button>
@@ -443,7 +443,7 @@ export const PainelABordo: React.FC<{ controlo: ControloABordo; aoVerNoMapa: (la
                 <div className="font-condensada text-[22px] leading-none font-bold text-[#111111] tabular-nums">{formatarMetros(dados.distanciaProximaM)}</div>
               )}
               {(previstaProxima || proxima.hora) && (
-                <div className="text-[12.5px] text-[#5C5C5C] tabular-nums mt-1">
+                <div className="text-[13px] text-[#5C5C5C] tabular-nums mt-1">
                   {previstaProxima ? t('previsto {h}', { h: previstaProxima }) : t('horário {h}', { h: proxima.hora as string })}
                 </div>
               )}
@@ -452,7 +452,7 @@ export const PainelABordo: React.FC<{ controlo: ControloABordo; aoVerNoMapa: (la
           {faltam > 0 && (
             <div className="mt-1 text-[13px] text-[#5C5C5C]">{tn(faltam, 'Depois, mais {n} paragem até ao fim', 'Depois, mais {n} paragens até ao fim')}</div>
           )}
-          {desvio && <div className="mt-1.5 text-[12.5px] font-semibold text-[#C2410C]">{t('O autocarro saiu do percurso habitual (desvio).')}</div>}
+          {desvio && <div className="mt-1.5 text-[13px] font-semibold text-[#C2410C]">{t('O autocarro saiu do percurso habitual (desvio).')}</div>}
         </div>
       )}
 

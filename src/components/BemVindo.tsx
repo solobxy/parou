@@ -336,7 +336,7 @@ export const BemVindo: React.FC<BemVindoProps> = ({ demo = false, passoInicial =
                             title={l.convite}
                             data-teste={`bv-idioma-${l.id}`}
                             onClick={() => escolherIdioma(l.id)}
-                            className={`h-9 pl-2 pr-2.5 rounded-full border-2 bg-[#FFFFFF] hover:bg-[#F4F4F2] flex items-center gap-1.5 text-[12.5px] font-bold text-[#111111] cursor-pointer ${atual ? 'border-[#111111]' : 'border-[#E6E6E3]'}`}
+                            className={`h-9 pl-2 pr-2.5 rounded-full border-2 bg-[#FFFFFF] hover:bg-[#F4F4F2] flex items-center gap-1.5 text-[13px] font-bold text-[#111111] cursor-pointer ${atual ? 'border-[#111111]' : 'border-[#E6E6E3]'}`}
                           >
                             <Bandeira idioma={l.id} className="w-[20px] h-[14px]" />
                             {l.nome}

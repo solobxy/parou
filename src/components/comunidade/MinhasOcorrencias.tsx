@@ -104,8 +104,8 @@ export const MinhasOcorrencias: React.FC<Props> = ({ ocorrencias, onAbrir, onNov
                     className="w-full min-h-[60px] px-4 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#F4F4F2] cursor-pointer"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[14.5px] font-semibold text-[#111111] truncate">{occ.title}</span>
-                      <span className="mt-0.5 flex items-center gap-1 text-[12.5px] text-[#4A4A4A]">
+                      <span className="block text-[15px] font-semibold text-[#111111] truncate">{occ.title}</span>
+                      <span className="mt-0.5 flex items-center gap-1 text-[13px] text-[#4A4A4A]">
                         <MapPin className="w-3 h-3 stroke-[2] shrink-0" aria-hidden="true" />
                         <span className="truncate">{t(occ.district)}</span>
                         <span aria-hidden="true">·</span>

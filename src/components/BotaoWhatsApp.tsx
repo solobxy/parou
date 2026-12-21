@@ -26,8 +26,8 @@ export const BotaoWhatsApp: React.FC<BotaoWhatsAppProps> = ({ variante = 'discre
           <MessageCircle className="w-5 h-5 stroke-[2.2]" />
         </span>
         <span className="flex-1 min-w-0 leading-tight">
-          <span className="block text-[14.5px] font-bold text-[#111111]">{t('Segue a PAROU no WhatsApp')}</span>
-          <span className="block text-[12.5px] text-[#5C5C5C] mt-0.5">{t('Avisos, greves e novidades no telemóvel. Ninguém vê o teu número.')}</span>
+          <span className="block text-[15px] font-bold text-[#111111]">{t('Segue a PAROU no WhatsApp')}</span>
+          <span className="block text-[13px] text-[#5C5C5C] mt-0.5">{t('Avisos, greves e novidades no telemóvel. Ninguém vê o teu número.')}</span>
         </span>
         <ArrowUpRight className="w-4 h-4 text-[#5C5C5C] shrink-0" aria-hidden="true" />
       </a>

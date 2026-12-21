@@ -153,52 +153,56 @@ interface OpcoesPagina {
 const LOGO_SVG = `<svg viewBox="26 17 48 66" width="20" height="28" aria-hidden="true"><mask id="m"><rect x="26" y="17" width="48" height="66" fill="#fff"/><circle cx="49" cy="57" r="8" fill="#000"/></mask><path d="M34 80V25H56L66 35V57H52" fill="none" stroke="#111" stroke-width="10" mask="url(#m)"/><circle cx="49" cy="57" r="6.5" fill="#FF6B1A"/></svg>`;
 
 // Letras da marca servidas pelo próprio site (sem pedidos ao Google; o ficheiro vem em paralelo com a página)
-const FONTES_CSS = '@font-face{font-family:"Barlow";font-style:normal;font-weight:400;font-display:swap;src:url(/fontes/barlow-400.woff) format("woff")}@font-face{font-family:"Barlow";font-style:normal;font-weight:500;font-display:swap;src:url(/fontes/barlow-500.woff) format("woff")}@font-face{font-family:"Barlow";font-style:normal;font-weight:600;font-display:swap;src:url(/fontes/barlow-600.woff) format("woff")}@font-face{font-family:"Barlow";font-style:normal;font-weight:700;font-display:swap;src:url(/fontes/barlow-700.woff) format("woff")}@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:500;font-display:swap;src:url(/fontes/barlowcondensed-500.woff) format("woff")}@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;font-display:swap;src:url(/fontes/barlowcondensed-600.woff) format("woff")}@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:700;font-display:swap;src:url(/fontes/barlowcondensed-700.woff) format("woff")}@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:800;font-display:swap;src:url(/fontes/barlowcondensed-800.woff) format("woff")}';
+const FONTES_CSS = [400, 500, 600, 700, 800].map((p) => `@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:${p};font-display:swap;src:url(/fontes/plusjakarta-${p}.woff2) format("woff2")}`).join('');
 
 const CSS = `
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:#fff;color:#111;font:16px/1.5 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-a{color:inherit}:focus-visible{outline:3px solid #111;outline-offset:2px;box-shadow:0 0 0 2px #fff;border-radius:4px}html[data-tema=escuro] :focus-visible{outline-color:#F2F2F0;box-shadow:0 0 0 2px #161618}main{max-width:880px;margin:0 auto;padding:16px 16px 48px}
-header.topo{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #E6E6E3}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:#fff;color:#0B1528;font:16px/1.55 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:inherit}:focus-visible{outline:3px solid #0B1528;outline-offset:2px;box-shadow:0 0 0 2px #fff;border-radius:4px}html[data-tema=escuro] :focus-visible{outline-color:#F2F2F0;box-shadow:0 0 0 2px #161618}main{max-width:880px;margin:0 auto;padding:16px 16px 48px}
+header.topo{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #E4E8EE}
 .topo-in{max-width:880px;margin:0 auto;height:56px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.marca{display:flex;align-items:center;gap:9px;text-decoration:none;font:700 24px/1 "Barlow Condensed",Barlow,sans-serif;letter-spacing:.06em}
-.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:12px;background:#111;color:#fff;text-decoration:none;font-weight:600;font-size:15px;line-height:1.25}
-.btn.laranja{background:#FF6B1A;color:#111}.btn.claro{background:#F4F4F2;color:#111}
-nav.migalhas{font-size:14px;color:#5C5C5C;margin:4px 0 10px;display:flex;flex-wrap:wrap;gap:4px}nav.migalhas a{color:#5C5C5C;text-decoration:none;display:inline-flex;align-items:center;min-height:24px}nav.migalhas a:hover{text-decoration:underline}
-h1{font-size:30px;line-height:1.12;margin:6px 0 10px;letter-spacing:-.01em}h2{font-size:20px;margin:28px 0 10px;line-height:1.2}h3{font-size:17px;margin:18px 0 8px}main p{max-width:66ch}
-.sub{color:#4A4A4A;margin:0 0 14px}.resposta{font-size:16px;line-height:1.55;color:#1A1A1A;max-width:62ch}.nota{font-size:14px;color:#5C5C5C;max-width:70ch}
-.chip{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:28px;padding:2px 8px;border-radius:7px;font:700 15px/1 "Barlow Condensed",Barlow,sans-serif;letter-spacing:.02em;color:#fff;background:#111;flex-shrink:0}
-.cartao{border:1px solid #E6E6E3;border-radius:16px;padding:14px 16px;margin:12px 0;background:#fff}
+.marca{display:flex;align-items:center;gap:9px;text-decoration:none;font:800 22px/1 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.04em}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 18px;border-radius:999px;background:#0B1528;color:#fff;text-decoration:none;font-weight:600;font-size:15px;line-height:1.25}
+.btn.laranja{background:#FF6B1A;color:#0B1528}.btn.claro{background:#F4F6F8;color:#0B1528}
+nav.migalhas{font-size:14px;color:#56657B;margin:4px 0 10px;display:flex;flex-wrap:wrap;gap:4px}nav.migalhas a,nav.migalhas span{color:#56657B;text-decoration:none;display:inline-flex;align-items:center;min-height:24px}nav.migalhas a:hover{text-decoration:underline}
+h1{font-size:30px;font-weight:800;line-height:1.15;margin:6px 0 10px;letter-spacing:-.03em;text-wrap:balance}h2{font-size:20px;font-weight:700;letter-spacing:-.02em;margin:28px 0 10px;line-height:1.25;text-wrap:balance}main p>.btn{margin:0 8px 8px 0}h3{font-size:17px;margin:18px 0 8px}main p{max-width:66ch}
+.sub{color:#475569;margin:0 0 14px}.resposta{font-size:16px;line-height:1.55;color:#334155;max-width:62ch}.nota{font-size:14px;color:#56657B;max-width:70ch}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:28px;padding:2px 8px;border-radius:9px;font:700 14px/1 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:#fff;background:#0B1528;flex-shrink:0}
+.cartao{border:1px solid #E4E8EE;border-radius:20px;padding:14px 16px;margin:12px 0;background:#fff}
 .resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
-.resumo div{background:#F4F4F2;border-radius:12px;padding:10px 12px}.resumo b{display:block;font:700 22px/1.1 "Barlow Condensed",Barlow,sans-serif}.resumo span{font-size:14px;color:#4A4A4A}
-ul.lista{list-style:none;margin:0;padding:0;border:1px solid #E6E6E3;border-radius:16px;overflow:hidden}
-ul.lista li{border-top:1px solid #E6E6E3}ul.lista li:first-child{border-top:0}
+.resumo div{background:#F4F6F8;border-radius:12px;padding:10px 12px}.resumo b{display:block;font:700 20px/1.2 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.02em}.resumo span{font-size:14px;color:#475569}
+ul.lista{list-style:none;margin:0;padding:0;border:1px solid #E4E8EE;border-radius:20px;overflow:hidden}
+ul.lista li{border-top:1px solid #E4E8EE}ul.lista li:first-child{border-top:0}
 ul.lista a,ul.lista .linha{display:flex;align-items:center;gap:12px;padding:11px 14px;text-decoration:none;min-height:52px}
-ul.lista a:hover{background:#FAFAF8}.lista .t{flex:1;min-width:0}.lista .t small{display:block;color:#5C5C5C;font-size:14px}
-.lista .dir{color:#5C5C5C;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
-ol.percurso{list-style:none;margin:0;padding:0 0 0 6px}ol.percurso li{position:relative;padding:6px 0 6px 22px;border-left:3px solid #E6E6E3}
-ol.percurso li:before{content:"";position:absolute;left:-7px;top:13px;width:11px;height:11px;border-radius:50%;background:#fff;border:3px solid #111}
-ol.percurso a{text-decoration:none;display:block;margin:-6px 0;padding:6px 0}ol.percurso a:hover{text-decoration:underline}ol.percurso small{color:#5C5C5C;margin-left:6px;font-variant-numeric:tabular-nums;font-size:14px}
-table.horas{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}table.horas td{padding:5px 8px;border-top:1px solid #EEE;vertical-align:top}
-table.horas td:first-child{font:700 17px/1.4 "Barlow Condensed",Barlow,sans-serif;width:44px;color:#111}table.horas td:last-child{color:#2B2B2B;word-spacing:6px}
-details{border:1px solid #E6E6E3;border-radius:14px;margin:10px 0;overflow:hidden}details>summary{cursor:pointer;padding:12px 14px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:8px}
-details>summary::-webkit-details-marker{display:none}details>summary:after{content:"+";color:#6B6B6B;font-weight:700}details[open]>summary:after{content:"–"}details .dentro{padding:0 14px 12px}
-.partidas .hora{font:700 20px/1 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums;text-align:right}.partidas .hora small{display:block;font:500 14px/1.35 Barlow,sans-serif;color:#4A4A4A}
+ul.lista a:hover{background:#F7F9FB}.lista .t{flex:1;min-width:0}.lista .t small{display:block;color:#56657B;font-size:14px}
+.lista .dir{color:#56657B;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+ol.percurso{list-style:none;margin:0;padding:0 0 0 6px}ol.percurso li{position:relative;padding:6px 0 6px 22px;border-left:3px solid #E4E8EE}
+ol.percurso li:before{content:"";position:absolute;left:-7px;top:13px;width:11px;height:11px;border-radius:50%;background:#fff;border:3px solid #0B1528}
+ol.percurso a{text-decoration:none;display:block;margin:-6px 0;padding:6px 0}ol.percurso a:hover{text-decoration:underline}ol.percurso small{color:#56657B;margin-left:6px;font-variant-numeric:tabular-nums;font-size:14px}
+table.horas{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}table.horas td{padding:5px 8px;border-top:1px solid #E4E8EE;vertical-align:top}
+table.horas td:first-child{font:700 15px/1.55 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;width:44px;color:#0B1528}table.horas td:last-child{color:#334155;word-spacing:6px}
+details{border:1px solid #E4E8EE;border-radius:14px;margin:10px 0;overflow:hidden}details>summary{cursor:pointer;padding:12px 14px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:8px}
+details>summary::-webkit-details-marker{display:none}details>summary:after{content:"+";color:#56657B;font-weight:700}details[open]>summary:after{content:"–"}details .dentro{padding:0 14px 12px}
+.partidas .hora{font:700 19px/1.15 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-align:right}.partidas .hora small{display:block;font:500 13px/1.4 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:0;color:#475569}
 .grelha{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
-.grelha a{display:block;border:1px solid #E6E6E3;border-radius:14px;padding:12px 14px;text-decoration:none}.grelha a:hover{border-color:#111}.grelha small{color:#5C5C5C;display:block;font-size:14px}
-form.pesquisa{display:flex;gap:8px;margin:14px 0}form.pesquisa input{flex:1;min-width:0;height:48px;border:1px solid #E6E6E3;border-radius:12px;padding:0 14px;font:inherit;background:#F4F4F2}
-.paginas{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}.paginas a,.paginas span{padding:6px 11px;border-radius:9px;background:#F4F4F2;text-decoration:none;font-size:14px}.paginas span{background:#111;color:#fff}
+.grelha a{display:block;border:1px solid #E4E8EE;border-radius:16px;padding:12px 14px;text-decoration:none}.grelha a:hover{border-color:#0B1528}.grelha small{color:#56657B;display:block;font-size:14px}
+form.pesquisa{display:flex;gap:8px;margin:14px 0}form.pesquisa input{flex:1;min-width:0;height:48px;border:1px solid #E4E8EE;border-radius:999px;padding:0 18px;font:inherit;background:#F4F6F8}
+.paginas{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}.paginas a,.paginas span{padding:6px 11px;border-radius:9px;background:#F4F6F8;text-decoration:none;font-size:14px}.paginas span{background:#0B1528;color:#fff}
 .aviso{background:#FFF4EC;border:1px solid #FFD9C2;border-radius:14px;padding:12px 14px;margin:12px 0}
 .grelha.estreita{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.grelha.ops{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.grelha a b{overflow-wrap:break-word}
 .resumo.duplo{grid-template-columns:repeat(2,1fr)}@media(min-width:640px){.resumo.duplo{grid-template-columns:repeat(4,1fr)}}
 ul.lista li.fogo{padding:12px 14px}
 .proximas .lista li{display:flex;align-items:center;gap:12px;padding:11px 14px;min-height:48px}.proximas .lista .dir{color:inherit;font-weight:700;white-space:normal;text-align:right}.proximas h2{margin-top:18px}.fogo .l1{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.fogo .l1 b{font-size:17px;line-height:1.25}
-.fogo .onde{margin-top:2px}.fogo .meta{margin-top:2px;font-size:14px;color:#5C5C5C;font-variant-numeric:tabular-nums}
+.fogo .onde{margin-top:2px}.fogo .meta{margin-top:2px;font-size:14px;color:#56657B;font-variant-numeric:tabular-nums}
 .estado{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700;letter-spacing:.02em;line-height:1.25}
 .estado:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
-footer.rodape{border-top:1px solid #E6E6E3;background:#F4F4F2;color:#4A4A4A;font-size:14px}footer .in{max-width:880px;margin:0 auto;padding:22px 16px 30px}
+footer.rodape{border-top:1px solid #E4E8EE;background:#F4F6F8;color:#475569;font-size:14px}footer .in{max-width:880px;margin:0 auto;padding:22px 16px 30px}
 footer nav{display:flex;flex-wrap:wrap;gap:4px 16px;margin:10px 0}footer nav a{display:inline-flex;align-items:center;min-height:28px}footer a{text-decoration:none}footer a:hover{text-decoration:underline}
 footer .idiomas{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}footer .idioma{white-space:nowrap;font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:5px 14px 5px 10px;min-height:36px;cursor:pointer;display:inline-flex;text-decoration:none;align-items:center;gap:8px}footer .idioma:hover{opacity:1}footer .idioma.ativo{opacity:1;font-weight:700;border-width:2px;cursor:default}footer .idioma svg{width:24px;height:16px;border-radius:2px;box-shadow:0 0 0 1px rgba(128,128,128,.45);flex:none}
 @media(max-width:520px){h1{font-size:26px}.btn.esconde{display:none}}
+.partidas .vivo{display:flex!important;align-items:center;gap:6px;color:#1A7F43!important;font-weight:600}.partidas .vivo:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+/* a ação principal fica à mão no fundo do ecrã enquanto a lista passa, e assenta no seu lugar a seguir à lista */
+.acao-fixa{position:sticky;bottom:12px;z-index:4;margin:14px 0;pointer-events:none}main p.acao-fixa{max-width:none}main p.acao-fixa>.btn{pointer-events:auto;justify-content:center;width:100%;min-height:50px;font-size:16px;margin:0;box-shadow:0 8px 24px rgba(11,21,40,.18)}
+@media(min-width:640px){.acao-fixa{position:static}main p.acao-fixa>.btn{width:auto;box-shadow:none}}
 `;
 
 // Temas (Escuro, Âmbar e Azul) para as páginas feitas no servidor. O tema vem do localStorage (mesma chave da app) e é aplicado
@@ -211,7 +215,8 @@ html[data-tema=escuro] .btn{background:#F2F2F0;color:#111}
 html[data-tema=escuro] .btn.laranja{background:#FF6B1A;color:#111}
 html[data-tema=escuro] .btn.claro{background:#26262B;color:#F2F2F0}
 html[data-tema=escuro] nav.migalhas,html[data-tema=escuro] nav.migalhas a,html[data-tema=escuro] .nota,html[data-tema=escuro] .resumo span,html[data-tema=escuro] .lista .t small,html[data-tema=escuro] .lista .dir,html[data-tema=escuro] ol.percurso small,html[data-tema=escuro] .partidas .hora small,html[data-tema=escuro] .grelha small,html[data-tema=escuro] .fogo .meta,html[data-tema=escuro] details>summary:after,html[data-tema=escuro] h1 span[style]:not(.chip){color:#B5B5BA!important}html[data-tema=escuro] .proximas .lista .dir{color:#F2F2F0!important}
-html[data-tema=escuro] .sub{color:#C9C9CD}
+html[data-tema=escuro] .sub,html[data-tema=escuro] .resposta,html[data-tema=escuro] nav.migalhas span{color:#C9C9CD}
+html[data-tema=escuro] .partidas .vivo{color:#6FD79A!important}
 html[data-tema=escuro] .chip{box-shadow:0 0 0 1px rgba(255,255,255,.22)}
 html[data-tema=escuro] .cartao,html[data-tema=escuro] details{background:#1E1E21;border-color:#34343A}
 html[data-tema=escuro] .resumo div{background:#26262B}
@@ -307,7 +312,7 @@ function rodape(): string {
 <nav aria-label="PAROU"><a href="/">${L('Perto de mim', 'Nearby', 'In meiner Nähe', 'À proximité')}</a><a href="/linhas">${L('Linhas e horários', 'Lines and timetables', 'Linien und Fahrpläne', 'Lignes et horaires')}</a><a href="/cidades">${L('Cidades', 'Cities', 'Städte', 'Villes')}</a><a href="/greves">${L('Greves', 'Strikes', 'Streiks', 'Grèves')}</a><a href="/incendios">${L('Incêndios', 'Fires', 'Brände', 'Incendies')}</a><a href="/alertas">${L('Alertas', 'Alerts', 'Warnungen', 'Alertes')}</a><a href="/mapa">${L('Mapa', 'Map', 'Karte', 'Carte')}</a><a href="/sobre">${L('Sobre', 'About', 'Über uns', 'À propos')}</a><a href="/privacidade">${L('Privacidade', 'Privacy', 'Datenschutz', 'Confidentialité')}</a><a href="/termos">${L('Termos', 'Terms', 'Nutzungsbedingungen', 'Conditions')}</a><a href="/apagar-conta">${L('Apagar conta', 'Delete account', 'Konto löschen', 'Supprimer le compte')}</a><a href="/contactar">${L('Contactar', 'Contact', 'Kontakt', 'Contact')}</a></nav>
 <nav aria-label="${L('Operadores', 'Operators', 'Verkehrsunternehmen', 'Opérateurs')}">${principais}</nav>
 <p class="nota">${L('Gratuita e sem fins lucrativos. Horários oficiais publicados pelos operadores (GTFS) e pelo IMT; podem mudar sem aviso — em caso de dúvida confirma junto do operador.', 'Free and non-profit. Official timetables published by the operators (GTFS) and by IMT; they can change without notice — if in doubt, check with the operator.', 'Kostenlos und gemeinnützig. Offizielle Fahrpläne der Verkehrsunternehmen (GTFS) und des IMT; sie können sich ohne Vorankündigung ändern — im Zweifel frag beim Verkehrsunternehmen nach.', 'Gratuite et à but non lucratif. Horaires officiels publiés par les opérateurs (GTFS) et par l\'IMT ; ils peuvent changer sans préavis — en cas de doute, vérifiez auprès de l\'opérateur.')}</p>
-<p class="nota">${L('Feito por', 'Made by', 'Erstellt von', 'Réalisé par')} <a href="https://dinissousa.pt" rel="noopener">dinissousa</a></p>
+<p class="nota">${L('Feito por', 'Made by', 'Erstellt von', 'Réalisé par')} <a href="https://dinissousa.pt" rel="noopener">dinissousa.pt</a></p>
 <!--PAROU_IDIOMAS-->
 </div></footer>`;
 }
@@ -373,7 +378,7 @@ function pagina(o: OpcoesPagina): string {
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${html(titulo)}"><meta name="twitter:description" content="${html(desc)}"><meta name="twitter:image" content="${SITE}${o.imagem || '/og-image.png'}">
 ${verifG ? `<meta name="google-site-verification" content="${html(verifG)}">` : ''}${verifB ? `<meta name="msvalidate.01" content="${html(verifB)}">` : ''}
 <meta name="theme-color" content="#FFFFFF"><script>${SCRIPT_TEMA}${SCRIPT_IDIOMA}</script><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
-<link rel="preload" as="font" type="font/woff" href="/fontes/barlow-400.woff" crossorigin><link rel="preload" as="font" type="font/woff" href="/fontes/barlow-700.woff" crossorigin><link rel="preload" as="font" type="font/woff" href="/fontes/barlowcondensed-700.woff" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fontes/plusjakarta-400.woff2" crossorigin><link rel="preload" as="font" type="font/woff2" href="/fontes/plusjakarta-700.woff2" crossorigin>
 <style>${FONTES_CSS}${CSS}${CSS_TEMAS}</style>
 ${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('\n')}
 <script defer src="/_e.js" data-site="parou"></script>
@@ -1308,8 +1313,6 @@ async function paginaParagem(op: Operador, g: GrupoParagem): Promise<string> {
   const destinos = Array.from(new Set(linhas.flatMap((x) => x.destinos))).slice(0, 4);
   const nomeH1 = lang() === 'en' ? `${html(g.nome)} ${html(tp.palavra)}` : `${tp.palavra} ${html(g.nome)}`;
   let corpo = `<h1>${nomeH1}${concelho ? ` <span style="font-weight:500;color:#6B6B6B">· ${html(concelho)}</span>` : ''}</h1>
-${respostaParagem({ nome: g.nome, local, op, palavra: tp.palavra, linhas: linhas.map((x) => ({ codigo: x.linha.codigo, primeira: x.primeira, ultima: x.ultima })), destinos })}
-<p><a class="btn laranja" href="${html(urlAppParagem(g))}">${L('Ver em tempo real', 'See in real time', 'In Echtzeit ansehen', 'Voir en temps réel')}</a></p>
 <h2>${L('Próximas partidas', 'Next departures', 'Nächste Abfahrten', 'Prochains départs')}</h2>`;
   if (g.feedId === UNIR) {
     corpo += `<div data-unir="proximas" data-app="${html(urlAppParagem(g))}" data-cods="${html(g.stopIds.map((x) => x.replace(/^unir:/, '')).join(','))}"><p class="nota">${L('A carregar as próximas partidas (horário da AMP)…', 'Loading the next departures (AMP timetable)…', 'Nächste Abfahrten werden geladen (AMP-Fahrplan) …', 'Chargement des prochains départs (horaire de l\'AMP)…')}</p></div>`;
@@ -1317,7 +1320,7 @@ ${respostaParagem({ nome: g.nome, local, op, palavra: tp.palavra, linhas: linhas
     const algumTempoReal = proximas.some((d) => d.tempoReal);
     corpo += `<ul class="lista partidas">${proximas.map((d) => {
       const c = d.linha ? chip(d.linha) : `<span class="chip">${html(d.codigo)}</span>`;
-      return `<li><a class="linha" href="${html(urlAppParagem(g))}">${c}<span class="t">${html(nomeBonito(d.destino))}${d.tempoReal ? `<small>${L('tempo real', 'real time', 'Echtzeit', 'temps réel')}</small>` : ''}</span><span class="hora">${html(d.hora)}<small>${quandoChega(d.minutos)}</small></span></a></li>`;
+      return `<li><a class="linha" href="${html(urlAppParagem(g))}">${c}<span class="t">${html(nomeBonito(d.destino))}${d.tempoReal ? `<small class="vivo">${L('tempo real', 'real time', 'Echtzeit', 'temps réel')}</small>` : ''}</span><span class="hora">${html(d.hora)}<small>${quandoChega(d.minutos)}</small></span></a></li>`;
     }).join('')}</ul><p class="nota">${L(
       `Calculado às ${agora.toFormat('HH:mm')} com o horário oficial${algumTempoReal ? ' e o tempo real do operador' : ''}. Para acompanhar ao minuto, abre a <a href="/">app PAROU</a>.`,
       `Calculated at ${agora.toFormat('HH:mm')} from the official timetable${algumTempoReal ? " and the operator's real-time data" : ''}. To follow it minute by minute, open the <a href="/">PAROU app</a>.`,
@@ -1336,6 +1339,9 @@ ${respostaParagem({ nome: g.nome, local, op, palavra: tp.palavra, linhas: linhas
       `Keine Abfahrten in den nächsten Stunden erwartet (um ${agora.toFormat('HH:mm')} Uhr). Unten siehst du die erste Abfahrt jeder Linie.`,
       `Aucun départ prévu dans les prochaines heures (à ${agora.toFormat('HH:mm')}). Voyez ci-dessous le premier départ de chaque ligne.`)}</p>`;
   }
+  // Quem chega do ChatGPT ou do Google quer saber quando passa o próximo: as partidas vêm primeiro, o texto a seguir
+  corpo += `<p class="acao-fixa"><a class="btn laranja" href="${html(urlAppParagem(g))}">${L('Ver em tempo real', 'See in real time', 'In Echtzeit ansehen', 'Voir en temps réel')}</a></p>
+${respostaParagem({ nome: g.nome, local, op, palavra: tp.palavra, linhas: linhas.map((x) => ({ codigo: x.linha.codigo, primeira: x.primeira, ultima: x.ultima })), destinos })}`;
   if (linhas.length) {
     corpo += `<h2>${tp.paragem ? L('Linhas que passam nesta paragem', 'Lines serving this stop', 'Linien an dieser Haltestelle', 'Lignes desservant cet arrêt') : L('Linhas que passam aqui', `Lines serving this ${tp.palavra.toLowerCase()}`, 'Linien, die hier halten', 'Lignes qui passent ici')}</h2><ul class="lista">${linhas.map((x) => {
       const l = x.linha;
@@ -2852,6 +2858,8 @@ export function registarPaginasSeo(app: Express) {
   });
   // Nomes que as pessoas também procuram
   app.get(['/fogos', '/fogos-ativos', '/incendios-ativos'], (_req, res) => res.redirect(301, '/incendios'));
+  // o separador chama-se «Notícias» e o endereço é /alertas: quem escreve ou adivinha /noticias não fica numa página de erro
+  app.get(['/noticias', '/news'], (_req, res) => res.redirect(301, '/alertas'));
 
   app.get('/pesquisa', comIdioma, pronto, (req, res) => {
     const q = String(req.query.q || '').slice(0, 80);

@@ -205,7 +205,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             type="button"
             onClick={alternarBloqueados}
             aria-expanded={bloqueadosAbertos}
-            className="w-full min-h-[44px] flex items-center gap-2 text-[13.5px] font-semibold text-[#111111] cursor-pointer"
+            className="w-full min-h-[44px] flex items-center gap-2 text-[14px] font-semibold text-[#111111] cursor-pointer"
           >
             <UserX className="w-4 h-4 stroke-[2]" aria-hidden="true" />
             <span className="flex-1 text-left">{t('Utilizadores bloqueados')}</span>
@@ -213,12 +213,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           </button>
           {bloqueadosAbertos && (
             <div className="mt-1 rounded-[10px] border border-[#E6E6E3] divide-y divide-[#E6E6E3]">
-              {erroBloqueados && <p role="alert" className="p-3 text-[12.5px] text-[#B42318]">{erroBloqueados}</p>}
-              {bloqueados === null && !erroBloqueados && <p className="p-3 text-[12.5px] text-[#5C5C5C]">{t('A carregar…')}</p>}
-              {bloqueados !== null && bloqueados.length === 0 && <p className="p-3 text-[12.5px] text-[#5C5C5C]">{t('Não bloqueaste ninguém.')}</p>}
+              {erroBloqueados && <p role="alert" className="p-3 text-[13px] text-[#B42318]">{erroBloqueados}</p>}
+              {bloqueados === null && !erroBloqueados && <p className="p-3 text-[13px] text-[#5C5C5C]">{t('A carregar…')}</p>}
+              {bloqueados !== null && bloqueados.length === 0 && <p className="p-3 text-[13px] text-[#5C5C5C]">{t('Não bloqueaste ninguém.')}</p>}
               {(bloqueados || []).map((b) => (
                 <div key={b.ref} className="flex items-center gap-2 p-2 pl-3">
-                  <span className="flex-1 min-w-0 truncate text-[13.5px] text-[#111111]">{b.nome}</span>
+                  <span className="flex-1 min-w-0 truncate text-[14px] text-[#111111]">{b.nome}</span>
                   <button type="button" onClick={() => tirarBloqueio(b.ref)} className="h-11 px-3 rounded-[8px] bg-[#F4F4F2] border border-[#E6E6E3] text-[13px] font-semibold text-[#111111] cursor-pointer">
                     {t('Desbloquear')}
                   </button>
@@ -293,13 +293,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           {aApagar === 'nao' ? (
             <button
               onClick={() => setAApagar('confirmar')}
-              className="text-[12.5px] font-semibold text-[#B42318] cursor-pointer min-h-[36px]"
+              className="text-[13px] font-semibold text-[#B42318] cursor-pointer min-h-[36px]"
             >
               {t('Apagar conta')}
             </button>
           ) : (
             <div className="rounded-[10px] border border-[#F3C5C1] bg-[#FDF2F1] p-3 space-y-2">
-              <p className="text-[12.5px] text-[#111111] leading-snug">
+              <p className="text-[13px] text-[#111111] leading-snug">
                 {t('Apagar a conta remove o teu perfil, os pontos, o avatar e os favoritos sincronizados. As ocorrências, publicações e respostas que escreveste continuam visíveis como “Utilizador PAROU”, sem ligação à conta (podes apagá-las antes). Isto não se pode desfazer.')}
               </p>
               <input
@@ -308,20 +308,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 onChange={(e) => setPalavraApagar(e.target.value)}
                 placeholder={t('Escreve a tua palavra-passe para confirmar')}
                 autoComplete="current-password"
-                className="w-full px-3 py-2 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-[12.5px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none min-h-[40px]"
+                className="w-full px-3 py-2 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-[13px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none min-h-[40px]"
               />
               {erroApagar && <p role="alert" className="text-[12px] text-[#B42318]">{t(erroApagar)}</p>}
               <div className="flex gap-2">
                 <button
                   onClick={handleApagarConta}
                   disabled={aApagar === 'a-apagar' || palavraApagar.length === 0}
-                  className="h-9 px-3 rounded-[8px] bg-[#D92D20] text-[#FFFFFF] text-[12.5px] font-semibold cursor-pointer disabled:opacity-60"
+                  className="h-9 px-3 rounded-[8px] bg-[#D92D20] text-[#FFFFFF] text-[13px] font-semibold cursor-pointer disabled:opacity-60"
                 >
                   {aApagar === 'a-apagar' ? t('A apagar…') : t('Sim, apagar a conta')}
                 </button>
                 <button
                   onClick={() => { setAApagar('nao'); setErroApagar(''); setPalavraApagar(''); }}
-                  className="h-9 px-3 rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3] text-[12.5px] font-semibold text-[#111111] cursor-pointer"
+                  className="h-9 px-3 rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3] text-[13px] font-semibold text-[#111111] cursor-pointer"
                 >
                   {t('Cancelar')}
                 </button>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Bus, Ship, TrainFront, TrainFrontTunnel } from 'lucide-react';
-import { chipLegivel } from '../utils/contraste';
+import { chipLegivel, textoSobreTinta } from '../utils/contraste';
 import { corDaLinha, type PedidoCorLinha } from '../data/coresOperadores';
 
 export function corLinhaCss(color?: string): string {
@@ -14,29 +14,16 @@ export function corLinhaResolvida(color?: string, pedido?: PedidoCorLinha): stri
   return corDaLinha({ ...pedido, routeColor: pedido?.routeColor ?? color });
 }
 
-function luminanciaHex(hex: string): number {
-  const n = hex.replace('#', '');
-  const c = n.length === 3 ? n.split('').map((x) => x + x).join('') : n;
-  if (!/^[0-9a-fA-F]{6}$/.test(c)) return 0;
-  const rgb = [0, 2, 4].map((i) => {
-    const v = parseInt(c.slice(i, i + 2), 16) / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
-}
-
-/** Cor do código da linha: escurece amarelos/dourados para WCAG AA sobre o cartão tingido claro. */
+/** Cor do número da linha e dos minutos nos temas claros (cartão mais escuro dos temas claros: o do Âmbar). */
 export function corTextoLinha(color?: string): string {
   const c = corLinhaCss(color);
-  if (!c.startsWith('#')) return c;
-  return luminanciaHex(c) > 0.45 ? '#6B4E00' : c;
+  return textoSobreTinta(c, '#FFFAF4', 0.12) || c;
 }
 
-/** No tema Escuro o cartão é escuro: o amarelo vivo lê-se, o dourado #6B4E00 não. */
+/** A mesma no tema Escuro, onde o cartão é escuro. */
 export function corTextoLinhaEscuro(color?: string): string {
   const c = corLinhaCss(color);
-  if (!c.startsWith('#')) return c;
-  return luminanciaHex(c) > 0.45 ? c : corTextoLinha(c);
+  return textoSobreTinta(c, '#161E2E', 0.14) || c;
 }
 
 export function estiloTintaLinha(color?: string, pedido?: PedidoCorLinha): React.CSSProperties {

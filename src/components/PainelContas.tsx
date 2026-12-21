@@ -179,7 +179,7 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
               <button
                 type="button"
                 onClick={() => setVisiveis((n) => n + POR_PAGINA)}
-                className="w-full h-11 rounded-[10px] border border-[#E6E6E3] bg-[#FFFFFF] text-[13.5px] font-semibold text-[#111111] hover:bg-[#F4F4F2] cursor-pointer"
+                className="w-full h-11 rounded-[10px] border border-[#E6E6E3] bg-[#FFFFFF] text-[14px] font-semibold text-[#111111] hover:bg-[#F4F4F2] cursor-pointer"
               >
                 Mostrar mais ({lista.length - mostradas.length})
               </button>

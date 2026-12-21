@@ -308,6 +308,10 @@ export const EN: Record<string, string> = {
   'Viste um acidente, um atraso ou uma avaria? Reporta para avisar quem vai a caminho.': 'Saw an accident, a delay or a breakdown? Report it to warn people on their way.',
 
   // Horários
+  'Horários de Natal.': 'Christmas timetables.',
+  'Horários de Ano Novo.': 'New Year timetables.',
+  'Muitos transportes acabam mais cedo na véspera e começam mais tarde no feriado. Confirma a última partida com o operador.': 'Many services finish earlier on the eve and start later on the holiday. Check the last departure with the operator.',
+  'Linha ou destino': 'Line or destination',
   'Pesquisar número de linha ou destino...': 'Search line number or destination...',
   'Sem linhas para os filtros indicados.': 'No lines for these filters.',
   'Anterior': 'Previous',

@@ -1,6 +1,7 @@
 import { getDatabase, getAllFeeds, getFeedCalendarBounds, registerCacheClearCallback } from './db/gtfsDatabase';
 import { getStcpLiveVehicles } from './portoOpenDataService';
 import { DateTime } from 'luxon';
+import { horarioPreenchido } from './avisoHorario';
 import { getActiveServices, isServiceActive, filtroServicosHoje } from './dadosProntos';
 import { RealtimeEngine } from './realtimeEngine';
 import { podarMapa } from './cacheLimitada';
@@ -271,7 +272,7 @@ function getFeedsAvisoHorario(db: ReturnType<typeof getDatabase>): Set<string> {
     const todayDigits = DateTime.now().setZone('Europe/Lisbon').toFormat('yyyyMMdd');
     const rows = db.prepare('SELECT id, last_error, valid_until FROM feeds').all() as Array<{ id: string; last_error?: string | null; valid_until?: string | null }>;
     for (const r of rows) {
-      if (r.last_error && r.last_error.startsWith('O operador não atualizou as datas do calendário')) {
+      if (horarioPreenchido(r.last_error, todayDigits)) {
         outdatedFeeds.add(r.id);
         continue;
       }

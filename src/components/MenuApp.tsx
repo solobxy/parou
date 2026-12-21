@@ -104,7 +104,7 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
                       data-teste={`idioma-${l}`}
                     >
                       <Bandeira idioma={l} className="w-[26px] h-[18px] shrink-0" />
-                      <span className={`min-w-0 flex-1 truncate text-[14.5px] text-[#111111] ${ativo ? 'font-bold' : 'font-semibold'}`}>{NOME_IDIOMA[l]}</span>
+                      <span className={`min-w-0 flex-1 truncate text-[15px] text-[#111111] ${ativo ? 'font-bold' : 'font-semibold'}`}>{NOME_IDIOMA[l]}</span>
                     </button>
                   );
                 })}
@@ -166,7 +166,7 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
               </nav>
             )}
 
-            <p className="mt-4 pt-3 border-t border-[#E6E6E3] flex flex-wrap gap-x-4 gap-y-1 text-[13.5px]">
+            <p className="mt-4 pt-3 border-t border-[#E6E6E3] flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
               <a href="/sobre" className="min-h-[40px] inline-flex items-center font-semibold text-[#111111] underline-offset-4 hover:underline">{t('Sobre a PAROU')}</a>
               <a href="/contactar" className="min-h-[40px] inline-flex items-center font-semibold text-[#111111] underline-offset-4 hover:underline">{t('Contactar')}</a>
               <a href="/privacidade" className="min-h-[40px] inline-flex items-center font-semibold text-[#111111] underline-offset-4 hover:underline">{t('Privacidade')}</a>
@@ -177,7 +177,7 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
                 target="_blank"
                 rel="noopener"
                 data-teste="menu-apoiar"
-                className="mt-1 min-h-[44px] inline-flex items-center text-[13.5px] font-semibold text-[#5C5C5C] underline-offset-4 hover:underline"
+                className="mt-1 min-h-[44px] inline-flex items-center text-[14px] font-semibold text-[#5C5C5C] underline-offset-4 hover:underline"
               >
                 {t('Apoiar a Parou · Sem anúncios')}
               </a>

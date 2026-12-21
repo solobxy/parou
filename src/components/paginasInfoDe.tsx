@@ -9,7 +9,7 @@ const ATUALIZADO_DE = '15. Oktober 2026';
 export function SobreDe({ onAbrir }: { onAbrir: (p: PaginaInfo) => void }) {
   return (
     <>
-      <p className="text-[15.5px] text-[#2B2B2B] leading-relaxed">
+      <p className="text-[16px] text-[#2B2B2B] leading-relaxed">
         PAROU zeigt dir an einem Ort, was in deiner Nähe fährt – Busse, U-Bahn, Züge und Fähren – mit der voraussichtlichen Ankunftszeit,
         den Fahrplänen der wichtigsten Verkehrsunternehmen, Streiks, Wetterwarnungen, Waldbränden und allem, was deine Fahrten
         in Portugal betrifft.
@@ -258,7 +258,7 @@ export function ContactarDe() {
   const linha = 'flex items-center gap-3 min-h-[56px] px-4 py-2 rounded-[14px] border border-[#E6E6E3] bg-[#FFFFFF] active:bg-[#F4F4F2]';
   return (
     <>
-      <p className="text-[15.5px] text-[#2B2B2B] leading-relaxed">
+      <p className="text-[16px] text-[#2B2B2B] leading-relaxed">
         PAROU ist ein Projekt, das eine Person für alle macht. Wenn du eine Frage oder einen Vorschlag hast, einen Fehler gefunden hast,
         eine Partnerschaft anregen möchtest oder als Verkehrsunternehmen Daten teilen willst, sprich mich an – worüber auch immer. Ich
         antworte persönlich, meist innerhalb weniger Tage.

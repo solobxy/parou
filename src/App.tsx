@@ -119,7 +119,7 @@ const ABAS_POR_CAMINHO: Record<string, 'mapa' | 'reports' | 'perto' | 'horarios'
   '/': 'perto', '/perto': 'perto', '/mapa': 'mapa', '/transportes': 'horarios', '/horarios': 'horarios',
   '/ocorrencias': 'reports', '/reports': 'reports', '/atrasos': 'reports', '/greves': 'reports', '/acidentes': 'reports',
   '/avarias': 'reports', '/cortes': 'reports', '/interrupcoes': 'reports', '/catalogo': 'catalogo', '/favoritos': 'favoritos',
-  '/reclamacoes': 'reclamacoes', '/alertas': 'alertas', '/coverage': 'coverage', '/cobertura': 'coverage',
+  '/reclamacoes': 'reclamacoes', '/alertas': 'alertas', '/noticias': 'alertas', '/coverage': 'coverage', '/cobertura': 'coverage',
 };
 function abaDoEndereco(): 'mapa' | 'reports' | 'perto' | 'horarios' | 'favoritos' | 'catalogo' | 'reclamacoes' | 'comunidade' | 'alertas' | 'coverage' {
   if (typeof window === 'undefined') return 'perto';

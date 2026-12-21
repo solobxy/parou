@@ -52,7 +52,7 @@ export class ProtecaoErros extends React.Component<{ children: React.ReactNode }
   render() {
     if (!this.state.erro) return this.props.children;
     return (
-      <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: '#FFFFFF', fontFamily: 'Barlow, system-ui, sans-serif' }}>
+      <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: '#FFFFFF', fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif' }}>
         <div style={{ maxWidth: 340, textAlign: 'center' }}>
           <img src="/icon-192.png" alt="" width={56} height={56} style={{ borderRadius: 14, margin: '0 auto 16px' }} />
           <h1 style={{ fontSize: 20, fontWeight: 700, color: '#111111', margin: 0 }}>{t('Algo correu mal')}</h1>

@@ -25,7 +25,7 @@
     --d6-card-bg: #FFFFFF;
     --d6-ink: #0B1528;
     --d6-ink-soft: #334155;
-    --d6-muted: #64748B;
+    --d6-muted: #56657B;
     --d6-glass: rgba(255, 255, 255, 0.92);
     --d6-glass-strong: rgba(255, 255, 255, 0.96);
     --d6-hairline: rgba(15, 23, 42, 0.06);
@@ -38,9 +38,9 @@
     --d6-pill-idle-text: #0B1528;
     --d6-header: #FFFFFF;
     --d6-tabbar: #FFFFFF;
-    --d6-live: #229A52;
-    --d6-live-bg: #229A52;
-    --d6-previsto: #64748B;
+    --d6-live: #1A7F43;
+    --d6-live-bg: #1A7F43;
+    --d6-previsto: #4B5A70;
     --d6-mode-icon: #2563EB;
     --d6-tint: 12%;
     --d6-tint-border: 22%;
@@ -123,10 +123,8 @@ html.pagina-fixa body {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Industrial Brand 45° Chamfer Detail */
-.brand-chamfer {
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
-}
+/* Botões de ação: a mesma pílula do resto da app (o canto cortado da marca antiga partia o arredondado) */
+button.brand-chamfer, a.brand-chamfer { border-radius: 9999px; }
 
 /* Foco visível para quem usa teclado (WCAG 2.4.7): contorno escuro com halo branco, legível
    sobre qualquer fundo (o laranja da marca sozinho não chega a 3:1 sobre branco).
@@ -135,11 +133,6 @@ html.pagina-fixa body {
   outline: 3px solid var(--d6-ink);
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--d6-surface);
-}
-/* O chanfro (clip-path) corta o que fica fora do botão: o contorno vai por dentro */
-.brand-chamfer:focus-visible {
-  outline-offset: -4px;
-  box-shadow: none;
 }
 
 /* Títulos com linhas equilibradas (evita uma palavra sozinha na última linha) */
@@ -559,8 +552,8 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 0 9px;
+  min-height: 36px;
+  padding: 0 11px;
   border-radius: 9999px;
   font-weight: 600;
   background: var(--d6-pill-idle);
@@ -630,6 +623,9 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
     border-color: color-mix(in srgb, var(--d6-line) var(--d6-tint-border), transparent);
   }
 }
+/* Lista de linhas: cada linha é já um cartão tingido; por isso separam-se com espaço, sem outro cartão à volta */
+.d6-lista-linhas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.d6-lista-linhas > .parou-esqueleto { border-radius: 16px; }
 .d6-selo-modo {
   width: 44px;
   height: 44px;
@@ -656,7 +652,7 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   font-family: var(--font-sans);
   font-weight: 700;
   font-size: 20px;
-  line-height: 1;
+  line-height: 1.2; /* com 1, a etiqueta de baixo cortava o «g» de «a chegar» */
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   color: var(--d6-line-text, var(--d6-line-text-claro, var(--d6-line, var(--d6-ink))));
@@ -694,7 +690,7 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
 }
 .d6-partida-sub {
   margin-top: 2px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.25;
   color: var(--d6-muted);
@@ -724,7 +720,7 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   padding: 3px 8px;
   background: var(--d6-live-bg);
   color: #FFFFFF !important;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -737,7 +733,7 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   padding: 3px 8px;
   background: color-mix(in srgb, var(--d6-previsto) 12%, var(--d6-card-bg));
   color: var(--d6-previsto);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -750,6 +746,12 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   font-weight: 700;
   letter-spacing: -0.03em;
   color: var(--d6-ink);
+}
+.d6-titulo-linha { text-wrap: nowrap; white-space: nowrap; }
+@media (max-width: 340px) { .d6-titulo-linha { font-size: 20px; } }
+@media (max-width: 340px) {
+  .d6-cartao-linha .d6-selo-modo { width: 36px; height: 36px; }
+  .d6-cartao-linha .d6-eta { font-size: 18px; }
 }
 .d6-secao {
   font-family: var(--font-sans);
@@ -790,6 +792,9 @@ html:not([data-tema]) .bg-\[\#FFFFFF\] { background-color: var(--d6-surface); }
 html:not([data-tema]) .bg-\[\#F4F4F2\],
 html:not([data-tema]) .bg-\[\#FAFAF8\],
 html:not([data-tema]) .bg-\[\#F9F9F7\] { background-color: var(--d6-page); }
+html:not([data-tema]) .bg-\[\#F1F1EE\] { background-color: #EEF2F6; }
+html:not([data-tema]) .bg-\[\#ECECE8\],
+html:not([data-tema]) .bg-\[\#E6E6E3\] { background-color: #E4E8EE; }
 html:not([data-tema]) .bg-\[\#111111\] { background-color: var(--d6-pill); color: var(--d6-pill-text); }
 html:not([data-tema]) .border-\[\#E6E6E3\],
 html:not([data-tema]) .border-\[\#D5D5D0\] { border-color: var(--d6-hairline); }

@@ -24,6 +24,7 @@ import {
 import { completarLinhasUnir } from '../services/unirPerto';
 import { FilterState } from '../types';
 import { LineCard } from './LineCard';
+import { AvisoQuadra } from './AvisoQuadra';
 import { LineDetailModal } from './LineDetailModal';
 import FonteOperador from './FonteOperador';
 import { sortDepartures, parseDepartureTime } from '../utils/transitFormatter';
@@ -613,7 +614,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
         <div className="max-w-4xl mx-auto space-y-3">
           {/* Search Input */}
           <div className="relative">
-            <Search className="w-4 h-4 text-[#5C5C5C] absolute left-3 top-1/2 -translate-y-1/2 stroke-[2]" />
+            <Search className="w-[18px] h-[18px] text-[var(--d6-ink-soft)] absolute left-4 top-1/2 -translate-y-1/2 stroke-[2] z-10 pointer-events-none" aria-hidden="true" />
             <input
               type="text"
               value={searchQuery}
@@ -621,13 +622,15 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
                 setSearchQuery(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder={t('Pesquisar número de linha ou destino...')}
-              className="d6-mapa-pill w-full pl-9 pr-9 py-2.5 text-[15px] text-[var(--d6-ink)] placeholder-[var(--d6-ink-soft)] focus:outline-none min-h-[44px]"
+              aria-label={t('Pesquisar número de linha ou destino...')}
+              placeholder={t('Linha ou destino')}
+              className="d6-mapa-pill w-full pl-11 pr-11 py-2.5 text-ellipsis placeholder:text-ellipsis text-[15px] text-[var(--d6-ink)] placeholder-[var(--d6-ink-soft)] focus:outline-none min-h-[44px]"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5C5C5C] hover:text-[#111111] p-1 cursor-pointer"
+                aria-label={t('Limpar')}
+                className="absolute right-0 top-1/2 -translate-y-1/2 z-10 w-11 h-11 flex items-center justify-center text-[#5C5C5C] hover:text-[#111111] cursor-pointer"
               >
                 <X className="w-4 h-4 stroke-[2]" />
               </button>
@@ -635,7 +638,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
           </div>
 
           {/* Mode Selector Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto -mx-4 px-4 -mb-3 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {MODES_LIST.map((mode) => {
               const isActive = selectedMode === mode.value;
               return (
@@ -659,6 +662,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
 
       {/* Main Content Area */}
       <div className="max-w-4xl mx-auto w-full p-4 sm:p-6 space-y-6 flex-1">
+        <AvisoQuadra />
         {/* Mais procuradas na PAROU (só para quem ainda não tem as suas linhas) */}
         {!aPesquisar && eNovo && !maisProcuradasPronto && esqueletoMaisProcuradas > 0 && (
           <section className="space-y-2" data-teste="mais-procuradas-a-carregar" aria-hidden="true">
@@ -666,8 +670,8 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
               <h2 className="text-[18px] font-semibold text-[#111111]">{t('Mais procuradas')}</h2>
               <span className="text-xs text-[#5C5C5C]">{t('Na PAROU, últimos 30 dias')}</span>
             </div>
-            <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
-              {Array.from({ length: esqueletoMaisProcuradas }, (_, i) => <div key={i} className="h-[73px] parou-esqueleto rounded-none" />)}
+            <div className="d6-lista-linhas">
+              {Array.from({ length: esqueletoMaisProcuradas }, (_, i) => <div key={i} className="h-[73px] parou-esqueleto" />)}
             </div>
           </section>
         )}
@@ -677,7 +681,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
               <h2 className="text-[18px] font-semibold text-[#111111]">{t('Mais procuradas')}</h2>
               <span className="text-xs text-[#5C5C5C]">{t('Na PAROU, últimos 30 dias')}</span>
             </div>
-            <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
+            <div className="d6-lista-linhas">
               {maisProcuradas.map((line) => (
                 <LineCard
                   key={line.id}
@@ -732,7 +736,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
               </span>
             </div>
 
-            <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
+            <div className="d6-lista-linhas">
               {linhasFavoritasMostradas.map(({ chave, line, sentido }) => (
                 <LineCard
                   key={chave}
@@ -760,7 +764,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
             <div className="min-w-0 flex-1">
               <div className="text-[15px] font-semibold text-[#111111] leading-snug">{t('Vê primeiro as linhas perto de ti')}</div>
               <p className="text-[13px] text-[#5C5C5C] mt-0.5 leading-snug">{t('Com a localização ligada, mostramos as próximas partidas das linhas à tua volta.')}</p>
-              {erroLocalizacao && <p className="text-[12.5px] text-[#B42318] mt-1.5">{erroLocalizacao}</p>}
+              {erroLocalizacao && <p className="text-[13px] text-[#B42318] mt-1.5">{erroLocalizacao}</p>}
               <button
                 onClick={ativarLocalizacao}
                 disabled={aLocalizar}
@@ -778,7 +782,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
               <h2 className="text-[18px] font-semibold text-[#111111]">{t('Perto da última vez')}</h2>
               <span className="font-condensada text-[13px] font-bold text-[#5C5C5C] tabular-nums">{linhasUltimaVez.length}</span>
             </div>
-            <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
+            <div className="d6-lista-linhas">
               {linhasUltimaVez.map((line) => (
                 <LineCard
                   key={line.id}
@@ -817,8 +821,8 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
 
             {/* A carregar durante importação ou próximas partidas (dos próximos 90 minutos) */}
             {!nearPronto && sortedNearLines.length === 0 && !isDbLoading ? (
-              <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]" aria-hidden="true">
-                {[0, 1, 2].map((i) => <div key={i} className="h-[76px] parou-esqueleto rounded-none" />)}
+              <div className="d6-lista-linhas" aria-hidden="true">
+                {[0, 1, 2].map((i) => <div key={i} className="h-[76px] parou-esqueleto" />)}
               </div>
             ) : isDbLoading && sortedNearLines.length === 0 ? (
               <div className="p-4 border border-[#E6E6E3] rounded-[8px] text-xs text-[#5C5C5C] flex items-center justify-center gap-2 bg-[#FFFFFF]">
@@ -827,7 +831,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
               </div>
             ) : upcomingNearLines.length > 0 ? (
               <>
-              <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
+              <div className="d6-lista-linhas">
                 {upcomingNearLines.map((line) => (
                   <LineCard
                     key={line.id}
@@ -861,7 +865,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
                   </span>
                 </div>
 
-                <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
+                <div className="d6-lista-linhas">
                   {laterNearLines.map((line) => (
                     <LineCard
                       key={line.id}
@@ -888,7 +892,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
               <h2 className="text-[18px] font-semibold text-[#111111]">{t('As tuas linhas')}</h2>
               <span className="text-xs text-[#5C5C5C]">{t('Mais vistas')}</span>
             </div>
-            <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
+            <div className="d6-lista-linhas">
               {tuasLinhasVisiveis.map((line) => (
                 <LineCard
                   key={line.id}
@@ -918,7 +922,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
             <BotaoCidades escolhidas={cidades} onAbrir={() => setSeletorAberto(true)} className="min-w-0 shrink" />
           </div>
           {cidades.length > 0 && ampliar && (
-            <p className="text-[12.5px] text-[#5C5C5C] flex flex-wrap items-center gap-x-2" data-teste="aviso-todo-o-pais">
+            <p className="text-[13px] text-[#5C5C5C] flex flex-wrap items-center gap-x-2" data-teste="aviso-todo-o-pais">
               <span>{t('A mostrar as linhas de todo o país.')}</span>
               <button type="button" onClick={() => setAmpliar(false)} className="min-h-[36px] font-semibold text-[#111111] underline underline-offset-2 cursor-pointer">
                 {t('Voltar às minhas cidades')}
@@ -939,7 +943,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
                 type="button"
                 onClick={() => loadAllLines(searchQuery, selectedMode, currentPage)}
                 data-teste="linhas-tentar"
-                className="mt-3 mx-auto flex items-center justify-center min-h-[44px] px-4 rounded-[10px] bg-[#111111] text-[13.5px] font-semibold text-[#FFFFFF] cursor-pointer"
+                className="mt-3 mx-auto flex items-center justify-center min-h-[44px] px-4 rounded-[10px] bg-[#111111] text-[14px] font-semibold text-[#FFFFFF] cursor-pointer"
               >
                 {t('Tentar outra vez')}
               </button>
@@ -956,7 +960,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
                   type="button"
                   onClick={() => setAmpliar(true)}
                   data-teste="procurar-todo-o-pais"
-                  className="mt-3 mx-auto flex items-center justify-center min-h-[44px] px-4 rounded-[10px] bg-[#F4F4F2] text-[13.5px] font-semibold text-[#111111] cursor-pointer"
+                  className="mt-3 mx-auto flex items-center justify-center min-h-[44px] px-4 rounded-[10px] bg-[#F4F4F2] text-[14px] font-semibold text-[#111111] cursor-pointer"
                 >
                   {t('Procurar em todo o país')}
                 </button>
@@ -964,7 +968,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
+              <div className="d6-lista-linhas">
                 {allLines.map((line) => (
                   <LineCard
                     key={line.id}

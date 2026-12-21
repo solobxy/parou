@@ -41,7 +41,7 @@ export function BilheteRota({ tarifa }: { tarifa: TarifaViagem }) {
           {t('Andante Z{n}', { n: tarifa.zonas })}
           <span className="tabular-nums">{` · ${textoEuros(tarifa.preco)}`}</span>
         </p>
-        <p className="mt-0.5 text-[12.5px] text-[#5C5C5C] leading-snug">
+        <p className="mt-0.5 text-[13px] text-[#5C5C5C] leading-snug">
           {t('Viagem simples: vale {d} desde a 1.ª validação.', { d: textoDuracao(tarifa.duracaoMin) })}
           {tarifa.cartao ? ` ${t('Se ainda não tens cartão Andante Azul, custa mais {p}.', { p: textoEuros(tarifa.cartao) })}` : ''}
         </p>

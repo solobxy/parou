@@ -163,7 +163,7 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
       {/* As minhas cidades: os Horários passam a mostrar só as linhas delas */}
       <div className="flex flex-col items-start gap-1" data-teste="cidades-favoritos">
         <BotaoCidades escolhidas={cidades} onAbrir={() => setSeletorAberto(true)} />
-        <p className="text-[12.5px] text-[#5C5C5C] leading-snug">
+        <p className="text-[13px] text-[#5C5C5C] leading-snug">
           {cidades.length > 0
             ? t('Nos Horários só vês as linhas que passam nestas cidades.')
             : t('Escolhe as cidades onde viajas e os Horários mostram só as linhas delas.')}

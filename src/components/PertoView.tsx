@@ -91,6 +91,7 @@ import { corDaLinha } from '../data/coresOperadores';
 import { FavoritasSemLocalizacao, ParagensRapidas, paragensFavoritas, resolverNomesParagensFixadas, type ParagemFavorita } from './FavoritasSemLocalizacao';
 import { AvisoPartida, AvisoPartidaParagem } from './AvisoPartida';
 import { EstadoPartida } from './EstadoPartida';
+import { AvisoQuadra } from './AvisoQuadra';
 import { FrescuraDados } from './FrescuraDados';
 import { minutosAtePartida } from '../utils/frescura';
 import { pushSuportado } from '../services/notifications';
@@ -158,7 +159,7 @@ interface PertoViewProps {
 const SVG_BUS = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>';
 const SVG_COMBOIO = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.1V7a4 4 0 0 0 8 0V3.1"/><path d="m9 15-1-1"/><path d="m15 15 1-1"/><path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z"/><path d="m8 19-2 3"/><path d="m16 19 2 3"/></svg>';
 const SVG_BARCO = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10.2V14"/><path d="M12 2v3"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M19.4 20A11.6 11.6 0 0 0 21 14l-8.2-3.6a2 2 0 0 0-1.6 0L3 14a11.6 11.6 0 0 0 2.8 7.8"/><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1s1.2 1 2.5 1c2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg>';
-const SVG_METRO = '<span style="font:800 14px/1 Barlow, system-ui, sans-serif;color:#fff;letter-spacing:-.02em">M</span>';
+const SVG_METRO = '<span style="font:800 14px/1 \'Plus Jakarta Sans\', system-ui, sans-serif;color:#fff;letter-spacing:-.02em">M</span>';
 /** "A carregar horários… 3/12" → traduz a frase e deixa o contador */
 function traduzirCarregamento(msg: string): string {
   const m = /^(A carregar horários…)\s*(.*)$/.exec(msg);
@@ -340,7 +341,7 @@ function verEtiquetas(map: L.Map) {
 
 function desenharPercurso(grupo: L.LayerGroup, legs: TransitRouteOption['legs'], limites: L.LatLngTuple[], etiquetas: boolean) {
   const nomeTip = (nome: string, extra?: string) =>
-    `<span style="font:600 13px/1.2 Barlow,system-ui,sans-serif">${escaparHtmlMapa(formatTransitName(nome))}${extra ? `<span style="font-weight:600;opacity:.92"> · ${escaparHtmlMapa(extra)}</span>` : ''}</span>`;
+    `<span style="font:600 13px/1.2 'Plus Jakarta Sans',system-ui,sans-serif">${escaparHtmlMapa(formatTransitName(nome))}${extra ? `<span style="font-weight:600;opacity:.92"> · ${escaparHtmlMapa(extra)}</span>` : ''}</span>`;
 
   legs.forEach((leg) => {
     const pts = (leg.pontos || []).filter((p) => isValidCoordinate(p.lat, p.lon));
@@ -1734,7 +1735,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
     const restante: L.LatLngTuple[] = trocos.restante.map((p) => [p.lat, p.lon]);
     const grupo = L.layerGroup();
     const nomeTip = (nome: string, extra?: string) =>
-      `<span style="font:600 13px/1.2 Barlow,system-ui,sans-serif">${escaparHtmlMapa(formatTransitName(nome))}${extra ? `<span style="font-weight:600;opacity:.92"> · ${escaparHtmlMapa(extra)}</span>` : ''}</span>`;
+      `<span style="font:600 13px/1.2 'Plus Jakarta Sans',system-ui,sans-serif">${escaparHtmlMapa(formatTransitName(nome))}${extra ? `<span style="font-weight:600;opacity:.92"> · ${escaparHtmlMapa(extra)}</span>` : ''}</span>`;
 
     if (indice > 0) {
       L.polyline(passado, { color: '#FFFFFF', weight: 9, opacity: 0.9, lineCap: 'round', interactive: false }).addTo(grupo);
@@ -1919,7 +1920,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
           iconAnchor: [14, 14],
         }),
       })
-        .bindTooltip(`<span style="font:600 13px/1.2 Barlow,system-ui,sans-serif">${escaparHtmlMapa(title)}</span>`, { direction: 'top', offset: [0, -14], className: 'parou-rota-tip' })
+        .bindTooltip(`<span style="font:600 13px/1.2 'Plus Jakarta Sans',system-ui,sans-serif">${escaparHtmlMapa(title)}</span>`, { direction: 'top', offset: [0, -14], className: 'parou-rota-tip' })
         .addTo(grupo);
     });
 
@@ -2660,8 +2661,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
               <MapPinOff className="w-5 h-5 stroke-[2.25]" />
             </span>
             <div className="min-w-0">
-              <h2 className="text-[16.5px] font-bold text-[#111111] leading-tight">{t('Esta versão da app não recebe a localização')}</h2>
-              <p className="mt-0.5 text-[12.5px] text-[#5C5C5C] leading-snug">{t('Abre a PAROU no Chrome: lá a localização funciona. A versão nova da app na Play Store já resolve isto.')}</p>
+              <h2 className="text-[17px] font-bold text-[#111111] leading-tight">{t('Esta versão da app não recebe a localização')}</h2>
+              <p className="mt-0.5 text-[13px] text-[#5C5C5C] leading-snug">{t('Abre a PAROU no Chrome: lá a localização funciona. A versão nova da app na Play Store já resolve isto.')}</p>
             </div>
           </div>
           <a
@@ -2720,8 +2721,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
               <MapPinOff className="w-5 h-5 stroke-[2.25]" />
             </span>
             <div className="min-w-0">
-              <h2 className="text-[16.5px] font-bold text-[#111111] leading-tight">{t(titulo)}</h2>
-              <p className="mt-0.5 text-[12.5px] text-[#5C5C5C] leading-snug">{t(texto)}</p>
+              <h2 className="text-[17px] font-bold text-[#111111] leading-tight">{t(titulo)}</h2>
+              <p className="mt-0.5 text-[13px] text-[#5C5C5C] leading-snug">{t(texto)}</p>
             </div>
           </div>
 
@@ -2759,7 +2760,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
           </>)}
 
           {(ajudaLocalizacao || semAvisoAndroid) && (
-            <ol data-teste={semAvisoAndroid ? 'sem-aviso-android' : undefined} className="mt-2.5 text-left text-[12.5px] text-[#111111] leading-snug space-y-1 bg-[#F4F4F2] rounded-[12px] p-3 list-decimal pl-7">
+            <ol data-teste={semAvisoAndroid ? 'sem-aviso-android' : undefined} className="mt-2.5 text-left text-[13px] text-[#111111] leading-snug space-y-1 bg-[#F4F4F2] rounded-[12px] p-3 list-decimal pl-7">
               {passos.map((p) => <li key={p}>{t(p)}</li>)}
             </ol>
           )}
@@ -2890,7 +2891,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         <div className={`${emRota ? 'hidden ' : ''}lg:hidden shrink-0 px-4 pt-3 pb-2`}>
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="d6-titulo whitespace-nowrap">
+              <h2 className="d6-titulo d6-titulo-linha">
                 {t('Transportes perto')}
               </h2>
               <p className="sr-only">{subtitulo}</p>
@@ -3002,18 +3003,19 @@ export const PertoView: React.FC<PertoViewProps> = ({
               key={tab}
               onClick={() => setActiveFilterTab(tab)}
               disabled={!localizacaoPronta}
-              className={`d6-pill shrink-0 h-8 px-2 text-[12px] font-semibold capitalize whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-default ${
+              className={`d6-pill shrink-0 h-9 px-2.5 text-[12px] font-semibold capitalize whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-default ${
                 tab === 'favoritos' ? 'max-[420px]:hidden' : ''
               } ${
                 activeFilterTab === tab ? 'd6-pill-ativa' : ''
               }`}
             >
-              {tab === 'autocarro' ? <Bus className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'metro' ? <TrainFrontTunnel className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'favoritos' ? <Star className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : null}
+              {tab === 'autocarro' ? <Bus className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'metro' ? <TrainFrontTunnel className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'comboio' ? <TrainFront className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'barco' ? <Ship className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'favoritos' ? <Star className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : null}
               {tab === 'todos' ? t('Todos') : tab === 'favoritos' ? t('Favoritas') : t(tab)}
             </button>
           ))}
         </div>
         )}
+        {!emRota && <div className="shrink-0 px-4 pb-2.5 empty:hidden"><AvisoQuadra /></div>}
 
         {/* «Sair agora»: num sítio fixo por cima das opções (a calcular, sem resultados ou com opções), para o campo da hora
             não ser recriado quando a lista volta a calcular (perdia a confirmação da hora) */}
@@ -3046,7 +3048,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 <button
                   type="button"
                   onClick={() => calculateRoutesToDestination(selectedDestination.latitude, selectedDestination.longitude, selectedDestination.title)}
-                  className="mt-3 h-10 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[13.5px] font-semibold cursor-pointer"
+                  className="mt-3 h-10 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[14px] font-semibold cursor-pointer"
                   data-teste="rotas-tentar"
                 >
                   {t('Tentar outra vez')}
@@ -3058,7 +3060,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 <p className="text-[13px] text-[#5C5C5C] mt-1 leading-snug">
                   {textoSemLigacao(longeRota)}
                 </p>
-                <button onClick={handleClearDestination} className="mt-3 h-10 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[13.5px] font-semibold cursor-pointer">
+                <button onClick={handleClearDestination} className="mt-3 h-10 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[14px] font-semibold cursor-pointer">
                   {t('Voltar aos transportes perto')}
                 </button>
               </div>
@@ -3148,7 +3150,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     </span>
                     <span className="flex-1 min-w-0">
                       <span className="block text-[15px] font-bold text-[#111111] leading-tight truncate">{p.nome}</span>
-                      <span className="block text-[12.5px] text-[#5C5C5C] leading-snug">{p.cidade}</span>
+                      <span className="block text-[13px] text-[#5C5C5C] leading-snug">{p.cidade}</span>
                     </span>
                     <ChevronRight className="w-4 h-4 text-[#9A9A96] shrink-0" />
                   </button>
@@ -3224,14 +3226,14 @@ export const PertoView: React.FC<PertoViewProps> = ({
                           {formatTransitName(stop.name)}
                         </h2>
                         {stop.direction && (
-                          <div className={`text-[12.5px] leading-tight truncate mt-0.5 ${stop.arrivalsOnly ? 'text-[var(--d6-muted)]' : 'text-[var(--d6-ink-soft)] font-medium'}`}>
+                          <div className={`text-[13px] leading-tight truncate mt-0.5 ${stop.arrivalsOnly ? 'text-[var(--d6-muted)]' : 'text-[var(--d6-ink-soft)] font-medium'}`}>
                             {textoSentido(stop)}
                           </div>
                         )}
                       </div>
                     </div>
                     <div className="shrink-0 flex items-center gap-0.5">
-                      <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[var(--d6-page)] text-[12.5px] font-semibold text-[var(--d6-ink)] tabular-nums">
+                      <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[var(--d6-page)] text-[13px] font-semibold text-[var(--d6-ink)] tabular-nums">
                         <Footprints className="w-3 h-3 stroke-[2.25] text-[var(--d6-muted)]" />
                         {distanciaViva(userCoords, stop)?.texto ?? traduzirDistancia(stop.formattedDistance)}
                       </span>
@@ -3306,7 +3308,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             {filteredStops.length > paragensVisiveis.length && (
               <button
                 onClick={() => setMaxParagens((n) => n + 24)}
-                className="w-full h-11 rounded-[12px] border border-[#E6E6E3] bg-[#FFFFFF] text-[13.5px] font-semibold text-[#111111] active:bg-[#F4F4F2] cursor-pointer"
+                className="w-full h-11 rounded-[12px] border border-[#E6E6E3] bg-[#FFFFFF] text-[14px] font-semibold text-[#111111] active:bg-[#F4F4F2] cursor-pointer"
               >
                 {t('Mostrar mais paragens')} ({filteredStops.length - paragensVisiveis.length})
               </button>
@@ -3322,7 +3324,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 <p className="text-[13px] text-[#5C5C5C]">{t('Verifica a ligação à internet e tenta outra vez.')}</p>
                 <button
                   onClick={() => { setFalhouCarregar(false); loadNearbyDataRef.current?.(); }}
-                  className="h-10 px-4 rounded-[12px] bg-[#111111] text-[#FFFFFF] text-[13.5px] font-semibold cursor-pointer"
+                  className="h-10 px-4 rounded-[12px] bg-[#111111] text-[#FFFFFF] text-[14px] font-semibold cursor-pointer"
                 >
                   {t('Tentar outra vez')}
                 </button>
@@ -3368,7 +3370,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     );
                   })()}
                   {selectedStop.direction && (
-                    <div className="text-[12.5px] font-medium text-[var(--d6-ink-soft)] mt-0.5 truncate">
+                    <div className="text-[13px] font-medium text-[var(--d6-ink-soft)] mt-0.5 truncate">
                       {textoSentido(selectedStop)}
                     </div>
                   )}
@@ -3558,7 +3560,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                           key={s.id}
                           onClick={() => { if (!ativa) setSelectedStop(s); }}
                           aria-pressed={ativa}
-                          className={`d6-pill shrink-0 max-w-[230px] h-8 px-3 text-[12.5px] font-semibold truncate cursor-pointer ${
+                          className={`d6-pill shrink-0 max-w-[230px] h-8 px-3 text-[13px] font-semibold truncate cursor-pointer ${
                             ativa ? 'd6-pill-ativa' : ''
                           }`}
                         >
@@ -3920,7 +3922,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
       >
         {/* Linha aberta sem nenhum autocarro a enviar a posição (por cima do mapa: não empurra nada) */}
         {semPosicaoDaLinha && (
-          <div role="status" data-teste="linha-sem-posicao" className="absolute bottom-7 left-3 right-3 z-[650] mx-auto max-w-[360px] rounded-[12px] bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_4px_14px_rgba(17,17,17,0.12)] px-3 py-2 text-[12.5px] leading-snug text-[#111111] flex items-start gap-2">
+          <div role="status" data-teste="linha-sem-posicao" className="absolute bottom-7 left-3 right-3 z-[650] mx-auto max-w-[360px] rounded-[12px] bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_4px_14px_rgba(17,17,17,0.12)] px-3 py-2 text-[13px] leading-snug text-[#111111] flex items-start gap-2">
             <Radio className="w-4 h-4 mt-0.5 shrink-0 text-[#5C5C5C]" aria-hidden="true" />
             <span>{t('Nenhum autocarro desta linha está a enviar a posição agora. Os horários previstos continuam a valer.')}</span>
           </div>
@@ -3974,7 +3976,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 type="button"
                 onClick={handleRecenterClick}
                 data-teste="gps-pilula"
-                className="d6-mapa-pill shrink-0 h-11 px-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--d6-ink)] cursor-pointer active:scale-95 transition-transform duration-150"
+                className="d6-mapa-pill shrink-0 h-11 px-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--d6-ink)] cursor-pointer active:scale-95 transition-transform duration-150"
                 title={t('Centrar na minha posição')}
                 aria-label={t('Centrar na minha posição')}
               >
@@ -4201,7 +4203,7 @@ const SemHorariosNaZona: React.FC<{ zona: 'madeira' | 'acores' }> = ({ zona }) =
         href={HORARIOS_SIGA}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center justify-center h-10 px-4 rounded-[12px] bg-[#111111] text-[#FFFFFF] text-[13.5px] font-semibold"
+        className="inline-flex items-center justify-center h-10 px-4 rounded-[12px] bg-[#111111] text-[#FFFFFF] text-[14px] font-semibold"
       >
         {t('Ver os horários oficiais da SIGA')}
       </a>

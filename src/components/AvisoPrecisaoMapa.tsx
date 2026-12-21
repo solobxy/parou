@@ -31,7 +31,7 @@ export const AvisoPrecisaoMapa: React.FC<Props> = ({ nivel, precisao, aTentar, o
     <div className="absolute left-3 bottom-3 z-20 flex flex-col items-start gap-2 max-w-[calc(100%-1.5rem)]" data-teste="aviso-precisao-mapa" role="status">
       {aberto && (
         <div className="w-[min(21rem,calc(100vw-1.5rem))] rounded-[14px] bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_4px_14px_rgba(17,17,17,0.12)] p-3.5" data-teste="aviso-precisao-detalhe">
-          <p className="text-[13.5px] text-[#111111] leading-snug">
+          <p className="text-[14px] text-[#111111] leading-snug">
             {semSinal
               ? t('A mostrar a última posição conhecida. Dentro de edifícios e em túneis o sinal costuma falhar; volta ao normal quando o GPS apanhar sinal.')
               : t('Nas definições do telemóvel, liga a localização precisa para este browser. Dentro de um edifício, chegar a uma janela ou à rua ajuda.')}
@@ -42,7 +42,7 @@ export const AvisoPrecisaoMapa: React.FC<Props> = ({ nivel, precisao, aTentar, o
               onClick={onTentar}
               disabled={aTentar}
               data-teste="aviso-precisao-tentar"
-              className="h-10 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[13.5px] font-semibold cursor-pointer disabled:opacity-60"
+              className="h-10 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[14px] font-semibold cursor-pointer disabled:opacity-60"
             >
               {aTentar ? t('A tentar…') : t('Tentar outra vez')}
             </button>

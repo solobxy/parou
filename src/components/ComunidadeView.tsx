@@ -214,12 +214,12 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
                 <div className="h-2 rounded-full bg-[#ECECE8] overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={pontosAtuais} aria-label={t('Progresso para a próxima peça')}>
                   <div className="h-full bg-[#FF6B1A]" style={{ width: `${Math.min(100, Math.round((pontosAtuais / Math.max(1, total)) * 100))}%` }} />
                 </div>
-                <p className="text-[12.5px] text-[#4A4A4A] mt-1.5">{t('Faltam {n} pts para: {nome}', { n: proximaPeca.falta, nome: t(proximaPeca.nome) })}</p>
+                <p className="text-[13px] text-[#4A4A4A] mt-1.5">{t('Faltam {n} pts para: {nome}', { n: proximaPeca.falta, nome: t(proximaPeca.nome) })}</p>
               </div>
             ) : (
-              <p className="text-[12.5px] text-[#4A4A4A] mt-3">{t('Tens todas as peças. Obrigado por ajudares!')}</p>
+              <p className="text-[13px] text-[#4A4A4A] mt-3">{t('Tens todas as peças. Obrigado por ajudares!')}</p>
             )}
-            <button type="button" onClick={() => setEditorAvatar(true)} className="mt-3 w-full h-11 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[14.5px] font-semibold text-[#111111] inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#ECECE8]">
+            <button type="button" onClick={() => setEditorAvatar(true)} className="mt-3 w-full h-11 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[15px] font-semibold text-[#111111] inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#ECECE8]">
               <Pencil className="w-4 h-4 stroke-[2]" aria-hidden="true" />{t('Personalizar avatar')}
             </button>
           </>
@@ -227,9 +227,9 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
           <>
             <div className="flex items-center gap-3">
               <Avatar tamanho={64} />
-              <p className="text-[14.5px] text-[#2B2B2B] leading-snug">{t('Cria uma conta para publicar, responder e personalizar o teu avatar.')}</p>
+              <p className="text-[15px] text-[#2B2B2B] leading-snug">{t('Cria uma conta para publicar, responder e personalizar o teu avatar.')}</p>
             </div>
-            <button type="button" onClick={onOpenLoginModal} className="mt-3 w-full h-11 rounded-[10px] bg-[#FF6B1A] text-[#111111] text-[14.5px] font-bold brand-chamfer cursor-pointer">{t('Entrar ou criar conta')}</button>
+            <button type="button" onClick={onOpenLoginModal} className="mt-3 w-full h-11 rounded-[10px] bg-[#FF6B1A] text-[#111111] text-[15px] font-bold brand-chamfer cursor-pointer">{t('Entrar ou criar conta')}</button>
           </>
         )}
       </section>
@@ -252,7 +252,7 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
         <div className="min-w-0 space-y-3">
           <header className="px-0.5 pt-1">
             <h1 className="text-[26px] sm:text-[30px] leading-tight font-bold text-[#111111] font-condensada tracking-tight">{t('Comunidade')}</h1>
-            <p className="text-[14.5px] text-[#4A4A4A] mt-0.5">{t('Perguntas, queixas e elogios sobre os transportes. Sem anúncios.')}</p>
+            <p className="text-[15px] text-[#4A4A4A] mt-0.5">{t('Perguntas, queixas e elogios sobre os transportes. Sem anúncios.')}</p>
           </header>
 
           {/* Escrever */}
@@ -307,7 +307,7 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
                   type="button"
                   aria-pressed={tipo === x}
                   onClick={() => setTipo(x)}
-                  className={`shrink-0 h-11 sm:h-10 px-3.5 rounded-full text-[13.5px] font-semibold border cursor-pointer ${tipo === x ? 'bg-[#111111] border-[#111111] text-[#FFFFFF]' : 'bg-[#FFFFFF] border-[#D5D5D0] text-[#2B2B2B] hover:border-[#111111]'}`}
+                  className={`shrink-0 h-11 sm:h-10 px-3.5 rounded-full text-[14px] font-semibold border cursor-pointer ${tipo === x ? 'bg-[#111111] border-[#111111] text-[#FFFFFF]' : 'bg-[#FFFFFF] border-[#D5D5D0] text-[#2B2B2B] hover:border-[#111111]'}`}
                 >
                   {x ? t(PLURAL_TIPO[x]) : t('Todas')}
                 </button>
@@ -317,7 +317,7 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
                 id="filtro-operador"
                 value={operador}
                 onChange={(e) => setOperador(e.target.value)}
-                className="shrink-0 h-11 sm:h-10 px-3 rounded-full text-[13.5px] font-semibold border border-[#8A8A86] bg-[#FFFFFF] text-[#2B2B2B] max-w-[220px] sm:max-w-full cursor-pointer"
+                className="shrink-0 h-11 sm:h-10 px-3 rounded-full text-[14px] font-semibold border border-[#8A8A86] bg-[#FFFFFF] text-[#2B2B2B] max-w-[220px] sm:max-w-full cursor-pointer"
               >
                 <option value="">{t('Todos os operadores')}</option>
                 {OPERADORES_COMUNIDADE.map((o) => <option key={o} value={o}>{t(o)}</option>)}
@@ -325,7 +325,7 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
             </div>
           </div>
 
-          {aviso && <p role="status" className="text-[13.5px] font-semibold text-[#111111] bg-[#FFFFFF] border border-[#E6E6E3] rounded-[10px] p-2.5">{aviso}</p>}
+          {aviso && <p role="status" className="text-[14px] font-semibold text-[#111111] bg-[#FFFFFF] border border-[#E6E6E3] rounded-[10px] p-2.5">{aviso}</p>}
 
           {/* Publicações */}
           <div aria-live="polite" aria-busy={estado === 'a-carregar'}>
@@ -344,7 +344,7 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
               <div className="rounded-[16px] bg-[#FFFFFF] border border-[#E6E6E3] p-6 text-center" role="alert">
                 <p className="text-[16px] font-bold text-[#111111]">{t('Não foi possível carregar a comunidade.')}</p>
                 <p className="text-[14px] text-[#4A4A4A] mt-1">{t('Verifica a ligação e tenta outra vez.')}</p>
-                <button type="button" onClick={() => void carregar(0, false)} className="mt-4 h-11 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[14.5px] font-bold inline-flex items-center gap-2 cursor-pointer">
+                <button type="button" onClick={() => void carregar(0, false)} className="mt-4 h-11 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[15px] font-bold inline-flex items-center gap-2 cursor-pointer">
                   <RefreshCw className="w-4 h-4" aria-hidden="true" />{t('Tentar outra vez')}
                 </button>
               </div>
@@ -355,8 +355,8 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
                 <p className="text-[16px] font-bold text-[#111111]">{t('Precisamos da tua localização')}</p>
                 <p className="text-[14px] text-[#4A4A4A] mt-1">{t('Para ver o que se passa à tua volta, permite a localização no browser. Só usamos a tua zona aproximada.')}</p>
                 <div className="mt-4 flex justify-center gap-2">
-                  <button type="button" onClick={() => void carregar(0, false)} className="h-11 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[14.5px] font-bold cursor-pointer">{t('Tentar outra vez')}</button>
-                  <button type="button" onClick={() => setOrdem('novas')} className="h-11 px-4 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[14.5px] font-semibold text-[#111111] cursor-pointer">{t('Ver as novas')}</button>
+                  <button type="button" onClick={() => void carregar(0, false)} className="h-11 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[15px] font-bold cursor-pointer">{t('Tentar outra vez')}</button>
+                  <button type="button" onClick={() => setOrdem('novas')} className="h-11 px-4 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[15px] font-semibold text-[#111111] cursor-pointer">{t('Ver as novas')}</button>
                 </div>
               </div>
             )}
@@ -364,7 +364,7 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
             {estado === 'ok' && itens.length === 0 && (
               <div className="rounded-[16px] border border-dashed border-[#D5D5D0] bg-[#FFFFFF] p-7 text-center" data-teste="comunidade-vazia">
                 <p className="text-[17px] font-bold text-[#111111]">{ordem === 'perto' ? t('Ainda não há nada por perto') : t('Ainda não há publicações aqui')}</p>
-                <p className="text-[14.5px] text-[#4A4A4A] mt-1">{t('Sê o primeiro a escrever. Uma pergunta, uma queixa ou um elogio ajudam quem anda no mesmo transporte.')}</p>
+                <p className="text-[15px] text-[#4A4A4A] mt-1">{t('Sê o primeiro a escrever. Uma pergunta, uma queixa ou um elogio ajudam quem anda no mesmo transporte.')}</p>
                 <button type="button" onClick={publicarNovo} className="mt-4 h-12 px-5 rounded-[10px] bg-[#FF6B1A] text-[#111111] text-[15px] font-bold brand-chamfer cursor-pointer">{t('Escrever a primeira')}</button>
               </div>
             )}
@@ -429,7 +429,7 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
 
             {estado === 'ok' && proxima !== null && (
               <div className="pt-3 flex justify-center">
-                <button type="button" onClick={mais} disabled={aCarregarMais} className="h-12 px-6 rounded-[10px] bg-[#FFFFFF] border border-[#D5D5D0] text-[14.5px] font-bold text-[#111111] cursor-pointer hover:border-[#111111] disabled:opacity-50">
+                <button type="button" onClick={mais} disabled={aCarregarMais} className="h-12 px-6 rounded-[10px] bg-[#FFFFFF] border border-[#D5D5D0] text-[15px] font-bold text-[#111111] cursor-pointer hover:border-[#111111] disabled:opacity-50">
                   {aCarregarMais ? t('A carregar…') : t('Ver mais')}
                 </button>
               </div>

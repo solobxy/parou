@@ -186,21 +186,21 @@ const ConviteAvisos: React.FC<{ distrito: string; onLigados?: (p: NotificationPr
         {estado === 'ligado' ? (
           <>
             <div className="text-[14px] font-semibold text-[#111111] leading-snug">{t('Avisos ligados')}</div>
-            <div className="text-[12.5px] text-[#5C5C5C] leading-snug mt-0.5">
+            <div className="text-[13px] text-[#5C5C5C] leading-snug mt-0.5">
               {t('Vais receber greves, mau tempo e perturbações graves. Para mudar os distritos, toca no sino lá em cima.')}
             </div>
           </>
         ) : estado === 'bloqueado' ? (
           <>
             <div className="text-[14px] font-semibold text-[#111111] leading-snug">{t('As notificações estão bloqueadas')}</div>
-            <div className="text-[12.5px] text-[#5C5C5C] leading-snug mt-0.5">
+            <div className="text-[13px] text-[#5C5C5C] leading-snug mt-0.5">
               {t('Permite-as nas definições do browser (cadeado ao lado do endereço) ou do telemóvel e tenta outra vez.')}
             </div>
           </>
         ) : (
           <>
             <div className="text-[14px] font-semibold text-[#111111] leading-snug">{t('Recebe estes avisos no telemóvel')}</div>
-            <div className="text-[12.5px] text-[#5C5C5C] leading-snug mt-0.5">
+            <div className="text-[13px] text-[#5C5C5C] leading-snug mt-0.5">
               {t('Greves, mau tempo e perturbações graves em {d}, mesmo com a app fechada.', { d: distrito })}
             </div>
             <button
@@ -412,7 +412,7 @@ function CartaoIncendio({ f, novo }: { f: IncidentePC; novo: boolean }) {
         <div className="text-[15px] font-semibold text-[#111111] leading-snug mt-1">
           {[f.local, f.concelho].filter((x, k, arr) => x && arr.indexOf(x) === k).join(', ') || f.natureza}
         </div>
-        <div className="text-[12.5px] text-[#5C5C5C] mt-0.5">{[f.distrito, t(f.natureza)].filter(Boolean).join(' · ')}</div>
+        <div className="text-[13px] text-[#5C5C5C] mt-0.5">{[f.distrito, t(f.natureza)].filter(Boolean).join(' · ')}</div>
         <div className="flex items-center gap-3 mt-2 text-[12px] text-[#111111] font-medium flex-wrap">
           <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5 text-[#5C5C5C]" /> {f.meios.humanos}</span>
           <span className="inline-flex items-center gap-1"><Truck className="w-3.5 h-3.5 text-[#5C5C5C]" /> {f.meios.terrestres}</span>

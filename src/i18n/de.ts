@@ -308,6 +308,10 @@ export const DE: Record<string, string> = {
   'Viste um acidente, um atraso ou uma avaria? Reporta para avisar quem vai a caminho.': 'Einen Unfall, eine Verspätung oder eine Panne gesehen? Melde es, um alle zu warnen, die gerade unterwegs sind.',
 
   // Fahrpläne
+  'Horários de Natal.': 'Weihnachtsfahrpläne.',
+  'Horários de Ano Novo.': 'Neujahrsfahrpläne.',
+  'Muitos transportes acabam mais cedo na véspera e começam mais tarde no feriado. Confirma a última partida com o operador.': 'Viele Verkehrsmittel fahren am Vorabend nur bis zum frühen Abend und beginnen am Feiertag später. Prüfe die letzte Abfahrt beim Verkehrsunternehmen.',
+  'Linha ou destino': 'Linie oder Ziel',
   'Pesquisar número de linha ou destino...': 'Liniennummer oder Ziel suchen ...',
   'Sem linhas para os filtros indicados.': 'Keine Linien für diese Filter.',
   'Anterior': 'Zurück',

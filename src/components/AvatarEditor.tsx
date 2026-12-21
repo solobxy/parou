@@ -177,7 +177,7 @@ const Conteudo: React.FC<AvatarEditorProps> = ({ aberta, onFechar, avatar, ponto
           {/* Como fica o ícone nos comentários (a medalha vê-se aí, junto ao círculo) */}
           <div className="flex items-center gap-2.5 mb-2" data-teste="previa-comentario">
             <Avatar config={cfg} tamanho={40} />
-            <span className="text-[12.5px] text-[#5C5C5C] leading-tight">{t('Assim aparece nos comentários')}</span>
+            <span className="text-[13px] text-[#5C5C5C] leading-tight">{t('Assim aparece nos comentários')}</span>
           </div>
 
           {/* Pontos e próxima peça */}
@@ -189,7 +189,7 @@ const Conteudo: React.FC<AvatarEditorProps> = ({ aberta, onFechar, avatar, ponto
             <div className="h-2 rounded-full bg-[#E6E6E3] mt-2 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progresso} aria-label={t('Progresso para a próxima peça')}>
               <div className="h-full rounded-full bg-[#FF6B1A]" style={{ width: `${progresso}%` }} />
             </div>
-            <p className="text-[12.5px] text-[#4A4A4A] leading-snug mt-2">
+            <p className="text-[13px] text-[#4A4A4A] leading-snug mt-2">
               {tudoAberto
                 ? (exclusivas.includes('criador') ? t('Conta de Criador: tens todas as peças desbloqueadas.') : t('Tens todas as peças desbloqueadas, e uma medalha só tua.'))
                 : proxima
@@ -244,7 +244,7 @@ const Conteudo: React.FC<AvatarEditorProps> = ({ aberta, onFechar, avatar, ponto
                     draggable={false}
                     loading="lazy"
                   />
-                  <span className="text-[12.5px] leading-tight font-semibold text-[#111111] text-center mt-1 min-h-[30px] flex items-center">{t(item.nome)}</span>
+                  <span className="text-[13px] leading-tight font-semibold text-[#111111] text-center mt-1 min-h-[30px] flex items-center">{t(item.nome)}</span>
                   {/* O que a peça custa em pontos: com cadeado enquanto está bloqueada, e à vista mesmo depois de desbloqueada */}
                   {custo > 0 && (bloqueado ? (
                     <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 h-[22px] px-1.5 rounded-full bg-[#111111] text-[#FFFFFF] text-[12px] font-bold tabular-nums" data-teste={`custo-${categoria.id}-${item.id}`}>

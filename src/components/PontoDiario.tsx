@@ -182,7 +182,7 @@ export const PontoDiario: React.FC<{ user: UserProfile | null }> = ({ user }) =>
                   <div className="h-full rounded-full bg-[#FF6B1A] transition-[width] duration-700 ease-out" style={{ width: `${pct}%` }} />
                 </div>
               )}
-              <p className={`text-[12.5px] text-[#4A4A4A] leading-snug ${peca ? 'mt-1.5' : ''}`}>
+              <p className={`text-[13px] text-[#4A4A4A] leading-snug ${peca ? 'mt-1.5' : ''}`}>
                 {abriuPeca && <><strong className="text-[#111111]">{t('Desbloqueaste: {nome}!', { nome: t(abriuPeca.nome) })}</strong>{' '}</>}
                 {peca && tn(peca.falta, 'Falta {n} pt para: {nome}', 'Faltam {n} pts para: {nome}', { nome: t(peca.nome) })}
               </p>
@@ -203,7 +203,7 @@ export const PontoDiario: React.FC<{ user: UserProfile | null }> = ({ user }) =>
                 <span>{fase === 'a-resgatar' ? t('A resgatar…') : t('Resgatar +1 ponto')}</span>
               </button>
               <div role="alert" className="min-h-0">
-                {erro && <p className="mt-2 text-[12.5px] text-[#B42318] leading-snug">{erro}</p>}
+                {erro && <p className="mt-2 text-[13px] text-[#B42318] leading-snug">{erro}</p>}
               </div>
               <p className="mt-2 text-[12px] text-[#5C5C5C] leading-snug text-center">{t('Um ponto por dia: se faltares, não acumula.')}</p>
             </>
@@ -214,7 +214,7 @@ export const PontoDiario: React.FC<{ user: UserProfile | null }> = ({ user }) =>
                 <div className="mt-0.5 font-condensada text-[32px] leading-none font-bold tabular-nums text-[#111111]">
                   <span role="timer" aria-live="off" data-teste="ponto-diario-contagem">{formatarContagem(ponto.restanteMs)}</span>
                 </div>
-                <div className="mt-1 text-[12.5px] text-[#4A4A4A] leading-tight">{t('Volta {quando}', { quando: quandoFicaPronto(ponto.proximoEm) })}</div>
+                <div className="mt-1 text-[13px] text-[#4A4A4A] leading-tight">{t('Volta {quando}', { quando: quandoFicaPronto(ponto.proximoEm) })}</div>
               </div>
               <div className="mt-3 flex items-center gap-2">
                 <button
@@ -313,7 +313,7 @@ export const PontoDiarioCartao: React.FC<{ user: UserProfile }> = ({ user }) => 
           <p className="mt-1.5 text-[12px] text-[#5C5C5C] leading-snug">{t('Volta {quando}', { quando: quandoFicaPronto(ponto.proximoEm) })}</p>
         </>
       )}
-      <div role="alert">{erro && <p className="mt-2 text-[12.5px] text-[#B42318] leading-snug">{erro}</p>}</div>
+      <div role="alert">{erro && <p className="mt-2 text-[13px] text-[#B42318] leading-snug">{erro}</p>}</div>
     </section>
   );
 };

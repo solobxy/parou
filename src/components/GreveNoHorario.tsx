@@ -106,7 +106,7 @@ export function EtiquetaGreve({ estado, ate, destinoDeSempre, className = '' }: 
       className={`inline-flex items-center gap-1 max-w-full rounded-[6px] bg-[#FFF7ED] border border-[#FFEDD5] px-1.5 py-0.5 text-[12px] font-semibold leading-tight text-[#9A3412] ${className}`}
     >
       <TriangleAlert className="w-3.5 h-3.5 shrink-0 stroke-[2] text-[#C2410C]" aria-hidden="true" />
-      <span className="truncate">{textoGreveDaPartida(estado, ate, destinoDeSempre)}</span>
+      <span className="line-clamp-2 min-w-0">{textoGreveDaPartida(estado, ate, destinoDeSempre)}</span>
     </span>
   );
 }

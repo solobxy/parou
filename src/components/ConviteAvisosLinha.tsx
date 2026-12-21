@@ -161,14 +161,14 @@ export const ConviteAvisosLinha: React.FC = () => {
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-semibold text-[#111111] leading-snug">{titulo}</div>
-            <div className="text-[12.5px] text-[#5C5C5C] leading-snug mt-0.5">{texto}</div>
+            <div className="text-[13px] text-[#5C5C5C] leading-snug mt-0.5">{texto}</div>
             {(estado === 'convite' || estado === 'a-ligar') && (
               <button
                 type="button"
                 onClick={() => void ligar()}
                 disabled={estado === 'a-ligar'}
                 data-teste="convite-avisos-linha-ligar"
-                className="mt-2.5 h-10 px-3.5 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[13.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-70"
+                className="mt-2.5 h-10 px-3.5 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[14px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-70"
               >
                 <Bell className={`w-4 h-4 ${estado === 'a-ligar' ? 'animate-pulse' : ''}`} aria-hidden="true" />
                 {estado === 'a-ligar' ? t('A ligar…') : t('Avisar-me')}

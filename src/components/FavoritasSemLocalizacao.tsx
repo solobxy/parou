@@ -91,17 +91,17 @@ export const FavoritasSemLocalizacao: React.FC<{ paragens: ParagemFavorita[]; ao
             >
               <span className="flex-1 min-w-0">
                 <span className="block text-[15px] font-semibold text-[var(--d6-ink)] leading-tight truncate">{formatTransitName(p.nome)}</span>
-                {p.operador && <span className="block text-[12.5px] text-[var(--d6-muted)] leading-snug truncate">{p.operador}</span>}
+                {p.operador && <span className="block text-[13px] text-[var(--d6-muted)] leading-snug truncate">{p.operador}</span>}
               </span>
               <ChevronRight className="w-4 h-4 text-[var(--d6-muted)] shrink-0" aria-hidden="true" />
             </button>
             {est.estado === 'a-calcular' ? (
-              <span className="mt-2 flex items-center gap-2 text-[12.5px] text-[var(--d6-muted)]">
+              <span className="mt-2 flex items-center gap-2 text-[13px] text-[var(--d6-muted)]">
                 <RefreshCw className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                 {t('A carregar partidas…')}
               </span>
             ) : est.estado === 'erro' ? (
-              <span className="mt-2 flex items-center gap-2 text-[12.5px] text-[var(--d6-muted)]">
+              <span className="mt-2 flex items-center gap-2 text-[13px] text-[var(--d6-muted)]">
                 {t('Não foi possível obter as partidas.')}
                 <span
                   role="button"
@@ -114,7 +114,7 @@ export const FavoritasSemLocalizacao: React.FC<{ paragens: ParagemFavorita[]; ao
                 </span>
               </span>
             ) : est.partidas.length === 0 ? (
-              <span className="mt-2 block text-[12.5px] text-[var(--d6-muted)]">{t('Sem partidas nas próximas horas.')}</span>
+              <span className="mt-2 block text-[13px] text-[var(--d6-muted)]">{t('Sem partidas nas próximas horas.')}</span>
             ) : (
               est.partidas.map((d, i) => {
                 const parsed = parseDepartureTime(d);

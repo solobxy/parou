@@ -551,7 +551,7 @@ export const PortugalMap: React.FC<PortugalMapProps> = ({
             <svg xmlns="http://www.w3.org/2000/svg" width="${larg}" height="${alt}" viewBox="0 0 60 54" aria-hidden="true">
               <polygon points="30,5.5 54.5,49 5.5,49" fill="#FFFFFF" stroke="${cor}" stroke-width="5" stroke-linejoin="round"/>
             </svg>
-            <span style="position:absolute;left:0;right:0;top:${Math.round(alt * 0.665 - tamanhoNumero / 2)}px;text-align:center;color:#111111;font-family:'Barlow Condensed',Barlow,sans-serif;font-weight:800;font-size:${tamanhoNumero}px;line-height:1">${n}</span>
+            <span style="position:absolute;left:0;right:0;top:${Math.round(alt * 0.665 - tamanhoNumero / 2)}px;text-align:center;color:#111111;font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:${tamanhoNumero}px;line-height:1">${n}</span>
           </div>`,
           iconSize: [larg, alt],
           iconAnchor: [larg / 2, alt * 0.62],
@@ -604,7 +604,7 @@ export const PortugalMap: React.FC<PortugalMapProps> = ({
           const ligacao = p.url
             ? `<a href="${escaparHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="pp-a" style="font-weight:600;text-decoration:underline">${escaparHtml(p.fonte)}</a>`
             : escaparHtml(p.fonte);
-          return `<div style="font-family:Barlow,system-ui,sans-serif;min-width:200px;max-width:260px">
+          return `<div style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;min-width:200px;max-width:260px">
           <div class="pp-t" style="font-size:14px;font-weight:700;line-height:1.25">${escaparHtml(p.titulo)}</div>
           ${p.subtitulo ? `<div class="pp-s" style="font-size:12.5px;margin-top:4px;line-height:1.35">${escaparHtml(p.subtitulo)}</div>` : ''}
           ${p.inicio && formatarQuando(p.inicio) ? `<div class="pp-d" style="font-size:12px;margin-top:6px"><strong>${t(p.tipo === 'aviso_tempo' ? 'Desde' : p.tipo === 'sismo' ? 'Hora' : 'Início')}:</strong> ${escaparHtml(formatarQuando(p.inicio))}${p.fim && formatarQuando(p.fim) ? ` · <strong>${t('até')}</strong> ${escaparHtml(formatarQuando(p.fim))}` : ''}</div>` : ''}

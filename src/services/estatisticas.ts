@@ -59,6 +59,17 @@ function repetir() {
   void enviar().then((ok) => { if (!ok) pendente = true; });
 }
 
+/**
+ * Computador fora de Portugal: só conta depois de um gesto de verdade. De 9 a 21/12/2026 um robô (Chrome de Windows, fuso de
+ * Nova Iorque) abriu ~175 000 páginas sem um único gesto e fazia parecer que a PAROU tinha 2 500 pessoas por dia.
+ */
+function precisaDeGesto(): boolean {
+  try {
+    if (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1) return false;
+    return !/^(Europe\/Lisbon|Atlantic\/(Madeira|Azores))$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+  } catch { return false; }
+}
+
 /** Chamar uma vez ao arrancar. Conta a abertura e, se a app ficar aberta em segundo plano, a volta a ela passada meia hora (ou num novo dia). */
 export function iniciarContagem() {
   if (iniciado || typeof window === 'undefined') return;
@@ -71,9 +82,19 @@ export function iniciarContagem() {
     if (Date.now() - ultimoAviso > MEIA_HORA || (diaDoUltimoAviso && diaDeLisboa() !== diaDoUltimoAviso)) avisar();
     else if (pendente) repetir();
   };
-  quandoVisivel();
-  document.addEventListener('visibilitychange', quandoVisivel);
-  window.addEventListener('online', repetir);
+  const comecar = () => {
+    quandoVisivel();
+    document.addEventListener('visibilitychange', quandoVisivel);
+    window.addEventListener('online', repetir);
+  };
+  if (!precisaDeGesto()) { comecar(); return; }
+  const gestos = ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'];
+  const aoGesto = (e: Event) => {
+    if (!e.isTrusted) return;
+    gestos.forEach((g) => window.removeEventListener(g, aoGesto));
+    comecar();
+  };
+  gestos.forEach((g) => window.addEventListener(g, aoGesto, { passive: true }));
 }
 
 /** Para a página de Privacidade: a pessoa quer ser contada? (null = não foi possível saber) */

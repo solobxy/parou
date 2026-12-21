@@ -135,13 +135,13 @@ export const ConviteInstalar: React.FC = () => {
           <img src="/icon-192.png" alt="" width={40} height={40} className="w-10 h-10 rounded-[10px] shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-semibold text-[#111111] leading-snug">{t('Põe a PAROU no ecrã principal')}</div>
-            <div className="text-[12.5px] text-[#5C5C5C] leading-snug mt-0.5">{t('Da próxima vez abre num toque, como uma app.')}</div>
+            <div className="text-[13px] text-[#5C5C5C] leading-snug mt-0.5">{t('Da próxima vez abre num toque, como uma app.')}</div>
             <button
               type="button"
               onClick={() => void tocarInstalar()}
               aria-expanded={umToque ? undefined : verPassos}
               data-teste="convite-instalar-botao"
-              className="mt-2.5 h-10 px-3.5 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[13.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="mt-2.5 h-10 px-3.5 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[14px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               {iphone ? <Share className="w-4 h-4" aria-hidden="true" /> : <Download className={`w-4 h-4 ${aEsperar ? 'animate-pulse' : ''}`} aria-hidden="true" />}
               {umToque ? t('Instalar') : t('Como instalar')}
@@ -160,7 +160,7 @@ export const ConviteInstalar: React.FC = () => {
         {verPassos && (
           <div className="mt-3 border-t border-[#E6E6E3] pt-3" data-teste="convite-instalar-passos">
             {outraApp && (
-              <div className="mb-2.5 text-[12.5px] text-[#111111] leading-snug">
+              <div className="mb-2.5 text-[13px] text-[#111111] leading-snug">
                 {iphone
                   ? t('Estás dentro de outra app: abre primeiro esta página no Safari (no menu, «Abrir no Safari»).')
                   : t('Estás dentro de outra app: abre primeiro esta página no Chrome.')}

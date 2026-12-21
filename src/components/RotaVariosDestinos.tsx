@@ -211,7 +211,7 @@ export function RotaVariosDestinos({ origem, origemNome, destinos, onMudar, onSa
     const destino = destinos[i];
     if (!troco || !destino) return null;
     if (troco.estado === 'espera') {
-      return <p className="text-[12.5px] text-[#5C5C5C] py-1.5">{t('Depende da paragem anterior.')}</p>;
+      return <p className="text-[13px] text-[#5C5C5C] py-1.5">{t('Depende da paragem anterior.')}</p>;
     }
     if (troco.estado === 'a-calcular') {
       return (
@@ -224,7 +224,7 @@ export function RotaVariosDestinos({ origem, origemNome, destinos, onMudar, onSa
     if (troco.estado === 'erro') {
       return (
         <div className="rounded-[12px] bg-[#F4F4F2] p-3">
-          <p className="text-[13.5px] font-semibold text-[#111111]">{t('Não foi possível calcular este percurso.')}</p>
+          <p className="text-[14px] font-semibold text-[#111111]">{t('Não foi possível calcular este percurso.')}</p>
           <button type="button" onClick={() => calcularDesde(i)} className="mt-2 h-10 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[13px] font-semibold cursor-pointer">
             {t('Tentar outra vez')}
           </button>
@@ -234,8 +234,8 @@ export function RotaVariosDestinos({ origem, origemNome, destinos, onMudar, onSa
     if (troco.estado === 'sem-ligacao') {
       return (
         <div className="rounded-[12px] bg-[#F4F4F2] p-3">
-          <p className="text-[13.5px] font-semibold text-[#111111]">{t('Sem ligações encontradas')}</p>
-          <p className="text-[12.5px] text-[#5C5C5C] mt-1 leading-snug">
+          <p className="text-[14px] font-semibold text-[#111111]">{t('Sem ligações encontradas')}</p>
+          <p className="text-[13px] text-[#5C5C5C] mt-1 leading-snug">
             {textoSemLigacao(troco.longe)}
             {i < n - 1 ? ` ${t('As paragens seguintes dependem desta.')}` : ''}
           </p>
@@ -270,7 +270,7 @@ export function RotaVariosDestinos({ origem, origemNome, destinos, onMudar, onSa
           <button
             type="button"
             onClick={() => (abertoAqui ? setAberto(-1) : abrirTroco(i))}
-            className="h-9 px-1 text-[12.5px] font-semibold text-[#111111] underline underline-offset-2 decoration-[#C9C9C4] cursor-pointer"
+            className="h-9 px-1 text-[13px] font-semibold text-[#111111] underline underline-offset-2 decoration-[#C9C9C4] cursor-pointer"
           >
             {abertoAqui ? t('Mostrar só a escolhida') : tn(troco.opcoes.length - 1, 'Ver a outra opção', 'Ver as outras {n} opções')}
           </button>
@@ -299,7 +299,7 @@ export function RotaVariosDestinos({ origem, origemNome, destinos, onMudar, onSa
                 <p className="font-condensada text-[22px] leading-none font-bold text-[#111111] tabular-nums">
                   {textoChegada(ultimoTroco.chegada, inicio ?? ultimoTroco.chegada)}
                 </p>
-                <p className="text-[12.5px] text-[#5C5C5C] mt-1.5 leading-snug">
+                <p className="text-[13px] text-[#5C5C5C] mt-1.5 leading-snug">
                   {[
                     t('Duração total {d}', { d: formatarDuracao(totalMin ?? 0) }),
                     tn(n, '{n} paragem', '{n} paragens'),
@@ -308,12 +308,12 @@ export function RotaVariosDestinos({ origem, origemNome, destinos, onMudar, onSa
                 </p>
               </>
             ) : emCalculo ? (
-              <p className="text-[13.5px] font-semibold text-[#111111] flex items-center gap-2">
+              <p className="text-[14px] font-semibold text-[#111111] flex items-center gap-2">
                 <RefreshCw className="w-4 h-4 animate-spin stroke-[2] shrink-0" />
                 {t('A calcular o percurso {i} de {n}…', { i: Math.min(calculados + 1, n), n })}
               </p>
             ) : (
-              <p className="text-[13.5px] font-semibold text-[#111111] leading-snug">
+              <p className="text-[14px] font-semibold text-[#111111] leading-snug">
                 {falhado >= 0 ? t('Sem ligação para {d}', { d: destinos[falhado]?.dest.title || '' }) : t('A calcular…')}
               </p>
             )}
@@ -321,7 +321,7 @@ export function RotaVariosDestinos({ origem, origemNome, destinos, onMudar, onSa
           <button
             type="button"
             onClick={atualizar}
-            className={`shrink-0 h-10 min-w-10 px-3 max-[379px]:px-0 max-[379px]:justify-center rounded-full text-[12.5px] font-semibold flex items-center gap-1.5 cursor-pointer ${
+            className={`shrink-0 h-10 min-w-10 px-3 max-[379px]:px-0 max-[379px]:justify-center rounded-full text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer ${
               desatualizado ? 'bg-[#111111] text-[#FFFFFF]' : 'bg-[#FFFFFF] text-[#111111] border border-[#E6E6E3]'
             }`}
             aria-label={t('Atualizar horários')}
@@ -335,7 +335,7 @@ export function RotaVariosDestinos({ origem, origemNome, destinos, onMudar, onSa
           {desatualizado ? ` · ${t('Já passou algum tempo: atualiza para ver as horas certas.')}` : ''}
         </p>
         {foco !== null && n > 1 && (
-          <button type="button" onClick={() => setFoco(null)} className="mt-1.5 h-8 text-[12.5px] font-semibold text-[#111111] underline underline-offset-2 decoration-[#C9C9C4] cursor-pointer">
+          <button type="button" onClick={() => setFoco(null)} className="mt-1.5 h-8 text-[13px] font-semibold text-[#111111] underline underline-offset-2 decoration-[#C9C9C4] cursor-pointer">
             {t('Ver tudo no mapa')}
           </button>
         )}
@@ -372,7 +372,7 @@ export function RotaVariosDestinos({ origem, origemNome, destinos, onMudar, onSa
               >
                 <div className="flex items-start gap-1">
                   <div className="min-w-0 flex-1 pt-0.5">
-                    <p className="text-[14.5px] font-semibold text-[#111111] leading-tight break-words">{d.dest.title}</p>
+                    <p className="text-[15px] font-semibold text-[#111111] leading-tight break-words">{d.dest.title}</p>
                     {d.dest.subtitle && <p className="text-[12px] text-[#5C5C5C] mt-0.5 truncate">{d.dest.subtitle}</p>}
                   </div>
                   <div className="flex items-center -mr-1.5 -mt-1 shrink-0">
@@ -388,19 +388,19 @@ export function RotaVariosDestinos({ origem, origemNome, destinos, onMudar, onSa
                   </div>
                 </div>
                 {chegada ? (
-                  <p className="text-[12.5px] text-[#111111] mt-1 tabular-nums">
+                  <p className="text-[13px] text-[#111111] mt-1 tabular-nums">
                     {textoChegada(chegada, inicio ?? chegada)}
                     {!ultimo && d.permanencia > 0 ? <span className="text-[#5C5C5C]"> · {t('segues às {h}', { h: horaDe(chegada + d.permanencia * 60_000) })}</span> : null}
                   </p>
                 ) : null}
                 {!ultimo && (
-                  <label className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] text-[#5C5C5C]">
+                  <label className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-[#5C5C5C]">
                     <Clock className="w-3.5 h-3.5 stroke-[2] shrink-0" />
                     <span>{t('No local:')}</span>
                     <select
                       value={d.permanencia}
                       onChange={(e) => mudarPermanencia(i, Number(e.target.value))}
-                      className="h-9 rounded-[8px] bg-[#F4F4F2] border border-[#E6E6E3] text-[12.5px] font-semibold text-[#111111] pl-2 pr-1 cursor-pointer"
+                      className="h-9 rounded-[8px] bg-[#F4F4F2] border border-[#E6E6E3] text-[13px] font-semibold text-[#111111] pl-2 pr-1 cursor-pointer"
                       aria-label={t('Tempo que ficas em {d}', { d: d.dest.title })}
                     >
                       {PERMANENCIAS_MIN.map((m) => <option key={m} value={m}>{textoPermanencia(m)}</option>)}
@@ -420,14 +420,14 @@ export function RotaVariosDestinos({ origem, origemNome, destinos, onMudar, onSa
             type="button"
             onClick={onAdicionar}
             data-teste="juntar-destino-botao"
-            className="w-full min-h-11 rounded-[12px] border border-dashed border-[#D5D5D0] text-[#111111] text-[13.5px] font-semibold flex items-center justify-center gap-2 px-3 cursor-pointer active:bg-[#F4F4F2] hover:bg-[#F4F4F2]"
+            className="w-full min-h-11 rounded-[12px] border border-dashed border-[#D5D5D0] text-[#111111] text-[14px] font-semibold flex items-center justify-center gap-2 px-3 cursor-pointer active:bg-[#F4F4F2] hover:bg-[#F4F4F2]"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             {t('Adicionar paragem')}
             <span className="text-[#5C5C5C] font-medium tabular-nums">{n}/{MAX_DESTINOS}</span>
           </button>
         ) : (
-          <p className="text-[12.5px] text-[#5C5C5C] text-center py-2">{t('Chegaste ao máximo de {n} paragens.', { n: MAX_DESTINOS })}</p>
+          <p className="text-[13px] text-[#5C5C5C] text-center py-2">{t('Chegaste ao máximo de {n} paragens.', { n: MAX_DESTINOS })}</p>
         )}
       </div>
     </div>

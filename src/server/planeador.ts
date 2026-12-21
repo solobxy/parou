@@ -16,6 +16,7 @@ import { getDatabase, getActiveServiceIds, getAllFeeds } from './db/gtfsDatabase
 import { caminhoDoTroco, caminhoDoTrocoUnir } from './caminhos';
 import { caminhoAPe, distanciasAPe, type CaminhoAPe } from './caminhoAPe';
 import { podarMapa } from './cacheLimitada';
+import { AEROPORTOS } from '../seo/aeroportos';
 import { atualizarTempoReal, camadaTempoReal, horaPrevista } from './tempoRealPlaneador';
 import { janelaTalvez } from './atrasosMedidos';
 import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
@@ -139,6 +140,11 @@ function paragensPerto(lat: number, lon: number, raio = RAIO_A_PE, max = MAX_PAR
 const redeDoPonto = new Map<string, { quando: number; metros: Map<string, number | null> }>();
 const REDE_VALIDADE_MS = 30 * 60_000;
 
+/** O ponto está junto a um terminal de aeroporto (até 700 m) */
+function pertoDeTerminal(lat: number, lon: number): boolean {
+  return AEROPORTOS.some((a) => distM(lat, lon, a.lat, a.lon) <= 700);
+}
+
 /**
  * Metros e minutos a pé até às paragens contados pelas ruas (rede do OpenStreetMap), em vez da linha reta × 1,3: a paragem
  * do outro lado da linha do comboio, de um rio ou de uma autoestrada deixa de parecer "a 2 min". `dist` fica como distância
@@ -165,10 +171,11 @@ function paragensPelaRede(lat: number, lon: number, lista: Paragem[]): Paragem[]
   for (const p of alvos) {
     const m = memo.metros.get(p.id);
     if (m === null || m === undefined) continue;
-    // Sem caminho na rede (terminal de aeroporto fora do grafo pedonal): fica a linha reta.
-    // Volta enorme mas finita (outro lado de um rio): fica, com o custo de uma volta grande.
-    if (!Number.isFinite(m)) continue;
-    const real = m;
+    // Infinity = os dois lados têm ruas, mas não há caminho razoável entre eles (outro lado de uma linha de comboio, de um
+    // rio, de uma via rápida): a paragem fica, com o custo de uma volta grande. Só junto a um terminal de aeroporto é que a
+    // falta de caminho é do mapa (as passagens dentro do edifício não estão lá): aí fica a linha reta.
+    if (!Number.isFinite(m) && pertoDeTerminal(lat, lon)) continue;
+    const real = Number.isFinite(m) ? m : p.dist * 3 + 800;
     const dist = real / DESVIO_RUAS;
     novas.set(p, { ...p, dist, minutos: minutosAPe(dist) });
   }

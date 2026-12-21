@@ -164,7 +164,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
           </div>
 
           {apoio && (
-            <p className="mt-1.5 text-[12.5px] text-[#5C5C5C] leading-snug">
+            <p className="mt-1.5 text-[13px] text-[#5C5C5C] leading-snug">
               {primeira?.isRealtime && (
                 <span className="inline-flex align-[-2px] mr-1" data-teste="em-direto">
                   <Radio className="w-3.5 h-3.5 stroke-[2] text-[#111111]" aria-hidden="true" />
@@ -175,7 +175,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
             </p>
           )}
           {greve && (
-            <p className="mt-1.5 flex items-start gap-1.5 text-[12.5px] text-[#111111] leading-snug" data-teste="greve-rota">
+            <p className="mt-1.5 flex items-start gap-1.5 text-[13px] text-[#111111] leading-snug" data-teste="greve-rota">
               <TriangleAlert className="w-3.5 h-3.5 mt-[2px] shrink-0 stroke-[2.25] text-[#B42318]" aria-hidden="true" />
               <span>
                 <span className="font-semibold">{greve.aviso ? t('Aviso da {o}', { o: greve.operador }) : greve.plenario ? t('Plenário na {o}', { o: greve.operador }) : greve.previsto ? t('Perturbações previstas na {o}', { o: greve.operador }) : t('Greve na {o}', { o: greve.operador })}</span>
@@ -188,11 +188,11 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
 
       {mostrarDetalhes && (
         <div className="px-3 pb-3">
-          <p className="text-[12.5px] text-[#5C5C5C] leading-snug">
+          <p className="text-[13px] text-[#5C5C5C] leading-snug">
             {`${route.departureDayOffset === 1 ? t('Sair amanhã às {h}', { h: route.departureTime }) : route.departureDayOffset ? t('Sair {dia} às {h}', { dia: diaSaida, h: route.departureTime }) : t('Sair às {h}', { h: route.departureTime })} · ${t('{n} min a pé', { n: route.walkingMinutes })}${route.transfersCount ? ` · ${tn(route.transfersCount, '{n} transbordo', '{n} transbordos')}` : ''}`}
           </p>
           {route.possivelAtraso && (
-            <p className="mt-2 text-[12.5px] text-[#111111] leading-snug" data-teste="possivel-atraso">
+            <p className="mt-2 text-[13px] text-[#111111] leading-snug" data-teste="possivel-atraso">
               {t('Sem dados em direto: estes autocarros costumam vir uns minutos atrasados. Se já tiver passado, segue a primeira opção.')}
             </p>
           )}

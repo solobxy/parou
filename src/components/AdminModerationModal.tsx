@@ -144,18 +144,18 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({ isOp
               data-teste={`fila-${id}`}
             >
               <span className="font-condensada text-[22px] leading-none font-bold tabular-nums">{n}</span>
-              <span className="mt-1 text-[12.5px] leading-none font-semibold truncate max-w-full">{nome}</span>
+              <span className="mt-1 text-[13px] leading-none font-semibold truncate max-w-full">{nome}</span>
             </button>
           ))}
         </div>
 
-        <p role="status" aria-live="polite" className="min-h-[20px] text-[13.5px] font-semibold text-[#111111]">{aviso}</p>
+        <p role="status" aria-live="polite" className="min-h-[20px] text-[14px] font-semibold text-[#111111]">{aviso}</p>
 
         {/* ---------------- Conversas ---------------- */}
         {fila === 'conversas' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-[13.5px] text-[#5C5C5C]">
+              <p className="text-[14px] text-[#5C5C5C]">
                 Publicações e respostas denunciadas ou escondidas, à espera da tua decisão.
               </p>
               <button type="button" onClick={() => void carregarConversas()} disabled={aCarregar} className={`${BTN_NEUTRO} shrink-0`} data-teste="atualizar-fila">
@@ -170,7 +170,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({ isOp
               <div className="rounded-[16px] border border-[#E6E6E3] bg-[#F4F4F2] px-4 py-8 text-center">
                 <Check className="w-6 h-6 mx-auto text-[#1F7A3A] stroke-[2.6]" aria-hidden="true" />
                 <p className="mt-2 text-[15px] font-semibold text-[#111111]">Nada por rever</p>
-                <p className="mt-1 text-[13.5px] text-[#5C5C5C]">As denúncias novas aparecem aqui.</p>
+                <p className="mt-1 text-[14px] text-[#5C5C5C]">As denúncias novas aparecem aqui.</p>
               </div>
             )}
             <ul className="space-y-3">
@@ -180,7 +180,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({ isOp
                 for (const m of item.motivos) contagem.set(m, (contagem.get(m) || 0) + 1);
                 return (
                   <li key={item.id} className="rounded-[16px] border border-[#E6E6E3] bg-[#FFFFFF] p-3.5" data-teste="item-moderacao">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-semibold">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold">
                       <span className="rounded-full bg-[#F4F4F2] border border-[#E6E6E3] px-2.5 py-1 text-[#111111]">{item.tipo === 'publicacao' ? 'Publicação' : 'Resposta'}</span>
                       {item.estado === 'oculta' && <span className="rounded-full bg-[#FDECEA] border border-[#F2B8B2] px-2.5 py-1 text-[#9F1D14]">Escondida</span>}
                       {item.denuncias > 0 && (
@@ -191,7 +191,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({ isOp
                       )}
                     </div>
 
-                    <p className="mt-2 text-[12.5px] leading-snug text-[#5C5C5C] break-words">
+                    <p className="mt-2 text-[13px] leading-snug text-[#5C5C5C] break-words">
                       <b className="font-semibold text-[#111111]">{item.nome || 'Conta apagada'}</b>
                       {item.email ? <> · <span className="break-all">{item.email}</span></> : null}
                       <br />
@@ -199,7 +199,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({ isOp
                     </p>
 
                     {item.titulo ? <h3 className="mt-2 text-[16px] leading-snug font-bold text-[#111111] break-words">{item.titulo}</h3> : null}
-                    <p className="mt-1.5 text-[14.5px] leading-relaxed text-[#111111] whitespace-pre-wrap break-words">{item.texto}</p>
+                    <p className="mt-1.5 text-[15px] leading-relaxed text-[#111111] whitespace-pre-wrap break-words">{item.texto}</p>
 
                     {contagem.size > 0 && (
                       <p className="mt-2 text-[13px] text-[#5C5C5C]">
@@ -257,7 +257,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({ isOp
                   type="button"
                   onClick={() => setFiltro(modo)}
                   aria-pressed={filtro === modo}
-                  className={`min-h-[40px] px-3 rounded-full text-[13.5px] font-semibold cursor-pointer border ${
+                  className={`min-h-[40px] px-3 rounded-full text-[14px] font-semibold cursor-pointer border ${
                     filtro === modo ? 'bg-[#111111] border-[#111111] text-[#FFFFFF]' : 'bg-[#F4F4F2] border-[#E6E6E3] text-[#111111] hover:bg-[#E6E6E3]'
                   }`}
                 >
@@ -287,7 +287,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({ isOp
             <ul className="space-y-3">
               {fila === 'ocorrencias' && ocorrenciasVisiveis.map((r) => (
                 <li key={r.id} className="rounded-[16px] border border-[#E6E6E3] bg-[#FFFFFF] p-3.5">
-                  <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-semibold">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold">
                     <span className="rounded-full bg-[#F4F4F2] border border-[#E6E6E3] px-2.5 py-1 text-[#111111]">{r.status}</span>
                     {r.reportsCount ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#FDECEA] border border-[#F2B8B2] px-2.5 py-1 text-[#9F1D14]">
@@ -298,7 +298,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({ isOp
                     <span className="text-[#5C5C5C] font-medium">{r.type} · {new Date(r.timestamp).toLocaleDateString('pt-PT')}</span>
                   </div>
                   <h3 className="mt-2 text-[16px] leading-snug font-bold text-[#111111] break-words">{r.title}</h3>
-                  {r.description && <p className="mt-1 text-[14.5px] leading-relaxed text-[#111111] whitespace-pre-wrap break-words">{r.description}</p>}
+                  {r.description && <p className="mt-1 text-[15px] leading-relaxed text-[#111111] whitespace-pre-wrap break-words">{r.description}</p>}
                   <p className="mt-1.5 text-[13px] text-[#5C5C5C] inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />{r.district}</p>
                   {confirmar === r.id + ':apagar' ? (
                     <Confirmacao texto="Apagar esta ocorrência de vez?" aoCancelar={() => setConfirmar(null)} aoConfirmar={() => void correr(r.id, () => deleteReportDoc(r.id), 'Ocorrência apagada.')} />
@@ -320,7 +320,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({ isOp
 
               {fila === 'reclamacoes' && reclamacoesVisiveis.map((c) => (
                 <li key={c.id} className="rounded-[16px] border border-[#E6E6E3] bg-[#FFFFFF] p-3.5">
-                  <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-semibold">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold">
                     <span className="rounded-full bg-[#F4F4F2] border border-[#E6E6E3] px-2.5 py-1 text-[#111111]">{c.status}</span>
                     {c.reportsCount ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#FDECEA] border border-[#F2B8B2] px-2.5 py-1 text-[#9F1D14]">
@@ -331,7 +331,7 @@ export const AdminModerationModal: React.FC<AdminModerationModalProps> = ({ isOp
                     <span className="text-[#5C5C5C] font-medium">{c.company} · {new Date(c.timestamp).toLocaleDateString('pt-PT')}</span>
                   </div>
                   <h3 className="mt-2 text-[16px] leading-snug font-bold text-[#111111] break-words">{c.title}</h3>
-                  <p className="mt-1 text-[14.5px] leading-relaxed text-[#111111] whitespace-pre-wrap break-words">{c.text}</p>
+                  <p className="mt-1 text-[15px] leading-relaxed text-[#111111] whitespace-pre-wrap break-words">{c.text}</p>
                   {confirmar === c.id + ':apagar' ? (
                     <Confirmacao texto="Apagar esta reclamação de vez?" aoCancelar={() => setConfirmar(null)} aoConfirmar={() => void correr(c.id, () => deleteComplaintDoc(c.id), 'Reclamação apagada.')} />
                   ) : (

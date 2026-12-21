@@ -25,6 +25,25 @@ const LUM_ESCURO = luminancia([17, 17, 17]);
 const ALVO = 5.5;
 const PRETO_COM_FOLGA = 6;
 
+/**
+ * Cor da linha para escrever (número e minutos) sobre o cartão tingido com essa mesma cor: a cor de sempre quando se lê
+ * (≥ 4,8:1), senão a mesma escurecida (temas claros) ou clareada (Escuro) só o necessário. Sem isto a linha F do Metro do
+ * Porto (laranja) ficava a 2,6:1 e o azul da STCP mal se via no Escuro.
+ */
+export function textoSobreTinta(corHex: string | undefined, cartaoHex: string, tinta: number): string | null {
+  const cor = lerRgb(corHex), cartao = lerRgb(cartaoHex);
+  if (!cor || !cartao) return null;
+  const fundo = cartao.map((v, i) => v + (cor[i] - v) * tinta) as Rgb;
+  const lf = luminancia(fundo);
+  const alvo: Rgb = lf < 0.18 ? [255, 255, 255] : [0, 0, 0];
+  let atual: Rgb = cor;
+  for (let i = 0; i <= 25; i++) {
+    atual = cor.map((v, k) => v + (alvo[k] - v) * i * 0.04) as Rgb;
+    if (razao(luminancia(atual), lf) >= 4.8) break;
+  }
+  return emHex(atual);
+}
+
 /** Devolve fundo e texto com contraste >= 5,5:1; o fundo só muda se for preciso e muda pouco. */
 export function chipLegivel(fundoHex?: string, textoPedido?: string): { fundo: string; texto: string } {
   const fundo = lerRgb(fundoHex);

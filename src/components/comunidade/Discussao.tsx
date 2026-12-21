@@ -64,8 +64,8 @@ const CaixaResposta: React.FC<{
   if (!utilizador) {
     return (
       <div className="rounded-[12px] border border-[#E6E6E3] bg-[#FFFFFF] p-3 flex flex-wrap items-center gap-3">
-        <p className="flex-1 min-w-[200px] text-[14.5px] text-[#4A4A4A]">{t('Entra na tua conta para responder.')}</p>
-        <button type="button" onClick={onEntrar} className="h-11 px-4 rounded-[10px] bg-[#FF6B1A] text-[#111111] text-[14.5px] font-bold brand-chamfer cursor-pointer">
+        <p className="flex-1 min-w-[200px] text-[15px] text-[#4A4A4A]">{t('Entra na tua conta para responder.')}</p>
+        <button type="button" onClick={onEntrar} className="h-11 px-4 rounded-[10px] bg-[#FF6B1A] text-[#111111] text-[15px] font-bold brand-chamfer cursor-pointer">
           {t('Entrar')}
         </button>
       </div>
@@ -98,10 +98,10 @@ const CaixaResposta: React.FC<{
           className="w-full px-3 py-2.5 bg-[#FFFFFF] border border-[#D5D5D0] rounded-[10px] text-[16px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111] resize-y min-h-[84px]"
         />
         <div className="flex items-center justify-between gap-2 mt-1.5">
-          <span className="text-[12.5px] text-[#5C5C5C] tabular-nums">{texto.length}/1000</span>
+          <span className="text-[13px] text-[#5C5C5C] tabular-nums">{texto.length}/1000</span>
           <div className="flex gap-2">
             {onCancelar && (
-              <button type="button" onClick={onCancelar} className="h-11 px-4 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[14.5px] font-semibold text-[#111111] cursor-pointer">
+              <button type="button" onClick={onCancelar} className="h-11 px-4 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[15px] font-semibold text-[#111111] cursor-pointer">
                 {t('Cancelar')}
               </button>
             )}
@@ -109,13 +109,13 @@ const CaixaResposta: React.FC<{
               type="submit"
               disabled={!texto.trim() || aEnviar}
               data-teste="enviar-resposta"
-              className="h-11 px-5 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[14.5px] font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              className="h-11 px-5 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[15px] font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
               {aEnviar ? t('A enviar…') : t('Responder')}
             </button>
           </div>
         </div>
-        {erro && <p role="alert" className="mt-2 text-[13.5px] font-semibold text-[#9F1D14] bg-[#FDECEA] rounded-[10px] p-2.5">{erro}</p>}
+        {erro && <p role="alert" className="mt-2 text-[14px] font-semibold text-[#9F1D14] bg-[#FDECEA] rounded-[10px] p-2.5">{erro}</p>}
       </div>
     </form>
   );
@@ -160,7 +160,7 @@ const NoResposta: React.FC<{ no: No; nivel: number; ctx: ContextoResposta }> = (
         ) : (
           <>
             <AutorLinha autor={r.autor} momento={r.criado} oficial={r.oficial} tamanho={32} />
-            <p className="mt-2 text-[15.5px] leading-[1.5] text-[#111111] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{r.texto}</p>
+            <p className="mt-2 text-[16px] leading-[1.5] text-[#111111] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{r.texto}</p>
             <div className="mt-1.5 flex items-center flex-wrap gap-x-1 gap-y-0.5 -ml-1">
               <VotoPilula pontos={r.pontos} meuVoto={r.meuVoto} desativado={r.meu} aoVotar={(v) => ctx.aoVotar(r.id, v)} />
               <button
@@ -200,7 +200,7 @@ const NoResposta: React.FC<{ no: No; nivel: number; ctx: ContextoResposta }> = (
             type="button"
             onClick={() => ctx.alternarRecolha(r.id)}
             aria-expanded={!recolhida}
-            className="mt-0.5 h-11 pr-3 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#4A4A4A] hover:text-[#111111] cursor-pointer"
+            className="mt-0.5 h-11 pr-3 inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#4A4A4A] hover:text-[#111111] cursor-pointer"
           >
             {recolhida ? <ChevronDown className="w-4 h-4" aria-hidden="true" /> : <ChevronUp className="w-4 h-4" aria-hidden="true" />}
             {recolhida
@@ -332,7 +332,7 @@ export const Discussao: React.FC<DiscussaoProps> = ({ id, utilizador, onEntrar, 
     <button
       type="button"
       onClick={onVoltar}
-      className="-ml-2 h-11 px-2 pr-3 inline-flex items-center gap-1.5 rounded-full text-[14.5px] font-semibold text-[#111111] hover:bg-[#E6E6E3] cursor-pointer"
+      className="-ml-2 h-11 px-2 pr-3 inline-flex items-center gap-1.5 rounded-full text-[15px] font-semibold text-[#111111] hover:bg-[#E6E6E3] cursor-pointer"
     >
       <ArrowLeft className="w-5 h-5 stroke-[2.2]" aria-hidden="true" />{t('Comunidade')}
     </button>
@@ -358,14 +358,14 @@ export const Discussao: React.FC<DiscussaoProps> = ({ id, utilizador, onEntrar, 
         {voltar}
         <div className="mt-2 rounded-[16px] bg-[#FFFFFF] border border-[#E6E6E3] p-6 text-center" role="alert">
           <p className="text-[17px] font-bold text-[#111111]">{semRede ? t('Não foi possível carregar a conversa.') : t('Esta conversa já não está disponível.')}</p>
-          <p className="text-[14.5px] text-[#4A4A4A] mt-1">{semRede ? t('Verifica a ligação e tenta outra vez.') : t('Pode ter sido apagada ou estar à espera de revisão.')}</p>
+          <p className="text-[15px] text-[#4A4A4A] mt-1">{semRede ? t('Verifica a ligação e tenta outra vez.') : t('Pode ter sido apagada ou estar à espera de revisão.')}</p>
           <div className="mt-4 flex justify-center gap-2">
             {semRede && (
-              <button type="button" onClick={() => { setEstado('a-carregar'); void carregar(); }} className="h-11 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[14.5px] font-bold inline-flex items-center gap-2 cursor-pointer">
+              <button type="button" onClick={() => { setEstado('a-carregar'); void carregar(); }} className="h-11 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[15px] font-bold inline-flex items-center gap-2 cursor-pointer">
                 <RefreshCw className="w-4 h-4" aria-hidden="true" />{t('Tentar outra vez')}
               </button>
             )}
-            <button type="button" onClick={onVoltar} className="h-11 px-4 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[14.5px] font-semibold text-[#111111] cursor-pointer">
+            <button type="button" onClick={onVoltar} className="h-11 px-4 rounded-[10px] bg-[#F4F4F2] border border-[#E6E6E3] text-[15px] font-semibold text-[#111111] cursor-pointer">
               {t('Ver a comunidade')}
             </button>
           </div>
@@ -402,7 +402,7 @@ export const Discussao: React.FC<DiscussaoProps> = ({ id, utilizador, onEntrar, 
         </div>
 
         {oculta && (
-          <p role="status" className="mt-3 text-[13.5px] font-semibold text-[#8A4B00] bg-[#FFF4E0] rounded-[10px] p-2.5">
+          <p role="status" className="mt-3 text-[14px] font-semibold text-[#8A4B00] bg-[#FFF4E0] rounded-[10px] p-2.5">
             {t('Esta publicação está escondida por denúncias, à espera de revisão. Só tu a consegues ver.')}
           </p>
         )}
@@ -448,7 +448,7 @@ export const Discussao: React.FC<DiscussaoProps> = ({ id, utilizador, onEntrar, 
           <p className="text-[14px] text-[#5C5C5C] px-1">{t('Esta publicação já não aceita respostas.')}</p>
         )}
 
-        {aviso && <p role="status" className="mt-3 text-[13.5px] font-semibold text-[#111111] bg-[#FFFFFF] border border-[#E6E6E3] rounded-[10px] p-2.5">{aviso}</p>}
+        {aviso && <p role="status" className="mt-3 text-[14px] font-semibold text-[#111111] bg-[#FFFFFF] border border-[#E6E6E3] rounded-[10px] p-2.5">{aviso}</p>}
 
         {arvore.length > 1 && (
           <div className="mt-4 flex items-center gap-2">
@@ -461,7 +461,7 @@ export const Discussao: React.FC<DiscussaoProps> = ({ id, utilizador, onEntrar, 
                   role="radio"
                   aria-checked={ordem === o}
                   onClick={() => setOrdem(o)}
-                  className={`h-10 px-4 rounded-full text-[13.5px] font-bold cursor-pointer ${ordem === o ? 'bg-[#111111] text-[#FFFFFF]' : 'text-[#4A4A4A] hover:text-[#111111]'}`}
+                  className={`h-10 px-4 rounded-full text-[14px] font-bold cursor-pointer ${ordem === o ? 'bg-[#111111] text-[#FFFFFF]' : 'text-[#4A4A4A] hover:text-[#111111]'}`}
                 >
                   {o === 'melhores' ? t('Melhores') : t('Mais recentes')}
                 </button>

@@ -13,7 +13,7 @@ export function Secao({ titulo, children, id }: { titulo: string; children: Reac
   return (
     <section id={id} className="space-y-2 scroll-mt-20">
       <h2 className="text-[17px] font-bold text-[#111111] leading-snug">{titulo}</h2>
-      <div className="text-[14.5px] text-[#2B2B2B] leading-relaxed space-y-2">{children}</div>
+      <div className="text-[15px] text-[#2B2B2B] leading-relaxed space-y-2">{children}</div>
     </section>
   );
 }
@@ -35,7 +35,7 @@ export function PreferenciaContagem() {
       onClick={mudar}
       disabled={aGuardar}
       data-teste="preferencia-contagem"
-      className="mt-1 h-10 px-4 rounded-[10px] border border-[#E6E6E3] bg-[#F4F4F2] text-[13.5px] font-semibold text-[#111111] cursor-pointer disabled:opacity-60"
+      className="mt-1 h-10 px-4 rounded-[10px] border border-[#E6E6E3] bg-[#F4F4F2] text-[14px] font-semibold text-[#111111] cursor-pointer disabled:opacity-60"
     >
       {contar ? t('Não contar as minhas visitas') : t('Voltar a contar as minhas visitas')}
     </button>
@@ -71,7 +71,7 @@ export function ApagarAqui() {
         {t('Tens a sessão iniciada como')} <strong className="break-all">{conta.email || conta.displayName}</strong>. {t('Escreve a palavra-passe para apagares já esta conta. Não se pode desfazer.')}
       </p>
       <label className="block">
-        <span className="text-[12.5px] font-semibold text-[#111111]">{t('Palavra-passe')}</span>
+        <span className="text-[13px] font-semibold text-[#111111]">{t('Palavra-passe')}</span>
         <input
           type="password"
           value={palavra}

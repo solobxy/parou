@@ -357,13 +357,13 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
                   ))}
                 </ul>
               ) : sugestoes ? (
-                <p className="text-[13.5px] text-[#5C5C5C] leading-snug px-1">
+                <p className="text-[14px] text-[#5C5C5C] leading-snug px-1">
                   {sugestoes.falhou
                     ? t('Não foi possível pesquisar agora. Verifica a ligação e tenta outra vez.')
                     : t('Não encontrámos «{t}». Tenta outro nome ou morada.', { t: linhaAtiva?.texto.trim() || '' })}
                 </p>
               ) : (
-                <p className="text-[13.5px] text-[#5C5C5C] px-1 flex items-center gap-2">
+                <p className="text-[14px] text-[#5C5C5C] px-1 flex items-center gap-2">
                   <RefreshCw className="w-3.5 h-3.5 animate-spin stroke-[2] shrink-0" />
                   {t('A procurar…')}
                 </p>
@@ -371,7 +371,7 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
             </div>
           )}
           {!aPesquisar && (
-            <p className="mt-3 px-1 text-[12.5px] text-[#5C5C5C] leading-snug">
+            <p className="mt-3 px-1 text-[13px] text-[#5C5C5C] leading-snug">
               {n > 1
                 ? t('Arrasta ≡ para mudar a ordem. As rotas são calculadas por esta ordem.')
                 : t('Escreve o local ou a morada. Com "+ Adicionar paragem" podes juntar até {n} paragens na mesma viagem.', { n: MAX_DESTINOS })}
@@ -381,7 +381,7 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
 
         <footer className="shrink-0 px-4 sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[#E6E6E3] bg-[#FFFFFF]">
           {textoPendente && !aPesquisar && (
-            <p className="text-[12.5px] text-[#5C5C5C] mb-2 truncate">{t('Escolhe um dos resultados para «{t}».', { t: textoPendente.texto.trim() })}</p>
+            <p className="text-[13px] text-[#5C5C5C] mb-2 truncate">{t('Escolhe um dos resultados para «{t}».', { t: textoPendente.texto.trim() })}</p>
           )}
           <button
             type="button"

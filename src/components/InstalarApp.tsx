@@ -119,7 +119,7 @@ export const PassosIphone: React.FC = () => {
   const browser = browserIosNoAparelho();
   if (browser === 'chrome') {
     return (
-      <ol className="text-[13.5px] text-[#111111] space-y-1.5 list-decimal pl-4">
+      <ol className="text-[14px] text-[#111111] space-y-1.5 list-decimal pl-4">
         <li>{t('Toca em Partilhar na barra de endereço')} <Share className="w-3.5 h-3.5 inline -mt-0.5" /> {t('(ou no menu ⋯).')}</li>
         <li>{t('Escolhe')} <strong>{t('Adicionar ao ecrã principal')}</strong>.</li>
         <li>{t('Toca em')} <strong>{t('Adicionar')}</strong>.</li>
@@ -128,7 +128,7 @@ export const PassosIphone: React.FC = () => {
   }
   if (browser === 'firefox' || browser === 'edge') {
     return (
-      <ol className="text-[13.5px] text-[#111111] space-y-1.5 list-decimal pl-4">
+      <ol className="text-[14px] text-[#111111] space-y-1.5 list-decimal pl-4">
         <li>{t('Toca no menu do browser e depois em')} <strong>{t('Partilhar')}</strong> <Share className="w-3.5 h-3.5 inline -mt-0.5" />.</li>
         <li>{t('Escolhe')} <strong>{t('Adicionar ao ecrã principal')}</strong>.</li>
         <li>{t('Toca em')} <strong>{t('Adicionar')}</strong>.</li>
@@ -136,7 +136,7 @@ export const PassosIphone: React.FC = () => {
     );
   }
   return (
-    <ol className="text-[13.5px] text-[#111111] space-y-1.5 list-decimal pl-4">
+    <ol className="text-[14px] text-[#111111] space-y-1.5 list-decimal pl-4">
       <li>{t('Toca em')} <strong>⋯</strong> {t('e depois em')} <strong>{t('Partilhar')}</strong> <Share className="w-3.5 h-3.5 inline -mt-0.5" />. {t('Nas versões anteriores, Partilhar está na barra do Safari.')}</li>
       <li>{t('Escolhe')} <strong>{t('Adicionar ao ecrã principal')}</strong>.</li>
       <li>{t('Toca em')} <strong>{t('Adicionar')}</strong>.</li>
@@ -146,12 +146,12 @@ export const PassosIphone: React.FC = () => {
 
 const AvisoSamsung: React.FC<{ onAqui?: () => void }> = ({ onAqui }) => (
   <div className="mb-2.5 rounded-[10px] bg-[#FFF6E5] border border-[#F3DDB0] p-2.5" data-teste="aviso-samsung">
-    <p className="text-[12.5px] leading-snug text-[#111111]">
+    <p className="text-[13px] leading-snug text-[#111111]">
       {t('No Samsung Internet o Google Play Protect pode mostrar «App insegura bloqueada». É um falso alarme, mas no Chrome a instalação faz-se sem avisos.')}
     </p>
     <div className="mt-2 flex flex-wrap items-center gap-2">
       <a href={enderecoChrome()} className="h-10 px-3.5 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[13px] font-semibold inline-flex items-center" data-teste="abrir-no-chrome">{t('Abrir no Chrome')}</a>
-      {onAqui && <button type="button" onClick={onAqui} className="h-10 px-2 text-[12.5px] font-semibold text-[#4A4A4A] underline underline-offset-2 cursor-pointer" data-teste="instalar-aqui">{t('Instalar aqui mesmo')}</button>}
+      {onAqui && <button type="button" onClick={onAqui} className="h-10 px-2 text-[13px] font-semibold text-[#4A4A4A] underline underline-offset-2 cursor-pointer" data-teste="instalar-aqui">{t('Instalar aqui mesmo')}</button>}
     </div>
     <p className="mt-1.5 text-[12px] text-[#5C5C5C] leading-snug">{t('Se aparecer o aviso, toca em «Mais detalhes» e depois em «Instalar mesmo assim».')}</p>
   </div>
@@ -160,7 +160,7 @@ const AvisoSamsung: React.FC<{ onAqui?: () => void }> = ({ onAqui }) => (
 export const PassosAndroid: React.FC<{ onAqui?: () => void }> = ({ onAqui }) => (
   <>
   {eSamsung() && <AvisoSamsung onAqui={onAqui} />}
-  <ol className="text-[12.5px] text-[#111111] space-y-1 list-decimal pl-4">
+  <ol className="text-[13px] text-[#111111] space-y-1 list-decimal pl-4">
     <li>Toca no menu <strong>⋮</strong> do browser (canto superior direito).</li>
     <li>Escolhe <strong>Instalar app</strong> {t('ou')} <strong>Adicionar ao ecrã principal</strong>.</li>
     <li>Confirma em <strong>{t('Instalar')}</strong>.</li>
@@ -170,7 +170,7 @@ export const PassosAndroid: React.FC<{ onAqui?: () => void }> = ({ onAqui }) => 
 );
 
 export const PassosComputador: React.FC = () => (
-  <ol className="text-[12.5px] text-[#111111] space-y-1 list-decimal pl-4">
+  <ol className="text-[13px] text-[#111111] space-y-1 list-decimal pl-4">
     <li>No <strong>Chrome</strong> ou no <strong>Edge</strong>: toca no ícone de instalar na barra do endereço (ou menu › <strong>Instalar PAROU</strong>).</li>
     <li>No <strong>Safari</strong> (Mac): menu Ficheiro › <strong>Adicionar à Dock</strong>.</li>
   </ol>
@@ -212,7 +212,7 @@ export const BotaoInstalar: React.FC = () => {
           <div className="fixed right-3 top-[64px] z-50 w-[min(300px,calc(100vw-24px))] rounded-[12px] border border-[#E6E6E3] bg-[#FFFFFF] p-3.5 shadow-lg" role="dialog" aria-label={t('Como instalar')}>
             <div className="flex items-center gap-2.5 mb-2">
               <img src="/icon-192.png" alt="" className="w-8 h-8 rounded-[8px]" />
-              <div className="text-[13.5px] font-semibold text-[#111111] leading-tight">Instalar a PAROU{plataforma === 'iphone' ? ` ${t('no iPhone ou iPad')}` : ''}</div>
+              <div className="text-[14px] font-semibold text-[#111111] leading-tight">Instalar a PAROU{plataforma === 'iphone' ? ` ${t('no iPhone ou iPad')}` : ''}</div>
             </div>
             {plataforma === 'iphone' ? <PassosIphone /> : plataforma === 'android' ? <PassosAndroid onAqui={() => void instalarAqui()} /> : <PassosComputador />}
           </div>
@@ -249,7 +249,7 @@ export const BotaoInstalarPagina: React.FC = () => {
         onClick={() => void tocar()}
         aria-expanded={verPassos}
         data-teste="instalar-pagina-botao"
-        className="w-full sm:w-auto min-h-11 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[14.5px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+        className="w-full sm:w-auto min-h-11 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[15px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
       >
         <Download className={`w-[18px] h-[18px] shrink-0 stroke-[2.4] ${aEsperar ? 'animate-pulse' : ''}`} aria-hidden="true" />
         <span>{t('Instalar a app')}</span>
@@ -258,7 +258,7 @@ export const BotaoInstalarPagina: React.FC = () => {
         <div className="mt-2.5 rounded-[12px] border border-[#E6E6E3] bg-[#FFFFFF] p-3.5" role="region" aria-label={t('Como instalar')}>
           <div className="flex items-center gap-2.5 mb-2">
             <img src="/icon-192.png" alt="" className="w-8 h-8 rounded-[8px]" />
-            <div className="text-[13.5px] font-semibold text-[#111111] leading-tight">Instalar a PAROU{plataforma === 'iphone' ? ` ${t('no iPhone ou iPad')}` : ''}</div>
+            <div className="text-[14px] font-semibold text-[#111111] leading-tight">Instalar a PAROU{plataforma === 'iphone' ? ` ${t('no iPhone ou iPad')}` : ''}</div>
           </div>
           {plataforma === 'iphone' ? <PassosIphone /> : plataforma === 'android' ? <PassosAndroid onAqui={() => void instalarAqui()} /> : <PassosComputador />}
         </div>
@@ -298,7 +298,7 @@ export const InstalarApp: React.FC = () => {
         <img src="/icon-192.png" alt="" className="w-10 h-10 rounded-[10px] shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="text-[14px] font-semibold text-[#111111] leading-snug">{t('Põe a PAROU no ecrã principal')}</div>
-          <div className="text-[12.5px] text-[#5C5C5C] leading-snug mt-0.5">
+          <div className="text-[13px] text-[#5C5C5C] leading-snug mt-0.5">
             {t('Abre como uma app, num toque, e os teus favoritos ficam sempre guardados.')}
           </div>
           <button

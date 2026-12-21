@@ -45,7 +45,7 @@ export const AutorLinha: React.FC<{
       <Avatar config={autor.avatar} tamanho={tamanho} />
       <div className="min-w-0 leading-tight">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[14.5px] font-bold text-[#111111] truncate max-w-[180px] sm:max-w-[260px]">{nome}</span>
+          <span className="text-[15px] font-bold text-[#111111] truncate max-w-[180px] sm:max-w-[260px]">{nome}</span>
           {autor.criador && <SeloCriador />}
           {autor.pioneiro && !autor.criador && <MedalhaPioneiro />}
           {(oficial || autor.operador) && (
@@ -55,7 +55,7 @@ export const AutorLinha: React.FC<{
             </span>
           )}
         </div>
-        <div className="text-[12.5px] text-[#5C5C5C] mt-0.5 flex items-center gap-1.5 flex-wrap">
+        <div className="text-[13px] text-[#5C5C5C] mt-0.5 flex items-center gap-1.5 flex-wrap">
           {!autor.apagada && <span className="tabular-nums">{t('{n} pts', { n: autor.pontos })}</span>}
           {!autor.apagada && <span aria-hidden="true">·</span>}
           <span>{tempoRelativo(momento)}</span>

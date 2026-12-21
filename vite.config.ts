@@ -175,9 +175,17 @@ export default defineConfig(async ({ command }) => {
         injectRegister: 'script-defer',
         // sw-offline.js: sem rede, a app usa as últimas partidas, paragens, linhas e mapa guardados (ver o ficheiro); as letras
         // também ficam guardadas para a app abrir igual sem rede
-        includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png', 'sw-push-handler.js', 'sw-offline.js', 'fontes/*.woff'],
+        includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png', 'sw-push-handler.js', 'sw-offline.js', 'fontes/plusjakarta-*.woff2'],
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          // Guardar logo só o que serve a quem anda de transportes. Ecrãs de administração, editor de avatar, cartazes e as outras
+          // línguas (~900 KB com dados móveis, na 1.ª visita) vêm da rede quando se abrem e ficam na cache normal do browser.
+          globIgnores: ['**/Painel*.js', '**/Admin*.js', '**/cartazAviso*.js', '**/AvatarEditor*.js', '**/Coverage*.js', '**/PublicSources*.js', '**/{en,de,fr}-*.js', '**/paginasInfo{En,De,Fr}-*.js'],
+          runtimeCaching: [{
+            urlPattern: ({ url, sameOrigin }: any) => sameOrigin && /^\/assets\/.+\.js$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'parou-pedacos', expiration: { maxEntries: 60, maxAgeSeconds: 30 * 24 * 3600 } },
+          }],
           importScripts: ['/sw-push-handler.js', '/sw-offline.js'],
           // Versão nova entra logo (sem ficar presa na antiga) e a API nunca vem da cache
           skipWaiting: true,

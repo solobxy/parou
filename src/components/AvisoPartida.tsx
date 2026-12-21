@@ -72,7 +72,7 @@ export function AvisoPartida({ route }: { route: TransitRouteOption }) {
   if (ativo) {
     return (
       <div className="mt-2.5 flex items-center justify-between gap-2 rounded-[10px] bg-[#F4F4F2] px-3 py-2" onClick={(e) => e.stopPropagation()}>
-        <span className="min-w-0 flex items-center gap-2 text-[12.5px] font-semibold text-[#111111] leading-snug">
+        <span className="min-w-0 flex items-center gap-2 text-[13px] font-semibold text-[#111111] leading-snug">
           <BellRing className="w-4 h-4 text-[#C2410C] shrink-0" aria-hidden="true" />
           {ativo.direto ? t('Aviso por volta das {h}, com o transporte em direto', { h: hora(ativo.quando) }) : t('Aviso às {h}', { h: hora(ativo.quando) })}
         </span>
@@ -95,7 +95,7 @@ export function AvisoPartida({ route }: { route: TransitRouteOption }) {
             key={m}
             disabled={aPedir !== null}
             onClick={() => marcar(m)}
-            className="h-9 px-3 rounded-[10px] border border-[#E6E6E3] bg-[#FFFFFF] text-[12.5px] font-semibold text-[#111111] active:bg-[#F4F4F2] disabled:opacity-60 cursor-pointer"
+            className="h-9 px-3 rounded-[10px] border border-[#E6E6E3] bg-[#FFFFFF] text-[13px] font-semibold text-[#111111] active:bg-[#F4F4F2] disabled:opacity-60 cursor-pointer"
           >
             {aPedir === m ? '…' : t('{n} min antes', { n: m })}
           </button>

@@ -52,7 +52,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
               <div className={`d6-tab-capsula ${isActive ? 'd6-tab-capsula-ativa' : ''}`}>
                 <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.35]' : 'stroke-[2]'}`} />
               </div>
-              <span className={`text-[11.5px] max-[340px]:text-[11px] mt-1 leading-none tracking-[-0.01em] max-w-full truncate ${isActive ? 'font-semibold text-[var(--d6-ink)]' : 'font-medium text-[var(--d6-muted)]'}`}>
+              <span className={`text-[12px] max-[340px]:text-[11px] mt-1 leading-none tracking-[-0.01em] max-[340px]:tracking-[-0.045em] max-w-full truncate max-[340px]:max-w-none max-[340px]:overflow-visible ${isActive ? 'font-semibold text-[var(--d6-ink)]' : 'font-medium text-[var(--d6-muted)]'}`}>
                 {t(tab.label)}
               </span>
             </button>
