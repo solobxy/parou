@@ -8,7 +8,7 @@ export interface LogoProps {
 
 /**
  * Logótipo oficial PAROU
- * Símbolo vetorial com máscara de corte + "PAROU" à direita em Barlow Condensed 700.
+ * Símbolo vetorial com máscara de corte + "PAROU" à direita em Plus Jakarta Sans 800.
  * A linha usa currentColor (#111111 em claro, #FFFFFF em escuro) e o ponto é #FF6B1A.
  */
 export const Logo: React.FC<LogoProps> = ({
@@ -52,10 +52,11 @@ export const Logo: React.FC<LogoProps> = ({
 
       {showText && (
         <span
-          className="font-condensada font-bold leading-none"
+          className="font-extrabold leading-none"
           style={{
             fontSize: `${fontSize}px`,
-            letterSpacing: '0.06em',
+            letterSpacing: '0.04em',
+            fontFamily: 'var(--font-sans)',
           }}
         >
           PAROU

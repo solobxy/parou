@@ -86,7 +86,7 @@ import {
 } from '../types/perto';
 import { CentralAlert } from '../types/alerts';
 import { LineChip } from './LineChip';
-import { SeloModoLinha, estiloTintaLinha, codigoLinhaCurto } from './SeloLinha';
+import { CartaoPartida } from './CartaoPartida';
 import { FavoritasSemLocalizacao, ParagensRapidas, paragensFavoritas, resolverNomesParagensFixadas, type ParagemFavorita } from './FavoritasSemLocalizacao';
 import { AvisoPartida, AvisoPartidaParagem } from './AvisoPartida';
 import { EstadoPartida } from './EstadoPartida';
@@ -396,7 +396,7 @@ function desenharPercurso(grupo: L.LayerGroup, legs: TransitRouteOption['legs'],
       zIndexOffset: 500,
       icon: L.divIcon({
         className: 'parou-rota-linha',
-        html: `<div style="display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:22px;padding:0 6px;border-radius:5px;background:${fundo};color:${textoChip};border:2px solid #FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.35);font:700 13px/1 'Barlow Condensed',Inter,sans-serif;white-space:nowrap">${escaparHtmlMapa(leg.lineCode || '')}</div>`,
+        html: `<div style="display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:22px;padding:0 6px;border-radius:5px;background:${fundo};color:${textoChip};border:2px solid #FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.35);font:700 13px/1 'Plus Jakarta Sans',Inter,sans-serif;white-space:nowrap">${escaparHtmlMapa(leg.lineCode || '')}</div>`,
         iconSize: [40, 22],
         iconAnchor: [20, 11],
       }),
@@ -1913,7 +1913,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         title,
         icon: L.divIcon({
           className: 'parou-rota-destino',
-          html: `<div style="width:28px;height:28px;border-radius:9999px;background:#111111;border:3px solid #FFFFFF;box-shadow:0 0 0 3px var(--cor-destaque,#FF6B1A),0 4px 10px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:#FFFFFF;font:700 14px/1 'Barlow Condensed',Inter,sans-serif">${i + 1}</div>`,
+          html: `<div style="width:28px;height:28px;border-radius:9999px;background:#111111;border:3px solid #FFFFFF;box-shadow:0 0 0 3px var(--cor-destaque,#FF6B1A),0 4px 10px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:#FFFFFF;font:700 14px/1 'Plus Jakarta Sans',Inter,sans-serif">${i + 1}</div>`,
           iconSize: [28, 28],
           iconAnchor: [14, 14],
         }),
@@ -2886,28 +2886,26 @@ export const PertoView: React.FC<PertoViewProps> = ({
           </div>
         )}
         {/* Cabeçalho (telemóvel) */}
-        <div className={`${emRota ? 'hidden ' : ''}lg:hidden shrink-0 px-4 pt-2 pb-2.5`}>
-          <div className="mt-2.5 flex items-end justify-between gap-3">
+        <div className={`${emRota ? 'hidden ' : ''}lg:hidden shrink-0 px-4 pt-3 pb-2`}>
+          <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="font-condensada text-[24px] leading-none font-bold text-[var(--d6-ink)]">
+              <h2 className="d6-titulo whitespace-nowrap">
                 {t('Transportes perto')}
               </h2>
-              <p className="text-[12px] text-[#5C5C5C] mt-1 truncate">{subtitulo}</p>
-              <FrescuraDados quando={lastFetchedAt} aoAtualizar={() => loadNearbyDataRef.current?.()} />
+              <p className="sr-only">{subtitulo}</p>
             </div>
-            <div className="shrink-0 flex items-center gap-2">
-              {botaoFavoritos}
+            <div className="shrink-0 flex items-center gap-1.5">
+              <FrescuraDados compacto quando={lastFetchedAt} aoAtualizar={() => loadNearbyDataRef.current?.()} />
               {localizacaoPronta && (userCoords?.isManual ? (
                 <button
                   onClick={() => activateLocation(true)}
-                  className="shrink-0 h-8 px-3 rounded-full bg-[#111111] text-[#FFFFFF] text-[12px] font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="shrink-0 h-8 px-3 rounded-full bg-[var(--d6-pill)] text-[var(--d6-pill-text)] text-[12px] font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <LocateFixed className="w-3.5 h-3.5 stroke-[2.25]" /> {t('Usar GPS')}
                 </button>
               ) : (
-                // Indicador, não botão: sem pílula nem ponto a pulsar (46 toques em vão num mês quando parecia um botão)
-                <span className="shrink-0 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#5C5C5C]" data-estado-rede={semRede ? 'guardado' : haTempoReal ? 'ao-vivo' : 'horario'}>
-                  <span className={`w-2 h-2 rounded-full ${semRede || !haTempoReal ? 'bg-[#6B6B6B]' : 'bg-[#16A34A]'}`} aria-hidden="true" />
+                <span className="shrink-0 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--d6-muted)]" data-estado-rede={semRede ? 'guardado' : haTempoReal ? 'ao-vivo' : 'horario'}>
+                  <span className={`w-2 h-2 rounded-full ${semRede || !haTempoReal ? 'bg-[#94A3B8]' : 'bg-[#229A52]'}`} aria-hidden="true" />
                   {semRede ? t('Guardado') : haTempoReal ? t('Ao vivo') : t('Horário')}
                 </span>
               ))}
@@ -2920,7 +2918,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
           <div className="flex items-center justify-between">
             {/* O logótipo já está no topo: aqui o título do painel, como no telemóvel */}
             <div>
-              <h2 className="font-condensada text-[22px] leading-none font-bold text-[#111111]">{t('Transportes perto')}</h2>
+              <h2 className="d6-titulo text-[22px]">{t('Transportes perto')}</h2>
               <FrescuraDados quando={lastFetchedAt} aoAtualizar={() => loadNearbyDataRef.current?.()} />
             </div>
             <div className="flex items-center gap-3">
@@ -2997,17 +2995,19 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
         {/* Filtros por modo */}
         {!emRota && (
-        <div className="flex items-center px-3 lg:px-4 pb-2 lg:py-2 lg:border-b lg:border-[#E6E6E3] gap-1.5 overflow-x-auto shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex items-center px-2.5 lg:px-4 pb-2.5 lg:py-2 lg:border-b lg:border-[#E6E6E3] gap-1 overflow-x-auto shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(['todos', 'autocarro', 'metro', 'comboio', 'barco', 'favoritos'] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveFilterTab(tab)}
               disabled={!localizacaoPronta}
-              className={`d6-pill shrink-0 h-8 px-3 text-[13px] font-semibold capitalize whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-default ${
+              className={`d6-pill shrink-0 h-8 px-2 text-[12px] font-semibold capitalize whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-default ${
+                tab === 'favoritos' ? 'max-[420px]:hidden' : ''
+              } ${
                 activeFilterTab === tab ? 'd6-pill-ativa' : ''
               }`}
             >
-              {tab === 'autocarro' ? <Bus className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'metro' ? <TrainFrontTunnel className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'comboio' ? <TrainFront className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'barco' ? <Ship className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'favoritos' ? <Star className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : null}
+              {tab === 'autocarro' ? <Bus className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'metro' ? <TrainFrontTunnel className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : tab === 'favoritos' ? <Star className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" /> : null}
               {tab === 'todos' ? t('Todos') : tab === 'favoritos' ? t('Favoritas') : t(tab)}
             </button>
           ))}
@@ -3201,10 +3201,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 <div
                   key={stop.id}
                   data-teste="paragem-perto"
-                  className={`d6-card d6-linha-tint p-3.5 cursor-pointer ${
+                  className={`d6-card p-3.5 cursor-pointer ${
                     isSelected ? 'ring-2 ring-[var(--d6-pill)]' : ''
                   }`}
-                  style={estiloTintaLinha(stop.nextDepartures?.[0]?.lineColor || stop.lines?.[0]?.color)}
                   onClick={() => {
                     setSelectedStop(stop);
                     const lat = Number(stop.latitude);
@@ -3220,19 +3219,19 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     <div className="flex items-center gap-2 min-w-0">
                       <IconeModo className="w-4 h-4 text-[#5C5C5C] stroke-[2] shrink-0" />
                       <div className="min-w-0">
-                        <h2 className="text-[16px] font-semibold text-[#111111] leading-snug truncate">
+                        <h2 className="text-[16px] font-semibold text-[var(--d6-ink)] leading-snug truncate">
                           {formatTransitName(stop.name)}
                         </h2>
                         {stop.direction && (
-                          <div className={`text-[12.5px] leading-tight truncate mt-0.5 ${stop.arrivalsOnly ? 'text-[#5C5C5C]' : 'text-[#111111]/80 font-medium'}`}>
+                          <div className={`text-[12.5px] leading-tight truncate mt-0.5 ${stop.arrivalsOnly ? 'text-[var(--d6-muted)]' : 'text-[var(--d6-ink-soft)] font-medium'}`}>
                             {textoSentido(stop)}
                           </div>
                         )}
                       </div>
                     </div>
                     <div className="shrink-0 flex items-center gap-0.5">
-                      <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[#F4F4F2] font-condensada text-[13px] font-bold text-[#111111] tabular-nums">
-                        <Footprints className="w-3 h-3 stroke-[2.25] text-[#5C5C5C]" />
+                      <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[var(--d6-page)] text-[12.5px] font-semibold text-[var(--d6-ink)] tabular-nums">
+                        <Footprints className="w-3 h-3 stroke-[2.25] text-[var(--d6-muted)]" />
                         {distanciaViva(userCoords, stop)?.texto ?? traduzirDistancia(stop.formattedDistance)}
                       </span>
                       {/* Estrela no canto direito: alvo de toque de 40 px, mas ocupa pouco espaço (margens negativas) */}
@@ -3268,41 +3267,26 @@ export const PertoView: React.FC<PertoViewProps> = ({
                             onClick={podeAbrir ? (e) => { e.stopPropagation(); abrir(); } : undefined}
                             onKeyDown={podeAbrir ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); abrir(); } } : undefined}
                             aria-label={podeAbrir ? rotuloPercurso(lineCode, destination) : undefined}
-                            className={`d6-linha-tint d6-press my-1.5 px-2.5 py-2 flex items-center justify-between gap-3 ${podeAbrir ? 'cursor-pointer' : ''}`}
-                            style={estiloTintaLinha(lineColor)}
+                            className={podeAbrir ? 'cursor-pointer' : ''}
                           >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <SeloModoLinha modo={stop.transportMode} color={lineColor} />
-                              <div className="min-w-0">
-                                <div className="d6-codigo-linha text-[18px] leading-none">{codigoLinhaCurto(lineCode)}</div>
-                                <div className="text-[15px] font-bold text-[var(--d6-ink)] leading-tight truncate mt-0.5">
-                                  {destinoReal(dep, destination)}
-                                </div>
-                                {etiquetaGreve(dep, destination)}
-                                {parsed.delayMinutes != null && <EtiquetaAtraso minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} className="mt-1" />}
-                                {!dep.greve && <AvisoMesmaHora linha={dep.mesmaHoraQue} />}
-                              </div>
-                            </div>
-                            <div className="shrink-0 flex items-center gap-1 pl-2">
-                              {dep.greveCada ? <HoraDeNEmN cada={dep.greveCada} /> : (
-<div className="flex flex-col items-end text-right">
-                                <div className="flex items-center gap-1">
-                                  <span 
-                                    className={`font-condensada text-[26px] font-bold leading-none tabular-nums ${dep.greve === 'sem-servico' ? 'text-[#5C5C5C] line-through decoration-2' : parsed.textColorClass}`}
-                                  >
-                                    {parsed.bigText}
-                                  </span>
-                                </div>
-                                {parsed.subText && (
-                                  <span className="font-condensada text-[13px] font-semibold text-[#4A4A4A] tabular-nums mt-0.5">
-                                    {parsed.subText}
-                                  </span>
-                                )}
-                                <EstadoPartida isRealtime={parsed.isRealtime} greve={dep.greve} />
-                              </div>
-)}
-                              {podeAbrir && <ChevronRight className="w-4 h-4 text-[#5C5C5C] stroke-[2] -mr-1" aria-hidden="true" />}
-                            </div>
+                            <CartaoPartida
+                              modo={stop.transportMode}
+                              color={lineColor}
+                              lineCode={lineCode}
+                              destination={destinoReal(dep, destination)}
+                              subtitle={(
+                                <>
+                                  {dep.operatorName || stop.operatorName || ''}
+                                  {etiquetaGreve(dep, destination)}
+                                  {parsed.delayMinutes != null && <EtiquetaAtraso discreto minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} className="mt-1" />}
+                                  {!dep.greve && <AvisoMesmaHora linha={dep.mesmaHoraQue} />}
+                                </>
+                              )}
+                              eta={dep.greveCada ? <HoraDeNEmN cada={dep.greveCada} /> : parsed.bigText}
+                              etaClassName={dep.greve === 'sem-servico' ? 'text-[var(--d6-muted)] line-through decoration-2' : ''}
+                              meta={!dep.greveCada && parsed.subText ? parsed.subText : undefined}
+                              estado={!dep.greveCada ? <EstadoPartida isRealtime={parsed.isRealtime} greve={dep.greve} /> : undefined}
+                            />
                           </div>
                         );
                       })}
@@ -3355,7 +3339,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         {/* Detalhe da paragem escolhida */}
         {selectedStop && (
           <div className="painel-paragem d6-sheet absolute inset-0 z-20 flex flex-col lg:rounded-none">
-            <div className={`shrink-0 px-3 pt-1.5 border-b border-[var(--d6-hairline)] ${linhaAberta ? 'pb-1 max-lg:border-b-0' : 'pb-1.5'}`}>
+            <div className={`shrink-0 px-3 pt-1 border-b border-[var(--d6-hairline)] ${linhaAberta ? 'pb-1 max-lg:border-b-0' : 'pb-1'}`}>
               <div className={`flex items-start gap-2 ${linhaAberta ? 'max-lg:hidden' : ''}`}>
                 <button
                   onClick={fecharParagem}
@@ -3755,29 +3739,23 @@ export const PertoView: React.FC<PertoViewProps> = ({
                             onKeyDown={podeAbrir ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirLinha(dep); } } : undefined}
                             aria-label={podeAbrir ? rotuloPercurso(dep.lineCode || '', destination) : undefined}
                             data-teste="partida-hora"
-                            className={`py-2.5 flex items-center justify-between gap-2 ${podeAbrir ? 'cursor-pointer active:bg-[#F4F4F2]' : ''}`}
+                            className={podeAbrir ? 'cursor-pointer' : ''}
                           >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <LineChip number={dep.lineCode || '—'} color={dep.lineColor} />
-                              <div className="min-w-0">
-                                <div className="text-[15px] font-medium text-[#111111] truncate">{destinoReal(dep, destination)}</div>
-                                {dep.operatorName && <div className="text-xs text-[#5C5C5C] truncate">{dep.operatorName}</div>}
-                                {etiquetaGreve(dep, destination)}
-                              </div>
-                            </div>
-                            <div className="shrink-0 flex items-center gap-1">
-                              {dep.greveCada ? <HoraDeNEmN cada={dep.greveCada} /> : (
-<div className="flex flex-col items-end text-right">
-                                <span className={`font-condensada text-[22px] font-bold tabular-nums leading-none ${dep.jaPassou || dep.greve === 'sem-servico' ? 'text-[#5C5C5C]' : 'text-[#111111]'} ${dep.greve === 'sem-servico' ? 'line-through decoration-2' : ''}`}>
-                                  {dep.scheduledTime}
-                                </span>
-                                {(outroDia || dep.jaPassou) && (
-                                  <span className="text-xs text-[#5C5C5C] mt-0.5">{dep.jaPassou ? t('já passou') : t('dia seguinte')}</span>
-                                )}
-                              </div>
-)}
-                              {podeAbrir && <ChevronRight className="w-4 h-4 text-[#5C5C5C] stroke-[2] -mr-1" aria-hidden="true" />}
-                            </div>
+                            <CartaoPartida
+                              modo={selectedStop.transportMode}
+                              color={dep.lineColor}
+                              lineCode={dep.lineCode || '—'}
+                              destination={destinoReal(dep, destination)}
+                              subtitle={(
+                                <>
+                                  {dep.operatorName || ''}
+                                  {etiquetaGreve(dep, destination)}
+                                </>
+                              )}
+                              eta={dep.greveCada ? <HoraDeNEmN cada={dep.greveCada} /> : dep.scheduledTime}
+                              etaClassName={dep.jaPassou || dep.greve === 'sem-servico' ? 'text-[var(--d6-muted)]' : ''}
+                              meta={(outroDia || dep.jaPassou) ? (dep.jaPassou ? t('já passou') : t('dia seguinte')) : undefined}
+                            />
                           </div>
                         );
                       })}
@@ -3854,45 +3832,27 @@ export const PertoView: React.FC<PertoViewProps> = ({
                           onClick={podeAbrir ? () => abrirLinha(dep) : undefined}
                           onKeyDown={podeAbrir ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirLinha(dep); } } : undefined}
                           aria-label={podeAbrir ? rotuloPercurso(dep.lineCode || '', destination) : undefined}
-                          className={`d6-linha-tint d6-press my-1 px-2.5 py-1.5 flex items-center justify-between gap-2 ${podeAbrir ? 'cursor-pointer' : ''}`}
-                          style={estiloTintaLinha(dep.lineColor)}
+                          className={podeAbrir ? 'cursor-pointer' : ''}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <SeloModoLinha modo={selectedStop.transportMode} color={dep.lineColor} />
-                            <div className="min-w-0">
-                              <div className="d6-codigo-linha text-[18px] leading-none">{codigoLinhaCurto(dep.lineCode || dep.route_short_name || '—')}</div>
-                              <div className="text-[15px] font-bold text-[var(--d6-ink)] truncate mt-0.5">
-                                {destinoReal(dep, destination)}
-                              </div>
-                              {(dep.operatorName || parsed.delayMinutes != null) && (
-                                <div className="flex items-center gap-1.5 min-w-0 text-xs text-[#5C5C5C]">
-                                  {parsed.delayMinutes != null && <EtiquetaAtraso minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} className="my-0.5" />}
-                                  {dep.operatorName && <span className="truncate">{dep.operatorName}</span>}
-                                </div>
-                              )}
-                              {etiquetaGreve(dep, destination)}
-                              {!dep.greve && <AvisoMesmaHora linha={dep.mesmaHoraQue} />}
-                            </div>
-                          </div>
-                          <div className="shrink-0 flex items-center gap-1">
-                            {dep.greveCada ? <HoraDeNEmN cada={dep.greveCada} /> : (
-<div className="flex flex-col items-end text-right">
-                              <div className="flex items-center gap-1">
-                                <span
-                                  className={`font-condensada text-[22px] font-bold tabular-nums leading-none ${dep.greve === 'sem-servico' ? 'text-[#5C5C5C] line-through decoration-2' : parsed.textColorClass}`}
-                                >
-                                  {parsed.bigText}
-                                </span>
-                              </div>
-                              {parsed.subText && (
-                                <span className="font-condensada text-[13px] font-semibold text-[#4A4A4A] tabular-nums mt-0.5">
-                                  {parsed.subText}
-                                </span>
-                              )}
-                              <EstadoPartida isRealtime={parsed.isRealtime} greve={dep.greve} />
-                            </div>
-)}
-                            {pushSuportado() && dep.greve !== 'sem-servico' && (minutosAtePartida(dep) ?? parsed.minutesDiff) > 5 && (
+                          <CartaoPartida
+                            modo={selectedStop.transportMode}
+                            color={dep.lineColor}
+                            lineCode={dep.lineCode || dep.route_short_name || '—'}
+                            destination={destinoReal(dep, destination)}
+                            subtitle={(
+                              <>
+                                {parsed.delayMinutes != null && <EtiquetaAtraso discreto minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} />}
+                                {parsed.delayMinutes != null && dep.operatorName ? ' · ' : ''}
+                                {dep.operatorName || ''}
+                                {etiquetaGreve(dep, destination)}
+                                {!dep.greve && <AvisoMesmaHora linha={dep.mesmaHoraQue} />}
+                              </>
+                            )}
+                            eta={dep.greveCada ? <HoraDeNEmN cada={dep.greveCada} /> : parsed.bigText}
+                            etaClassName={dep.greve === 'sem-servico' ? 'text-[var(--d6-muted)] line-through decoration-2' : ''}
+                            meta={!dep.greveCada && parsed.subText ? parsed.subText : undefined}
+                            estado={!dep.greveCada ? <EstadoPartida isRealtime={parsed.isRealtime} greve={dep.greve} /> : undefined}
+                            trailing={pushSuportado() && dep.greve !== 'sem-servico' && (minutosAtePartida(dep) ?? parsed.minutesDiff) > 5 ? (
                               <AvisoPartidaParagem
                                 stopId={selectedStop.id}
                                 stopName={selectedStop.name}
@@ -3901,9 +3861,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
                                 departureTimeHHMM={String(dep.scheduledTime || parsed.exactTime || '').slice(0, 5)}
                                 tripId={dep.tripId}
                               />
-                            )}
-                            {podeAbrir && <ChevronRight className="w-4 h-4 text-[#5C5C5C] stroke-[2] -mr-1" aria-hidden="true" />}
-                          </div>
+                            ) : undefined}
+                          />
                         </div>
                       );
                     })}
@@ -3941,7 +3900,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         ref={mapaElRef}
         className={`perto-mapa relative order-first lg:order-none w-full shrink-0 lg:shrink lg:flex-1 lg:h-full lg:max-h-none bg-[var(--d6-page)] overflow-hidden select-none transition-[height] duration-300 ${
           selectedStop || emRota
-            ? 'h-[26dvh] min-h-[148px] max-h-[30dvh] [@media(max-height:700px)]:h-[18dvh] [@media(max-height:700px)]:min-h-[112px] [@media(max-height:700px)]:max-h-[20dvh]'
+            ? 'h-[24dvh] min-h-[132px] max-h-[28dvh] [@media(max-height:700px)]:h-[15dvh] [@media(max-height:700px)]:min-h-[96px] [@media(max-height:700px)]:max-h-[17dvh]'
             : !localizacaoPronta && !(localizacaoJaDada && gpsStatus !== 'denied' && gpsStatus !== 'unavailable' && !pedidoLento)
             ? (gpsStatus === 'denied' || gpsStatus === 'unavailable' || pedidoLento
                 ? (ajudaLocalizacao ? 'h-[84%]' : 'h-[62%] min-h-[340px]')
@@ -3976,7 +3935,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         )}
         {/* Pesquisa por cima do mapa (telemóvel), com o "+" para juntar paragens à rota */}
         {localizacaoPronta && !emViagem && (
-          <div className="lg:hidden absolute top-3 left-3 right-[60px] z-20">
+          <div className="lg:hidden absolute top-3 left-3 right-3 z-20">
             <div className="flex items-center gap-2">
               <div className="d6-mapa-pill relative flex-1 min-w-0 flex items-center">
                 <Search className="absolute left-3 w-4 h-4 text-[#5C5C5C] stroke-[2] pointer-events-none" />
@@ -4001,6 +3960,17 @@ export const PertoView: React.FC<PertoViewProps> = ({
               >
                 <Plus className="w-5 h-5 stroke-[2.5]" />
               </button>
+              <button
+                type="button"
+                onClick={handleRecenterClick}
+                data-teste="gps-pilula"
+                className="d6-mapa-pill shrink-0 h-11 px-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--d6-ink)] cursor-pointer active:scale-95 transition-transform duration-150"
+                title={t('Centrar na minha posição')}
+                aria-label={t('Centrar na minha posição')}
+              >
+                <span className={`w-2 h-2 rounded-full ${gpsStatus === 'active' ? 'bg-[#2563EB]' : 'bg-[#94A3B8]'}`} aria-hidden="true" />
+                {t(gpsStatus === 'active' ? (userCoords?.isManual ? 'Local' : 'GPS') : gpsStatus === 'requesting' ? 'A localizar…' : 'GPS')}
+              </button>
             </div>
           </div>
         )}
@@ -4014,20 +3984,13 @@ export const PertoView: React.FC<PertoViewProps> = ({
           />
         </div>
 
-        {localizacaoPronta && !selectedStop && (
-          <div className="lg:hidden absolute left-3 bottom-6 z-20 d6-mapa-pill h-8 px-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--d6-ink)]" data-teste="gps-pilula">
-            <span className={`w-2 h-2 rounded-full ${gpsStatus === 'active' ? 'bg-[#16A34A]' : 'bg-[#6B6B6B]'}`} aria-hidden="true" />
-            {t(gpsStatus === 'active' ? (userCoords?.isManual ? 'Local escolhido' : 'GPS') : gpsStatus === 'requesting' ? 'A localizar…' : 'GPS')}
-          </div>
-        )}
-
         {/* Controlos do mapa (sem localização: só o zoom, por baixo do aviso) */}
         {(localizacaoPronta || (!conviteCompleto && !pesquisarLocal && !aPedirLocalizacao)) && (
           <div className={`absolute right-3 z-20 flex flex-col gap-2 ${localizacaoPronta ? 'top-3' : 'top-[116px] lg:top-[68px]'}`}>
             {localizacaoPronta && (
             <button
               onClick={handleRecenterClick}
-              className={`d6-mapa-pill w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-transform duration-150 active:scale-95 ${
+              className={`hidden lg:flex d6-mapa-pill w-11 h-11 rounded-full items-center justify-center cursor-pointer transition-transform duration-150 active:scale-95 ${
                 followMode ? 'bg-[#FF6B1A] text-[#111111]' : 'text-[var(--d6-ink)]'
               }`}
               title={t('Centrar na minha posição')}
