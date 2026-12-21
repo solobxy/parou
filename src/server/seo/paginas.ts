@@ -1479,7 +1479,7 @@ function tituloGreves(estados: Array<{ nome: string; estado: string; dias: strin
   if (!ativas.length && !anunciadas.length) return geral;
   const curto = (e: { nome: string; dias: string }) => `${e.nome.replace(/\s*\(.*\)/, '')} ${e.dias.split(/,| e | and | und | et /)[0].trim()}`;
   const partes: string[] = [];
-  if (ativas.length) partes.push(L(`Greve hoje: ${ativas.map((e) => e.nome).join(', ')}`, `Strike today: ${ativas.map((e) => e.nome).join(', ')}`, `Streik heute: ${ativas.map((e) => e.nome).join(', ')}`, `Grève aujourd'hui : ${ativas.map((e) => e.nome).join(', ')}`));
+  if (ativas.length) partes.push(L(`Greve hoje: ${ativas.map((e) => e.nome).join(', ')}`, `Strike in Portugal today: ${ativas.map((e) => e.nome).join(', ')}`, `Streik in Portugal heute: ${ativas.map((e) => e.nome).join(', ')}`, `Grève au Portugal aujourd'hui : ${ativas.map((e) => e.nome).join(', ')}`));
   // do mais completo ao mais curto (sem «…» a meio): 2 próximas, 1 próxima, só quem está em greve
   const proximas = (n: number) => anunciadas.length ? [L('Próximas: ', 'Next: ', 'Nächste: ', 'Prochaines : ') + anunciadas.slice(0, n).map(curto).join(', ')] : [];
   const opcoes = [[...partes, ...proximas(2)], [...partes, ...proximas(1)], partes.length ? partes : proximas(1)].map((x) => x.join(' · '));
