@@ -73,6 +73,7 @@ interface CacheEntry<T> {
 }
 
 const vehiclesCache: { data: LiveVehicle[]; timestamp: number } = { data: [], timestamp: 0 };
+let vehiclesInFlight: Promise<LiveVehicle[]> | null = null;
 const arrivalsCache = new Map<string, CacheEntry<any[]> & { ok: boolean }>();
 const metroStatusCache: { data: any; timestamp: number } = { data: null, timestamp: 0 };
 
@@ -137,6 +138,7 @@ export class RealtimeEngine {
   public static clearCaches(): void {
     vehiclesCache.data = [];
     vehiclesCache.timestamp = 0;
+    vehiclesInFlight = null;
     arrivalsCache.clear();
     stcpArrivalsCache.clear();
     stcpFalhouSemReserva.clear();
@@ -152,10 +154,16 @@ export class RealtimeEngine {
    */
   public static async getLiveVehicles(): Promise<LiveVehicle[]> {
     const now = Date.now();
-    if (vehiclesCache.data.length > 0 && now - vehiclesCache.timestamp < VEHICLES_CACHE_TTL_MS) {
+    if (vehiclesCache.timestamp > 0 && now - vehiclesCache.timestamp < VEHICLES_CACHE_TTL_MS) {
       return vehiclesCache.data;
     }
+    if (vehiclesInFlight) return vehiclesInFlight;
+    vehiclesInFlight = RealtimeEngine.carregarVeiculosEmDireto().finally(() => { vehiclesInFlight = null; });
+    return vehiclesInFlight;
+  }
 
+  private static async carregarVeiculosEmDireto(): Promise<LiveVehicle[]> {
+    const now = Date.now();
     const validVehicles: LiveVehicle[] = [];
 
     // Parallel execution of all operators with complete fault tolerance (Requirement 3 & 4)
@@ -175,7 +183,7 @@ export class RealtimeEngine {
             const vTime = v.timestamp ? (v.timestamp > 1e11 ? v.timestamp / 1000 : v.timestamp) : now / 1000;
             if (now / 1000 - vTime > MAX_STALE_AGE_SECS) continue;
             list.push({
-              id: v.id || `veh_${Math.random().toString(36).slice(2, 7)}`,
+              id: v.id || `cm:${v.line_id}:${v.trip_id || v.route_id}`,
               line_id: v.line_id || v.route_id || '',
               operator: 'Carris Metropolitana',
               lat: Number(v.lat),
@@ -276,14 +284,10 @@ export class RealtimeEngine {
       validVehicles.push(...unirResult.value);
     }
 
-    if (validVehicles.length > 0) {
-      anotarAnteriores(validVehicles, now);
-      vehiclesCache.data = validVehicles;
-      vehiclesCache.timestamp = now;
-      return validVehicles;
-    }
-
-    return vehiclesCache.data;
+    if (validVehicles.length > 0) anotarAnteriores(validVehicles, now);
+    vehiclesCache.data = validVehicles;
+    vehiclesCache.timestamp = now;
+    return validVehicles;
   }
 
   /**

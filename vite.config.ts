@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig, Plugin} from 'vite';
-import {temasPlugin} from './vite.temas';
+import {temasPlugin} from './vite.temas.ts';
 
 function hmrSilencer(): Plugin {
   const silencerScript = `(function() {
@@ -129,8 +129,9 @@ function hmrSilencer(): Plugin {
 
 /**
  * O CSS principal deixa de travar o primeiro ecrã: em vez de um <link rel="stylesheet"> (o browser não pinta nada até ele
- * chegar), vai como "preload" e passa a folha de estilos quando chega. O esqueleto da app (index.html) tem os estilos dentro
- * dele, por isso aparece logo; o main.tsx só monta a app quando o CSS já está aplicado (sem ecrã sem estilos).
+ * chegar), vai com media="print" (não bloqueia o primeiro ecrã) e passa a media="all" quando chega. O esqueleto da app
+ * (index.html) tem os estilos dentro dele, por isso aparece logo; o main.tsx só monta a app quando o CSS já está aplicado
+ * (sem ecrã sem estilos). media="print" evita o preload, cujo evento "load" se perde quando a folha já está em cache.
  * Medido (Lighthouse, telemóvel em 4G lenta): o primeiro ecrã esperava ~0,3 s pelo CSS e pelo que competia com ele.
  */
 export function cssSemBloquear(): Plugin {
@@ -144,8 +145,8 @@ export function cssSemBloquear(): Plugin {
         const novo = html.replace(/<link rel="stylesheet"( crossorigin)? href="(\/assets\/index-[^"]+\.css)">/, (_m, co: string | undefined, href: string) => {
           feito = true;
           const c = co || '';
-          return `<link rel="preload" as="style"${c} href="${href}" id="parou-css">`
-            + `<script>(function(){var l=document.getElementById('parou-css');if(!l)return;var f=function(){l.rel='stylesheet'};l.addEventListener('load',f);l.addEventListener('error',f)})()</script>`
+          return `<link rel="stylesheet"${c} href="${href}" id="parou-css" media="print">`
+            + `<script>(function(){var l=document.getElementById('parou-css');if(!l)return;var f=function(){l.media='all'};if(l.sheet)f();l.addEventListener('load',f);l.addEventListener('error',f)})()</script>`
             + `<noscript><link rel="stylesheet"${c} href="${href}"></noscript>`;
         });
         if (!feito) throw new Error('[parou-css-sem-bloquear] não encontrei o CSS principal no index.html');
@@ -184,7 +185,7 @@ export default defineConfig(async ({ command }) => {
           cleanupOutdatedCaches: true,
           // Páginas feitas no servidor (linhas, paragens, greves, sitemaps) e ficheiros (imagens, ícones, letras) nunca vêm da cópia da app:
           // abrir o endereço de uma imagem tem de mostrar a imagem, não arrancar a app nesse endereço («Página não encontrada»)
-          navigateFallbackDenylist: [/^\/api\//, /^\/_estado/, /^\/health/, /^\/linhas/, /^\/paragens/, /^\/linha\//, /^\/paragem\//, /^\/greves/, /^\/incendios/, /^\/fogos/, /^\/pesquisa/, /^\/diagnostico/, /^\/sitemap/, /^\/robots/, /^\/llms/, /^\/\.well-known/, /^\/novidades\//, /^\/comprovativo\//, /^\/avisos\//, /^\/fontes\//, /^\/aeroporto/, /^\/hospita/, /^\/universidade/, /^\/cidade/, /\/[^/?]+\.[^/]+$/],
+          navigateFallbackDenylist: [/^\/api\//, /^\/_estado/, /^\/health/, /^\/linhas/, /^\/paragens/, /^\/linha\//, /^\/paragem\//, /^\/greves/, /^\/incendios/, /^\/fogos/, /^\/pesquisa/, /^\/diagnostico/, /^\/sitemap/, /^\/robots/, /^\/llms/, /^\/\.well-known/, /^\/novidades\//, /^\/comprovativo\//, /^\/avisos\//, /^\/fontes\//, /^\/aeroporto/, /^\/hospita/, /^\/universidade/, /^\/cidade/, /^\/cidades/, /^\/(en|de|fr)(\/|$)/, /\/[^/?]+\.[^/]+$/],
         },
         manifest: {
           id: '/',
@@ -222,6 +223,20 @@ export default defineConfig(async ({ command }) => {
     resolve: {
       alias: {
         '@': path.resolve(process.cwd(), 'src'),
+      },
+    },
+    build: {
+      // Vite 8 / Rolldown: o objecto manualChunks já não existe; codeSplitting.groups junta os ícones e os vendors.
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'vendor-react', test: /node_modules[\\/](?:react|react-dom|scheduler)(?:[\\/]|$)/, priority: 30 },
+              { name: 'icons', test: /node_modules[\\/]lucide-react(?:[\\/]|$)/, priority: 20 },
+              { name: 'vendor-leaflet', test: /node_modules[\\/]leaflet(?:[\\/]|$)/, priority: 20 },
+            ],
+          },
+        },
       },
     },
     server: {

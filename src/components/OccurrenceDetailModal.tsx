@@ -52,11 +52,14 @@ export const OccurrenceDetailModal: React.FC<OccurrenceDetailModalProps> = ({
     }
   };
 
-  const handleShare = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href);
+  const handleShare = async () => {
+    if (!navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // iOS Safari pode recusar a permissão: não mostrar "Copiado" nem deixar a rejeição sem tratamento
     }
   };
 

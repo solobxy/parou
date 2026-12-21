@@ -20,6 +20,7 @@ export const TopLoadingBanner: React.FC = () => {
       try {
         const res = await fetch('/api/transit/loading-status', {
           headers: { 'Accept': 'application/json' },
+          signal: AbortSignal.timeout(12000),
         });
         if (!res.ok) return;
         const data = (await res.json()) as LoadingStatus;

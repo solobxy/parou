@@ -110,9 +110,10 @@ function gravarOcorrencia(id: string, d: any) {
   mudou();
 }
 
-export function listarOcorrencias(comOcultas: boolean) {
+export function listarOcorrencias(comOcultas: boolean, limite = MAX_LISTA) {
   const desde = Date.now() - JANELA_OCORRENCIAS_MS;
-  const linhas = base().prepare('SELECT id, dados FROM ocorrencias WHERE momento >= ? ORDER BY momento DESC LIMIT ?').all(desde, MAX_LISTA) as Array<{ id: string; dados: string }>;
+  const n = Math.max(1, Math.min(MAX_LISTA, Math.floor(Number(limite)) || MAX_LISTA));
+  const linhas = base().prepare('SELECT id, dados FROM ocorrencias WHERE momento >= ? ORDER BY momento DESC LIMIT ?').all(desde, n) as Array<{ id: string; dados: string }>;
   const out: any[] = [];
   for (const l of linhas) {
     try {

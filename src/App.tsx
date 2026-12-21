@@ -24,8 +24,8 @@ import { ConviteInstalar } from './components/ConviteInstalar';
 import { ConviteAvisosLinha } from './components/ConviteAvisosLinha';
 import { PontoDiario } from './components/PontoDiario';
 import { aplicarMetaRota } from './seo/rotasApp';
-import { OccurrenceDetailModal } from './components/OccurrenceDetailModal';
 import { fecharJanelas, navegarHistorico } from './utils/janelas';
+import { ProtecaoErros } from './components/ProtecaoErros';
 import { BEM_VINDO_AO_ABRIR, BEM_VINDO_DEMO_AO_ABRIR } from './utils/bemVindo';
 import { PertoView } from './components/PertoView';
 import { NotificationToast } from './components/NotificationToast';
@@ -79,6 +79,7 @@ const AdminModerationModal = React.lazy(() => import('./components/AdminModerati
 const PainelWhatsApp = React.lazy(() => import('./components/PainelWhatsApp').then((m) => ({ default: m.PainelWhatsApp })));
 const PainelEstatisticas = React.lazy(() => import('./components/PainelEstatisticas').then((m) => ({ default: m.PainelEstatisticas })));
 const BemVindo = React.lazy(() => import('./components/BemVindo').then((m) => ({ default: m.BemVindo })));
+const OccurrenceDetailModal = React.lazy(() => import('./components/OccurrenceDetailModal').then((m) => ({ default: m.OccurrenceDetailModal })));
 
 const FUNDO_PAGINA = (
   <div className="p-4 space-y-3" aria-hidden="true">
@@ -93,12 +94,12 @@ const FUNDO_PAGINA = (
 // carregam quando abrem (fechadas não mostravam nada: «if (!isOpen) return null»).
 function comEspera<P extends object>(carregar: () => Promise<React.ComponentType<P>>, espera: React.ReactNode = null) {
   const Preguicoso = React.lazy(() => carregar().then((c) => ({ default: c })));
-  const Componente = (props: P) => <React.Suspense fallback={espera}><Preguicoso {...props} /></React.Suspense>;
+  const Componente = (props: P) => <ProtecaoErros><React.Suspense fallback={espera}><Preguicoso {...props} /></React.Suspense></ProtecaoErros>;
   return Componente;
 }
 function janelaComEspera<P extends { isOpen: boolean }>(carregar: () => Promise<React.ComponentType<P>>) {
   const Preguicoso = React.lazy(() => carregar().then((c) => ({ default: c })));
-  const Componente = (props: P) => (props.isOpen ? <React.Suspense fallback={null}><Preguicoso {...props} /></React.Suspense> : null);
+  const Componente = (props: P) => (props.isOpen ? <ProtecaoErros><React.Suspense fallback={null}><Preguicoso {...props} /></React.Suspense></ProtecaoErros> : null);
   return Componente;
 }
 const NotFoundView = comEspera(() => import('./components/NotFoundView').then((m) => m.NotFoundView), FUNDO_PAGINA);
@@ -320,8 +321,35 @@ export default function App() {
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [isMobileFilterModalOpen, setIsMobileFilterModalOpen] = useState(false);
 
-  // Sincronização em direto com o servidor da PAROU (ocorrências da comunidade e conta)
+  // No Perto (separador por omissão) não se descarrega a lista da comunidade no arranque (~461 KB).
+  // Liga-se ao abrir reports/mapa/reclamações/comunidade/alertas, ou depois do primeiro ecrã (idle) para os avisos.
+  const [comunidadeIdle, setComunidadeIdle] = useState(false);
   useEffect(() => {
+    let cancelado = false;
+    const ligar = () => { if (!cancelado) setComunidadeIdle(true); };
+    const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    if (typeof ric === 'function') {
+      const id = ric(ligar, { timeout: 2500 });
+      return () => { cancelado = true; (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id); };
+    }
+    const t = window.setTimeout(ligar, 1200);
+    return () => { cancelado = true; window.clearTimeout(t); };
+  }, []);
+
+  const precisaOcorrencias = comunidadeIdle
+    || activeNavTab === 'reports' || activeNavTab === 'mapa' || activeNavTab === 'comunidade' || activeNavTab === 'alertas'
+    || activeMobileView === 'reports' || activeMobileView === 'mapa' || activeMobileView === 'comunidade' || activeMobileView === 'alertas'
+    || Boolean(selectedOccurrence);
+  const precisaReclamacoes = eAdmin() && (
+    activeNavTab === 'reclamacoes' || activeMobileView === 'reclamacoes' || isAdminModalOpen
+  );
+  const precisaLinhas = activeNavTab === 'reports' || activeNavTab === 'horarios' || activeNavTab === 'mapa'
+    || activeMobileView === 'reports' || activeMobileView === 'horarios' || activeMobileView === 'mapa' || activeMobileView === 'filtros'
+    || isMobileFilterModalOpen;
+
+  // Sincronização em direto com o servidor da PAROU (ocorrências da comunidade)
+  useEffect(() => {
+    if (!precisaOcorrencias) return;
     // 3. Ocorrências da comunidade: o servidor avisa quando há novidades (de 30 em 30 s, só com o ecrã visível)
     const unsubscribeReports = subscribeReports(
       (liveReports) => {
@@ -368,21 +396,25 @@ export default function App() {
         });
       }
     );
+    return () => { unsubscribeReports(); };
+  }, [precisaOcorrencias]);
 
-    // 3.1 Reclamações para a moderação (só no modo de administração)
-    let unsubscribeComplaints: () => void = () => {};
-    if (eAdmin()) {
-      unsubscribeComplaints = subscribeComplaints(
-        (liveComplaints) => {
-          setComplaintsList(liveComplaints);
-        },
-        (err) => {
-          console.warn('Sincronização das reclamações indisponível:', err);
-        }
-      );
-    }
+  // 3.1 Reclamações para a moderação (só no modo de administração, e só no separador/janela certos)
+  useEffect(() => {
+    if (!precisaReclamacoes) return;
+    const unsubscribeComplaints = subscribeComplaints(
+      (liveComplaints) => {
+        setComplaintsList(liveComplaints);
+      },
+      (err) => {
+        console.warn('Sincronização das reclamações indisponível:', err);
+      }
+    );
+    return () => { unsubscribeComplaints(); };
+  }, [precisaReclamacoes]);
 
-    // 4. Sessão iniciada e perfil de reputação (pontos e distintivo)
+  // 4. Sessão iniciada e perfil de reputação (pontos e distintivo)
+  useEffect(() => {
     let profileUnsub: (() => void) | null = null;
     const authUnsub = observarSessao((utilizador) => {
       if (utilizador) {
@@ -396,10 +428,7 @@ export default function App() {
         setCurrentUserProfile(null);
       }
     });
-
     return () => {
-      unsubscribeReports();
-      unsubscribeComplaints();
       authUnsub();
       if (profileUnsub) profileUnsub();
     };
@@ -500,12 +529,13 @@ export default function App() {
   const [matchingTransitCount, setMatchingTransitCount] = useState<number>(0);
 
   useEffect(() => {
+    if (!precisaLinhas) return;
     fetchTransitLines(filters).then((lines) => {
       setMatchingTransitCount(lines.length);
     }).catch(() => {
       setMatchingTransitCount(0);
     });
-  }, [filters]);
+  }, [filters, precisaLinhas]);
 
   // Pending moderation items count (anti-spam and community flags)
   const pendingModerationCount = useMemo(() => {
@@ -949,14 +979,14 @@ export default function App() {
             </div>
           ) : activeNavTab === 'horarios' ? (
             <div className="max-w-5xl mx-auto py-2">
-              <React.Suspense fallback={<div className="p-4 space-y-3"><div className="parou-esqueleto h-10 w-2/3" /><div className="parou-esqueleto h-24" /><div className="parou-esqueleto h-24" /></div>}><HorariosView 
+              <ProtecaoErros><React.Suspense fallback={<div className="p-4 space-y-3"><div className="parou-esqueleto h-10 w-2/3" /><div className="parou-esqueleto h-24" /><div className="parou-esqueleto h-24" /></div>}><HorariosView 
                 filters={filters}
                 onFilterChange={handleFilterChange}
                 onResetFilters={handleResetFilters}
                 matchingReportsCount={matchingReportsCount}
                 onViewReports={() => handleTabSelect('reports')}
                 onOpenCatalog={() => handleTabSelect('catalogo')}
-              /></React.Suspense>
+              /></React.Suspense></ProtecaoErros>
             </div>
           ) : activeNavTab === 'favoritos' ? (
             <div className="w-full mx-auto py-2">
@@ -977,43 +1007,43 @@ export default function App() {
             </div>
           ) : activeNavTab === 'catalogo' ? (
             <div className="max-w-6xl mx-auto py-2">
-              <React.Suspense fallback={FUNDO_PAGINA}><NationalTransitCatalogView
+              <ProtecaoErros><React.Suspense fallback={FUNDO_PAGINA}><NationalTransitCatalogView
                 onBackToMap={() => handleTabSelect('mapa')}
                 onSelectOperatorForReports={(opName) => {
                   handleFilterChange('operador', opName);
                   handleTabSelect('reports');
                 }}
-              /></React.Suspense>
+              /></React.Suspense></ProtecaoErros>
             </div>
           ) : activeNavTab === 'reclamacoes' ? (
             <div className="max-w-5xl mx-auto py-2">
-              <React.Suspense fallback={FUNDO_PAGINA}><ReclamacoesView
+              <ProtecaoErros><React.Suspense fallback={FUNDO_PAGINA}><ReclamacoesView
                 currentUser={currentUserProfile}
                 onOpenLoginModal={() => setIsLoginModalOpen(true)}
-              /></React.Suspense>
+              /></React.Suspense></ProtecaoErros>
             </div>
           ) : activeNavTab === 'comunidade' ? (
             <div className="py-2">
-              <React.Suspense fallback={FUNDO_PAGINA}><ComunidadeView
+              <ProtecaoErros><React.Suspense fallback={FUNDO_PAGINA}><ComunidadeView
                 currentUser={currentUserProfile}
                 onOpenLoginModal={() => setIsLoginModalOpen(true)}
                 minhasOcorrencias={userPersonalReports}
                 onAbrirOcorrencia={handleSelectOccurrence}
                 onNovaOcorrencia={() => setIsReportModalOpen(true)}
-              /></React.Suspense>
+              /></React.Suspense></ProtecaoErros>
             </div>
           ) : activeNavTab === 'alertas' ? (
             <div className="w-full mx-auto py-2">
-              <React.Suspense fallback={<div className="p-4 space-y-3"><div className="parou-esqueleto h-10 w-2/3" /><div className="parou-esqueleto h-24" /><div className="parou-esqueleto h-24" /></div>}><AlertasView
+              <ProtecaoErros><React.Suspense fallback={<div className="p-4 space-y-3"><div className="parou-esqueleto h-10 w-2/3" /><div className="parou-esqueleto h-24" /><div className="parou-esqueleto h-24" /></div>}><AlertasView
                 ocorrenciasComunidade={ocorrenciasAtuais}
                 onAbrirOcorrencia={handleSelectOccurrence}
                 onVerMapa={() => handleTabSelect('mapa')}
                 onAvisosLigados={(p) => setNotificationPrefs(p)}
-              /></React.Suspense>
+              /></React.Suspense></ProtecaoErros>
             </div>
           ) : activeNavTab === 'coverage' ? (
             <div className="w-full mx-auto py-2">
-              <React.Suspense fallback={FUNDO_PAGINA}><CoverageView onBackToMap={() => handleTabSelect('mapa')} /></React.Suspense>
+              <ProtecaoErros><React.Suspense fallback={FUNDO_PAGINA}><CoverageView onBackToMap={() => handleTabSelect('mapa')} /></React.Suspense></ProtecaoErros>
             </div>
           ) : (
             /* Standard 3-Column Homepage with dynamic PortugalMap in the center */
@@ -1034,7 +1064,7 @@ export default function App() {
 
               {/* Central Column: Interactive Portugal Map with live counts */}
               <section className="col-span-12 lg:col-span-4 xl:col-span-4 2xl:col-span-5 flex flex-col space-y-5 min-w-0">
-                <React.Suspense fallback={<div className="h-[460px] sm:h-[520px] md:h-[580px] w-full rounded-[8px] parou-esqueleto" />}><PortugalMap
+                <ProtecaoErros><React.Suspense fallback={<div className="h-[460px] sm:h-[520px] md:h-[580px] w-full rounded-[8px] parou-esqueleto" />}><PortugalMap
                   selectedDistrict={selectedDistrictOnMap}
                   onSelectDistrict={handleDistrictSelectFromMap}
                   districtCounts={districtCounts}
@@ -1042,7 +1072,7 @@ export default function App() {
                   onSelectOccurrence={handleSelectOccurrence}
                   pontos={pontosMapa}
                   incendiosAtualizado={camadasMapa?.incendiosAtualizado}
-                /></React.Suspense>
+                /></React.Suspense></ProtecaoErros>
               </section>
 
               {/* Right Column: Report CTA, Filters & Recent Occurrences Feed */}
@@ -1083,7 +1113,7 @@ export default function App() {
           {/* 1. Tab Mapa */}
           {activeMobileView === 'mapa' && (
             <div className="space-y-3.5">
-              <React.Suspense fallback={<div className="h-[460px] sm:h-[520px] md:h-[580px] w-full rounded-[8px] parou-esqueleto" />}><PortugalMap
+              <ProtecaoErros><React.Suspense fallback={<div className="h-[460px] sm:h-[520px] md:h-[580px] w-full rounded-[8px] parou-esqueleto" />}><PortugalMap
                 selectedDistrict={selectedDistrictOnMap}
                 onSelectDistrict={handleDistrictSelectFromMap}
                 districtCounts={districtCounts}
@@ -1092,7 +1122,7 @@ export default function App() {
                 onReport={() => setIsReportModalOpen(true)}
                 pontos={pontosMapa}
                 incendiosAtualizado={camadasMapa?.incendiosAtualizado}
-              /></React.Suspense>
+              /></React.Suspense></ProtecaoErros>
 
               {selectedDistrictOnMap ? (
                 <div className="space-y-3 pt-1">
@@ -1173,14 +1203,14 @@ export default function App() {
           {/* 4. Tab Horários */}
           {activeMobileView === 'horarios' && (
             <div className="space-y-3.5 -mx-3 sm:-mx-6">
-              <React.Suspense fallback={<div className="p-4 space-y-3"><div className="parou-esqueleto h-10 w-2/3" /><div className="parou-esqueleto h-24" /><div className="parou-esqueleto h-24" /></div>}><HorariosView
+              <ProtecaoErros><React.Suspense fallback={<div className="p-4 space-y-3"><div className="parou-esqueleto h-10 w-2/3" /><div className="parou-esqueleto h-24" /><div className="parou-esqueleto h-24" /></div>}><HorariosView
                 filters={filters}
                 onFilterChange={handleFilterChange}
                 onResetFilters={handleResetFilters}
                 matchingReportsCount={matchingReportsCount}
                 onViewReports={() => setActiveMobileView('reports')}
                 onOpenCatalog={() => handleTabSelect('catalogo')}
-              /></React.Suspense>
+              /></React.Suspense></ProtecaoErros>
             </div>
           )}
 
@@ -1207,25 +1237,25 @@ export default function App() {
           {/* 4. Tab Catálogo Nacional */}
           {((activeMobileView === 'catalogo' && activeNavTab !== 'coverage') || activeNavTab === 'catalogo') && (
             <div className="space-y-3.5">
-              <React.Suspense fallback={FUNDO_PAGINA}><NationalTransitCatalogView
+              <ProtecaoErros><React.Suspense fallback={FUNDO_PAGINA}><NationalTransitCatalogView
                 onBackToMap={() => handleTabSelect('mapa')}
                 onSelectOperatorForReports={(opName) => {
                   handleFilterChange('operador', opName);
                   handleTabSelect('reports');
                 }}
-              /></React.Suspense>
+              /></React.Suspense></ProtecaoErros>
             </div>
           )}
 
           {/* Tab Alertas (Mobile) */}
           {(activeMobileView === 'alertas' || activeNavTab === 'alertas') && (
             <div className="-mx-3 sm:-mx-6">
-              <React.Suspense fallback={<div className="p-4 space-y-3"><div className="parou-esqueleto h-10 w-2/3" /><div className="parou-esqueleto h-24" /><div className="parou-esqueleto h-24" /></div>}><AlertasView
+              <ProtecaoErros><React.Suspense fallback={<div className="p-4 space-y-3"><div className="parou-esqueleto h-10 w-2/3" /><div className="parou-esqueleto h-24" /><div className="parou-esqueleto h-24" /></div>}><AlertasView
                 ocorrenciasComunidade={ocorrenciasAtuais}
                 onAbrirOcorrencia={handleSelectOccurrence}
                 onVerMapa={() => handleTabSelect('mapa')}
                 onAvisosLigados={(p) => setNotificationPrefs(p)}
-              /></React.Suspense>
+              /></React.Suspense></ProtecaoErros>
             </div>
           )}
 
@@ -1264,30 +1294,30 @@ export default function App() {
           {/* 5. View Reclamações (acessível pelo cabeçalho no mobile) */}
           {activeMobileView === 'reclamacoes' && (
             <div className="space-y-3.5">
-              <React.Suspense fallback={FUNDO_PAGINA}><ReclamacoesView
+              <ProtecaoErros><React.Suspense fallback={FUNDO_PAGINA}><ReclamacoesView
                 currentUser={currentUserProfile}
                 onOpenLoginModal={() => setIsLoginModalOpen(true)}
-              /></React.Suspense>
+              /></React.Suspense></ProtecaoErros>
             </div>
           )}
 
           {/* 6. Comunidade */}
           {activeMobileView === 'comunidade' && (
             <div>
-              <React.Suspense fallback={FUNDO_PAGINA}><ComunidadeView
+              <ProtecaoErros><React.Suspense fallback={FUNDO_PAGINA}><ComunidadeView
                 currentUser={currentUserProfile}
                 onOpenLoginModal={() => setIsLoginModalOpen(true)}
                 minhasOcorrencias={userPersonalReports}
                 onAbrirOcorrencia={handleSelectOccurrence}
                 onNovaOcorrencia={() => setIsReportModalOpen(true)}
-              /></React.Suspense>
+              /></React.Suspense></ProtecaoErros>
             </div>
           )}
 
           {/* View Cobertura (/coverage) no mobile */}
           {activeNavTab === 'coverage' && (
             <div className="space-y-3.5 pb-10">
-              <React.Suspense fallback={FUNDO_PAGINA}><CoverageView onBackToMap={() => handleTabSelect('mapa')} /></React.Suspense>
+              <ProtecaoErros><React.Suspense fallback={FUNDO_PAGINA}><CoverageView onBackToMap={() => handleTabSelect('mapa')} /></React.Suspense></ProtecaoErros>
             </div>
           )}
         </div>
@@ -1361,22 +1391,22 @@ export default function App() {
       {/* Ponto diário: o primeiro aviso quando se abre a app com sessão iniciada */}
       <PontoDiario user={currentUserProfile} />
 
-      <React.Suspense fallback={null}><ReportModal
+      <ProtecaoErros><React.Suspense fallback={null}><ReportModal
         isOpen={isReportModalOpen}
         onClose={() => setIsReportModalOpen(false)}
         onSubmitReport={handleAddNewReport}
         currentUser={currentUserProfile}
         existingReports={allReportsList}
         onConfirmExisting={(id) => handleVoteOccurrence(id, 'confirm')}
-      /></React.Suspense>
+      /></React.Suspense></ProtecaoErros>
 
-      <React.Suspense fallback={null}><LoginModal
+      <ProtecaoErros><React.Suspense fallback={null}><LoginModal
         isOpen={isLoginModalOpen}
         onClose={() => { setIsLoginModalOpen(false); setCodigoRedefinir(null); }}
         codigoRedefinir={codigoRedefinir}
-      /></React.Suspense>
+      /></React.Suspense></ProtecaoErros>
 
-      {isUserProfileModalOpen && <React.Suspense fallback={null}><UserProfileModal
+      {isUserProfileModalOpen && <ProtecaoErros><React.Suspense fallback={null}><UserProfileModal
         isOpen={isUserProfileModalOpen}
         onClose={() => setIsUserProfileModalOpen(false)}
         user={currentUserProfile}
@@ -1388,25 +1418,25 @@ export default function App() {
         onOpenModeracao={() => { setIsUserProfileModalOpen(false); setIsAdminModalOpen(true); }}
         onOpenBemVindo={() => { setIsUserProfileModalOpen(false); setBemVindo({ demo: true, passo: 0 }); }}
         pendentesModeracao={pendingModerationCount}
-      /></React.Suspense>}
+      /></React.Suspense></ProtecaoErros>}
 
-      <React.Suspense fallback={null}><PainelWhatsApp aberta={isWhatsAppOpen} onFechar={() => setIsWhatsAppOpen(false)} /></React.Suspense>
-      <React.Suspense fallback={null}><PainelEstatisticas aberta={isEstatisticasOpen} onFechar={() => setIsEstatisticasOpen(false)} /></React.Suspense>
-      {bemVindo && <React.Suspense fallback={null}><BemVindo
+      <ProtecaoErros><React.Suspense fallback={null}><PainelWhatsApp aberta={isWhatsAppOpen} onFechar={() => setIsWhatsAppOpen(false)} /></React.Suspense></ProtecaoErros>
+      <ProtecaoErros><React.Suspense fallback={null}><PainelEstatisticas aberta={isEstatisticasOpen} onFechar={() => setIsEstatisticasOpen(false)} /></React.Suspense></ProtecaoErros>
+      {bemVindo && <ProtecaoErros><React.Suspense fallback={null}><BemVindo
         demo={bemVindo.demo}
         passoInicial={bemVindo.passo}
         temConta={Boolean(currentUserProfile)}
         onFechar={() => setBemVindo(null)}
         onCriarConta={() => setIsLoginModalOpen(true)}
-      /></React.Suspense>}
+      /></React.Suspense></ProtecaoErros>}
 
-      {isAdminModalOpen && <React.Suspense fallback={null}><AdminModerationModal
+      {isAdminModalOpen && <ProtecaoErros><React.Suspense fallback={null}><AdminModerationModal
         isOpen={isAdminModalOpen}
         onClose={() => setIsAdminModalOpen(false)}
         reports={allReportsList}
         complaints={complaintsList}
         onContagemConversas={setConversasPorRever}
-      /></React.Suspense>}
+      /></React.Suspense></ProtecaoErros>}
 
       <NotificationModal
         isOpen={isNotificationModalOpen}
