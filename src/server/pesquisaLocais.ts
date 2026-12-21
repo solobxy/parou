@@ -9,6 +9,7 @@
 import { getDatabase } from './db/gtfsDatabase';
 import { normalizarParaPesquisa } from './pesquisaParagens';
 import { analisarMoradaPT, type MoradaAnalisada } from './moradasPortugal';
+import { AEROPORTOS } from '../seo/aeroportos';
 
 export interface LocalEncontrado {
   id: number;
@@ -132,6 +133,21 @@ function aplicarMorada(saida: LocalPontuado[], morada: MoradaAnalisada | null): 
   return saida;
 }
 
+/**
+ * No OpenStreetMap o ponto do aeroporto fica nas pistas, a 1–3 km da aerogare (Porto em Vila do Conde, Lisboa em Loures).
+ * Os POI dos aeroportos com terminal de passageiros passam para as coordenadas do terminal, onde param o metro e os autocarros.
+ */
+export function ancorarPoiAeroporto<T extends { nome: string; cat: string; lat: number; lon: number; alt?: string }>(r: T): T {
+  if (r.cat !== 'aeroporto') return r;
+  const nomes = [r.nome, ...String(r.alt || '').split('|')].map((n) => normalizarParaPesquisa(n)).filter(Boolean);
+  for (const a of AEROPORTOS) {
+    const chaves = [a.nome, a.nomeOficial, a.nomeEn].map((n) => normalizarParaPesquisa(n)).filter(Boolean);
+    const bate = nomes.some((n) => chaves.some((c) => n === c || n.includes(c) || c.includes(n)));
+    if (bate) return { ...r, lat: a.lat, lon: a.lon };
+  }
+  return r;
+}
+
 /** Locais que correspondem à pesquisa, já pontuados e por ordem (melhor primeiro) */
 export function procurarLocais(consulta: string, lat?: number, lon?: number, max = 12): LocalPontuado[] {
   const morada = analisarMoradaPT(consulta);
@@ -188,7 +204,8 @@ function procurarLocaisNoIndice(consulta: string, lat?: number, lon?: number, ma
   }
 
   const saida: LocalPontuado[] = [];
-  for (const r of vistos.values()) {
+  for (const bruto of vistos.values()) {
+    const r = ancorarPoiAeroporto(bruto);
     const qTexto = palavras.join(' ');
     const nomeN = normalizarParaPesquisa(r.nome);
     let texto = correspondencia(qTexto, palavras, nomeN);
@@ -220,8 +237,9 @@ function procurarLocaisNoIndice(consulta: string, lat?: number, lon?: number, ma
       let rows: LocalEncontrado[] = [];
       try { rows = db.prepare(sql).all(noIx.map((p) => `"${p.replace(/"/g, '')}"*`).join(' '), 4000) as LocalEncontrado[]; } catch { continue; }
       const qNome = nomeP.join(' ');
-      for (const r of rows) {
-        if (ja.has(r.id)) continue;
+      for (const bruto of rows) {
+        if (ja.has(bruto.id)) continue;
+        const r = ancorarPoiAeroporto(bruto);
         const sitio = ` ${normalizarParaPesquisa(String(r.sitio || ''))} `;
         if (!lugarP.every((p) => sitio.includes(` ${p}`))) continue;
         let texto = correspondencia(qNome, nomeP, normalizarParaPesquisa(r.nome));
