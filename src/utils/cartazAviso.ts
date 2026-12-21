@@ -638,6 +638,7 @@ export function zonaDosLugares(lugares: string[]): ZonaCartaz {
 export const TIPOS_COMUNIDADE = {
   incendio: TIPOS.incendio,
   avisoVermelho: { rotulo: 'AVISO VERMELHO', cor: '#FF4D3D', icone: 'chuva' } as TipoCartaz,
+  avisoLaranja: { rotulo: 'AVISO LARANJA', cor: '#FF8A1F', icone: 'chuva' } as TipoCartaz,
   feriado: { rotulo: 'FERIADO', cor: '#4DA3FF', icone: 'calendario' } as TipoCartaz,
 };
 

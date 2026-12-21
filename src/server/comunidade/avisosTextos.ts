@@ -88,22 +88,82 @@ export function dicasTempo(tipos: string[]): string[] {
 }
 
 export function postAvisoVermelho(o: { distritos: string[]; tipos: string[]; quando?: string }): PostAviso {
-  const distritos = Array.from(new Set(o.distritos));
+  return postAvisosTempo({ vermelhos: o.distritos, laranjas: [], tipos: o.tipos, quando: o.quando });
+}
+
+export type NivelAvisoTempo = 'orange' | 'red';
+
+export interface AvisosTempoPost {
+  vermelhos: string[];
+  laranjas: string[];
+  tipos: string[];
+  quando?: string;
+  /** Actualização de um post já publicado (agravamento do mesmo episódio) */
+  atualizacao?: boolean;
+}
+
+/** Nomes das ilhas em globo só entram se não houver já a zona concreta (Funchal, costa norte…). */
+export function zonasDoAvisoTempo(distritos: string[]): string[] {
+  const unicos = Array.from(new Set(distritos.filter(Boolean)));
+  const temMadeira = unicos.some((d) => /madeira|funchal|porto santo/i.test(d) && d !== 'Madeira');
+  const temAcores = unicos.some((d) => /açores|acores|ponta delgada|angra|horta|flores/i.test(d) && d !== 'Açores');
+  return unicos.filter((d) => !(d === 'Madeira' && temMadeira) && !(d === 'Açores' && temAcores));
+}
+
+function listaZonas(nomes: string[]): string {
+  if (!nomes.length) return 'Portugal';
+  if (nomes.length > 8) return `${nomes.slice(0, 5).join(', ')} e mais ${nomes.length - 5} distritos`;
+  return juntar(nomes);
+}
+
+function tituloZonas(nomes: string[]): string {
+  if (!nomes.length) return 'Portugal';
+  if (nomes.length > 3) return `${nomes.slice(0, 3).join(', ')}…`;
+  return nomes.join(', ');
+}
+
+/** Um único post para todos os avisos laranja e vermelhos do mesmo episódio. */
+export function postAvisosTempo(o: AvisosTempoPost): PostAviso {
+  const vermelhos = zonasDoAvisoTempo(o.vermelhos);
+  const laranjas = zonasDoAvisoTempo(o.laranjas).filter((d) => !vermelhos.includes(d));
   const tipos = Array.from(new Set(o.tipos.filter(Boolean)));
-  const lista = distritos.length > 6 ? `${distritos.slice(0, 6).join(', ')} e mais ${distritos.length - 6}` : juntar(distritos);
+  const tiposTxt = tipos.map((t) => t.toLowerCase()).join(', ');
+  const nivelMax: NivelAvisoTempo = vermelhos.length ? 'red' : 'orange';
+  const zonasTitulo = vermelhos.length ? vermelhos : laranjas;
   const dicas = dicasTempo(tipos).slice(0, 3).join(' ');
+  const quando = o.quando ? ` ${o.quando.charAt(0).toUpperCase()}${o.quando.slice(1)}.` : '';
+
+  let abertura: string;
+  if (vermelhos.length && laranjas.length) {
+    abertura = `O IPMA tem aviso vermelho, o nível mais grave, para ${listaZonas(vermelhos)}${tiposTxt ? ` (${tiposTxt})` : ''}, e aviso laranja para ${listaZonas(laranjas)}.${quando}`;
+  } else if (vermelhos.length) {
+    abertura = `O IPMA emitiu aviso vermelho, o nível mais grave, para ${listaZonas(vermelhos)}${tiposTxt ? `: ${tiposTxt}` : ''}.${quando}`;
+  } else {
+    abertura = `O IPMA emitiu aviso laranja para ${listaZonas(laranjas)}${tiposTxt ? `: ${tiposTxt}` : ''}.${quando}`;
+  }
+
   const texto = [
-    `O IPMA emitiu aviso vermelho, o nível mais grave, para ${lista}${tipos.length ? `: ${tipos.map((t) => t.toLowerCase()).join(', ')}` : ''}.${o.quando ? ` ${o.quando.charAt(0).toUpperCase()}${o.quando.slice(1)}.` : ''}`,
-    `${dicas ? `${dicas} ` : ''}Em caso de emergência, liga 112.`,
-    'Se puderes, adia deslocações: os transportes podem ser afetados. Acompanha os Alertas na PAROU.',
+    o.atualizacao ? `Atualização dos avisos do IPMA. ${abertura}` : abertura,
+    `${dicas ? `${dicas} ` : ''}Os transportes podem ter atrasos, supressões ou percursos alterados. Confirma a tua linha na PAROU antes de saíres. Em emergência, liga 112.`,
+    'Se puderes, evita deslocações que não sejam precisas. Os avisos em vigor estão nos Alertas.',
   ].join('\n\n');
-  const titulo = `Aviso vermelho do IPMA · ${distritos.length > 3 ? `${distritos.slice(0, 3).join(', ')}…` : distritos.join(', ')}`;
+
+  const prefixo = o.atualizacao ? 'Atualização · ' : '';
+  const tituloBase = nivelMax === 'red' && laranjas.length
+    ? `Avisos do IPMA · ${tituloZonas(zonasTitulo)}`
+    : nivelMax === 'red'
+      ? `Aviso vermelho do IPMA · ${tituloZonas(zonasTitulo)}`
+      : `Aviso laranja do IPMA · ${tituloZonas(zonasTitulo)}`;
+
   const cartaz: DadosCartaz = {
-    zona: zonaDosLugares(distritos), modo: null, tipo: TIPOS_COMUNIDADE.avisoVermelho, operador: 'IPMA',
-    quando: (o.quando || '').toUpperCase().slice(0, 40), titulo: 'O nível mais grave de aviso do IPMA',
+    zona: zonaDosLugares([...vermelhos, ...laranjas]), modo: null,
+    tipo: nivelMax === 'red' ? TIPOS_COMUNIDADE.avisoVermelho : TIPOS_COMUNIDADE.avisoLaranja,
+    operador: 'IPMA',
+    quando: (o.quando || '').toUpperCase().slice(0, 40),
+    titulo: nivelMax === 'red' ? 'O nível mais grave de aviso do IPMA' : 'Aviso laranja do IPMA',
     destaque: tipos.length ? { etiqueta: 'AVISO PARA', texto: tipos.slice(0, 3).map((t) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase()).join(' · ') } : null,
   };
-  return { titulo: cortar(titulo, MAX_TITULO), texto: cortar(texto, MAX_TEXTO), imagem: '/avisos/tempo.jpg', cartaz };
+  return { titulo: cortar(`${prefixo}${tituloBase}`, MAX_TITULO), texto: cortar(texto, MAX_TEXTO), imagem: '/avisos/tempo.jpg', cartaz };
 }
 
 // ------------------------------------------------------------------ greves
