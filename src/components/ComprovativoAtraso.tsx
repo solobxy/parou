@@ -161,7 +161,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
   const btnPri = 'min-h-11 px-4 inline-flex items-center justify-center rounded-full bg-[#111111] text-[#FFFFFF] text-[15px] font-semibold cursor-pointer disabled:opacity-50';
 
   const folha = (
-    <div className="fixed inset-0 z-[80]" data-teste="comprovativo-folha">
+    <div className="fixed inset-0 z-[700]" data-teste="comprovativo-folha">
       <button type="button" tabIndex={-1} aria-hidden="true" className="absolute inset-0 bg-black/35 cursor-default" onClick={() => setAberto(false)} />
       <div
         role="dialog"
