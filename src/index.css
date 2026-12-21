@@ -414,7 +414,7 @@ html[data-tema="porto"] .bus-pin--stcp { --bus-fundo: #0B46B0; }
 /* Números maiores cabem na roda com letra mais pequena: 801 → 15 px, 4436 → 13 px, 5 ou mais caracteres → 11 px */
 .bus-pin__num--3 { font-size: 15px; }
 .bus-pin__num--4 { font-size: 13px; }
-.bus-pin__num--5 { font-size: 11px; }
+.bus-pin__num--5 { width: auto; min-width: 36px; padding: 0 4px; border-radius: 18px; font-size: 11px; }
 /* esbatido (sem posição recente): só a roda fica translúcida; o número continua branco a 100 % */
 .bus-pin--esbatido .bus-pin__seta { opacity: 0.55; }
 .bus-pin--esbatido .bus-pin__num { background-color: color-mix(in srgb, var(--bus-fundo) 60%, #8A8A86); border-style: dashed; }
