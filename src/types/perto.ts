@@ -23,6 +23,7 @@ export interface NextDeparture {
   mesmaHoraQue?: string;
   dep_epoch_secs?: number;
   realtime_epoch_secs?: number;
+  aindaNaOrigem?: boolean;
 }
 
 export interface NearbyStopItem {
@@ -55,6 +56,9 @@ export interface NearbyStopItem {
   wheelchairAccessible?: boolean;
   /** Códigos UNIR da AMP (ex. "vng:255"): as partidas são pedidas à AMP pelo telemóvel */
   unirIds?: string[];
+  status_notice?: string;
+  has_realtime?: boolean;
+  tempo_real_indisponivel?: boolean;
 }
 
 export interface NearbyVehicleItem {

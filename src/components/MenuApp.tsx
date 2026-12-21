@@ -6,6 +6,7 @@ import { EVENTO_TEMA, TemaId, mudarTema, temaAtual, temasDisponiveis } from '../
 import { Bandeira } from './Bandeira';
 import { NOME_IDIOMA } from './SeletorIdioma';
 import { BotaoInstalarPagina } from './InstalarApp';
+import { SUPPORT_URL } from '../config/ligacoes';
 
 type Separador = 'reclamacoes' | 'catalogo';
 
@@ -75,7 +76,7 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
             aria-label={t('Menu')}
             className="folha-entra absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto rounded-t-[20px] bg-[#FFFFFF] px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] shadow-2xl lg:inset-x-auto lg:bottom-auto lg:right-4 lg:top-[60px] lg:w-[360px] lg:rounded-[16px] lg:border lg:border-[#E6E6E3] lg:pb-4"
           >
-            <header className="flex items-center justify-between">
+            <header className="sticky top-0 z-10 -mx-4 px-4 pb-2 bg-[#FFFFFF] flex items-center justify-between">
               <h2 className="font-condensada text-[22px] leading-none font-bold text-[#111111]">{t('Menu')}</h2>
               <button type="button" onClick={() => fechar()} aria-label={t('Fechar')} className="-mr-2 w-11 h-11 flex items-center justify-center rounded-full text-[#111111] hover:bg-[#F4F4F2] cursor-pointer">
                 <X className="w-5 h-5 stroke-[2.25]" aria-hidden="true" />
@@ -170,6 +171,17 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
               <a href="/contactar" className="min-h-[40px] inline-flex items-center font-semibold text-[#111111] underline-offset-4 hover:underline">{t('Contactar')}</a>
               <a href="/privacidade" className="min-h-[40px] inline-flex items-center font-semibold text-[#111111] underline-offset-4 hover:underline">{t('Privacidade')}</a>
             </p>
+            {SUPPORT_URL && (
+              <a
+                href={SUPPORT_URL}
+                target="_blank"
+                rel="noopener"
+                data-teste="menu-apoiar"
+                className="mt-1 min-h-[44px] inline-flex items-center text-[13.5px] font-semibold text-[#5C5C5C] underline-offset-4 hover:underline"
+              >
+                {t('Apoiar a Parou · Sem anúncios')}
+              </a>
+            )}
           </div>
         </div>,
         document.body,

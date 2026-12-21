@@ -51,6 +51,7 @@ export async function getNearbyTransitData(
           departures: depResult.departures,
           status_notice: depResult.status_notice,
           has_realtime: depResult.has_realtime,
+          tempo_real_indisponivel: depResult.tempo_real_indisponivel,
         };
       }
       return {
@@ -109,6 +110,8 @@ export async function getNearbyTransitData(
       ...(d.mesma_hora_que ? { mesmaHoraQue: d.mesma_hora_que } : {}),
       dep_epoch_secs: d.dep_epoch_secs,
       realtime_epoch_secs: d.realtime_epoch_secs,
+      ...(d.is_realtime && typeof d.delay_seconds === 'number' ? { delaySeconds: d.delay_seconds } : {}),
+      ...(d.ainda_na_origem ? { aindaNaOrigem: true } : {}),
     }));
 
     const lines = (stop.lines && stop.lines.length > 0)
@@ -144,6 +147,7 @@ export async function getNearbyTransitData(
       departures: stop.departures || [],
       status_notice: stop.status_notice,
       has_realtime: stop.has_realtime,
+      tempo_real_indisponivel: (stop as any).tempo_real_indisponivel,
     };
   });
 

@@ -15,6 +15,7 @@ import {
 import { StopsEngine, UnifiedStop } from './stopsEngine';
 import { RealtimeEngine, LiveDeparture } from './realtimeEngine';
 import { getUnirStopDepartures } from './unirQiHorasService';
+import { codigosUnirDoGrupo, pedeTempoReal } from './paragensGrupo';
 import { getFeedTimezone } from './dadosProntos';
 import { podarMapa } from './cacheLimitada';
 
@@ -90,6 +91,8 @@ export interface DepartureResult {
   departures: LiveDeparture[];
   status_notice?: string;
   has_realtime: boolean;
+  /** As fontes em direto falharam e não havia dados bons guardados */
+  tempo_real_indisponivel?: boolean;
   first_departure_today?: string;
   last_departure_today?: string;
 }
@@ -356,6 +359,7 @@ export class DepartureEngine {
         departures: [],
         status_notice: 'Sem partidas · Paragem não encontrada no catálogo nacional.',
         has_realtime: false,
+        tempo_real_indisponivel: false,
       };
     }
 
@@ -513,7 +517,7 @@ export class DepartureEngine {
     let cmDirectDepartures: LiveDeparture[] = [];
     if (cmMemberStops.length > 0 && !longeDeAgora) {
       for (const cmId of cmMemberStops) {
-        const directList = await comPrazo(RealtimeEngine.getCarrisMetropolitanaDirectDepartures(cmId, nowEpochSecs), 2000, []);
+        const directList = await comPrazo(RealtimeEngine.getCarrisMetropolitanaDirectDepartures(cmId, nowEpochSecs), 5000, []);
         cmDirectDepartures.push(...directList);
       }
     }
@@ -522,9 +526,14 @@ export class DepartureEngine {
     const unirMemberStops = stop.member_stop_ids.filter((id) => id.startsWith('unir:') || stop!.feed_ids.includes('unir'));
     let unirDirectDepartures: LiveDeparture[] = [];
     if (unirMemberStops.length > 0 && !longeDeAgora) {
-      const uniqueUnirCodes = [...new Set(unirMemberStops.map((id) => id.replace(/^unir:/, '').trim()))].slice(0, 2);
-      for (const unirCode of uniqueUnirCodes) {
-        const directList = await comPrazo(getUnirStopDepartures(unirCode), 2000, []);
+      const uniqueUnirCodes = stop.feed_ids.includes('unir')
+        ? [...new Set(unirMemberStops.map((id) => id.replace(/^unir:/, '').trim()).filter(Boolean))]
+        : codigosUnirDoGrupo(unirMemberStops);
+      const listasUnir = await Promise.all(uniqueUnirCodes.map(async (unirCode) => ({
+        unirCode,
+        directList: await comPrazo(getUnirStopDepartures(unirCode), 5000, []),
+      })));
+      for (const { unirCode, directList } of listasUnir) {
         unirDirectDepartures.push(
           ...directList.map((d: any) => {
             const depEpochSecs = nowEpochSecs + (d.countdown_minutes * 60);
@@ -616,20 +625,25 @@ export class DepartureEngine {
       : initialDeparturesTodas.slice(0, maxResults);
 
     // 4. Enrich with Real-time merge (Carris Metropolitana, GTFS-RT, Metro de Lisboa, CP flag)
-    const enrichedDepartures = longeDeAgora ? initialDepartures : await comPrazo(
-      RealtimeEngine.mergeRealtimeData(
-        initialDepartures,
-        stop,
-        nowEpochSecs
-      ),
-      2000,
-      initialDepartures
-    );
+    let tempoRealFalhou = false;
+    let enrichedDepartures = initialDepartures;
+    if (!longeDeAgora) {
+      const merged = await comPrazo<{ ok: boolean; partidas: typeof initialDepartures }>(
+        RealtimeEngine.mergeRealtimeData(initialDepartures, stop, nowEpochSecs).then((partidas) => ({ ok: true, partidas })),
+        8000,
+        { ok: false, partidas: initialDepartures }
+      );
+      enrichedDepartures = merged.partidas;
+      // Só avisa se a junção falhou ou as fontes em direto desta paragem falharam de verdade
+      tempoRealFalhou = (!merged.ok || RealtimeEngine.tempoRealIndisponivel(stop)) && pedeTempoReal(stop);
+    }
 
     // Filter out any departures whose time has already passed:
     // Partidas com tempo real: filtrar pela hora prevista (horário + atraso).
     // Partidas só com horário: esconder quando a hora passa.
+    // Atrasadas ainda na origem: ficam, mesmo que a hora marcada já tenha passado.
     const activeDepartures = enrichedDepartures.filter((d) => {
+      if (d.ainda_na_origem) return true;
       const targetEpoch = (d.is_realtime && d.realtime_epoch_secs !== undefined)
         ? d.realtime_epoch_secs
         : d.dep_epoch_secs;
@@ -640,7 +654,10 @@ export class DepartureEngine {
     for (const d of activeDepartures) {
       const diffSecs = (d.realtime_epoch_secs || d.dep_epoch_secs) - nowEpochSecs;
 
-      if (d.state === 'TEMPO REAL') {
+      if (d.ainda_na_origem) {
+        const atrasoMin = Math.max(1, Math.round((d.delay_seconds || 0) / 60));
+        d.display_text = `Atrasado ${atrasoMin} min · ainda não saiu`;
+      } else if (d.state === 'TEMPO REAL') {
         d.display_text = formatDisplayMinutes(diffSecs);
       } else if (d.state === 'SUPRIMIDO') {
         d.display_text = `${d.scheduled_time || 'sem horário'} · Suprimido`;
@@ -691,6 +708,7 @@ export class DepartureEngine {
       departures: activeDepartures,
       status_notice: statusNotice,
       has_realtime: hasRealtime,
+      tempo_real_indisponivel: tempoRealFalhou && !hasRealtime,
       first_departure_today: firstDepToday,
       last_departure_today: lastDepToday,
     };

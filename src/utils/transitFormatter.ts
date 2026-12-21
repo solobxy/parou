@@ -204,8 +204,10 @@ export function parseDepartureTime(dep: any): FormattedDeparture {
     dep.isRealtime ||
     dep.is_realtime ||
     dep.state === 'Tempo Real' ||
+    dep.state === 'TEMPO REAL' ||
     dep.state === 'REALTIME'
   );
+  const aindaNaOrigem = Boolean(dep.aindaNaOrigem || dep.ainda_na_origem);
 
   // 1. Obter hora atual em Portugal
   const now = new Date();
@@ -300,7 +302,12 @@ export function parseDepartureTime(dep: any): FormattedDeparture {
   // Até 1 hora: minutos em grande ("12 min"). Mais longe: a hora em grande ("23:56"),
   // porque "1392 min" não diz nada a ninguém.
   const longe = effectiveMinutes !== null && effectiveMinutes >= 60 && Boolean(exactTime);
-  const bigText = effectiveMinutes === null 
+  const horarioMarcado = typeof (dep.scheduledTime || dep.scheduled_time) === 'string'
+    ? String(dep.scheduledTime || dep.scheduled_time).slice(0, 5)
+    : '';
+  const bigText = aindaNaOrigem && horarioMarcado
+    ? horarioMarcado
+    : effectiveMinutes === null 
     ? (exactTime || '—') 
     : longe
       ? exactTime
