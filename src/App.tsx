@@ -873,7 +873,7 @@ export default function App() {
   }, [resolveRouteFromPath]);
 
   return (
-    <div className="app-raiz min-h-dvh bg-[#FFFFFF] text-[#111111] flex flex-col antialiased w-full max-w-full overflow-x-clip">
+    <div className="app-raiz min-h-dvh bg-[var(--d6-page)] text-[var(--d6-ink)] flex flex-col antialiased w-full max-w-full overflow-x-clip">
       {/* Top Background Loading Banner */}
       <TopLoadingBanner />
       <AvisoSemRede />
@@ -1327,7 +1327,7 @@ export default function App() {
       </main>
 
       {/* Footer Nacional de Transportes com Link para /coverage */}
-      <footer className="w-full border-t border-[#E6E6E3] bg-[#F4F4F2] mt-auto py-5 pb-24 lg:pb-6 px-4 text-xs text-[#5C5C5C]">
+      <footer className="w-full border-t border-[var(--d6-hairline)] bg-[var(--d6-page)] mt-auto py-5 pb-24 lg:pb-6 px-4 text-xs text-[var(--d6-ink-soft)]">
         <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-center sm:text-left">
             <Logo size={20} className="text-[#111111]" />

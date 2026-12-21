@@ -119,13 +119,13 @@ export const Header: React.FC<HeaderProps> = ({
   })());
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-[#E6E6E3] bg-[#FFFFFF] transition-colors">
+    <header className="d6-header sticky top-0 z-40 w-full transition-colors">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-3 sm:px-6 gap-2 sm:gap-4">
         {/* Left: Logo */}
         <div className="flex items-center gap-3 shrink-0">
           <button
             onClick={() => onTabChange('perto')}
-            className="flex items-center text-left focus:outline-none rounded-[8px] min-h-[44px] cursor-pointer text-[#111111]"
+            className="flex items-center text-left focus:outline-none rounded-full min-h-[44px] cursor-pointer text-[var(--d6-ink)]"
             aria-label={`PAROU · ${t('Página inicial')}`}
           >
             <Logo size={28} className="max-[419px]:hidden" />
@@ -140,10 +140,10 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onTabChange('perto')}
               aria-label={t('Perto')}
               title={t('Perto')}
-              className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-sm font-medium rounded-[8px] transition-colors min-h-[44px] cursor-pointer ${
+              className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-sm font-medium rounded-full transition-transform duration-150 active:scale-95 min-h-[44px] cursor-pointer ${
                 activeTab === 'perto' || activeTab === 'favoritos'
-                  ? 'bg-[#F4F4F2] text-[#111111] font-semibold'
-                  : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
+                  ? 'd6-pill-ativa font-semibold'
+                  : 'text-[var(--d6-ink-soft)] hover:text-[var(--d6-ink)]'
               }`}
             >
               <Compass className="w-4 h-4 stroke-[2]" />
@@ -154,10 +154,10 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onTabChange('horarios')}
               aria-label={t('Horários')}
               title={t('Horários')}
-              className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-sm font-medium rounded-[8px] transition-colors min-h-[44px] cursor-pointer ${
+              className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-sm font-medium rounded-full transition-transform duration-150 active:scale-95 min-h-[44px] cursor-pointer ${
                 activeTab === 'horarios'
-                  ? 'bg-[#F4F4F2] text-[#111111] font-semibold'
-                  : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
+                  ? 'd6-pill-ativa font-semibold'
+                  : 'text-[var(--d6-ink-soft)] hover:text-[var(--d6-ink)]'
               }`}
             >
               <Clock className="w-4 h-4 stroke-[2]" />
@@ -168,10 +168,10 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onTabChange('mapa')}
               aria-label={t('Alertas')}
               title={t('Alertas')}
-              className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-sm font-medium rounded-[8px] transition-colors min-h-[44px] cursor-pointer ${
+              className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-sm font-medium rounded-full transition-transform duration-150 active:scale-95 min-h-[44px] cursor-pointer ${
                 activeTab === 'mapa'
-                  ? 'bg-[#F4F4F2] text-[#111111] font-semibold'
-                  : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
+                  ? 'd6-pill-ativa font-semibold'
+                  : 'text-[var(--d6-ink-soft)] hover:text-[var(--d6-ink)]'
               }`}
             >
               <AlertTriangle className="w-4 h-4 stroke-[2]" />
@@ -182,10 +182,10 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onTabChange('alertas')}
               aria-label={t('Notícias')}
               title={t('Notícias')}
-              className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-sm font-medium rounded-[8px] transition-colors min-h-[44px] cursor-pointer ${
+              className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-sm font-medium rounded-full transition-transform duration-150 active:scale-95 min-h-[44px] cursor-pointer ${
                 activeTab === 'alertas'
-                  ? 'bg-[#F4F4F2] text-[#111111] font-semibold'
-                  : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
+                  ? 'd6-pill-ativa font-semibold'
+                  : 'text-[var(--d6-ink-soft)] hover:text-[var(--d6-ink)]'
               }`}
             >
               <Newspaper className="w-4 h-4 stroke-[2]" />
@@ -194,10 +194,10 @@ export const Header: React.FC<HeaderProps> = ({
 
             <button
               onClick={() => onTabChange('comunidade')}
-              className={`hidden lg:flex items-center gap-1.5 px-2 lg:px-3 py-1.5 text-sm font-medium rounded-[8px] transition-colors min-h-[44px] cursor-pointer ${
+              className={`hidden lg:flex items-center gap-1.5 px-2 lg:px-3 py-1.5 text-sm font-medium rounded-full transition-transform duration-150 active:scale-95 min-h-[44px] cursor-pointer ${
                 activeTab === 'comunidade'
-                  ? 'bg-[#F4F4F2] text-[#111111] font-semibold'
-                  : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
+                  ? 'd6-pill-ativa font-semibold'
+                  : 'text-[var(--d6-ink-soft)] hover:text-[var(--d6-ink)]'
               }`}
               data-teste="aba-comunidade"
             >
@@ -207,10 +207,10 @@ export const Header: React.FC<HeaderProps> = ({
 
             {admin && <button
               onClick={() => onTabChange('coverage')}
-              className={`hidden md:flex items-center gap-1.5 px-2 lg:px-3 py-1.5 text-sm font-medium rounded-[8px] transition-colors min-h-[44px] cursor-pointer ${
+              className={`hidden md:flex items-center gap-1.5 px-2 lg:px-3 py-1.5 text-sm font-medium rounded-full transition-transform duration-150 active:scale-95 min-h-[44px] cursor-pointer ${
                 activeTab === 'coverage'
-                  ? 'bg-[#F4F4F2] text-[#111111] font-semibold'
-                  : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
+                  ? 'd6-pill-ativa font-semibold'
+                  : 'text-[var(--d6-ink-soft)] hover:text-[var(--d6-ink)]'
               }`}
             >
               <Database className="w-4 h-4 stroke-[2]" />
@@ -221,10 +221,10 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="relative shrink-0" ref={moreMenuRef}>
               <button
                 onClick={() => setIsMoreMenuOpen(!isMoreMenuOpen)}
-                className={`flex items-center gap-1 px-2 lg:px-3 py-1.5 text-sm font-medium rounded-[8px] transition-colors min-h-[44px] cursor-pointer ${
+                className={`flex items-center gap-1 px-2 lg:px-3 py-1.5 text-sm font-medium rounded-full transition-transform duration-150 active:scale-95 min-h-[44px] cursor-pointer ${
                   isMoreTabActive
-                    ? 'bg-[#F4F4F2] text-[#111111] font-semibold'
-                    : 'text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2]'
+                    ? 'd6-pill-ativa font-semibold'
+                    : 'text-[var(--d6-ink-soft)] hover:text-[var(--d6-ink)]'
                 }`}
                 aria-expanded={isMoreMenuOpen}
               >
@@ -235,7 +235,7 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
 
               {isMoreMenuOpen && (
-                <div className="absolute right-0 mt-1 w-52 rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3] shadow-md py-1 z-50 divide-y divide-[#E6E6E3]">
+                <div className="d6-folha absolute right-0 mt-1 w-52 rounded-[20px] border py-1 z-50 divide-y divide-[var(--d6-hairline)]">
                   <div className="py-1">
                     <button
                       onClick={() => {
@@ -445,7 +445,7 @@ export const Header: React.FC<HeaderProps> = ({
           {activeTab === 'mapa' && (
             <button
               onClick={() => setIsSearchExpanded(!isSearchExpanded)}
-              className="lg:hidden w-10 max-[359px]:w-9 h-10 min-[420px]:w-11 min-[420px]:h-11 rounded-[10px] text-[#111111] hover:bg-[#F4F4F2] flex items-center justify-center transition-colors cursor-pointer"
+              className="d6-icon-btn lg:hidden cursor-pointer"
               aria-label={t('Abrir pesquisa')}
             >
               <Search className="w-5 h-5 stroke-[2]" />
@@ -456,7 +456,7 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenNotificationModal && (
             <button
               onClick={onOpenNotificationModal}
-              className="relative w-10 max-[359px]:w-9 h-10 min-[420px]:w-11 min-[420px]:h-11 rounded-[10px] text-[#111111] hover:bg-[#F4F4F2] flex items-center justify-center transition-colors cursor-pointer"
+              className="d6-icon-btn relative cursor-pointer"
               title={t('Notificações')}
               aria-label={t('Notificações')}
             >
@@ -475,7 +475,7 @@ export const Header: React.FC<HeaderProps> = ({
           {currentUser ? (
             <button
               onClick={onOpenUserProfileModal}
-              className="relative w-10 max-[359px]:w-9 h-10 min-[420px]:w-11 min-[420px]:h-11 flex items-center justify-center hover:bg-[#F4F4F2] rounded-[10px] transition-colors cursor-pointer"
+              className="d6-icon-btn relative cursor-pointer"
               title={`${t('A tua conta')} (${currentUser.displayName})`}
               aria-label={`${t('A tua conta: {nome}', { nome: currentUser.displayName })}${pontoPorResgatar ? `. ${t('Tens 1 ponto por resgatar.')}` : ''}`}
               data-teste="botao-conta"
@@ -496,7 +496,7 @@ export const Header: React.FC<HeaderProps> = ({
           ) : (
             <button
               onClick={onOpenLoginModal}
-              className="w-10 max-[359px]:w-9 h-10 min-[420px]:w-11 min-[420px]:h-11 flex items-center justify-center hover:bg-[#F4F4F2] rounded-[10px] text-[#111111] transition-colors cursor-pointer"
+              className="d6-icon-btn cursor-pointer"
               title={t('Entrar ou criar conta')}
               aria-label={t('Entrar ou criar conta')}
               data-teste="botao-entrar"
@@ -509,7 +509,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Expanded search input for mobile */}
       {isSearchExpanded && (
-        <div className="lg:hidden px-3 pb-3 pt-1 border-t border-[#E6E6E3] bg-[#FFFFFF]">
+        <div className="lg:hidden px-3 pb-3 pt-1 border-t border-[var(--d6-hairline)]">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5C5C5C] stroke-[2]" />
             <input

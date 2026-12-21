@@ -607,9 +607,9 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
   ];
 
   return (
-    <div className="pagina-raiz flex-1 flex flex-col bg-[#FFFFFF] min-h-screen">
+    <div className="pagina-raiz flex-1 flex flex-col bg-[var(--d6-page)] min-h-screen">
       {/* Top Search & Filter Bar */}
-      <div className="border-b border-[#E6E6E3] bg-[#FFFFFF] p-4 sm:p-6 space-y-3">
+      <div className="border-b border-[var(--d6-hairline)] bg-[var(--d6-surface)] p-4 sm:p-6 space-y-3">
         <div className="max-w-4xl mx-auto space-y-3">
           {/* Search Input */}
           <div className="relative">
@@ -622,7 +622,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
                 setCurrentPage(1);
               }}
               placeholder={t('Pesquisar número de linha ou destino...')}
-              className="w-full pl-9 pr-9 py-2.5 bg-[#F4F4F2] border border-[#8A8A86] rounded-[8px] text-[15px] text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111] min-h-[44px]"
+              className="d6-mapa-pill w-full pl-9 pr-9 py-2.5 text-[15px] text-[var(--d6-ink)] placeholder-[var(--d6-ink-soft)] focus:outline-none min-h-[44px]"
             />
             {searchQuery && (
               <button
@@ -645,10 +645,8 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
                     setSelectedMode(mode.value);
                     setCurrentPage(1);
                   }}
-                  className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold whitespace-nowrap min-h-[36px] transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-[#111111] text-[#FFFFFF]'
-                      : 'bg-[#F4F4F2] text-[#5C5C5C] hover:text-[#111111]'
+                  className={`d6-pill px-3 py-1.5 text-xs font-semibold whitespace-nowrap min-h-[36px] cursor-pointer ${
+                    isActive ? 'd6-pill-ativa' : ''
                   }`}
                 >
                   {t(mode.label)}
@@ -668,7 +666,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
               <h2 className="text-[18px] font-semibold text-[#111111]">{t('Mais procuradas')}</h2>
               <span className="text-xs text-[#5C5C5C]">{t('Na PAROU, últimos 30 dias')}</span>
             </div>
-            <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
+            <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
               {Array.from({ length: esqueletoMaisProcuradas }, (_, i) => <div key={i} className="h-[73px] parou-esqueleto rounded-none" />)}
             </div>
           </section>
@@ -679,7 +677,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
               <h2 className="text-[18px] font-semibold text-[#111111]">{t('Mais procuradas')}</h2>
               <span className="text-xs text-[#5C5C5C]">{t('Na PAROU, últimos 30 dias')}</span>
             </div>
-            <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
+            <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
               {maisProcuradas.map((line) => (
                 <LineCard
                   key={line.id}
@@ -734,7 +732,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
               </span>
             </div>
 
-            <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
+            <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
               {linhasFavoritasMostradas.map(({ chave, line, sentido }) => (
                 <LineCard
                   key={chave}
@@ -780,7 +778,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
               <h2 className="text-[18px] font-semibold text-[#111111]">{t('Perto da última vez')}</h2>
               <span className="font-condensada text-[13px] font-bold text-[#5C5C5C] tabular-nums">{linhasUltimaVez.length}</span>
             </div>
-            <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
+            <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
               {linhasUltimaVez.map((line) => (
                 <LineCard
                   key={line.id}
@@ -819,7 +817,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
 
             {/* A carregar durante importação ou próximas partidas (dos próximos 90 minutos) */}
             {!nearPronto && sortedNearLines.length === 0 && !isDbLoading ? (
-              <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden" aria-hidden="true">
+              <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]" aria-hidden="true">
                 {[0, 1, 2].map((i) => <div key={i} className="h-[76px] parou-esqueleto rounded-none" />)}
               </div>
             ) : isDbLoading && sortedNearLines.length === 0 ? (
@@ -829,7 +827,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
               </div>
             ) : upcomingNearLines.length > 0 ? (
               <>
-              <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
+              <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
                 {upcomingNearLines.map((line) => (
                   <LineCard
                     key={line.id}
@@ -863,7 +861,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
                   </span>
                 </div>
 
-                <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
+                <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
                   {laterNearLines.map((line) => (
                     <LineCard
                       key={line.id}
@@ -890,7 +888,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
               <h2 className="text-[18px] font-semibold text-[#111111]">{t('As tuas linhas')}</h2>
               <span className="text-xs text-[#5C5C5C]">{t('Mais vistas')}</span>
             </div>
-            <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
+            <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
               {tuasLinhasVisiveis.map((line) => (
                 <LineCard
                   key={line.id}
@@ -929,7 +927,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
           )}
 
           {isDbLoading || isAllLinesLoading ? (
-            <div className="p-8 text-center text-xs text-[#5C5C5C] flex items-center justify-center gap-2 border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF]">
+            <div className="d6-card p-8 text-center text-xs text-[#5C5C5C] flex items-center justify-center gap-2">
               <RefreshCw className="w-5 h-5 animate-spin text-[#111111]" />
               <span>{dbLoadingMessage || 'A carregar horários…'}</span>
             </div>
@@ -966,7 +964,7 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
+              <div className="d6-card overflow-hidden divide-y divide-[var(--d6-hairline)]">
                 {allLines.map((line) => (
                   <LineCard
                     key={line.id}

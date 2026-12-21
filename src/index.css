@@ -5,13 +5,41 @@
 @layer base {
   :root {
     --bg-page: #FFFFFF;
-    --bg-surface: #F4F4F2;
-    --border-subtle: #E6E6E3;
-    --text-primary: #111111;
-    --text-secondary: #5C5C5C;
+    --bg-surface: #F7F8FA;
+    --border-subtle: rgba(11, 22, 44, 0.08);
+    --text-primary: #0B162C;
+    --text-secondary: #4A5568;
     --brand-orange: #FF6B1A;
     --brand-orange-dark: #C2410C;
     --state-error: #D92D20;
+
+    /* Direction 6 — superfícies, vidro, pílulas e cartões tingidos (os 8 temas reescrevem estes valores) */
+    --d6-page: #F7F8FA;
+    --d6-surface: #FFFFFF;
+    --d6-card-bg: #FFFFFF;
+    --d6-ink: #0B162C;
+    --d6-ink-soft: #4A5568;
+    --d6-muted: #5B677A;
+    --d6-glass: rgba(255, 255, 255, 0.88);
+    --d6-glass-strong: rgba(255, 255, 255, 0.94);
+    --d6-hairline: rgba(11, 22, 44, 0.08);
+    --d6-hairline-strong: rgba(11, 22, 44, 0.14);
+    --d6-shadow: 0 8px 24px rgba(11, 22, 44, 0.08);
+    --d6-shadow-lg: 0 16px 40px rgba(11, 22, 44, 0.12);
+    --d6-pill: #0B162C;
+    --d6-pill-text: #FFFFFF;
+    --d6-pill-idle: #FFFFFF;
+    --d6-pill-idle-text: #0B162C;
+    --d6-header: rgba(255, 255, 255, 0.88);
+    --d6-tabbar: rgba(255, 255, 255, 0.90);
+    --d6-live: #157A3A;
+    --d6-live-bg: #157A3A;
+    --d6-previsto: #5B677A;
+    --d6-tint: 10%;
+    --d6-tint-border: 24%;
+    --d6-radius-card: 20px;
+    --d6-radius-sheet: 24px;
+    --d6-blur: 16px;
 
     --font-sans: 'Barlow', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-condensed: 'Barlow Condensed', 'Barlow', sans-serif;
@@ -29,13 +57,13 @@
     overscroll-behavior-x: none;
     touch-action: manipulation;
     -webkit-text-size-adjust: 100%;
-    background-color: #FFFFFF;
+    background-color: var(--d6-page);
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #FFFFFF;
-    color: #111111;
+    background-color: var(--d6-page);
+    color: var(--d6-ink);
     -webkit-tap-highlight-color: transparent;
     padding-top: env(safe-area-inset-top);
     padding-bottom: env(safe-area-inset-bottom);
@@ -59,7 +87,7 @@
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
-    background-color: #FFFFFF;
+    background-color: var(--d6-page);
   }
 }
 
@@ -97,9 +125,9 @@ html.pagina-fixa body {
    sobre qualquer fundo (o laranja da marca sozinho não chega a 3:1 sobre branco).
    Só aparece com o teclado (:focus-visible), nunca ao tocar. */
 :where(button, a[href], summary, [role='button'], [role='tab'], [role='switch'], [tabindex]:not([tabindex='-1'])):not(.leaflet-container):focus-visible {
-  outline: 3px solid #111111;
+  outline: 3px solid var(--d6-ink);
   outline-offset: 2px;
-  box-shadow: 0 0 0 2px #FFFFFF;
+  box-shadow: 0 0 0 2px var(--d6-surface);
 }
 /* O chanfro (clip-path) corta o que fica fora do botão: o contorno vai por dentro */
 .brand-chamfer:focus-visible {
@@ -443,7 +471,7 @@ html[data-tema="escuro"] .bus-pin--meu .bus-pin__num { box-shadow: 0 0 0 3px #F2
   width: 6px;
   height: 6px;
   border-radius: 9999px;
-  background-color: #14693A;
+  background-color: #FFFFFF;
   flex-shrink: 0;
 }
 .parou-live-dot::after {
@@ -489,3 +517,208 @@ html[data-tema="escuro"] .bus-pin--meu .bus-pin__num { box-shadow: 0 0 0 3px #F2
 html[data-folha-aberta] [data-teste="convite-instalar"] { display: none; }
 /* Na folha de uma linha, o aviso de precisão da posição (que agora ocupa 2 linhas) tapava o aviso da linha */
 html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
+
+/* ===========================================================================================
+   Direction 6 — vidro nativo, pílulas e cartões tingidos. Só transform/opacity nas transições.
+   =========================================================================================== */
+.d6-glass {
+  background-color: var(--d6-glass);
+  -webkit-backdrop-filter: blur(var(--d6-blur));
+  backdrop-filter: blur(var(--d6-blur));
+  border: 1px solid var(--d6-hairline);
+  box-shadow: var(--d6-shadow);
+}
+.d6-header {
+  background-color: var(--d6-header) !important;
+  -webkit-backdrop-filter: blur(var(--d6-blur));
+  backdrop-filter: blur(var(--d6-blur));
+  border-bottom: 1px solid var(--d6-hairline) !important;
+  box-shadow: 0 1px 0 var(--d6-hairline);
+}
+.d6-tabbar {
+  background-color: var(--d6-tabbar) !important;
+  -webkit-backdrop-filter: blur(var(--d6-blur));
+  backdrop-filter: blur(var(--d6-blur));
+  border-top: 1px solid var(--d6-hairline) !important;
+  box-shadow: 0 -8px 24px rgba(11, 22, 44, 0.06);
+}
+.d6-icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--d6-ink);
+  transition: transform 150ms var(--ease-out-expo), opacity 150ms ease;
+}
+.d6-icon-btn:active { transform: scale(0.95); }
+.d6-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  font-weight: 650;
+  background: var(--d6-pill-idle);
+  color: var(--d6-pill-idle-text);
+  border: 1px solid var(--d6-hairline);
+  box-shadow: 0 1px 2px rgba(11, 22, 44, 0.04);
+  transition: transform 150ms var(--ease-out-expo), opacity 150ms ease;
+}
+.d6-pill:active { transform: scale(0.95); }
+.d6-pill-ativa,
+.d6-pill[aria-pressed="true"],
+.d6-pill[aria-current="page"] {
+  background: var(--d6-pill);
+  color: var(--d6-pill-text);
+  border-color: transparent;
+  box-shadow: 0 6px 16px rgba(11, 22, 44, 0.16);
+}
+.d6-tab-capsula {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 32px;
+  border-radius: 9999px;
+  transition: transform 150ms var(--ease-out-expo), background-color 150ms ease, color 150ms ease;
+}
+.d6-tab-capsula-ativa {
+  background: var(--d6-pill);
+  color: var(--d6-pill-text);
+  box-shadow: 0 6px 14px rgba(11, 22, 44, 0.18);
+}
+.d6-sheet {
+  background: var(--d6-surface);
+  border-radius: var(--d6-radius-sheet) var(--d6-radius-sheet) 0 0;
+  box-shadow: 0 -12px 32px rgba(11, 22, 44, 0.10);
+}
+.d6-grabber {
+  display: block;
+  width: 40px;
+  height: 5px;
+  margin: 8px auto 0;
+  border-radius: 9999px;
+  background: var(--d6-hairline-strong);
+}
+.d6-card {
+  background: var(--d6-card-bg);
+  border: 1px solid var(--d6-hairline);
+  border-radius: var(--d6-radius-card);
+  box-shadow: var(--d6-shadow);
+  transition: transform 150ms var(--ease-out-expo);
+}
+.d6-card:active { transform: scale(0.98); }
+.d6-linha-tint {
+  --d6-line: var(--d6-ink);
+  background: var(--d6-card-bg);
+  border: 1px solid var(--d6-hairline);
+  border-radius: 16px;
+}
+@supports (background: color-mix(in srgb, red 10%, white)) {
+  .d6-linha-tint {
+    background: color-mix(in srgb, var(--d6-line) var(--d6-tint), var(--d6-card-bg));
+    border-color: color-mix(in srgb, var(--d6-line) var(--d6-tint-border), transparent);
+  }
+}
+.d6-selo-modo {
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #FFFFFF;
+  background: var(--d6-line, var(--d6-pill));
+  box-shadow: 0 2px 6px rgba(11, 22, 44, 0.12);
+}
+.d6-selo-modo svg { width: 18px; height: 18px; stroke: #FFFFFF; color: #FFFFFF; }
+.d6-codigo-linha {
+  font-family: var(--font-condensed);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  color: var(--d6-line-text, var(--d6-line, var(--d6-ink)));
+}
+.d6-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 9999px;
+  padding: 2px 8px;
+  background: var(--d6-live-bg);
+  color: #FFFFFF !important;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+.d6-live .parou-live-dot { background-color: #FFFFFF; }
+.d6-previsto {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 2px 8px;
+  background: color-mix(in srgb, var(--d6-previsto) 12%, var(--d6-card-bg));
+  color: var(--d6-previsto);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+.d6-press {
+  transition: transform 150ms var(--ease-out-expo);
+}
+.d6-press:active { transform: scale(0.98); }
+.d6-mapa-pill {
+  background-color: var(--d6-glass);
+  -webkit-backdrop-filter: blur(var(--d6-blur));
+  backdrop-filter: blur(var(--d6-blur));
+  border: 1px solid var(--d6-hairline);
+  box-shadow: var(--d6-shadow);
+  border-radius: 9999px;
+}
+.d6-folha {
+  background: var(--d6-glass-strong) !important;
+  -webkit-backdrop-filter: blur(var(--d6-blur));
+  backdrop-filter: blur(var(--d6-blur));
+  border-color: var(--d6-hairline) !important;
+  box-shadow: var(--d6-shadow-lg);
+}
+
+/* Tema Claro: as classes industriais passam aos tokens Direction 6. Os outros temas continuam a ser gerados no build. */
+html:not([data-tema]) .text-\[\#111111\],
+html:not([data-tema]) .text-\[\#1F1F1F\],
+html:not([data-tema]) .text-\[\#2B2B2B\] { color: var(--d6-ink); }
+html:not([data-tema]) .text-\[\#5C5C5C\],
+html:not([data-tema]) .text-\[\#6B6B6B\],
+html:not([data-tema]) .text-\[\#4A4A4A\] { color: var(--d6-ink-soft); }
+html:not([data-tema]) .bg-\[\#FFFFFF\] { background-color: var(--d6-surface); }
+html:not([data-tema]) .bg-\[\#F4F4F2\],
+html:not([data-tema]) .bg-\[\#FAFAF8\],
+html:not([data-tema]) .bg-\[\#F9F9F7\] { background-color: var(--d6-page); }
+html:not([data-tema]) .bg-\[\#111111\] { background-color: var(--d6-pill); color: var(--d6-pill-text); }
+html:not([data-tema]) .border-\[\#E6E6E3\],
+html:not([data-tema]) .border-\[\#D5D5D0\] { border-color: var(--d6-hairline); }
+html:not([data-tema]) .hover\:bg-\[\#F4F4F2\]:hover { background-color: var(--d6-page); }
+html:not([data-tema]) .app-raiz { background-color: var(--d6-page); color: var(--d6-ink); }
+html:not([data-tema]) header.sticky { background-color: var(--d6-header); }
+html:not([data-tema]) .leaflet-container { background-color: var(--d6-page) !important; }
+html:not([data-tema]) .parou-esqueleto {
+  background: linear-gradient(90deg, #F7F8FA 25%, #E8ECF2 40%, #F7F8FA 60%);
+  background-size: 300% 100%;
+}
+
+/* Cartões e listas do resto da app: o mesmo raio, hairline e toque */
+.pagina-raiz .rounded-\[8px\].border,
+.pagina-raiz .rounded-\[14px\],
+[data-teste="comunidade-vista"] .rounded-\[16px\] {
+  border-radius: var(--d6-radius-card);
+}
+

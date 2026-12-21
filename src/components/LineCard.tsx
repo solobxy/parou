@@ -2,7 +2,7 @@ import React from 'react';
 import { Star, MapPin } from 'lucide-react';
 import { EstadoPartida } from './EstadoPartida';
 import { ApiLineItem } from '../services/transitApi';
-import { LineChip } from './LineChip';
+import { SeloModoLinha, estiloTintaLinha, codigoLinhaCurto } from './SeloLinha';
 import { EtiquetaAtraso } from './EtiquetaAtraso';
 import { formatTransitName, sortDepartures, parseDepartureTime, destinoGenerico } from '../utils/transitFormatter';
 import { t } from '../i18n';
@@ -56,16 +56,18 @@ export const LineCard: React.FC<LineCardProps> = ({
       onClick={onClick}
       data-linha={line.id}
       data-sentido={sentido}
-      className="p-3.5 bg-[#FFFFFF] hover:bg-[#F4F4F2] active:bg-[#E6E6E3] border-b border-[#E6E6E3] transition-colors cursor-pointer flex items-center justify-between gap-3 min-h-[44px] max-[340px]:flex-wrap max-[340px]:gap-y-1"
+      className="d6-linha-tint d6-press p-3.5 cursor-pointer flex items-center justify-between gap-3 min-h-[44px] max-[340px]:flex-wrap max-[340px]:gap-y-1"
+      style={estiloTintaLinha(line.color)}
     >
       {/* Left: Line Chip + Details */}
       <div className="flex items-center gap-3 min-w-0 flex-1 max-[340px]:basis-full">
-        <LineChip number={line.code} color={line.color} />
+        <SeloModoLinha modo={line.mode} color={line.color} />
         
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="d6-codigo-linha text-[18px] leading-none shrink-0">{codigoLinhaCurto(line.code)}</span>
             {/* com letra grande (Android a 130 %) o destino partia-se em «San…»: passa a 2 linhas em vez de cortar */}
-            <p className="text-[16px] font-semibold text-[#111111] leading-tight line-clamp-2 break-words hyphens-auto">
+            <p className="text-[16px] font-bold text-[var(--d6-ink)] leading-tight line-clamp-2 break-words hyphens-auto">
               {rawDest}
             </p>
           </div>

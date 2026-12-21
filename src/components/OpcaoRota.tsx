@@ -109,8 +109,8 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
 
   return (
     <div
-      className={`rounded-[12px] border bg-[#FFFFFF] transition-colors ${
-        selecionada ? 'border-[#111111]' : 'border-[#E6E6E3] hover:border-[#6B6B6B]'
+      className={`d6-card d6-press ${
+        selecionada ? 'border-[var(--d6-pill)]' : ''
       }`}
     >
       <button
