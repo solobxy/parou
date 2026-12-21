@@ -11,6 +11,7 @@ import { formatTransitName } from '../utils/transitFormatter';
 import { t, tn, LOCALE } from '../i18n';
 import type { TransitRouteOption } from '../types/perto';
 import { minutosDaViagem } from '../utils/escolhaOpcoes';
+import { corDaLinha as corMarcaDaLinha } from '../data/coresOperadores';
 
 /** "450 metros", "1,3 km" */
 function textoDistancia(metros: number): string {
@@ -38,10 +39,11 @@ function textoDireto(atraso?: number): string {
   return atraso > 0 ? t('em direto, {n} min de atraso', { n: atraso }) : t('em direto, {n} min adiantado', { n: -atraso });
 }
 
-/** Cor da barra de uma linha na linha do tempo: a cor oficial, ou preto quando a linha não tem cor (ou é branca) */
-function corDaLinha(cor?: string): string {
-  if (!cor) return '#111111';
-  const c = cor.startsWith('#') ? cor : `#${cor}`;
+/** Cor da barra de uma linha na linha do tempo: a cor de marca do operador, ou preto quando a linha não tem cor (ou é branca) */
+function corDaLinha(cor?: string, operatorName?: string, lineCode?: string, lineName?: string): string {
+  const resolvida = corMarcaDaLinha({ operatorName, lineCode, lineName, routeColor: cor });
+  if (!resolvida) return '#111111';
+  const c = resolvida.startsWith('#') ? resolvida : `#${resolvida}`;
   return /^#f{3}(f{3})?$/i.test(c) ? '#111111' : c;
 }
 
@@ -154,7 +156,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
                     <span className="sr-only"> min</span>
                   </span>
                 ) : (
-                  <LineChip number={leg.lineCode || '—'} color={leg.lineColor} />
+                  <LineChip number={leg.lineCode || '—'} color={leg.lineColor} operatorName={leg.operatorName} lineName={leg.lineName} />
                 )}
               </React.Fragment>
             ))}
@@ -216,7 +218,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
                   </li>
                 );
               }
-              const cor = corDaLinha(leg.lineColor);
+              const cor = corDaLinha(leg.lineColor, leg.operatorName, leg.lineCode, leg.lineName);
               return (
                 <React.Fragment key={i}>
                   <li className="grid grid-cols-[44px_20px_1fr] gap-x-2 items-center">
@@ -228,7 +230,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
                     <span />
                     <span className="flex justify-center" aria-hidden="true"><span className="w-[5px] rounded-full h-full min-h-[44px]" style={{ background: cor }} /></span>
                     <span className="py-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#5C5C5C] leading-snug">
-                      <LineChip number={leg.lineCode || '—'} color={leg.lineColor} />
+                      <LineChip number={leg.lineCode || '—'} color={leg.lineColor} operatorName={leg.operatorName} lineName={leg.lineName} />
                       <span>
                         {[
                           leg.stopsCount ? tn(leg.stopsCount, '{n} paragem', '{n} paragens') : '',

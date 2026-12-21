@@ -9,6 +9,7 @@
 
 import { getDatabase } from './db/gtfsDatabase';
 import { lerCampos, texto } from './protobufMinimo';
+import { COR_MARCA_OPERADOR } from '../data/coresOperadores';
 
 const BASE = 'https://api.stcp.pt:8443';
 const TIMEOUT_MS = 6000;
@@ -101,7 +102,7 @@ function infoDasLinhas(): Map<string, InfoLinha> {
       mapa.set(String(l.route_id).replace(/^stcp:/, '').toUpperCase(), {
         curta: String(l.route_short_name || '').trim(),
         longa: String(l.route_long_name || '').trim(),
-        cor: String(l.route_color || '').trim(),
+        cor: COR_MARCA_OPERADOR.stcp,
       });
     }
   } catch {

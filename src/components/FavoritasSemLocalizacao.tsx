@@ -124,6 +124,8 @@ export const FavoritasSemLocalizacao: React.FC<{ paragens: ParagemFavorita[]; ao
                     dataTeste="partida-favorita"
                     modo={d.mode || p.modo}
                     color={d.color}
+                    operatorName={d.operator || p.operador}
+                    lineName={d.line_name}
                     lineCode={d.line_code}
                     destination={destinoLegivel(d.destination, d.line_name)}
                     subtitle={d.operator || p.operador}
@@ -209,6 +211,8 @@ export const ParagensRapidas: React.FC<{
             dataTeste="paragem-rapida"
             modo={d.mode || p.modo}
             color={d.color}
+            operatorName={d.operator || p.operador}
+            lineName={d.line_name}
             lineCode={d.line_code}
             destination={destinoLegivel(d.destination, d.line_name) || formatTransitName(p.nome)}
             subtitle={formatTransitName(p.nome)}

@@ -18,6 +18,8 @@
  * - In-memory cache only (sem pedidos repetidos à API)
  */
 
+import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
+
 export interface TmlAgency {
   _id: string;
   code: string;
@@ -461,7 +463,7 @@ export async function getTmlVehiclesAudited(): Promise<{
     const lineName = isUnir
       ? `UNIR ${lineCode} (${unirInfo.lote})`
       : (lineObj ? lineObj.long_name : `Carreira ${lineCode}`);
-    const lineColor = isUnir ? '#003399' : (lineObj?.color || '#3b82f6');
+    const lineColor = isUnir ? COR_MARCA_OPERADOR.unir : corDaLinha({ operatorName: agencyName, routeColor: lineObj?.color, lineCode });
 
     // Resolve live ETA (if available for this trip)
     const tripEta = v.trip_id ? etaMapByTrip.get(v.trip_id) : undefined;

@@ -387,7 +387,7 @@ export const PainelABordo: React.FC<{ controlo: ControloABordo; aoVerNoMapa: (la
       aria-label={t('A bordo')}
     >
       <div className="shrink-0 px-4 pt-3 pb-2.5 flex items-center gap-2.5 border-b border-[#E6E6E3]">
-        <LineChip number={linha || '—'} color={dados?.cor} />
+        <LineChip number={linha || '—'} color={dados?.cor} operatorId={alvo.op === 'cm' ? 'carris_metropolitana' : alvo.op === 'tub' ? 'tub_braga' : alvo.op === 'unir' ? 'unir' : 'stcp'} />
         <div className="min-w-0 flex-1">
           <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5C5C5C] leading-none">{t('A bordo')}</div>
           <div className="text-[15px] font-semibold text-[#111111] truncate mt-0.5">{destino ? t('para {d}', { d: destino }) : t('Autocarro {l}', { l: linha })}</div>

@@ -8,6 +8,7 @@ import { anotarAnteriores } from './historicoPosicoes';
 import { podarMapa } from './cacheLimitada';
 import { aindaNaOrigem, horaEstimada, soHorario } from './stcpFantasmas';
 import { paragensStcpDoGrupo, pedeTempoReal } from './paragensGrupo';
+import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
 
 registerCacheClearCallback(() => RealtimeEngine.clearCaches());
 
@@ -440,7 +441,7 @@ export class RealtimeEngine {
         route_short_name: lineId,
         route_long_name: arr.line_long_name || '',
         route_type: 3,
-        route_color: '#FBC02D',
+        route_color: COR_MARCA_OPERADOR.carris_metropolitana,
         headsign,
         operator_name: 'Carris Metropolitana',
         feed_id: 'carris_metropolitana',
@@ -579,7 +580,7 @@ export class RealtimeEngine {
             route_short_name: c.linha,
             route_id: c.routeId,
             route_long_name: c.longa,
-            route_color: c.cor,
+            route_color: corDaLinha({ feedId: 'stcp', operatorName: 'STCP', routeColor: c.cor, lineCode: c.linha }),
             trip_headsign: c.destino,
             trip_id: c.tripId ? `stcp:${c.tripId}` : '',
             delay_minutes: c.atrasoS / 60,
@@ -719,7 +720,7 @@ export class RealtimeEngine {
             route_short_name: linha,
             route_long_name: a.route_long_name || '',
             route_type: 3,
-            route_color: a.route_color || '',
+            route_color: corDaLinha({ feedId: 'stcp', operatorName: 'STCP', routeColor: a.route_color, lineCode: linha }),
             headsign: a.trip_headsign || '',
             operator_name: 'STCP (Porto)',
             feed_id: 'stcp',

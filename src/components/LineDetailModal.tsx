@@ -178,7 +178,7 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
       onFechar={onClose}
       cabecalho={(
         <div className="flex items-center gap-3 min-w-0">
-          {line && <LineChip number={line.code} color={line.color} />}
+          {line && <LineChip number={line.code} color={line.color} operatorId={line.operator_id || line.feed_id} operatorName={line.operator} lineName={line.name} />}
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-bold text-[#111111] truncate">
               {formatTransitName(line?.name || line?.code || t('Detalhe da linha'))}
@@ -325,7 +325,7 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
                                             className="flex items-center justify-between text-xs py-1 gap-2"
                                           >
                                             <div className="flex items-center gap-2 min-w-0">
-                                              <LineChip number={dep.line_code} color={dep.color} />
+                                              <LineChip number={dep.line_code} color={dep.color} operatorId={line?.operator_id || line?.feed_id} operatorName={dep.operator || line?.operator} lineName={dep.line_name} />
                                               <div className="min-w-0">
                                                 <div className="text-[#111111] font-medium truncate">
                                                   {dep.greve?.estado === 'reduzido' && dep.greve.ate ? formatTransitName(dep.greve.ate) : (destinoLegivel(dep.destination, line?.name) || t('Destino'))}

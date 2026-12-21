@@ -24,6 +24,7 @@ import {
   GtfsGlobalAuditReport
 } from '../types/transit';
 import { auditGtfsFeed } from './gtfsAuditorEngine';
+import { corDaLinha } from '../data/coresOperadores';
 
 const CACHE_DIR = '/tmp/parou_gtfs';
 if (!fs.existsSync(CACHE_DIR)) {
@@ -710,23 +711,13 @@ export async function parseGtfsDataset(config: GtfsSourceConfig, zipPath: string
         }
       }
 
-      // Default colors for iconic lines if not provided
-      if (!routeColor) {
-        if (config.id === 'metro-de-lisboa') {
-          if (origId === 'A' || shortName.toLowerCase().includes('az')) routeColor = '#0066cc';
-          else if (origId === 'B' || shortName.toLowerCase().includes('am')) routeColor = '#ffcc00';
-          else if (origId === 'C' || shortName.toLowerCase().includes('vd')) routeColor = '#00aa66';
-          else if (origId === 'D' || shortName.toLowerCase().includes('vm')) routeColor = '#ee3355';
-        } else if (config.id === 'cp-comboios') {
-          routeColor = '#009966';
-        } else if (config.id === 'transtejo-soflusa') {
-          routeColor = '#0088cc';
-        } else if (config.id === 'metro-do-porto') {
-          routeColor = '#1055cc';
-        } else {
-          routeColor = '#3b82f6';
-        }
-      }
+      routeColor = corDaLinha({
+        feedId: config.id,
+        operatorName: config.operator,
+        routeColor,
+        lineCode: shortName || origId,
+        lineName: resolvedLongName,
+      });
 
       dataset.routes.set(origId, {
         id: `${config.id}-${origId}`,

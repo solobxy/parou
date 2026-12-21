@@ -87,6 +87,7 @@ import {
 import { CentralAlert } from '../types/alerts';
 import { LineChip } from './LineChip';
 import { CartaoPartida } from './CartaoPartida';
+import { corDaLinha } from '../data/coresOperadores';
 import { FavoritasSemLocalizacao, ParagensRapidas, paragensFavoritas, resolverNomesParagensFixadas, type ParagemFavorita } from './FavoritasSemLocalizacao';
 import { AvisoPartida, AvisoPartidaParagem } from './AvisoPartida';
 import { EstadoPartida } from './EstadoPartida';
@@ -390,7 +391,7 @@ function desenharPercurso(grupo: L.LayerGroup, legs: TransitRouteOption['legs'],
     // Número da linha a meio do percurso
     const meio = linha[Math.floor(linha.length / 2)];
     // as mesmas cores do chip da lista (5,5:1): antes, branco sobre o azul claro do metro (3:1)
-    const { fundo, texto: textoChip } = chipLegivel(leg.lineColor || '#111111');
+    const { fundo, texto: textoChip } = chipLegivel(corDaLinha({ operatorName: leg.operatorName, routeColor: leg.lineColor, lineCode: leg.lineCode, lineName: leg.lineName }));
     L.marker(meio, {
       interactive: false,
       zIndexOffset: 500,
@@ -1290,7 +1291,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
           const deps = lista.map((d: any) => ({
             lineCode: d.route_short_name || d.route_id,
             lineName: d.route_long_name || d.route_short_name || '',
-            lineColor: d.route_color ? (String(d.route_color).startsWith('#') ? d.route_color : `#${d.route_color}`) : undefined,
+            lineColor: corDaLinha({ feedId: d.feed_id, operatorName: d.operator_name, routeColor: d.route_color, lineCode: d.route_short_name || d.route_id, lineName: d.route_long_name }),
             destination: d.headsign || 'Terminal',
             operatorName: d.operator_name,
             operatorId: d.feed_id,
@@ -1328,7 +1329,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
           const deps = (data?.departures || []).map((d: any) => ({
             lineCode: d.route_short_name || d.route_id,
             lineName: d.route_long_name || d.route_short_name || '',
-            lineColor: d.route_color ? (String(d.route_color).startsWith('#') ? d.route_color : `#${d.route_color}`) : undefined,
+            lineColor: corDaLinha({ feedId: d.feed_id, operatorName: d.operator_name, routeColor: d.route_color, lineCode: d.route_short_name || d.route_id, lineName: d.route_long_name }),
             destination: d.headsign || 'Terminal',
             operatorName: d.operator_name,
             operatorId: d.feed_id,
@@ -3272,6 +3273,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
                             <CartaoPartida
                               modo={stop.transportMode}
                               color={lineColor}
+                              operatorId={dep.operatorId || stop.operatorId}
+                              operatorName={dep.operatorName || stop.operatorName}
+                              lineName={dep.lineName}
                               lineCode={lineCode}
                               destination={destinoReal(dep, destination)}
                               subtitle={(
@@ -3397,7 +3401,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     {/* Em ecrãs estreitos fica só a seta (o espaço faz falta ao destino e à estrela) */}
                     <span className="max-[379px]:hidden">{t('Partidas')}</span>
                   </button>
-                  <LineChip number={linhaAberta.linha || '—'} color={linhaAberta.cor} />
+                  <LineChip number={linhaAberta.linha || '—'} color={linhaAberta.cor} operatorName={linhaAberta.dados?.operatorName} operatorId={linhaAberta.dados?.operatorId} lineName={linhaAberta.dados?.name} />
                   <div className="min-w-0 flex-1">
                     <div className="text-[15px] font-semibold text-[#111111] truncate">{linhaAberta.destino || 'Percurso'}</div>
                     {linhaAberta.estado === 'ok' && linhaAberta.percurso && (() => {
@@ -3744,6 +3748,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
                             <CartaoPartida
                               modo={selectedStop.transportMode}
                               color={dep.lineColor}
+                              operatorId={dep.operatorId || selectedStop.operatorId}
+                              operatorName={dep.operatorName || selectedStop.operatorName}
+                              lineName={dep.lineName}
                               lineCode={dep.lineCode || '—'}
                               destination={destinoReal(dep, destination)}
                               subtitle={(
@@ -3837,6 +3844,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
                           <CartaoPartida
                             modo={selectedStop.transportMode}
                             color={dep.lineColor}
+                            operatorId={dep.operatorId || selectedStop.operatorId}
+                            operatorName={dep.operatorName || selectedStop.operatorName}
+                            lineName={dep.lineName}
                             lineCode={dep.lineCode || dep.route_short_name || '—'}
                             destination={destinoReal(dep, destination)}
                             subtitle={(

@@ -1,6 +1,7 @@
 import { getDatabase, upsertFeed, updateFeedProgress, commitWorkerDatabase, getFeedActualStopsCount } from './db/gtfsDatabase';
 import { FeedItem } from '../types/coverage';
 import { podarMapa } from './cacheLimitada';
+import { COR_MARCA_OPERADOR } from '../data/coresOperadores';
 
 /**
  * PAROU.PT - UNIR (Área Metropolitana do Porto) Integration
@@ -148,7 +149,7 @@ export async function ingestUnirQiHoras(): Promise<boolean> {
 
       const insertRoute = db.prepare(`
         INSERT OR REPLACE INTO routes (route_id, feed_id, route_short_name, route_long_name, route_type, route_color)
-        VALUES (?, ?, ?, ?, 3, '#CE9926')
+        VALUES (?, ?, ?, ?, 3, '${COR_MARCA_OPERADOR.unir}')
       `);
 
       for (const [code, r] of routesMap.entries()) {

@@ -18,6 +18,7 @@ import { caminhoAPe, distanciasAPe, type CaminhoAPe } from './caminhoAPe';
 import { podarMapa } from './cacheLimitada';
 import { atualizarTempoReal, camadaTempoReal, horaPrevista } from './tempoRealPlaneador';
 import { janelaTalvez } from './atrasosMedidos';
+import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
 import { tarifaDaViagem } from './tarifaAndante';
 import { grevesParaPlaneador, greveDoTroco } from './grevesPlaneador';
 import { mesmaEstacao, chaveEstacao, viagemNomes, estacoesEntre } from './grevesEstacoes';
@@ -547,7 +548,7 @@ export async function planearViagem(
   const linha = (route: string): Linha | undefined => {
     if (linhasCache.has(route)) return linhasCache.get(route);
     const r = db.prepare('SELECT route_short_name, route_long_name, route_type, route_color, feed_id FROM routes WHERE route_id = ?').get(rotaDaApp(route)) as any;
-    const l = r ? { short: String(r.route_short_name || r.route_long_name || ''), long: String(r.route_long_name || ''), tipo: Number(r.route_type ?? 3), cor: r.route_color ? `#${String(r.route_color).replace(/^#/, '')}` : '#111111', feed: r.feed_id } : undefined;
+    const l = r ? { short: String(r.route_short_name || r.route_long_name || ''), long: String(r.route_long_name || ''), tipo: Number(r.route_type ?? 3), cor: corDaLinha({ feedId: r.feed_id, routeColor: r.route_color, lineCode: r.route_short_name, lineName: r.route_long_name }), feed: r.feed_id } : undefined;
     linhasCache.set(route, l as Linha);
     return l;
   };
@@ -1276,7 +1277,7 @@ export async function planearViagem(
         const po = mO.get(r.de)!, pd = mD.get(r.para)!;
         unir.push({
           ...detalheLinhaUnir(r.route, r.sentido, r.sa, r.sb),
-          linha: l?.short || r.route.replace(/^unir:/, ''), nome: l?.long || '', cor: l?.cor || '#CE9926', sentido: r.sentido, paragens: r.sb - r.sa,
+          linha: l?.short || r.route.replace(/^unir:/, ''), nome: l?.long || '', cor: l?.cor || COR_MARCA_OPERADOR.unir, sentido: r.sentido, paragens: r.sb - r.sa,
           origem: { codigo: r.de.replace(/^unir:/, ''), nome: po.nome, metros: Math.round(po.dist * DESVIO_RUAS), minutos: po.minutos },
           destino: { codigo: r.para.replace(/^unir:/, ''), nome: pd.nome, metros: Math.round(pd.dist * DESVIO_RUAS), minutos: pd.minutos },
         });
@@ -1406,7 +1407,7 @@ export async function planearViagem(
               : { codigo: idA.replace(/^unir:/, ''), nome: pA.nome, metros: 0, minutos: 0, lat: pA.lat, lon: pA.lon };
             const candidato: CandidatoUnir = {
               ...detalheLinhaUnir(pu.route, pu.dir ?? 0, pu.fseq![ru.b], pu.fseq![ru.a]),
-              linha: l?.short || pu.route.replace(/^unir:/, ''), nome: l?.long || '', cor: l?.cor || '#CE9926', sentido: pu.dir ?? 0, paragens: ru.a - ru.b,
+              linha: l?.short || pu.route.replace(/^unir:/, ''), nome: l?.long || '', cor: l?.cor || COR_MARCA_OPERADOR.unir, sentido: pu.dir ?? 0, paragens: ru.a - ru.b,
               origem: origemU, destino: destinoU,
             };
             if (!fim) naoFim++;
@@ -1574,7 +1575,7 @@ export async function planearViagem(
             transbordo: { lat: xLat, lon: xLon, nome: nomeDe(ix.stopId[c.x.idx]) },
             candidato: {
               ...detalheLinhaUnir(lnh.route, lnh.sentido, bd.seq, lnh.sb),
-              linha: l?.short || lnh.route.replace(/^unir:/, ''), nome: l?.long || '', cor: l?.cor || '#CE9926', sentido: lnh.sentido, paragens: lnh.sb - bd.seq,
+              linha: l?.short || lnh.route.replace(/^unir:/, ''), nome: l?.long || '', cor: l?.cor || COR_MARCA_OPERADOR.unir, sentido: lnh.sentido, paragens: lnh.sb - bd.seq,
               origem: { codigo: bd.id.replace(/^unir:/, ''), nome: bd.nome, metros: Math.round(c.x.dist * DESVIO_RUAS), minutos: minutosAPe(c.x.dist), lat: bd.lat, lon: bd.lon },
               destino: { codigo: lnh.para.replace(/^unir:/, ''), nome: pd.nome, metros: Math.round(pd.dist * DESVIO_RUAS), minutos: pd.minutos, lat: pd.lat, lon: pd.lon },
             },
@@ -1660,7 +1661,7 @@ export async function planearViagem(
             ponto: { lat: p.lat, lon: p.lon, nome: p.nome },
             candidato: {
               ...detalheLinhaUnir(lnh.route, lnh.sentido, lnh.sa, p.seq),
-              linha: l?.short || lnh.route.replace(/^unir:/, ''), nome: l?.long || '', cor: l?.cor || '#CE9926', sentido: lnh.sentido, paragens: p.seq - lnh.sa,
+              linha: l?.short || lnh.route.replace(/^unir:/, ''), nome: l?.long || '', cor: l?.cor || COR_MARCA_OPERADOR.unir, sentido: lnh.sentido, paragens: p.seq - lnh.sa,
               origem: { codigo: lnh.de.replace(/^unir:/, ''), nome: po.nome, metros: Math.round(po.dist * DESVIO_RUAS), minutos: po.minutos, lat: po.lat, lon: po.lon },
               destino: { codigo: p.id.replace(/^unir:/, ''), nome: p.nome, metros: 0, minutos: 0, lat: p.lat, lon: p.lon },
             },
@@ -1799,7 +1800,7 @@ export async function planearViagem(
           }
           pernas.push({
             ...detalheLinhaUnir(emb.route, emb.sentido, emb.seq, des.seq),
-            linha: l?.short || emb.route.replace(/^unir:/, ''), nome: l?.long || '', cor: l?.cor || '#CE9926', sentido: emb.sentido, paragens: r.j - r.i,
+            linha: l?.short || emb.route.replace(/^unir:/, ''), nome: l?.long || '', cor: l?.cor || COR_MARCA_OPERADOR.unir, sentido: emb.sentido, paragens: r.j - r.i,
             origem, destino,
           });
         });

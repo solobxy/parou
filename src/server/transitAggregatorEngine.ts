@@ -6,6 +6,7 @@ import {
 } from '../types/transit';
 import { getDatabase, getAllFeeds, reloadDatabaseConnection } from './db/gtfsDatabase';
 import { getLisbonTime } from './gtfsStreamEngine';
+import { corDaLinha } from '../data/coresOperadores';
 
 /**
  * PAROU.PT National Transit Aggregator Engine
@@ -106,7 +107,7 @@ async function doAggregateNationalTransitServices(params: TransitSearchQuery): P
     else if (r.route_type === 2) mode = 'Comboio';
     else if (r.route_type === 4) mode = 'Barco';
 
-    const color = r.route_color ? (r.route_color.startsWith('#') ? r.route_color : `#${r.route_color}`) : '#2563EB';
+    const color = corDaLinha({ feedId: r.feed_id, operatorName: r.operator_name, routeColor: r.route_color, lineCode: r.route_short_name, lineName: r.route_long_name });
 
     // Destinations from trips
     let origin = 'Início da Linha';
@@ -260,7 +261,7 @@ export function getNationalServiceById(id: string): NormalizedTransitService | u
       operator_id: r.feed_id,
       operator_name: r.operator_name,
       transport_mode: mode,
-      route_color: r.route_color || '#2563EB',
+      route_color: corDaLinha({ feedId: r.feed_id, operatorName: r.operator_name, routeColor: r.route_color, lineCode: r.route_short_name, lineName: r.route_long_name }),
       region: 'Portugal',
       municipalities: [],
       origin: 'Origem',

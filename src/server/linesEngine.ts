@@ -5,6 +5,7 @@ import { getActiveServices, isServiceActive, filtroServicosHoje } from './dadosP
 import { RealtimeEngine } from './realtimeEngine';
 import { podarMapa } from './cacheLimitada';
 import { origemDaPartida } from './grevesPartidas';
+import { corDaLinha } from '../data/coresOperadores';
 
 // Um dia de serviço GTFS vai até ~30h (viagens depois da meia-noite contam no dia anterior)
 const JANELA_DIA_SERVICO_SECS = 30 * 3600;
@@ -510,7 +511,7 @@ async function aplicarTempoRealStcpNaParagem(stopId: string, departures: StopDep
     const m = modelo(linha);
     const atraso = Number(a.delay_minutes);
     const minsR = Math.max(0, Math.round(mins));
-    const cor = a.route_color ? (String(a.route_color).startsWith('#') ? String(a.route_color) : `#${a.route_color}`) : (m?.color || '#2563EB');
+    const cor = corDaLinha({ feedId: 'stcp', operatorName: 'STCP', routeColor: a.route_color || m?.color, lineCode: linha, lineName: m?.line_name });
     departures.push({
       line_id: m?.line_id || `stcp:${linha}`,
       line_code: linha,
@@ -798,7 +799,7 @@ export class LinesEngine {
         const cardKey = isCp ? `cp:${norm.name}::${dest}` : dep.route_id;
 
         if (!cardMap.has(cardKey)) {
-          const color = dep.route_color ? (dep.route_color.startsWith('#') ? dep.route_color : `#${dep.route_color}`) : '#2563EB';
+          const color = corDaLinha({ feedId: dep.feed_id, operatorName: dep.operator_name, routeColor: dep.route_color, lineCode: dep.route_short_name, lineName: dep.route_long_name });
           const mode = modeFromRouteType(dep.route_type, dep.feed_mode, dep.route_short_name, dep.feed_id);
 
           cardMap.set(cardKey, {
@@ -883,7 +884,7 @@ export class LinesEngine {
           candStops.sort((a, b) => a.dist - b.dist);
           const bestS = candStops[0] ? stopMap.get(candStops[0].stop_id) : undefined;
           const norm = normalizeCpRoute(rMeta);
-          const color = rMeta.route_color ? (rMeta.route_color.startsWith('#') ? rMeta.route_color : `#${rMeta.route_color}`) : '#2563EB';
+          const color = corDaLinha({ feedId: rMeta.feed_id, operatorName: rMeta.operator_name, routeColor: rMeta.route_color, lineCode: rMeta.route_short_name, lineName: rMeta.route_long_name });
           const mode = modeFromRouteType(rMeta.route_type, rMeta.feed_mode, rMeta.route_short_name, rMeta.feed_id);
 
           cardMap.set(rId, {
@@ -1190,7 +1191,7 @@ export class LinesEngine {
         id: r.route_id,
         code: norm.code || r.route_short_name || r.route_id,
         name: norm.name || r.route_long_name || '',
-        color: r.route_color ? (r.route_color.startsWith('#') ? r.route_color : `#${r.route_color}`) : '#2563EB',
+        color: corDaLinha({ feedId: r.feed_id, operatorName: r.operator_name, routeColor: r.route_color, lineCode: r.route_short_name, lineName: r.route_long_name }),
         mode: modeFromRouteType(r.route_type, r.feed_mode, r.route_short_name, r.feed_id),
         operator: r.operator_name,
         operator_id: r.feed_id,
@@ -1291,7 +1292,7 @@ export class LinesEngine {
         id: r.route_id,
         code: norm.code || r.route_short_name || r.route_id,
         name: norm.name || r.route_long_name || '',
-        color: r.route_color ? (r.route_color.startsWith('#') ? r.route_color : `#${r.route_color}`) : '#2563EB',
+        color: corDaLinha({ feedId: r.feed_id, operatorName: r.operator_name, routeColor: r.route_color, lineCode: r.route_short_name, lineName: r.route_long_name }),
         mode: modeFromRouteType(r.route_type, r.feed_mode, r.route_short_name, r.feed_id),
         operator: r.operator_name,
         operator_id: r.feed_id,
@@ -1497,7 +1498,7 @@ export class LinesEngine {
       }
     } catch {}
 
-    const color = route.route_color ? (route.route_color.startsWith('#') ? route.route_color : `#${route.route_color}`) : '#2563EB';
+    const color = corDaLinha({ feedId: route.feed_id, operatorName: route.operator_name, routeColor: route.route_color, lineCode: route.route_short_name, lineName: route.route_long_name });
     const avisoHorario = feedsAviso.has(route.feed_id) ? 'horário possivelmente desatualizado' : undefined;
 
     return {
@@ -1566,7 +1567,7 @@ export class LinesEngine {
               line_id: d.route_id,
               line_code: d.route_short_name,
               line_name: d.route_long_name,
-              color: '#CE9926',
+              color: corDaLinha({ feedId: 'unir', operatorName: 'UNIR', lineCode: d.route_short_name }),
               mode: 'Autocarro',
               operator: 'UNIR (Área Metropolitana do Porto)',
               destination: d.trip_headsign,
@@ -1596,7 +1597,7 @@ export class LinesEngine {
               line_id: `unir:${h.linha}`,
               line_code: h.linha,
               line_name: (nomeLinha.get(`unir:${h.linha}`) as { route_long_name?: string } | undefined)?.route_long_name || '',
-              color: '#CE9926',
+              color: corDaLinha({ feedId: 'unir', operatorName: 'UNIR', lineCode: h.linha }),
               mode: 'Autocarro',
               operator: 'UNIR (Área Metropolitana do Porto)',
               destination: h.destino,
@@ -1816,7 +1817,7 @@ export class LinesEngine {
         const depHour = Math.floor(r.departure_secs / 3600) % 24;
         const depMin = Math.floor((r.departure_secs % 3600) / 60);
         const timeStr = `${String(depHour).padStart(2, '0')}:${String(depMin).padStart(2, '0')}`;
-        const color = r.route_color ? (r.route_color.startsWith('#') ? r.route_color : `#${r.route_color}`) : '#2563EB';
+        const color = corDaLinha({ feedId: r.feed_id, operatorName: r.operator_name, routeColor: r.route_color, lineCode: r.route_short_name, lineName: r.route_long_name });
         const avisoHorario = feedsAviso.has(r.feed_id) ? 'horário possivelmente desatualizado' : undefined;
 
         const partida: any = {

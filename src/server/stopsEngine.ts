@@ -17,6 +17,7 @@ import {
   rumoDoGrupo,
   type ParagemAgrupavel,
 } from './stopClustering';
+import { corDaLinha } from '../data/coresOperadores';
 registerCacheClearCallback(() => StopsEngine.clearCache());
 
 export interface StopLine {
@@ -337,7 +338,7 @@ export class StopsEngine {
           route_short_name: l.route_short_name || l.route_id,
           route_long_name: l.route_long_name || '',
           route_type: l.route_type,
-          route_color: l.route_color || '#3b82f6',
+          route_color: corDaLinha({ feedId: l.feed_id, operatorName: getOperatorNameFromFeed(l.feed_id, feedsMap), routeColor: l.route_color, lineCode: l.route_short_name || l.route_id, lineName: l.route_long_name }),
           operator_name: getOperatorNameFromFeed(l.feed_id, feedsMap),
           feed_id: l.feed_id,
         })),
