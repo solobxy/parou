@@ -10,7 +10,7 @@ export async function fetchVeiculos(o: { linhas?: string[]; caixa?: Caixa; orige
   const params = new URLSearchParams();
   if (o.linhas && o.linhas.length) params.set('linhas', o.linhas.slice(0, 40).join(','));
   if (o.caixa) params.set('caixa', [o.caixa.sul, o.caixa.oeste, o.caixa.norte, o.caixa.leste].map((x) => x.toFixed(5)).join(','));
-  const res = await fetch(`/api/transit/veiculos?${params.toString()}`, { cache: 'no-store', signal: signal || AbortSignal.timeout(8000), ...(o.origem ? { headers: { 'X-Parou-Origem': o.origem } } : {}) });
+  const res = await fetch(`/api/transit/veiculos?${params.toString()}`, { cache: 'no-store', signal: signal || AbortSignal.timeout(12_000), ...(o.origem ? { headers: { 'X-Parou-Origem': o.origem } } : {}) });
   if (!res.ok) throw new Error(`Falha ao obter os autocarros (${res.status})`);
   const data = await res.json();
   return { veiculos: Array.isArray(data.veiculos) ? data.veiculos : [], agora: Number(data.agora) || Math.floor(Date.now() / 1000) };

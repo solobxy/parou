@@ -704,7 +704,7 @@ app.get('/api/transit/sources', async (req: Request, res: Response) => {
   let liveVehiclesList: any[] = [];
   let alertsList: any[] = [];
   try {
-    liveVehiclesList = await RealtimeEngine.getLiveVehicles();
+    liveVehiclesList = await comPrazo(RealtimeEngine.getLiveVehicles(), 8000, []);
   } catch {}
   try {
     alertsList = await getCentralAlerts();
@@ -2183,7 +2183,7 @@ app.get('/api/transit/stops', async (req: Request, res: Response) => {
 // 3. Live Vehicles API (Rule 3 & 4: server cache 15s, vehicles on map only, no invented ETAs)
 app.get('/api/transit/vehicles', async (_req: Request, res: Response) => {
   try {
-    const vehicles = await RealtimeEngine.getLiveVehicles();
+    const vehicles = await comPrazo(RealtimeEngine.getLiveVehicles(), 8000, []);
     res.setHeader('Cache-Control', 'public, max-age=5');
     return res.json({ vehicles, total: vehicles.length, timestamp: new Date().toISOString() });
   } catch (err: any) {
@@ -2213,7 +2213,7 @@ app.get('/api/transit/veiculos', async (req: Request, res: Response) => {
     const linhas = lerLinhas(req.query.linhas);
     const caixa = lerCaixa(req.query.caixa);
     if (!linhas.size && !caixa) return res.status(400).json({ error: 'Indica as linhas ou uma caixa do mapa.' });
-    const todos = await RealtimeEngine.getLiveVehicles();
+    const todos = await comPrazo(RealtimeEngine.getLiveVehicles(), 8000, []);
     const veiculos = filtrarVeiculos(todos, { linhas, caixa });
     res.set('Cache-Control', 'no-store');
     return res.json({ veiculos, agora: Math.floor(Date.now() / 1000) });

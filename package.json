@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/server/paragensGrupo.test.ts src/server/realtimeEngine.test.ts src/server/comunidade/ocorrenciasLimite.test.ts src/server/comunidade/avisosDecisao.test.ts tests/moradasPortugal.test.ts tests/sugestoesLocais.test.ts tests/planeadorEdgeCases.test.ts tests/stopClustering.test.ts tests/estatisticasCrawler.test.ts tests/aeroportoRanking.test.ts tests/paragemFixada.test.ts tests/coresOperadores.test.ts",
+    "test": "tsx --test src/server/paragensGrupo.test.ts src/server/realtimeEngine.test.ts src/server/comunidade/ocorrenciasLimite.test.ts src/server/comunidade/avisosDecisao.test.ts tests/moradasPortugal.test.ts tests/sugestoesLocais.test.ts tests/planeadorEdgeCases.test.ts tests/stopClustering.test.ts tests/estatisticasCrawler.test.ts tests/aeroportoRanking.test.ts tests/paragemFixada.test.ts tests/coresOperadores.test.ts tests/autocarrosMapa.test.ts",
     "test:canary": "tsx --test --test-force-exit tests/canary/commuterCanary.test.ts"
   },
   "dependencies": {

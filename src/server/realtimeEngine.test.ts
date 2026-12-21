@@ -65,6 +65,25 @@ describe('RealtimeEngine.getLiveVehicles', () => {
     assert.equal(cmCalls, chamadas);
   });
 
+  it('não prende o mapa se a Carris Metropolitana nunca responder', async () => {
+    cmImpl = () => new Promise(() => { /* pendurado de propósito */ });
+    const inicio = Date.now();
+    const lista = await RealtimeEngine.getLiveVehicles();
+    assert.ok(Array.isArray(lista));
+    assert.ok(Date.now() - inicio < 9_000, 'getLiveVehicles tem de devolver mesmo com um operador pendurado');
+  });
+
+  it('um pedido pendurado antigo não impede o pedido seguinte', async () => {
+    cmImpl = () => new Promise(() => { /* pendurado de propósito */ });
+    const primeiro = RealtimeEngine.getLiveVehicles();
+    await new Promise((r) => setTimeout(r, 50));
+    cmImpl = async () => json([{ id: 'v2', lat: 38.72, lon: -9.14, line_id: '2701', timestamp: Date.now() / 1000 }]);
+    // O primeiro ainda está dentro do prazo: o segundo partilha-o e ambos acabam pelo prazo, sem ficar presos.
+    const segundo = RealtimeEngine.getLiveVehicles();
+    const [a, b] = await Promise.all([primeiro, segundo]);
+    assert.ok(Array.isArray(a) && Array.isArray(b));
+  });
+
   it('usa IDs determinísticos quando o operador não envia id', async () => {
     cmImpl = async () => json([{
       lat: 38.72,
