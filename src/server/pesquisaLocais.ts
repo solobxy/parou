@@ -148,6 +148,41 @@ export function ancorarPoiAeroporto<T extends { nome: string; cat: string; lat: 
   return r;
 }
 
+/** Nomes pelos quais se pede um aeroporto canónico (cidade, nome oficial, inglês, IATA). Só igualdade exacta. */
+function aliasesDoAeroporto(a: (typeof AEROPORTOS)[number]): string[] {
+  const cidade = normalizarParaPesquisa(a.cidade.replace(/-/g, ' '));
+  return [a.nome, a.nomeOficial, a.nomeEn, a.iata, `aeroporto ${cidade}`, `aeroporto de ${cidade}`, `aeroporto do ${cidade}`, `aeroporto da ${cidade}`, `${cidade} airport`]
+    .map((n) => normalizarParaPesquisa(n))
+    .filter(Boolean);
+}
+
+/** Se a pesquisa é o nome canónico de um aeroporto («Aeroporto do Porto»), devolve esse aeroporto. */
+export function aeroportoDaConsulta(consulta: string): (typeof AEROPORTOS)[number] | null {
+  const q = normalizarParaPesquisa(consulta);
+  if (q.length < 3) return null;
+  let melhor: (typeof AEROPORTOS)[number] | null = null;
+  let melhorTam = 0;
+  for (const a of AEROPORTOS) {
+    for (const alias of aliasesDoAeroporto(a)) {
+      if (q === alias && alias.length > melhorTam) {
+        melhor = a;
+        melhorTam = alias.length;
+      }
+    }
+  }
+  return melhor;
+}
+
+function localDoAeroporto(r: { nome: string; cat: string; lat: number; lon: number; alt?: string }, a: (typeof AEROPORTOS)[number]): boolean {
+  const nomes = [r.nome, ...String(r.alt || '').split('|')].map((n) => normalizarParaPesquisa(n)).filter(Boolean);
+  const canon = normalizarParaPesquisa(a.nome);
+  const oficiais = [a.nomeOficial, a.nomeEn].map((n) => normalizarParaPesquisa(n)).filter(Boolean);
+  // Igualdade, ou o nome oficial dentro do POI. Não usar «inclui o nome da cidade»: «Porto Santo» contém «Porto».
+  if (nomes.some((n) => n === canon || oficiais.some((c) => n === c || n.includes(c) || c.includes(n)))) return true;
+  if (r.cat !== 'aeroporto') return false;
+  return distM(r.lat, r.lon, a.lat, a.lon) <= Math.max(a.raio * 4, 3000);
+}
+
 /** Locais que correspondem à pesquisa, já pontuados e por ordem (melhor primeiro) */
 export function procurarLocais(consulta: string, lat?: number, lon?: number, max = 12): LocalPontuado[] {
   const morada = analisarMoradaPT(consulta);
@@ -171,6 +206,7 @@ function procurarLocaisNoIndice(consulta: string, lat?: number, lon?: number, ma
   if (!haLocais(db)) return [];
   const qNorm = normalizarParaPesquisa(consulta);
   if (qNorm.length < 2) return [];
+  const aeroportoPedido = aeroportoDaConsulta(consulta);
   let palavras = palavrasDaPesquisa(consulta);
   const categorias = new Set(palavras.map((p) => CATEGORIA_DA_PALAVRA[p]).filter(Boolean));
   // "centro comercial" / "shopping" dizem só o tipo
@@ -192,6 +228,16 @@ function procurarLocaisNoIndice(consulta: string, lat?: number, lon?: number, ma
     if (junto.length >= 6) for (const r of db.prepare(sql).all(`"${junto}"*`, 60) as LocalEncontrado[]) vistos.set(r.id, r);
     // Os mais conhecidos de todo o país (o índice devolve-os pela ordem de importância)…
     for (const r of db.prepare(sql).all(fts, 300) as LocalEncontrado[]) vistos.set(r.id, r);
+    // O nome oficial («Francisco Sá Carneiro») não contém «Porto»: procura-se à parte quando a pesquisa é o nome canónico
+    if (aeroportoPedido) {
+      for (const nome of [aeroportoPedido.nomeOficial, aeroportoPedido.nome, aeroportoPedido.nomeEn]) {
+        const pals = palavrasDaPesquisa(nome).filter((p) => p.length >= 2);
+        if (!pals.length) continue;
+        try {
+          for (const r of db.prepare(sql).all(pals.map((p) => `"${p.replace(/"/g, '')}"*`).join(' '), 40) as LocalEncontrado[]) vistos.set(r.id, r);
+        } catch { /* índice a meio */ }
+      }
+    }
     // …e os que ficam perto de quem procura (zona de ~10 km e as oito à volta)
     if (comLocal) {
       const cy = Math.floor((lat as number) * 10), cx = Math.floor(-(lon as number) * 10);
@@ -211,6 +257,7 @@ function procurarLocaisNoIndice(consulta: string, lat?: number, lon?: number, ma
     let texto = correspondencia(qTexto, palavras, nomeN);
     if (r.alt) for (const a of String(r.alt).split('|')) texto = Math.max(texto, 0.85 * correspondencia(qTexto, palavras, normalizarParaPesquisa(a)));
     if (junto) texto = Math.max(texto, correspondencia(junto, [junto], nomeN.replace(/ /g, '')));
+    if (texto <= 0 && aeroportoPedido && localDoAeroporto(r, aeroportoPedido)) texto = 0.92;
     if (texto <= 0) continue;
     // O nome é exatamente o que se escreveu: à frente dos que só o contêm ("Avenida da Liberdade" antes dos hotéis da avenida)
     // (menos nas cadeias: "continente" quer o Continente mais perto, chame-se "Continente" ou "Continente Bom Dia")
@@ -220,7 +267,13 @@ function procurarLocaisNoIndice(consulta: string, lat?: number, lon?: number, ma
     const doTipo = categorias.has(r.cat) ? 0.3 : soTipo ? -0.4 : 0;
     // Longe (mais de 100 km) de quem procura, um local que não é muito conhecido desce: há quase sempre um igual mais perto
     const longe = distancia !== undefined && distancia > 100_000 && (Number(r.imp) || 0) < 0.9 ? -0.25 : 0;
-    saida.push({ ...r, texto, distancia, pontos: pontuar(texto, Number(r.imp) || 0, distancia) + doTipo + longe + exato });
+    // «Aeroporto do Porto» começa por ser prefixo de «Aeroporto do Porto Santo»; o canónico (Francisco Sá Carneiro) fica à frente
+    let aeroporto = 0;
+    if (aeroportoPedido) {
+      if (localDoAeroporto(r, aeroportoPedido)) aeroporto = 1.4;
+      else if (r.cat === 'aeroporto') aeroporto = -0.5;
+    }
+    saida.push({ ...r, texto, distancia, pontos: pontuar(texto, Number(r.imp) || 0, distancia) + doTipo + longe + exato + aeroporto });
   }
   // "aeroporto ponta delgada", "continente maia", "hospital viseu": as últimas (ou primeiras) palavras dizem onde. Se o nome
   // inteiro não deu quase nada, procura-se o resto no nome e essas palavras no sítio (localidade, concelho) de cada local.

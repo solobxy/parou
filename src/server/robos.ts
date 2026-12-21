@@ -82,6 +82,25 @@ export function registarPedidoRobo(robo: string, caminho: string, estado: number
 
 export function resumoRobos(): Dados { return dados; }
 
+const MOTIVOS_FILTRO = new Set(['webdriver', 'cookieless_burst']);
+
+/** Visitas filtradas na contagem de pessoas (só o motivo e o dia; nunca IP nem User-Agent). */
+export function registarFiltroVisita(motivo: string, quando = new Date()) {
+  const m = MOTIVOS_FILTRO.has(motivo) ? motivo : '';
+  if (!m) return;
+  registarPedidoRobo(m, '/api/estatisticas/visita', 204, 0, quando);
+}
+
+/** Contagens de hoje dos filtros `webdriver` e `cookieless_burst`, para o painel de administração. */
+export function resumoFiltrosVisita(quando = new Date()): { webdriver: number; cookieless_burst: number } {
+  const dia = hojeLisboa(quando);
+  const porRobo = dados[dia] || {};
+  return {
+    webdriver: Number(porRobo.webdriver?.n || 0),
+    cookieless_burst: Number(porRobo.cookieless_burst?.n || 0),
+  };
+}
+
 /** Liga a contagem a todos os pedidos (antes das rotas). Não atrasa nada: só conta quando a resposta acaba. */
 export function registarRobos(app: Express) {
   carregarRobos();

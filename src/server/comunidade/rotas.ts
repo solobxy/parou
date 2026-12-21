@@ -1,5 +1,6 @@
 // Rotas da comunidade: contas, favoritos na conta, ocorrências e reclamações.
 import { resumoEstatisticas, resumoDeContas } from '../estatisticas';
+import { resumoFiltrosVisita } from '../robos';
 import type { Express, Request, Response, NextFunction } from 'express';
 import {
   Conta, ErroConta, perfilDaConta, registar, entrar, contaDaSessao, marcarAcesso, listarContasParaAdmin, terminarSessao, apagarConta, confirmarPalavra,
@@ -485,7 +486,7 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
     if (!eAdmin(req, res)) return void res.status(403).json({ erro: 'Só para administração.', codigo: 'proibido' });
     try {
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ ...resumoEstatisticas(), contas: resumoDeContas() });
+      res.json({ ...resumoEstatisticas(), contas: resumoDeContas(), robosFiltradosHoje: resumoFiltrosVisita() });
     } catch (err) { erro(res, err); }
   });
   // Registo de segurança (só totais, rotas e códigos de origem do dia; nunca IPs). Chave de administração ou conta do Criador.

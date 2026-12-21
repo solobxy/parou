@@ -424,6 +424,15 @@ const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ 
         </div>
       </Cartao>
 
+      {d.robosFiltradosHoje && (
+        <Cartao titulo="Visitas filtradas hoje" nota="Só robôs: browser automático (webdriver) e rajada sem cookie (cookieless_burst). Pessoas com cookies desligados continuam a contar uma vez por dia.">
+          <div className="grid grid-cols-2 gap-2.5">
+            <Valor rotulo="webdriver" valor={num(d.robosFiltradosHoje.webdriver)} sub="navegador automático" />
+            <Valor rotulo="cookieless_burst" valor={num(d.robosFiltradosHoje.cookieless_burst)} sub="mais de 12 páginas públicas num minuto" />
+          </div>
+        </Cartao>
+      )}
+
       <Cartao titulo="Outros números">
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <Valor rotulo="Notificações ligadas" valor={num(d.outrosNumeros.subscricoesDeNotificacoes)} sub="telemóveis" />
