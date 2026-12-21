@@ -8,6 +8,7 @@
 // correspondências do índice são as dos locais mais conhecidos.
 import { getDatabase } from './db/gtfsDatabase';
 import { normalizarParaPesquisa } from './pesquisaParagens';
+import { analisarMoradaPT, type MoradaAnalisada } from './moradasPortugal';
 
 export interface LocalEncontrado {
   id: number;
@@ -105,10 +106,50 @@ function distM(aLat: number, aLon: number, bLat: number, bLon: number): number {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
-export interface LocalPontuado extends LocalEncontrado { texto: number; pontos: number; distancia?: number }
+export interface LocalPontuado extends LocalEncontrado { texto: number; pontos: number; distancia?: number; numeroPedido?: string }
+
+function sitioDaLocalidade(sitio: string, localidade: string): 'igual' | 'outro' | 'desconhecido' {
+  const loc = normalizarParaPesquisa(localidade);
+  if (!loc) return 'desconhecido';
+  const s = normalizarParaPesquisa(sitio);
+  if (!s) return 'desconhecido';
+  const pals = loc.split(' ').filter((p) => p.length >= 3);
+  if (pals.length && pals.every((p) => s.includes(p))) return 'igual';
+  return 'outro';
+}
+
+function aplicarMorada(saida: LocalPontuado[], morada: MoradaAnalisada | null): LocalPontuado[] {
+  if (!morada) return saida;
+  for (const r of saida) {
+    if (morada.localidade) {
+      const onde = sitioDaLocalidade(String(r.sitio || ''), morada.localidade);
+      if (onde === 'igual') r.pontos += 0.6;
+      else if (onde === 'outro') r.pontos -= 0.4;
+    }
+    if (morada.numero && (r.cat === 'rua' || r.cat === 'praca')) r.numeroPedido = morada.numero;
+  }
+  saida.sort((a, b) => b.pontos - a.pontos || a.nome.length - b.nome.length);
+  return saida;
+}
 
 /** Locais que correspondem à pesquisa, já pontuados e por ordem (melhor primeiro) */
 export function procurarLocais(consulta: string, lat?: number, lon?: number, max = 12): LocalPontuado[] {
+  const morada = analisarMoradaPT(consulta);
+  const consultaRua = morada.pareceMorada && morada.rua ? morada.rua : consulta;
+  const pedido = morada.pareceMorada ? Math.max(max, 24) : max;
+  let saida = procurarLocaisNoIndice(consultaRua, lat, lon, pedido);
+  if (morada.pareceMorada) saida = aplicarMorada(saida, morada).slice(0, max);
+  if (
+    morada.pareceMorada && saida.length === 0 && morada.ruaSemTipo
+    && normalizarParaPesquisa(morada.ruaSemTipo) !== normalizarParaPesquisa(morada.rua)
+  ) {
+    const secundaria = [morada.ruaSemTipo, morada.localidade].filter(Boolean).join(' ');
+    saida = aplicarMorada(procurarLocaisNoIndice(secundaria, lat, lon, pedido), morada).slice(0, max);
+  }
+  return saida;
+}
+
+function procurarLocaisNoIndice(consulta: string, lat?: number, lon?: number, max = 12): LocalPontuado[] {
   let db: any;
   try { db = getDatabase(); } catch { return []; }
   if (!haLocais(db)) return [];

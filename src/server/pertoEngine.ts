@@ -20,6 +20,7 @@ import { CentralAlert } from '../types/alerts';
 import { getDatabase, getAllFeeds } from './db/gtfsDatabase';
 import { procurarParagens, normalizarParaPesquisa } from './pesquisaParagens';
 import { procurarLocais, palavrasDaPesquisa, correspondencia, pontuar } from './pesquisaLocais';
+import { analisarMoradaPT, geocodificarMoradaPT, procurarCodigoPostalPT } from './moradasPortugal';
 import { formatTransitName } from '../utils/transitFormatter';
 
 // ========================================================
@@ -330,49 +331,61 @@ const tudoMaiusculas = (nome: string): boolean => {
 
 const nomeOperadorCurto = (nome: string) => nome.replace(/\s*\(.*?\)\s*/g, ' ').replace(/^Comboios de Portugal$/i, 'CP').trim();
 
+/** Cache-Control das sugestões: o browser só guarda respostas com resultados. */
+export function cacheControlDestinos(total: number): string {
+  return total > 0 ? 'private, max-age=300' : 'no-store';
+}
+
+function tituloTemNumero(titulo: string, numero: string): boolean {
+  if (!numero) return false;
+  const n = numero.replace(/[^0-9a-z]/gi, '');
+  return new RegExp(`(?:^|\\s)${n}(?:\\s|$)`, 'i').test(titulo);
+}
+
 /**
- * Sugestões de destino: locais (centros comerciais, hospitais, praias, ruas…), estações e paragens, pela mesma pontuação
- * (texto + importância + distância). Moradas com número de porta e pesquisas sem resultados bons vão também ao Photon
- * (OpenStreetMap), com pouco tempo de espera.
+ * Sugestões de destino: locais e paragens na base, código postal oficial, e geocodificação
+ * (Photon + Nominatim) quando há número de porta. Se a rede falhar, ficam os resultados locais.
  */
 export async function sugestoesLocais(query: string, userLat?: number, userLon?: number, max = 8): Promise<DestinationSuggestion[]> {
   const q = String(query || '').trim();
   if (q.length < 2) return [];
   const comLocal = Number.isFinite(userLat) && Number.isFinite(userLon) && !(userLat === 0 && userLon === 0);
-  const qNorm = normalizarParaPesquisa(q);
-  const palavras = palavrasDaPesquisa(q);
-  const pareceMorada = /\d/.test(q) || /\b(rua|r\.|av\.?|avenida|praceta|pra[cç]a|largo|travessa|tv\.?|estrada|alameda|beco|cal[cç]ada|urbaniza[cç][aã]o)\b/i.test(q);
-  const comNumero = /\b\d{1,4}[a-z]?\b/i.test(q) && pareceMorada;
-  // Código postal completo ("4420-155", "4420 155", "4420155"): o código exato da tabela de locais vem primeiro. O Photon
-  // responde a estes pedidos com o código mais parecido que conhece (4410-151 em Gaia para 4420-155), que não é o pedido.
-  const cpPedido = q.match(/^(\d{4})\s*[-‐–]?\s*(\d{3})$/);
-  const codigoPostal = cpPedido ? `${cpPedido[1]}-${cpPedido[2]}` : '';
+  const morada = analisarMoradaPT(q);
+  const consultaParagens = morada.pareceMorada && morada.rua
+    ? [morada.rua, morada.localidade].filter(Boolean).join(' ')
+    : q;
+  const qNorm = normalizarParaPesquisa(morada.pareceMorada && morada.rua ? morada.rua : q);
+  const palavras = palavrasDaPesquisa(morada.pareceMorada && morada.rua ? morada.rua : q);
+  const codigoPostal = morada.codigoPostal;
 
-  type Cand = DestinationSuggestion & { _pontos: number; _texto: number; _norm: string };
+  type Cand = DestinationSuggestion & { _pontos: number; _texto: number; _norm: string; _porta?: boolean; _local?: boolean };
   const cands: Cand[] = [];
 
-  // 1. Locais do OpenStreetMap (na base)
-  for (const l of procurarLocais(q, userLat, userLon, 14)) {
+  const juntarLocal = (l: ReturnType<typeof procurarLocais>[number]) => {
     const nomeCat = NOME_CATEGORIA[l.cat] || '';
-    // Nomes escritos TODOS EM MAIÚSCULAS no mapa ("PLACA COMEMORATIVA DO DESEMBARQUE…") mostram-se em minúsculas
     if (tudoMaiusculas(l.nome)) l.nome = formatTransitName(l.nome);
     const entrada = l.cat === 'aeroporto' ? entradaDoAeroporto(`${l.nome}|${l.lat}|${l.lon}`, l.lat, l.lon) : null;
+    const comPorta = Boolean(morada.numero) && (l.cat === 'rua' || l.cat === 'praca' || Boolean(l.numeroPedido));
+    const title = comPorta ? `${l.nome} ${morada.numero}` : l.nome;
     cands.push({
       id: `local-${l.id}`,
-      title: l.nome,
+      title,
       subtitle: [nomeCat, l.sitio].filter(Boolean).join(' · ') || 'Portugal',
       latitude: entrada?.lat ?? l.lat, longitude: entrada?.lon ?? l.lon,
       type: LOCALIDADE.has(l.cat) ? 'CITY' : 'PLACE',
-      category: l.cat, place: l.sitio || undefined,
+      category: comPorta ? 'morada' : l.cat, place: l.sitio || undefined,
       distanceFromUserMeters: l.distancia !== undefined ? Math.round(l.distancia) : undefined,
-      _pontos: l.pontos + (codigoPostal && l.nome === codigoPostal ? 5 : 0), _texto: l.texto, _norm: normalizarParaPesquisa(l.nome),
+      _pontos: l.pontos + (codigoPostal && l.nome === codigoPostal ? 5 : 0) + (comPorta ? 0.35 : 0),
+      _texto: l.texto, _norm: normalizarParaPesquisa(title), _local: true,
     });
-  }
+  };
 
-  // 2. Estações e paragens: o mesmo nome a poucos metros (um poste por sentido, vários operadores) fica uma só
+  // 1. Locais e paragens na base SQLite
+  for (const l of procurarLocais(q, userLat, userLon, 14)) juntarLocal(l);
+
   const feeds = feedsDaPesquisa();
   const grupos: Array<{ c: Cand; lat: number; lon: number; ops: string[]; classe: string }> = [];
-  for (const s of procurarParagens(q, userLat, userLon, 400)) {
+  for (const s of procurarParagens(consultaParagens, userLat, userLon, 400)) {
     const norm = normalizarParaPesquisa(s.stop_name);
     const f = feeds.get(String(s.feed_id));
     const classe = f?.classe || 'autocarro';
@@ -380,7 +393,7 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
     let texto = correspondencia(qNorm, palavras, norm);
     if (texto <= 0) texto = 0.4;
     const imp = importanciaParagem(classe, estacao);
-    const pontos = pontuar(texto, imp, s.distancia) + (norm === qNorm ? 0.25 : 0); // o nome é exatamente o que se escreveu
+    const pontos = pontuar(texto, imp, s.distancia) + (norm === qNorm ? 0.25 : 0);
     const op = nomeOperadorCurto(f?.nome || String(s.feed_id).replace(/_/g, ' ').toUpperCase());
     const g = grupos.find((x) => x.c._norm === norm && Math.abs(x.lat - s.stop_lat) < 0.004 && Math.abs(x.lon - s.stop_lon) < 0.005);
     if (g) {
@@ -400,156 +413,96 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
         type: estacao || ferroviaria ? 'STATION' : 'PLACE',
         category: estacao || ferroviaria ? 'estacao' : 'paragem',
         distanceFromUserMeters: comLocal && s.distancia !== undefined ? Math.round(s.distancia) : undefined,
-        _pontos: pontos, _texto: texto, _norm: norm,
+        _pontos: pontos, _texto: texto, _norm: norm, _local: true,
       },
     });
   }
   for (const g of grupos) {
-    // Estação servida por vários operadores (metro, comboio, autocarros): é um nó de transportes, das mais procuradas
     if (g.ops.length >= 2 && (g.classe === 'metro' || g.classe === 'comboio' || g.classe === 'barco')) g.c._pontos += 0.12;
     g.c.place = g.ops.slice(0, 3).join(' · ');
     g.c.subtitle = `${NOME_CATEGORIA[g.c.category as string]} · ${g.c.place}`;
     cands.push(g.c);
   }
 
-  // 3. Moradas (Photon): números de porta, ou quando o resto não encontrou nada parecido com o que se escreveu
-  const bons = cands.filter((c) => c._texto >= 0.68).length;
-  if (comNumero || bons < 3) {
-    const moradas = await procurarMoradas(q, userLat, userLon, comNumero ? 2500 : 1500);
-    // Código postal e número da porta escritos no meio da morada ("Rua X 49 Porto 4050-236"): o troço dessa zona e com
-    // esse número passa à frente dos troços mais perto sem número ("Rua X 4-30")
-    const pedida = partesDaMorada(q);
-    for (const [ordem, m] of moradas.entries()) {
-      const norm = normalizarParaPesquisa(m.title);
-      let texto = correspondencia(qNorm, palavras, norm);
-      const bonusMorada = (pedida.codigo && m.subtitle.includes(`${pedida.codigo.slice(0, 4)}-`) ? 0.3 : 0)
-        + (pedida.numero && new RegExp(`\\s${pedida.numero.replace(/[^0-9a-z]/gi, '')}$`, 'i').test(m.title) ? 0.2 : 0);
-      // Código postal pedido: só conta como bom o resultado do Photon com esse código ou da mesma zona (os 4 primeiros
-      // algarismos: a mesma rua tem troços com códigos diferentes e o OpenStreetMap não tem todos os números)
-      const linhaMorada = `${m.title} ${m.subtitle}`;
-      const outroCodigo = Boolean(codigoPostal) && !linhaMorada.includes(codigoPostal) && !linhaMorada.includes(`${codigoPostal.slice(0, 4)}-`);
-      if (texto <= 0) texto = outroCodigo ? 0.2 : comNumero ? 0.7 : 0.35; // o Photon encontra variações que a comparação simples não apanha
-      const imp = outroCodigo ? 0.05 : comNumero && /\d/.test(m.title) ? 0.55 : 0.12;
-      cands.push({ ...m, category: 'morada', place: m.subtitle, _texto: texto, _norm: norm, _pontos: pontuar(texto, imp, m.distanceFromUserMeters) + bonusMorada - ordem * 0.001 }); // empate: a ordem das moradas (código e número pedidos primeiro)
-    }
+  // 2. Código postal oficial (GeoAPI.pt), isolado ou dentro da morada
+  if (morada.codigoPostal) {
+    try {
+      const cp = await procurarCodigoPostalPT(morada.codigoPostal, userLat, userLon, 2000);
+      if (cp) {
+        const title = morada.numero && cp.title && !tituloTemNumero(cp.title, morada.numero)
+          ? `${cp.title} ${morada.numero}`
+          : cp.title;
+        cands.push({
+          ...cp, title, category: 'morada',
+          _pontos: pontuar(1, 0.7, cp.distanceFromUserMeters) + 5,
+          _texto: 1, _norm: normalizarParaPesquisa(title), _porta: Boolean(morada.numero),
+        });
+      }
+    } catch { /* a GeoAPI em baixo não apaga os resultados locais */ }
   }
 
-  // 4. Ordem final, sem repetir o mesmo sítio (o mesmo nome a menos de ~400 m)
+  // 3. Geocodificação externa quando há número de porta ou a rua local é fraca
+  const ruasExactas = cands.filter((c) => c._local && c._texto >= 0.76 && (c.category === 'morada' || c.category === 'rua' || c.category === 'praca')).length;
+  const locaisFracos = ruasExactas === 0;
+  if (morada.comNumero || (morada.pareceMorada && locaisFracos) || (!morada.pareceMorada && cands.filter((c) => c._texto >= 0.68).length < 3)) {
+    try {
+      const externos = await geocodificarMoradaPT(morada, userLat, userLon, morada.comNumero ? 2800 : 1500);
+      for (const [ordem, m] of externos.entries()) {
+        const portaExacta = Boolean(morada.numero) && tituloTemNumero(m.title, morada.numero);
+        if (portaExacta) {
+          // Sobe a morada com o número pedido acima do centroide da rua local
+          for (const c of cands) {
+            if (c._local && (c.category === 'morada' || c.category === 'rua' || c.category === 'praca')) c._pontos -= 0.15;
+          }
+        }
+        const mesmoSitio = cands.find((c) =>
+          Math.abs(c.latitude - m.latitude) < 0.004 && Math.abs(c.longitude - m.longitude) < 0.005
+          && (c._norm === normalizarParaPesquisa(m.title) || (morada.rua && normalizarParaPesquisa(c.title).includes(normalizarParaPesquisa(morada.ruaSemTipo || morada.rua)))),
+        );
+        if (mesmoSitio && portaExacta) {
+          mesmoSitio.title = m.title;
+          mesmoSitio.subtitle = m.subtitle || mesmoSitio.subtitle;
+          mesmoSitio.latitude = m.latitude;
+          mesmoSitio.longitude = m.longitude;
+          mesmoSitio.category = 'morada';
+          mesmoSitio._porta = true;
+          mesmoSitio._pontos = Math.max(mesmoSitio._pontos, pontuar(0.95, 0.7, m.distanceFromUserMeters) + 1.2);
+          mesmoSitio._norm = normalizarParaPesquisa(m.title);
+          continue;
+        }
+        if (mesmoSitio && !portaExacta) continue;
+        const norm = normalizarParaPesquisa(m.title);
+        let texto = correspondencia(qNorm, palavras, norm);
+        if (texto <= 0) texto = morada.comNumero ? 0.7 : 0.35;
+        const linha = `${m.title} ${m.subtitle}`;
+        const outroCodigo = Boolean(codigoPostal) && !linha.includes(codigoPostal) && !linha.includes(`${codigoPostal.slice(0, 4)}-`);
+        const imp = outroCodigo ? 0.05 : portaExacta ? 0.7 : 0.2;
+        cands.push({
+          ...m, category: 'morada', place: m.place || m.subtitle,
+          _texto: texto, _norm: norm, _porta: portaExacta,
+          _pontos: pontuar(texto, imp, m.distanceFromUserMeters) + (portaExacta ? 1.4 : 0) + (codigoPostal && linha.includes(codigoPostal) ? 0.4 : 0) - ordem * 0.001,
+        });
+      }
+    } catch { /* Photon/Nominatim em baixo: ficam os resultados locais e o CP7 */ }
+  }
+
+  // 4. Sem nada: a localidade sozinha ainda pode dar o sítio
+  if (cands.length === 0 && morada.localidade) {
+    for (const l of procurarLocais(morada.localidade, userLat, userLon, 5)) juntarLocal(l);
+  }
+
   cands.sort((a, b) => b._pontos - a._pontos);
   const finais: Cand[] = [];
   for (const c of cands) {
     if (finais.some((f) => f._norm === c._norm && Math.abs(f.latitude - c.latitude) < 0.004 && Math.abs(f.longitude - c.longitude) < 0.005)) continue;
+    // A mesma rua com e sem número: fica a que tem o número pedido
+    if (morada.numero && finais.some((f) => f._porta && normalizarParaPesquisa(f.title).includes(normalizarParaPesquisa(morada.ruaSemTipo || morada.rua)))) {
+      if (!c._porta && (c.category === 'morada' || c.category === 'rua' || c.category === 'praca')) continue;
+    }
     finais.push(c);
     if (finais.length >= max) break;
   }
-  return finais.map(({ _pontos, _texto, _norm, ...resto }) => resto);
-}
-
-// ---------------------------------------------------------------------------
-// Moradas: Photon (OpenStreetMap, feito para pesquisa enquanto se escreve). Resultados só de
-// Portugal, perto de quem pesquisa primeiro, com cache de 30 min e limite de tempo de 4 s.
-// ---------------------------------------------------------------------------
-const cacheMoradas = new Map<string, { quando: number; dados: DestinationSuggestion[] }>();
-/**
- * Morada escrita como as pessoas a escrevem («Rua de Egas Moniz 49 Porto 4050-236»): separa o código postal e o número
- * da porta. Antes, o número da porta era o último número do texto, o «236» do código postal.
- */
-export function partesDaMorada(texto: string): { semCodigo: string; numero: string; codigo: string; rua: string } {
-  let t = String(texto || '').trim().replace(/\s+/g, ' ');
-  const cp = t.match(/\b(\d{4})\s*[-‐–]\s*(\d{3})\b/);
-  const codigo = cp ? `${cp[1]}-${cp[2]}` : '';
-  if (cp) t = t.replace(cp[0], ' ').replace(/\s+/g, ' ').replace(/\s*,\s*$/, '').trim();
-  const nums = [...t.matchAll(/\b(\d{1,4}[a-z]?)\b/gi)];
-  const numero = nums.length ? nums[nums.length - 1][1] : '';
-  const rua = numero ? t.replace(new RegExp(`(^|[\\s,])${numero}(?=$|[\\s,])`), ' ').replace(/[\s,]+/g, ' ').trim() : t;
-  return { semCodigo: t.replace(/\s*,\s*/g, ', ').trim(), numero, codigo, rua };
-}
-
-async function pedirPhoton(q: string, userLat: number | undefined, userLon: number | undefined, limiteMs: number): Promise<any[]> {
-  const params = new URLSearchParams({ q, limit: '12' });
-  if (userLat && userLon) { params.set('lat', String(userLat)); params.set('lon', String(userLon)); params.set('location_bias_scale', '0.3'); }
-  params.set('bbox', '-31.6,32.3,-6.1,42.2'); // Portugal continental e ilhas
-  try {
-    const res = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, {
-      headers: { 'User-Agent': 'PAROU.PT/1.0 (https://parou.pt)', Accept: 'application/json' },
-      signal: AbortSignal.timeout(limiteMs),
-    });
-    if (!res.ok) return [];
-    const json: any = await res.json();
-    return Array.isArray(json?.features) ? json.features : [];
-  } catch { return []; }
-}
-
-async function procurarMoradas(query: string, userLat?: number, userLon?: number, limiteMs = 4000): Promise<DestinationSuggestion[]> {
-  const q = query.trim().replace(/\s+/g, ' ');
-  if (q.length < 3) return [];
-  const zona = userLat && userLon ? `${userLat.toFixed(1)},${userLon.toFixed(1)}` : '';
-  const chave = `${q.toLowerCase()}|${zona}`;
-  const guardado = cacheMoradas.get(chave);
-  if (guardado && Date.now() - guardado.quando < 30 * 60_000) return guardado.dados;
-  try {
-    const m = partesDaMorada(q);
-    // Sem o código postal no pedido (o Photon trocava-o pelo código mais parecido e escolhia a rua errada); com número de
-    // porta, pede também só a rua: o OpenStreetMap não tem todos os números, e sem isto aparecia o mesmo número noutra
-    // terra (Rua Doutor Egas Moniz 49, no Alentejo, para quem está no Porto)
-    const pedidos = [pedirPhoton(m.semCodigo || q, userLat, userLon, limiteMs)];
-    if (m.numero && m.rua.length >= 3) pedidos.push(pedirPhoton(m.rua, userLat, userLon, limiteMs));
-    const features = (await Promise.all(pedidos)).flat();
-    const vistos = new Set<string>();
-    const dados: DestinationSuggestion[] = [];
-    const prefixo = m.codigo.slice(0, 4);
-    const candidatos: Array<DestinationSuggestion & { _pref: number; _unico: string }> = [];
-    for (const f of features) {
-      const p = f?.properties || {};
-      const [lon, lat] = f?.geometry?.coordinates || [];
-      if (p.countrycode && p.countrycode !== 'PT') continue;
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-      const rua = p.street || (p.type === 'street' ? p.name : '');
-      let titulo = '';
-      if (p.housenumber && rua) titulo = `${rua} ${p.housenumber}`;
-      else if (p.name) titulo = p.name;
-      else if (rua) titulo = rua;
-      if (!titulo) continue;
-      // Pesquisou um número de porta e só há a rua: mostra o número pedido (fica perto o suficiente)
-      const numeroPedido = m.numero;
-      if (numeroPedido && p.type === 'street' && !p.housenumber) titulo = `${titulo} ${numeroPedido}`;
-      const sitio = [p.locality || p.district, p.city || p.county].filter(Boolean)
-        .filter((v: string, i: number, a: string[]) => a.indexOf(v) === i && v !== titulo);
-      const subtitulo = [...sitio, p.postcode].filter(Boolean).join(' · ') || 'Portugal';
-      const unico = `${titulo.toLowerCase()}|${(p.city || p.county || '').toLowerCase()}`;
-      const eLocalidade = p.osm_key === 'place' && ['city', 'town', 'village', 'hamlet', 'suburb', 'neighbourhood', 'quarter'].includes(p.osm_value);
-      const dist = userLat && userLon ? calculateDistanceMeters(userLat, userLon, lat, lon) : undefined;
-      // preferência: o código postal pedido (pelo menos os 4 primeiros algarismos), o número da porta e a proximidade
-      const pref = (prefixo && String(p.postcode || '').startsWith(prefixo) ? 3 : 0) + (m.codigo && p.postcode === m.codigo ? 1 : 0)
-        // a mesma rua em troços com códigos diferentes: o troço com o código mais parecido (4050-236 → 4050-121, não 4050-586)
-        - (m.codigo && /^\d{4}-\d{3}$/.test(String(p.postcode || '')) && String(p.postcode).startsWith(prefixo) ? Math.abs(Number(String(p.postcode).slice(5)) - Number(m.codigo.slice(5))) / 1000 : 0)
-        + (m.numero && String(p.housenumber || '').toLowerCase() === m.numero.toLowerCase() ? 1.5 : 0)
-        + (dist !== undefined ? (dist < 30_000 ? 2 : dist > 100_000 ? -1 : 0) : 0);
-      candidatos.push({
-        _pref: pref, _unico: unico,
-        id: `osm-${p.osm_type || ''}${p.osm_id || candidatos.length}`,
-        title: titulo,
-        subtitle: subtitulo,
-        latitude: lat,
-        longitude: lon,
-        type: eLocalidade ? 'CITY' : 'PLACE',
-        distanceFromUserMeters: dist !== undefined ? Math.round(dist) : undefined,
-      });
-    }
-    candidatos.sort((a, b) => b._pref - a._pref);
-    // a mesma rua na mesma terra só uma vez (o melhor troço, que ficou primeiro)
-    for (const { _pref, _unico, ...c } of candidatos) {
-      if (vistos.has(_unico)) continue;
-      vistos.add(_unico);
-      dados.push(c);
-      if (dados.length >= 8) break;
-    }
-    if (cacheMoradas.size > 2000) cacheMoradas.clear();
-    cacheMoradas.set(chave, { quando: Date.now(), dados });
-    return dados;
-  } catch {
-    return [];
-  }
+  return finais.map(({ _pontos, _texto, _norm, _porta, _local, ...resto }) => resto);
 }
 
 // (O planeador de viagens está em ./planeador.ts: percursos reais com os horários da base.)

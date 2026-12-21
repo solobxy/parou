@@ -79,6 +79,7 @@ import { obterAlertas, aquecerAlertas, obterCamadasMapa, candidatosPush } from '
 import {
   getNearbyTransitData,
   searchDestinationSuggestions,
+  cacheControlDestinos,
 } from './src/server/pertoEngine';
 
 dotenv.config();
@@ -1712,8 +1713,8 @@ app.get('/api/transit/destinations', async (req: Request, res: Response) => {
     const lon = req.query.lon ? Number(req.query.lon) : undefined;
 
     const suggestions = await searchDestinationSuggestions(q, Number.isFinite(lat) ? lat : undefined, Number.isFinite(lon) ? lon : undefined);
-    // A mesma pesquisa no mesmo sítio (posição arredondada a ~100 m) repete-se muito ao apagar e reescrever
-    res.setHeader('Cache-Control', 'private, max-age=300');
+    // A mesma pesquisa no mesmo sítio repete-se ao apagar e reescrever; respostas vazias não ficam no browser
+    res.setHeader('Cache-Control', cacheControlDestinos(suggestions.length));
     return res.json({ suggestions, total: suggestions.length });
   } catch (err: any) {
     console.error('[Destinations API] Erro:', err);
