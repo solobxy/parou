@@ -15,7 +15,7 @@ export const COR_OMISSAO = '#2563EB';
 export const COR_MARCA_OPERADOR: Record<string, string> = {
   // Porto e AMP
   stcp: '#0072C6',
-  unir: '#0C6E6B',
+  unir: '#EAB308',
   metro_porto: '#003DA5',
 
   // Lisboa e AML

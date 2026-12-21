@@ -244,6 +244,7 @@ html[data-tema="escuro"] .d6-tabbar { box-shadow: none; }
 html[data-tema="escuro"] .d6-header,
 html[data-tema="escuro"] .d6-tabbar { background-color: var(--d6-surface) !important; }
 html[data-tema="escuro"] .d6-selo-modo { box-shadow: 0 0 0 1px rgba(243, 246, 250, 0.12); }
+html[data-tema="escuro"] .d6-linha-tint { --d6-line-text: var(--d6-line-text-escuro, var(--d6-line)); }
 html[data-tema="escuro"] .d6-codigo-linha { filter: saturate(1.08) brightness(1.12); }
 html[data-tema="escuro"] .leaflet-container { background-color: #121A28 !important; }
 
