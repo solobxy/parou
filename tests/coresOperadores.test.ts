@@ -23,6 +23,16 @@ describe('cores de marca dos operadores', () => {
     assert.notEqual(unir, stcp);
   });
 
+  it('UNIR é amarelo e CP é verde', () => {
+    assert.equal(COR_MARCA_OPERADOR.unir, '#EAB308');
+    assert.equal(corDaLinha({ feedId: 'unir', lineCode: '3001', routeColor: '#0C6E6B' }), '#EAB308');
+    assert.equal(corDaLinha({ operatorName: 'UNIR Mobilidade' }), '#EAB308');
+    assert.equal(COR_MARCA_OPERADOR.cp, '#00843D');
+    assert.equal(corDaLinha({ feedId: 'cp', routeColor: '#000000' }), '#00843D');
+    assert.notEqual(COR_MARCA_OPERADOR.unir, COR_MARCA_OPERADOR.cp);
+    assert.notEqual(COR_MARCA_OPERADOR.unir, COR_MARCA_OPERADOR.stcp);
+  });
+
   it('os operadores principais usam a cor de marca reconhecível', () => {
     assert.equal(corDaLinha({ feedId: 'carris', routeColor: '#123456' }), '#F2B705');
     assert.equal(corDaLinha({ feedId: 'carris_metropolitana', routeColor: '#00AA00' }), '#F5B800');

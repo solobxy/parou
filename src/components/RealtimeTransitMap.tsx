@@ -657,7 +657,7 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
             visibleVehicles.map((v) => {
               const isSelected = selectedVehicle?.id === v.id;
               const angle = v.bearing !== undefined ? v.bearing : 0;
-              const isUnir = v.agency_name.toLowerCase().includes('unir') || v.line_color === '#0C6E6B' || v.line_color === '#003399';
+              const isUnir = v.agency_name.toLowerCase().includes('unir') || v.line_color === '#EAB308' || v.line_color === '#0C6E6B' || v.line_color === '#003399';
 
               return (
                 <g
@@ -691,7 +691,7 @@ export const RealtimeTransitMap: React.FC<RealtimeTransitMapProps> = ({
                   {/* Vehicle Body Dot */}
                   <circle
                     r={isSelected ? 11 : 8}
-                    fill={v.line_color || (isUnir ? '#0C6E6B' : '#111111')}
+                    fill={v.line_color || (isUnir ? '#EAB308' : '#111111')}
                     stroke={isSelected ? '#FF6B1A' : '#ffffff'}
                     strokeWidth={isSelected ? 3 : 1.5}
                     className="shadow transition-transform group-hover:scale-125"

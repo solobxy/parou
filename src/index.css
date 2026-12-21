@@ -392,14 +392,14 @@ h1, h2, h3, h4 {
 .mapa-medio .parou-pg-extra:not(.parou-pg-sel) svg { opacity: 0; }
 
 /* Autocarros em direto: uma roda com o número da linha lá dentro (801, 4436, ZC…) e uma ponta a apontar para onde vai.
-   A cor diz de que operador é, para se distinguir logo: STCP azul, Carris Metropolitana amarelo, TUB azul, UNIR verde-azulado.
+   A cor diz de que operador é, para se distinguir logo: STCP azul, Carris Metropolitana amarelo, TUB azul, UNIR amarelo.
    (A cor nunca é a única pista: o cartão do autocarro diz o operador por extenso.)
    As cores vêm de variáveis; o tema Azul troca o azul da STCP por um mais fundo. Contraste do número: azul 6,7:1, amarelo 11,8:1. */
 .parou-bus-icone { background: transparent; border: 0; }
 .bus-pin { --bus-fundo: #0072C6; --bus-texto: #FFFFFF; --bus-borda: #FFFFFF; position: relative; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; }
 .bus-pin--cm { --bus-fundo: #F5B800; --bus-texto: #111111; }
 .bus-pin--tub { --bus-fundo: #0069B4; --bus-texto: #FFFFFF; }
-.bus-pin--unir { --bus-fundo: #0C6E6B; --bus-texto: #FFFFFF; }
+.bus-pin--unir { --bus-fundo: #EAB308; --bus-texto: #111111; }
 html[data-tema="porto"] .bus-pin--stcp { --bus-fundo: #0B46B0; }
 .bus-pin__seta { position: absolute; inset: 0; pointer-events: none; }
 /* A ponta existe sempre; fica escondida até se saber para onde o autocarro vai, e roda suavemente (sem refazer o ícone) */
@@ -619,6 +619,7 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
 .d6-card:active { transform: scale(0.98); }
 .d6-linha-tint {
   --d6-line: var(--d6-ink);
+  --d6-line-text: var(--d6-line-text-claro, var(--d6-line, var(--d6-ink)));
   background: var(--d6-card-bg);
   border: 1px solid var(--d6-hairline);
   border-radius: 16px;
@@ -641,7 +642,7 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   background: var(--d6-line, var(--d6-pill));
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10);
 }
-.d6-selo-modo svg { width: 20px; height: 20px; stroke: #FFFFFF; color: #FFFFFF; }
+.d6-selo-modo svg { width: 20px; height: 20px; stroke: currentColor; color: inherit; }
 .d6-codigo-linha {
   font-family: var(--font-sans);
   font-weight: 700;
@@ -649,7 +650,7 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
-  color: var(--d6-line-text, var(--d6-line, var(--d6-ink)));
+  color: var(--d6-line-text, var(--d6-line-text-claro, var(--d6-line, var(--d6-ink))));
 }
 .d6-eta {
   font-family: var(--font-sans);
@@ -658,7 +659,7 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   line-height: 1;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
-  color: var(--d6-line-text, var(--d6-line, var(--d6-ink)));
+  color: var(--d6-line-text, var(--d6-line-text-claro, var(--d6-line, var(--d6-ink))));
 }
 .d6-partida {
   display: flex;

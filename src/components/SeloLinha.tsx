@@ -25,18 +25,26 @@ function luminanciaHex(hex: string): number {
   return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
 }
 
-/** Cor do código da linha: escurece amarelos/dourados para WCAG AA sobre o cartão tingido. */
+/** Cor do código da linha: escurece amarelos/dourados para WCAG AA sobre o cartão tingido claro. */
 export function corTextoLinha(color?: string): string {
   const c = corLinhaCss(color);
   if (!c.startsWith('#')) return c;
   return luminanciaHex(c) > 0.45 ? '#6B4E00' : c;
 }
 
+/** No tema Escuro o cartão é escuro: o amarelo vivo lê-se, o dourado #6B4E00 não. */
+export function corTextoLinhaEscuro(color?: string): string {
+  const c = corLinhaCss(color);
+  if (!c.startsWith('#')) return c;
+  return luminanciaHex(c) > 0.45 ? c : corTextoLinha(c);
+}
+
 export function estiloTintaLinha(color?: string, pedido?: PedidoCorLinha): React.CSSProperties {
   const resolvida = corLinhaResolvida(color, pedido);
   return {
     ['--d6-line' as string]: corLinhaCss(resolvida),
-    ['--d6-line-text' as string]: corTextoLinha(resolvida),
+    ['--d6-line-text-claro' as string]: corTextoLinha(resolvida),
+    ['--d6-line-text-escuro' as string]: corTextoLinhaEscuro(resolvida),
   } as React.CSSProperties;
 }
 
@@ -48,7 +56,7 @@ function modoDe(modo?: string): 'Autocarro' | 'Metro' | 'Comboio' | 'Barco' {
   return 'Autocarro';
 }
 
-/** Selo circular Direction 6: fundo da linha + ícone branco do modo. */
+/** Selo circular Direction 6: fundo da linha + ícone do modo com contraste (escuro nos amarelos). */
 export const SeloModoLinha: React.FC<{
   modo?: string;
   color?: string;
@@ -66,10 +74,10 @@ export const SeloModoLinha: React.FC<{
   return (
     <span
       className={`d6-selo-modo ${className}`}
-      style={{ background: legivel.fundo, color: '#FFFFFF' }}
+      style={{ background: legivel.fundo, color: legivel.texto }}
       aria-hidden="true"
     >
-      <Icone className="w-[20px] h-[20px] stroke-[2.25]" color="#FFFFFF" />
+      <Icone className="w-[20px] h-[20px] stroke-[2.25]" color={legivel.texto} />
     </span>
   );
 };
