@@ -38,8 +38,8 @@ export function soHorario(a: ChegadaStcpBruta): boolean {
 }
 
 /**
- * Viagem que ainda não saiu da paragem de origem: a STCP dá-a «a chegar agora» (até 2 min) com mais de
- * 10 min de atraso. É a hora marcada que já passou, não um autocarro a chegar.
+ * Viagem atrasada ainda na paragem de origem: a STCP dá-a «a chegar agora» (até 2 min) com mais de
+ * 10 min de atraso. Continua a mostrar-se, com o atraso à vista — não se esconde a partida.
  */
 export function aindaNaOrigem(p: { estEpoch: number; atrasoS: number; agora: number; naOrigem: boolean }): boolean {
   return p.naOrigem && p.estEpoch - p.agora <= 120 && p.atrasoS > 10 * 60;

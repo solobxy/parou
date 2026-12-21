@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import FonteOperador from './FonteOperador';
-import { useVoltarFecha } from '../utils/janelas';
+import { Folha } from './Folha';
 import {
-  X,
   Star,
   Clock,
   Radio,
@@ -26,6 +25,7 @@ import { registarProcura } from '../services/procuras';
 import { momentoDeValor } from '../services/momentoDeValor';
 
 interface LineDetailModalProps {
+  aberta?: boolean;
   lineId: string;
   onClose: () => void;
   userCoords?: { lat: number; lon: number } | null;
@@ -44,6 +44,7 @@ interface LineDetailModalProps {
 }
 
 export const LineDetailModal: React.FC<LineDetailModalProps> = ({
+  aberta = true,
   lineId,
   onClose,
   userCoords,
@@ -53,7 +54,6 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
   sentidoInicial,
   onToggleSentido,
 }) => {
-  useVoltarFecha(true, onClose);
   const [line, setLine] = useState<ApiLineDetail | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -171,46 +171,35 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
-        {/* Header */}
-        <div className="p-4 border-b border-[#E6E6E3] flex items-center justify-between gap-3 bg-[#FFFFFF]">
-          <div className="flex items-center gap-3 min-w-0">
-            {line && (
-              <LineChip number={line.code} color={line.color} />
-            )}
-            <div className="min-w-0">
-              <h2 className="text-base font-bold text-[#111111] truncate">
-                {formatTransitName(line?.name || line?.code || t('Detalhe da linha'))}
-              </h2>
-              <p className="text-xs text-[#5C5C5C] truncate">
-                {line?.operator} · {line?.mode ? t(line.mode) : ''}
-              </p>
-            </div>
+    <Folha
+      aberta={aberta}
+      largura="larga"
+      titulo={formatTransitName(line?.name || line?.code || t('Detalhe da linha'))}
+      onFechar={onClose}
+      cabecalho={(
+        <div className="flex items-center gap-3 min-w-0">
+          {line && <LineChip number={line.code} color={line.color} />}
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-bold text-[#111111] truncate">
+              {formatTransitName(line?.name || line?.code || t('Detalhe da linha'))}
+            </h2>
+            <p className="text-xs text-[#5C5C5C] truncate">
+              {line?.operator} · {line?.mode ? t(line.mode) : ''}
+            </p>
           </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              onClick={tocarEstrela}
-              data-teste="estrela-linha"
-              className="p-2 text-[#5C5C5C] hover:text-[#111111] rounded-[8px] min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
-              title={rotuloEstrela}
-              aria-label={rotuloEstrela}
-              aria-pressed={estrelaAcesa}
-            >
-              <Star className={`w-5 h-5 stroke-[2] ${estrelaAcesa ? 'fill-[#111111] text-[#111111]' : ''}`} />
-            </button>
-
-            <button
-              onClick={onClose}
-              aria-label={t('Fechar')}
-              className="p-2 text-[#5C5C5C] hover:text-[#111111] rounded-[8px] min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
-            >
-              <X className="w-5 h-5 stroke-[2]" />
-            </button>
-          </div>
+          <button
+            onClick={tocarEstrela}
+            data-teste="estrela-linha"
+            className="p-2 text-[#5C5C5C] hover:text-[#111111] rounded-[8px] min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+            title={rotuloEstrela}
+            aria-label={rotuloEstrela}
+            aria-pressed={estrelaAcesa}
+          >
+            <Star className={`w-5 h-5 stroke-[2] ${estrelaAcesa ? 'fill-[#111111] text-[#111111]' : ''}`} />
+          </button>
         </div>
-
+      )}
+    >
         {/* Sentido: fixo por baixo do nome (a lista abre já a descer até à paragem mais perto) */}
         {!isLoading && !error && line && line.directions.length > 0 && (
           <div className="px-4 py-3 border-b border-[#E6E6E3] bg-[#FFFFFF]" role="group" aria-label={t('Sentido')}>
@@ -247,7 +236,7 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
         )}
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div className="pt-3 space-y-4">
           {isLoading ? (
             <div className="py-20 flex flex-col items-center justify-center text-[#5C5C5C] space-y-2">
               <RefreshCw className="w-6 h-6 animate-spin text-[#111111]" />
@@ -404,7 +393,6 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
             </>
           )}
         </div>
-      </div>
-    </div>
+    </Folha>
   );
 };

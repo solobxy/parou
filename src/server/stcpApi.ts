@@ -11,7 +11,7 @@ import { getDatabase } from './db/gtfsDatabase';
 import { lerCampos, texto } from './protobufMinimo';
 
 const BASE = 'https://api.stcp.pt:8443';
-const TIMEOUT_MS = 2500;
+const TIMEOUT_MS = 6000;
 
 export interface ChegadaStcpOficial {
   /** Linha como as pessoas a conhecem (ex.: "ZC", "805") */
@@ -284,7 +284,7 @@ async function pedirPosicoes(agora: number): Promise<PosicaoStcpOficial[] | null
         'X-Api-Key': process.env.STCP_API_KEY as string,
         'User-Agent': 'PAROU.PT/2.0 (+https://parou.pt)',
       },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(8000),
     });
     if (res.status === 401 || res.status === 403) {
       pausar(10 * 60 * 1000, `a API recusou as credenciais (HTTP ${res.status})`);

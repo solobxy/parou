@@ -5,7 +5,8 @@ import { t } from '../i18n';
 import { getLocalFavorites } from '../services/favoritesService';
 import { getFavoriteStopIds } from '../services/pertoApi';
 import { fetchStopDepartures, type ApiStopDeparture } from '../services/transitApi';
-import { formatTransitName, sortDepartures, destinoLegivel } from '../utils/transitFormatter';
+import { formatTransitName, sortDepartures, destinoLegivel, parseDepartureTime } from '../utils/transitFormatter';
+import { EstadoPartida } from './EstadoPartida';
 
 /** Paragem favorita com o que se sabe dela (nome, operador e posição, se foi guardada no Perto) */
 export interface ParagemFavorita {
@@ -124,6 +125,84 @@ export const FavoritasSemLocalizacao: React.FC<{ paragens: ParagemFavorita[]; ao
             </button>
           );
         })}
+      </div>
+    </div>
+  );
+};
+
+/**
+ * Faixa compacta «As tuas paragens»: pede as partidas logo ao abrir, sem esperar pela localização.
+ * Não aparece se não houver paragens favoritas.
+ */
+export const ParagensRapidas: React.FC<{
+  paragens: ParagemFavorita[];
+  haMais: boolean;
+  aoAbrir: (p: ParagemFavorita) => void;
+  aoVerTodos?: () => void;
+}> = ({ paragens, haMais, aoAbrir, aoVerTodos }) => {
+  const [estados, setEstados] = useState<Record<string, Estado>>({});
+  const chave = useMemo(() => paragens.map((p) => p.id).join('|'), [paragens]);
+
+  useEffect(() => {
+    if (!paragens.length) return;
+    const ac = new AbortController();
+    for (const p of paragens) {
+      fetchStopDepartures(p.id, 2, ac.signal)
+        .then((r) => setEstados((e) => ({ ...e, [p.id]: { estado: 'pronto', partidas: sortDepartures(r.departures || []).slice(0, 2) } })))
+        .catch(() => { if (!ac.signal.aborted) setEstados((e) => (e[p.id]?.estado === 'pronto' ? e : { ...e, [p.id]: { estado: 'erro' } })); });
+    }
+    return () => ac.abort();
+  }, [chave]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!paragens.length) return null;
+  return (
+    <div data-teste="paragens-rapidas" className="shrink-0 px-3 pt-1 pb-2">
+      <p className="px-1 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5C5C5C]">{t('As tuas paragens')}</p>
+      <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {paragens.map((p) => {
+          const est = estados[p.id] || { estado: 'a-calcular' as const };
+          return (
+            <button
+              key={p.id}
+              type="button"
+              data-teste="paragem-rapida"
+              onClick={() => aoAbrir(p)}
+              className="shrink-0 w-[220px] rounded-[14px] border border-[#E6E6E3] bg-[#FFFFFF] px-3 py-2.5 text-left active:bg-[#F4F4F2] cursor-pointer"
+            >
+              <span className="block text-[14px] font-bold text-[#111111] truncate">{formatTransitName(p.nome)}</span>
+              <span className="mt-1.5 block space-y-1">
+                {est.estado === 'a-calcular' ? (
+                  <span className="text-[12px] text-[#5C5C5C]">{t('A carregar partidas…')}</span>
+                ) : est.estado === 'erro' ? (
+                  <span className="text-[12px] text-[#5C5C5C]">{t('Não foi possível obter as partidas.')}</span>
+                ) : est.partidas.length === 0 ? (
+                  <span className="text-[12px] text-[#5C5C5C]">{t('Sem partidas nas próximas horas.')}</span>
+                ) : (
+                  est.partidas.map((d, i) => {
+                    const parsed = parseDepartureTime(d);
+                    return (
+                      <span key={`${d.line_id}-${d.scheduled_time}-${i}`} className="flex items-center gap-2">
+                        <LineChip number={d.line_code} color={d.color} />
+                        <span className="flex-1 min-w-0 text-[13px] font-semibold tabular-nums text-[#111111]">{parsed.bigText}</span>
+                        <EstadoPartida isRealtime={parsed.isRealtime} greve={d.greve?.estado} />
+                      </span>
+                    );
+                  })
+                )}
+              </span>
+            </button>
+          );
+        })}
+        {haMais && aoVerTodos && (
+          <button
+            type="button"
+            data-teste="paragens-rapidas-todas"
+            onClick={aoVerTodos}
+            className="shrink-0 min-h-[44px] px-3 rounded-[14px] border border-[#E6E6E3] bg-[#F4F4F2] text-[13px] font-semibold text-[#111111] cursor-pointer"
+          >
+            {t('Ver todos')}
+          </button>
+        )}
       </div>
     </div>
   );

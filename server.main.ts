@@ -1308,6 +1308,7 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
               departures: semRepetidas(depResult.departures as any[]),
               status_notice: depResult.status_notice,
               has_realtime: depResult.has_realtime,
+              tempo_real_indisponivel: depResult.tempo_real_indisponivel,
             };
           } catch {
             return {
@@ -1366,6 +1367,7 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
         ...((d as any).greve?.estado ? { greve: (d as any).greve.estado, ...((d as any).greve.ate ? { greveAte: (d as any).greve.ate } : {}), ...((d as any).greve.cada ? { greveCada: (d as any).greve.cada } : {}) } : {}),
         // Atraso indicado pela própria fonte em tempo real (GPS / API do operador); sem ele não há aviso de atraso
         ...(d.is_realtime && typeof d.delay_seconds === 'number' ? { delaySeconds: d.delay_seconds } : {}),
+        ...(d.ainda_na_origem ? { aindaNaOrigem: true } : {}),
       }));
 
       // Calculate real frequency between departures of the same line if multiple departures exist
@@ -1437,6 +1439,7 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
         departures: stop.departures || [],
         status_notice: stop.status_notice,
         has_realtime: stop.has_realtime,
+        tempo_real_indisponivel: (stop as any).tempo_real_indisponivel,
         // UNIR: as partidas são pedidas à AMP pelo telemóvel (o servidor está fora de Portugal)
         ...((stop.member_stop_ids || []).some((m: string) => m.startsWith('unir:'))
           ? { unirIds: (stop.member_stop_ids || []).filter((m: string) => m.startsWith('unir:')).map((m: string) => m.slice(5)) }

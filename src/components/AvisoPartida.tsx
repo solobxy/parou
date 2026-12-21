@@ -8,7 +8,7 @@ import { t } from '../i18n';
 const ANTECEDENCIAS = [5, 10, 15];
 
 /** "08:41" -> instante em que se sai de casa (hoje; se já passou há muito, é amanhã) */
-function instanteDe(hhmm: string, agora = Date.now()): number | null {
+export function instanteDe(hhmm: string, agora = Date.now()): number | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || '');
   if (!m) return null;
   const d = new Date(agora);
@@ -103,5 +103,65 @@ export function AvisoPartida({ route }: { route: TransitRouteOption }) {
       </div>
       {erro && <p role="alert" className="mt-1.5 text-[12px] text-[#B42318] leading-snug">{erro}</p>}
     </div>
+  );
+}
+
+/** Sino de 1 toque: aviso 5 min antes da partida nesta paragem. */
+export function AvisoPartidaParagem({
+  stopId, stopName, lineCode, destination, departureTimeHHMM, tripId,
+}: {
+  stopId: string; stopName: string; lineCode: string; destination: string; departureTimeHHMM: string; tripId?: string;
+}) {
+  const tag = `paragem-${stopId}-${lineCode}-${departureTimeHHMM}`;
+  const [ativo, setAtivo] = useState(() => lembreteAtivo(tag));
+  const [aPedir, setAPedir] = useState(false);
+  const [erro, setErro] = useState('');
+  useEffect(() => { setAtivo(lembreteAtivo(tag)); setErro(''); }, [tag]);
+  if (!pushSuportado()) return null;
+  const saida = instanteDe(departureTimeHHMM);
+  if (saida == null) return null;
+
+  const marcar = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (ativo) {
+      await cancelarLembrete(tag);
+      setAtivo(null);
+      return;
+    }
+    setErro('');
+    setAPedir(true);
+    const quando = saida - 5 * 60_000;
+    const linha = lineCode ? `${t('linha')} ${lineCode}` : t('o transporte');
+    const r = await criarLembrete({
+      tag,
+      quando,
+      titulo: t('Avisa-me antes'),
+      corpo: t('Apanha {l} às {h} em {p}', { l: linha, h: departureTimeHHMM, p: formatTransitName(stopName) }),
+      url: '/',
+      direto: { paragem: stopId, viagem: tripId, linha: lineCode, hora: saida, emDireto: t('em direto') },
+    });
+    setAPedir(false);
+    if (r === 'ok') setAtivo(lembreteAtivo(tag));
+    else if (r === 'sem-permissao') setErro(t('Ativa as notificações nas definições do telemóvel para receberes o aviso.'));
+    else if (r === 'sem-suporte') setErro(t('Este telemóvel não suporta avisos com a app fechada.'));
+    else setErro(t('Não foi possível agendar o aviso. Tenta outra vez.'));
+  };
+
+  return (
+    <span className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        onClick={(e) => void marcar(e)}
+        disabled={aPedir}
+        data-teste="aviso-partida-paragem"
+        aria-pressed={Boolean(ativo)}
+        aria-label={ativo ? t('Cancelar aviso') : t('Avisa-me antes')}
+        title={erro || (ativo ? t('Cancelar aviso') : t('Avisa-me antes'))}
+        className={`min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center cursor-pointer ${ativo ? 'bg-[#FFF1DC] text-[#C2410C]' : erro ? 'text-[#B42318]' : 'text-[#5C5C5C] active:bg-[#F4F4F2]'}`}
+      >
+        {ativo ? <BellRing className="w-5 h-5 stroke-[2.25]" aria-hidden="true" /> : <Bell className="w-5 h-5 stroke-[2.25]" aria-hidden="true" />}
+        <span className="sr-only">{erro || destination}</span>
+      </button>
+    </span>
   );
 }

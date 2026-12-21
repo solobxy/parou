@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { t, LOCALE } from '../i18n';
 
 /** Operadores que publicam a passagem em cada paragem (o servidor confirma) */
@@ -28,8 +29,29 @@ interface Partida { s: number; hora: string; destino: string }
 interface Paragem { id: string; nome: string; hora: string }
 interface Chegada { estado: string; passa?: number; previsto: number }
 interface Resultado {
-  url: string; previsto: number; estado: 'passou' | 'nao_passou'; passa?: number; seguinte?: number;
+  url: string; id: string; previsto: number; estado: 'passou' | 'nao_passou'; passa?: number; seguinte?: number;
   saida?: string | null; chegada?: Chegada | null;
+}
+
+async function guardarPdf(id: string): Promise<void> {
+  const r = await fetch(`/comprovativo/${encodeURIComponent(id)}.pdf`);
+  if (!r.ok) throw new Error('pdf');
+  const blob = await r.blob();
+  const ficheiro = new File([blob], `comprovativo-${id}.pdf`, { type: 'application/pdf' });
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  if (nav.canShare?.({ files: [ficheiro] })) {
+    await navigator.share({ files: [ficheiro], title: t('Comprovativo de atraso') });
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = ficheiro.name;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 /**
@@ -48,14 +70,14 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
   const [erro, setErro] = useState('');
   const [res, setRes] = useState<Resultado | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const [pdfErro, setPdfErro] = useState('');
   const listaRef = useRef<HTMLDivElement>(null);
   const estadoRef = useRef<HTMLDivElement>(null);
-  // «A procurar…» e o erro: trazê-los à vista (a folha pode estar deslizada para as últimas paragens)
   useEffect(() => {
     if (estado !== 'a-calcular' && estado !== 'erro') return;
     try { estadoRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch { /* browsers antigos */ }
   }, [estado]);
-  useEffect(() => { setAberto(false); setDia(0); setPartidas(null); setPartida(null); setParagens(null); setEstado('idle'); setErro(''); setRes(null); }, [lineId, stopId, viagem]);
+  useEffect(() => { setAberto(false); setDia(0); setPartidas(null); setPartida(null); setParagens(null); setEstado('idle'); setErro(''); setRes(null); setPdfErro(''); }, [lineId, stopId, viagem]);
 
   const consulta = (extra: Record<string, string> = {}) => {
     const q = new URLSearchParams({ linha: lineId, paragem: stopId, data: dias[dia].data, ...extra });
@@ -63,7 +85,6 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
     return q.toString();
   };
 
-  // Partidas do dia escolhido
   useEffect(() => {
     if (!aberto || partida || res) return;
     let vivo = true;
@@ -76,7 +97,6 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto, dia, partida, res]);
 
-  // Hoje: mostrar logo as partidas mais recentes (fim da lista)
   useEffect(() => {
     if (dia === 0 && partidas?.length && listaRef.current) listaRef.current.scrollTop = listaRef.current.scrollHeight;
   }, [partidas, dia]);
@@ -103,7 +123,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
       if (r.ok && j?.ok && j.comprovativo) {
         const c = j.comprovativo;
         const pr = c.prova;
-        setRes({ url: j.url, previsto: c.previsto, estado: pr.estado, passa: pr.passa, seguinte: pr.seguinte?.passa,
+        setRes({ url: j.url, id: j.id || c.id, previsto: c.previsto, estado: pr.estado, passa: pr.passa, seguinte: pr.seguinte?.passa,
           saida: c.saida?.nome || null, chegada: pr.estado === 'passou' ? pr.destino : pr.destino_seguinte });
         setEstado('idle');
       } else {
@@ -119,118 +139,135 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
     try {
       if (navigator.share) { await navigator.share({ title: t('Comprovativo de atraso'), url }); return; }
     } catch { return; }
-    try { await navigator.clipboard.writeText(url); setCopiado(true); } catch { window.open(url, '_blank', 'noopener'); }
+    try { await navigator.clipboard.writeText(url); setCopiado(true); } catch { window.location.assign(url); }
+  };
+
+  const pdf = async () => {
+    if (!res) return;
+    setPdfErro('');
+    try { await guardarPdf(res.id); }
+    catch { setPdfErro(t('Não foi possível guardar o PDF. Tenta outra vez.')); }
   };
 
   if (!aberto) return (
     <button type="button" onClick={() => setAberto(true)} data-teste="comprovativo-abrir"
-      className="mt-3 h-9 px-3 rounded-full bg-[#F4F4F2] text-[#111111] text-[13px] font-semibold active:bg-[#E6E6E3] cursor-pointer">
+      className="mt-3 min-h-11 px-4 rounded-full bg-[#F4F4F2] text-[#111111] text-[15px] font-semibold active:bg-[#E6E6E3] cursor-pointer">
       {t('Comprovativo de atraso')}
     </button>
   );
 
-  const fechar = <button type="button" onClick={() => setAberto(false)} className="mt-2 h-9 px-3 -ml-3 rounded-full text-[13px] font-semibold text-[#5C5C5C] cursor-pointer">{t('Fechar')}</button>;
-  const chip = 'h-10 min-w-[64px] px-3 rounded-[10px] bg-[#F4F4F2] text-[#111111] font-condensada text-[17px] font-bold tabular-nums active:bg-[#E6E6E3] cursor-pointer disabled:opacity-50';
+  const chip = 'min-h-11 min-w-[72px] px-3 rounded-[10px] bg-[#F4F4F2] text-[#111111] font-condensada text-[18px] font-bold tabular-nums active:bg-[#E6E6E3] cursor-pointer disabled:opacity-50';
+  const btnSec = 'min-h-11 px-4 rounded-full text-[15px] font-semibold text-[#5C5C5C] cursor-pointer';
+  const btnPri = 'min-h-11 px-4 inline-flex items-center justify-center rounded-full bg-[#111111] text-[#FFFFFF] text-[15px] font-semibold cursor-pointer disabled:opacity-50';
 
-  if (res) {
-    const min = res.estado === 'passou' && res.passa ? Math.round((res.passa - res.previsto) / 60) : null;
-    const ch = res.chegada;
-    const minCh = ch?.estado === 'chegou' && ch.passa ? Math.round((ch.passa - ch.previsto) / 60) : null;
-    return (
-      <div className="mt-3 rounded-[12px] bg-[#F4F4F2] p-3" data-teste="comprovativo-resultado">
-        <p className="text-[13px] font-semibold text-[#5C5C5C]">{t('Partida das {h}', { h: horaDe(res.previsto) })} · {dias[dia].rotulo}</p>
-        <p className="mt-0.5 text-[15px] font-bold text-[#111111]">
-          {min === null
-            ? t('Sem registo de ter passado')
-            : min >= 2 ? t('Passou às {h}, com {n} min de atraso', { h: horaDe(res.passa!), n: String(min) })
-            : t('Passou às {h}', { h: horaDe(res.passa!) })}
-        </p>
-        {min === null && res.seguinte ? <p className="text-[13px] text-[#4A4A4A]">{t('O seguinte passou às {h}.', { h: horaDe(res.seguinte) })}</p> : null}
-        {res.saida && (
-          <p className="mt-1 text-[13px] text-[#111111]" data-teste="comprovativo-chegada">
-            {minCh !== null
-              ? (minCh >= 2 ? t('Chegou a {p} às {h}: {n} min depois da hora prevista', { p: res.saida, h: horaDe(ch!.passa!), n: String(minCh) })
-                : t('Chegou a {p} às {h}', { p: res.saida, h: horaDe(ch!.passa!) }))
-              : t('Sem registo da chegada a {p}', { p: res.saida })}
-          </p>
-        )}
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          <a href={res.url} target="_blank" rel="noopener" data-teste="comprovativo-link"
-            className="h-9 px-4 inline-flex items-center rounded-full bg-[#111111] text-[#FFFFFF] text-[13px] font-semibold">{t('Abrir comprovativo')}</a>
-          <button type="button" onClick={partilhar} className="h-9 px-3 rounded-full bg-[#FFFFFF] text-[#111111] text-[13px] font-semibold cursor-pointer active:bg-[#E6E6E3]">
-            {copiado ? t('Ligação copiada') : t('Partilhar')}
-          </button>
+  const folha = (
+    <div className="fixed inset-0 z-[700]" data-teste="comprovativo-folha">
+      <button type="button" tabIndex={-1} aria-hidden="true" className="absolute inset-0 bg-black/35 cursor-default" onClick={() => setAberto(false)} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('Comprovativo de atraso')}
+        className="absolute inset-x-0 bottom-0 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-[20px] bg-[#FFFFFF] px-4 pt-3 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-2xl"
+      >
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <h2 className="text-[17px] font-bold text-[#111111]">{t('Comprovativo de atraso')}</h2>
+          <button type="button" onClick={() => setAberto(false)} className="min-h-11 min-w-11 px-3 rounded-full text-[15px] font-semibold text-[#5C5C5C] cursor-pointer">{t('Fechar')}</button>
         </div>
-      </div>
-    );
-  }
 
-  // 2.º passo: onde saíste
-  if (partida) return (
-    <div className="mt-3" data-teste="comprovativo-saida">
-      <p className="text-[13px] font-semibold text-[#111111]">{t('Onde saíste?')} <span className="font-normal text-[#5C5C5C]">· {partida.hora}</span></p>
-      <p className="text-[12px] text-[#5C5C5C]">{t('Para mostrar também a que horas chegaste.')}</p>
-      <button type="button" disabled={estado === 'a-calcular'} onClick={() => pedir()} data-teste="comprovativo-sem-saida"
-        className="mt-2 h-9 px-3 rounded-full bg-[#111111] text-[#FFFFFF] text-[13px] font-semibold cursor-pointer disabled:opacity-50">
-        {t('Só a paragem onde esperei')}
-      </button>
-      {estado === 'a-carregar' && <p className="mt-2 text-[13px] text-[#5C5C5C]">{t('A carregar…')}</p>}
-      {/* por cima da lista: em baixo ficava escondido atrás da barra de navegação */}
-      <div aria-live="polite" ref={estadoRef} className="scroll-mt-2">
-        {estado === 'a-calcular' && <p className="mt-2 text-[13px] text-[#5C5C5C]">{t('A procurar nos dados em direto…')}</p>}
-        {estado === 'erro' && <p className="mt-2 text-[13px] font-semibold text-[#111111]" data-teste="comprovativo-erro">{erro}</p>}
-      </div>
-      {paragens && paragens.length > 0 && (
-        <ul className="mt-2 rounded-[10px] bg-[#F4F4F2]">
-          {paragens.map((x) => (
-            <li key={x.id}>
-              <button type="button" disabled={estado === 'a-calcular'} onClick={() => pedir(x)} data-teste="comprovativo-paragem-saida"
-                className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-3 text-left text-[14px] text-[#111111] active:bg-[#E6E6E3] cursor-pointer disabled:opacity-50">
-                <span className="min-w-0 truncate">{x.nome}</span>
-                {x.hora && <span className="shrink-0 font-condensada text-[15px] font-semibold tabular-nums text-[#5C5C5C]">{x.hora}</span>}
+        {res ? (
+          <div data-teste="comprovativo-resultado">
+            <p className="text-[15px] font-semibold text-[#5C5C5C]">{t('Partida das {h}', { h: horaDe(res.previsto) })} · {dias[dia].rotulo}</p>
+            <p className="mt-1 text-[17px] font-bold text-[#111111]">
+              {res.estado !== 'passou' || !res.passa
+                ? t('Sem registo de ter passado')
+                : Math.round((res.passa - res.previsto) / 60) >= 2
+                  ? t('Passou às {h}, com {n} min de atraso', { h: horaDe(res.passa), n: String(Math.round((res.passa - res.previsto) / 60)) })
+                  : t('Passou às {h}', { h: horaDe(res.passa) })}
+            </p>
+            {res.estado !== 'passou' && res.seguinte ? <p className="mt-1 text-[15px] text-[#4A4A4A]">{t('O seguinte passou às {h}.', { h: horaDe(res.seguinte) })}</p> : null}
+            {res.saida && (
+              <p className="mt-2 text-[15px] text-[#111111]" data-teste="comprovativo-chegada">
+                {res.chegada?.estado === 'chegou' && res.chegada.passa
+                  ? (Math.round((res.chegada.passa - res.chegada.previsto) / 60) >= 2
+                    ? t('Chegou a {p} às {h}: {n} min depois da hora prevista', { p: res.saida, h: horaDe(res.chegada.passa), n: String(Math.round((res.chegada.passa - res.chegada.previsto) / 60)) })
+                    : t('Chegou a {p} às {h}', { p: res.saida, h: horaDe(res.chegada.passa) }))
+                  : t('Sem registo da chegada a {p}', { p: res.saida })}
+              </p>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <a href={res.url} data-teste="comprovativo-link" className={btnPri}>{t('Abrir comprovativo')}</a>
+              <button type="button" onClick={() => void pdf()} data-teste="comprovativo-pdf" className="min-h-11 px-4 rounded-full bg-[#F4F4F2] text-[#111111] text-[15px] font-semibold cursor-pointer active:bg-[#E6E6E3]">
+                {t('Guardar PDF')}
               </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex gap-2">
-        <button type="button" onClick={() => { setPartida(null); setEstado('idle'); setErro(''); }} className="mt-2 h-9 px-3 -ml-3 rounded-full text-[13px] font-semibold text-[#5C5C5C] cursor-pointer">{t('Voltar')}</button>
-        {fechar}
+              <button type="button" onClick={() => void partilhar()} className="min-h-11 px-4 rounded-full bg-[#FFFFFF] border border-[#E6E6E3] text-[#111111] text-[15px] font-semibold cursor-pointer active:bg-[#E6E6E3]">
+                {copiado ? t('Ligação copiada') : t('Partilhar')}
+              </button>
+            </div>
+            {pdfErro && <p className="mt-2 text-[15px] font-semibold text-[#111111]">{pdfErro}</p>}
+          </div>
+        ) : partida ? (
+          <div data-teste="comprovativo-saida">
+            <p className="text-[16px] font-semibold text-[#111111]">{t('Onde saíste?')} <span className="font-normal text-[#5C5C5C]">· {partida.hora}</span></p>
+            <p className="mt-1 text-[15px] text-[#5C5C5C]">{t('Para mostrar também a que horas chegaste.')}</p>
+            <button type="button" disabled={estado === 'a-calcular'} onClick={() => pedir()} data-teste="comprovativo-sem-saida" className={`mt-3 ${btnPri}`}>
+              {t('Só a paragem onde esperei')}
+            </button>
+            {estado === 'a-carregar' && <p className="mt-3 text-[15px] text-[#5C5C5C]">{t('A carregar…')}</p>}
+            <div aria-live="polite" ref={estadoRef} className="scroll-mt-2">
+              {estado === 'a-calcular' && <p className="mt-3 text-[15px] text-[#5C5C5C]">{t('A procurar nos dados em direto…')}</p>}
+              {estado === 'erro' && <p className="mt-3 text-[15px] font-semibold text-[#111111]" data-teste="comprovativo-erro">{erro}</p>}
+            </div>
+            {paragens && paragens.length > 0 && (
+              <ul className="mt-3 rounded-[10px] bg-[#F4F4F2]">
+                {paragens.map((x) => (
+                  <li key={x.id}>
+                    <button type="button" disabled={estado === 'a-calcular'} onClick={() => pedir(x)} data-teste="comprovativo-paragem-saida"
+                      className="w-full min-h-[44px] px-3 py-2.5 flex items-center justify-between gap-3 text-left text-[16px] text-[#111111] active:bg-[#E6E6E3] cursor-pointer disabled:opacity-50">
+                      <span className="min-w-0">{x.nome}</span>
+                      {x.hora && <span className="shrink-0 font-condensada text-[16px] font-semibold tabular-nums text-[#5C5C5C]">{x.hora}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex gap-2 mt-2">
+              <button type="button" onClick={() => { setPartida(null); setEstado('idle'); setErro(''); }} className={btnSec}>{t('Voltar')}</button>
+            </div>
+          </div>
+        ) : (
+          <div data-teste="comprovativo-escolher">
+            <p className="text-[16px] font-semibold text-[#111111]">{t('Que autocarro estavas à espera?')}</p>
+            <p className="mt-1 text-[15px] text-[#5C5C5C]">{t('Mostramos a hora a que passou de facto, com um código para quem precisar de confirmar.')}</p>
+            <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={t('Dia')}>
+              {dias.map((d, i) => (
+                <button key={d.data} type="button" role="tab" aria-selected={i === dia} onClick={() => setDia(i)} data-teste="comprovativo-dia"
+                  className={`shrink-0 min-h-11 px-3.5 rounded-full text-[15px] font-semibold cursor-pointer ${i === dia ? 'bg-[#111111] text-[#FFFFFF]' : 'bg-[#F4F4F2] text-[#111111] active:bg-[#E6E6E3]'}`}>
+                  {d.rotulo}
+                </button>
+              ))}
+            </div>
+            {estado === 'a-carregar' && <p className="mt-3 text-[15px] text-[#5C5C5C]">{t('A carregar…')}</p>}
+            {registadas && partidas && partidas.length > 0 && estado !== 'a-carregar' && (
+              <p className="mt-3 text-[15px] text-[#5C5C5C]" data-teste="comprovativo-registadas">{t('O horário desse dia já não está na PAROU: mostramos os autocarros que ficaram registados.')}</p>
+            )}
+            {partidas && partidas.length === 0 && estado !== 'a-carregar' && (
+              <p className="mt-3 text-[15px] text-[#5C5C5C]">{dia === 0 ? t('Hoje ainda não chegou a hora de nenhuma partida desta linha.') : registadas ? t('O horário desse dia já não está na PAROU e não ficou nenhum autocarro desta linha registado: não dá para fazer o comprovativo desse dia.') : t('Nenhuma partida desta linha nesse dia.')}</p>
+            )}
+            {partidas && partidas.length > 0 && (
+              <div ref={listaRef} className="mt-3 flex flex-wrap gap-2 content-start">
+                {partidas.map((p) => (
+                  <button key={p.s} type="button" onClick={() => escolherPartida(p)} data-teste="comprovativo-partida" className={chip}>
+                    {p.hora}
+                  </button>
+                ))}
+              </div>
+            )}
+            {estado === 'erro' && <p className="mt-3 text-[15px] text-[#5C5C5C]" data-teste="comprovativo-erro">{erro}</p>}
+          </div>
+        )}
       </div>
     </div>
   );
 
-  // 1.º passo: dia e partida
-  return (
-    <div className="mt-3" data-teste="comprovativo-escolher">
-      <p className="text-[13px] font-semibold text-[#111111]">{t('Que autocarro estavas à espera?')}</p>
-      <p className="text-[12px] text-[#5C5C5C]">{t('Mostramos a hora a que passou de facto, com um código para quem precisar de confirmar.')}</p>
-      <div className="mt-2 -mx-1 px-1 flex gap-1.5 overflow-x-auto" role="tablist" aria-label={t('Dia')}>
-        {dias.map((d, i) => (
-          <button key={d.data} type="button" role="tab" aria-selected={i === dia} onClick={() => setDia(i)} data-teste="comprovativo-dia"
-            className={`shrink-0 h-8 px-3 rounded-full text-[13px] font-semibold cursor-pointer ${i === dia ? 'bg-[#111111] text-[#FFFFFF]' : 'bg-[#F4F4F2] text-[#111111] active:bg-[#E6E6E3]'}`}>
-            {d.rotulo}
-          </button>
-        ))}
-      </div>
-      {estado === 'a-carregar' && <p className="mt-2 text-[13px] text-[#5C5C5C]">{t('A carregar…')}</p>}
-      {registadas && partidas && partidas.length > 0 && estado !== 'a-carregar' && (
-        <p className="mt-2 text-[12px] text-[#5C5C5C]" data-teste="comprovativo-registadas">{t('O horário desse dia já não está na PAROU: mostramos os autocarros que ficaram registados.')}</p>
-      )}
-      {partidas && partidas.length === 0 && estado !== 'a-carregar' && (
-        <p className="mt-2 text-[13px] text-[#5C5C5C]">{dia === 0 ? t('Hoje ainda não chegou a hora de nenhuma partida desta linha.') : registadas ? t('O horário desse dia já não está na PAROU e não ficou nenhum autocarro desta linha registado: não dá para fazer o comprovativo desse dia.') : t('Nenhuma partida desta linha nesse dia.')}</p>
-      )}
-      {partidas && partidas.length > 0 && (
-        <div ref={listaRef} className="mt-2 max-h-[148px] overflow-y-auto flex flex-wrap gap-2 content-start">
-          {partidas.map((p) => (
-            <button key={p.s} type="button" onClick={() => escolherPartida(p)} data-teste="comprovativo-partida" className={chip}>
-              {p.hora}
-            </button>
-          ))}
-        </div>
-      )}
-      {estado === 'erro' && <p className="mt-2 text-[13px] text-[#5C5C5C]" data-teste="comprovativo-erro">{erro}</p>}
-      {fechar}
-    </div>
-  );
+  return createPortal(folha, document.body);
 };

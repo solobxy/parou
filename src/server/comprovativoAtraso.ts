@@ -437,18 +437,40 @@ ${linhaPassagem('Autocarro seguinte', p.seguinte)}
 </dl>
 <p class="metodo">Como se sabe: os autocarros da ${html(c.operador)} enviam a posição em direto e o operador publica-a. A PAROU grava essas posições e regista a hora a que cada autocarro esteve em cada paragem. As horas de passagem e de chegada acima são as desses registos. Os dados podem ter falhas do operador. Este comprovativo mostra o que fez o autocarro, não quem ia nele, e não é um documento oficial do operador.</p>
 <p class="codigo">Código de verificação <b>${html(c.id)}</b> · emitido a ${criado}<br>Confirmar em <b>parou.pt/comprovativo/${html(c.id)}</b></p>
-<div class="acoes"><button type="button" class="btn" id="imprimir">Imprimir ou guardar em PDF</button><a class="btn claro" href="/">Abrir a PAROU</a></div>
+<div class="acoes"><a class="btn" id="pdf" href="/comprovativo/${html(c.id)}.pdf" download="comprovativo-${html(c.id)}.pdf">Guardar PDF</a><button type="button" class="btn claro" id="imprimir">Imprimir</button><button type="button" class="btn claro" id="partilhar">Partilhar</button><a class="btn claro" href="/">Abrir a PAROU</a></div>
 </article><style>${CSS_COMPROVATIVO}</style>`;
   return paginaPrivada({
     titulo: `Comprovativo de atraso · Linha ${c.linha} · ${horaLisboa(c.previsto)}`,
     descricao: fraseComprovativo(c),
     caminho: `/comprovativo/${c.id}`,
     corpo,
-    script: "document.getElementById('imprimir').addEventListener('click',function(){window.print()})",
+    script: `(function(){var id=${JSON.stringify(c.id)};var pdf='/comprovativo/'+id+'.pdf';
+document.getElementById('imprimir').addEventListener('click',function(){try{window.print()}catch(e){location.href=pdf}});
+document.getElementById('partilhar').addEventListener('click',function(){
+  var url=location.origin+'/comprovativo/'+id;
+  fetch(pdf).then(function(r){return r.blob()}).then(function(b){
+    var f=new File([b],'comprovativo-'+id+'.pdf',{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f],title:'Comprovativo de atraso'});
+    if(navigator.share)return navigator.share({title:'Comprovativo de atraso',url:url});
+    location.href=pdf;
+  }).catch(function(){location.href=pdf});
+});
+})()`,
   });
 }
 
 export function registarPaginaComprovativo(app: Express) {
+  app.get('/comprovativo/:id.pdf', async (req: Request, res: Response) => {
+    const c = lerComprovativo(String(req.params.id));
+    res.setHeader('X-Robots-Tag', 'noindex');
+    if (!c) return res.status(404).type('text').send('Comprovativo não encontrado');
+    const { pdfDoComprovativo } = await import('./pdfComprovativo');
+    const pdf = pdfDoComprovativo(c);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="comprovativo-${c.id}.pdf"`);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.send(pdf);
+  });
   app.get('/comprovativo/:id', (req: Request, res: Response) => {
     const c = lerComprovativo(String(req.params.id));
     res.setHeader('X-Robots-Tag', 'noindex');

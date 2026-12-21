@@ -23,9 +23,9 @@ interface CompositorProps {
   operadorInicial?: string;
 }
 
-export const Compositor: React.FC<CompositorProps> = (props) => (props.aberta ? <Formulario {...props} /> : null);
+export const Compositor: React.FC<CompositorProps> = (props) => <Formulario {...props} />;
 
-const Formulario: React.FC<CompositorProps> = ({ onFechar, onPublicado, operadorInicial }) => {
+const Formulario: React.FC<CompositorProps> = ({ aberta, onFechar, onPublicado, operadorInicial }) => {
   const [tipo, setTipo] = useState<TipoConversa>('conversa');
   const [titulo, setTitulo] = useState('');
   const [texto, setTexto] = useState('');
@@ -68,7 +68,7 @@ const Formulario: React.FC<CompositorProps> = ({ onFechar, onPublicado, operador
 
   return (
     <Folha
-      aberta
+      aberta={aberta}
       titulo={t('Nova publicação')}
       onFechar={onFechar}
       rodape={

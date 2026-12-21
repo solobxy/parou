@@ -405,7 +405,7 @@ function CartaoIncendio({ f, novo }: { f: IncidentePC; novo: boolean }) {
             {f.importante && <span className="text-[#B42318]"> · {t('importante')}</span>}
           </span>
           <span className="flex items-center gap-1.5 shrink-0">
-            {novo && <span className="text-[11px] font-bold uppercase tracking-wide px-1.5 h-[20px] inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
+            {novo && <span className="text-[12px] font-bold uppercase tracking-wide px-1.5 min-h-[22px] py-0.5 inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
             <span className="font-condensada text-[13px] font-bold text-[#5C5C5C] tabular-nums">{f.distanciaKm.toLocaleString(LOCALE)} km</span>
           </span>
         </div>
@@ -971,7 +971,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
                           {d.etiqueta}
                         </span>
                         <span className="flex items-center gap-1.5 shrink-0">
-                          {eNovo(d.id) && <span className="text-[11px] font-bold uppercase tracking-wide px-1.5 h-[20px] inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
+                          {eNovo(d.id) && <span className="text-[12px] font-bold uppercase tracking-wide px-1.5 min-h-[22px] py-0.5 inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
                           {d.url && <ExternalLink className="w-3.5 h-3.5 text-[#5C5C5C] shrink-0" />}
                           {d.onClick && <Users className="w-3.5 h-3.5 text-[#5C5C5C] shrink-0" />}
                         </span>
@@ -1031,7 +1031,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
                     {t(CATEGORIAS_NOTICIA[n.categoria]?.rotulo || '')}
                   </span>
                   {n.local && <span className="text-[#111111]">· {dados?.local.distrito}</span>}
-                  {eNovo(n.id) && <span className="ml-auto text-[11px] font-bold uppercase tracking-wide px-1.5 h-[20px] inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
+                  {eNovo(n.id) && <span className="ml-auto text-[12px] font-bold uppercase tracking-wide px-1.5 min-h-[22px] py-0.5 inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
                 </div>
                 <div className="text-[15px] font-semibold text-[#111111] leading-snug mt-0.5 line-clamp-2">{naLingua(n.titulo, (n as any).titulos)}</div>
                 <div className="text-[12px] text-[#5C5C5C] mt-1 flex items-center gap-1">

@@ -418,7 +418,7 @@ function horaLisboaDaquiA(minutos: number): string {
 function chegadasStcp(stopId: string): Promise<any[]> {
   return Promise.race([
     RealtimeEngine.getStcpArrivals(stopId),
-    new Promise<any[]>((resolve) => setTimeout(() => resolve([]), 2800)),
+    new Promise<any[]>((resolve) => setTimeout(() => resolve([]), 7000)),
   ]).catch(() => []);
 }
 
@@ -432,7 +432,7 @@ function escolherChegada(chegadas: any[], usadas: Set<any>, minutosProgramados: 
   for (const a of chegadas) {
     if (usadas.has(a)) continue;
     const mins = Number(a?.arrival_minutes);
-    if (!Number.isFinite(mins) || mins < 0 || mins > 180) continue;
+    if (!Number.isFinite(mins) || mins < -2 || mins > 180) continue;
     const atraso = Number(a?.delay_minutes);
     const programado = Number.isFinite(atraso) ? mins - atraso : mins;
     const dif = Math.abs(programado - minutosProgramados);

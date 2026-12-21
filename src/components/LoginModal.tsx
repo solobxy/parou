@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, AlertCircle, Loader2 } from 'lucide-react';
 import { useVoltarFecha } from '../utils/janelas';
+import { empilharJanela, janelaNoTopo } from './Folha';
 import { loginWithEmail, registerWithEmail, pedirRecuperacao, redefinirPalavraPasse } from '../services/conta';
 import { t } from '../i18n';
 import { CampoIsco } from './CampoIsco';
@@ -25,7 +27,22 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
   const [errorMsg, setErrorMsg] = useState('');
 
   useVoltarFecha(isOpen, onClose);
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const eu = {};
+    const sair = empilharJanela(eu);
+    const aoTecla = (e: KeyboardEvent) => {
+      if (!janelaNoTopo(eu) || e.key !== 'Escape') return;
+      e.stopPropagation();
+      onClose();
+    };
+    document.addEventListener('keydown', aoTecla, true);
+    return () => {
+      sair();
+      document.removeEventListener('keydown', aoTecla, true);
+    };
+  }, [isOpen, onClose]);
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const mudarModo = (m: Modo) => { setMode(m); setErrorMsg(''); setAviso(''); };
 
@@ -96,22 +113,22 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 overflow-y-auto">
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/45 sm:backdrop-blur-[2px] p-4 pt-[max(3rem,env(safe-area-inset-top))] sm:items-center sm:pt-4 overflow-y-auto">
       <div 
-        className="relative w-full max-w-sm my-auto rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3] p-5 shadow-lg text-[#111111]"
+        className="relative w-full max-w-sm rounded-[8px] bg-[#FFFFFF] border border-[#E6E6E3] p-5 shadow-lg text-[#111111]"
         role="dialog"
         aria-modal="true"
       >
         <button
           onClick={onClose}
-          className="absolute right-3.5 top-3.5 p-1 text-[#5C5C5C] hover:text-[#111111] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+          className="absolute right-2 top-2 w-11 h-11 text-[#5C5C5C] hover:text-[#111111] cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
           aria-label={t('Fechar')}
         >
           <X className="w-5 h-5 stroke-[2]" />
         </button>
 
-        <div className="pb-3 border-b border-[#E6E6E3]">
+        <div className="pb-3 pr-10 border-b border-[#E6E6E3]">
           <h3 className="text-lg font-bold text-[#111111]">
             {mode === 'login' ? t('Iniciar sessão') : mode === 'register' ? t('Criar conta') : mode === 'forgot' ? t('Recuperar palavra-passe') : t('Nova palavra-passe')}
           </h3>
@@ -123,7 +140,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
             <button
               type="button"
               onClick={() => mudarModo('login')}
-              className={`flex-1 py-1.5 rounded-[6px] transition-colors cursor-pointer min-h-[36px] ${
+              className={`flex-1 py-1.5 rounded-[6px] transition-colors cursor-pointer min-h-[44px] ${
                 mode === 'login' ? 'bg-[#111111] text-[#FFFFFF]' : 'text-[#5C5C5C] hover:text-[#111111]'
               }`}
             >
@@ -132,7 +149,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
             <button
               type="button"
               onClick={() => mudarModo('register')}
-              className={`flex-1 py-1.5 rounded-[6px] transition-colors cursor-pointer min-h-[36px] ${
+              className={`flex-1 py-1.5 rounded-[6px] transition-colors cursor-pointer min-h-[44px] ${
                 mode === 'register' ? 'bg-[#111111] text-[#FFFFFF]' : 'text-[#5C5C5C] hover:text-[#111111]'
               }`}
             >
@@ -255,6 +272,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
           )}
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

@@ -117,10 +117,10 @@ export const PontoDiario: React.FC<{ user: UserProfile | null }> = ({ user }) =>
   };
 
   if (!user || !ponto) return null;
-  const editorAvatar = editor ? (
+  const editorAvatar = (
     <React.Suspense fallback={null}>
       <AvatarEditor
-        aberta
+        aberta={editor}
         onFechar={() => setEditor(false)}
         avatar={user.avatar}
         pontos={user.reputationPoints}
@@ -129,7 +129,7 @@ export const PontoDiario: React.FC<{ user: UserProfile | null }> = ({ user }) =>
         onGuardado={() => setEditor(false)}
       />
     </React.Suspense>
-  ) : null;
+  );
   if (!aberto) return editorAvatar;
 
   const pronto = fase === 'a-resgatar' || ponto.disponivel;
