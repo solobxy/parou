@@ -18,6 +18,7 @@ import { InstalarApp } from './InstalarApp';
 import { SeletorCidades, BotaoCidades } from './SeletorCidades';
 import { useCidades } from '../utils/cidades';
 import { formatTransitName, parseDepartureTime } from '../utils/transitFormatter';
+import { nomeParagemFixada } from '../utils/paragemFixada';
 import { EtiquetaAtraso } from './EtiquetaAtraso';
 import { t } from '../i18n';
 
@@ -272,7 +273,7 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
 
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-[#111111] truncate">
-                      {formatTransitName(item.title)}
+                      {formatTransitName(item.category === 'paragens' || item.type === 'paragem' || item.type === 'estacao' ? nomeParagemFixada(item.id, item.title) : item.title)}
                     </p>
                     <p className="text-xs text-[#5C5C5C] mt-0.5 truncate">
                       {[formatTransitName(item.operatorName || item.locality || item.subtitle), live?.stopName ? formatTransitName(live.stopName) : ''].filter(Boolean).join(' · ')}

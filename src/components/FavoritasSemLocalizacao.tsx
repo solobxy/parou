@@ -6,6 +6,7 @@ import { getLocalFavorites } from '../services/favoritesService';
 import { getFavoriteStopIds } from '../services/pertoApi';
 import { fetchStopDepartures, type ApiStopDeparture } from '../services/transitApi';
 import { formatTransitName, sortDepartures, destinoLegivel, parseDepartureTime } from '../utils/transitFormatter';
+import { nomeParagemFixada, type ParagemComNome } from '../utils/paragemFixada';
 import { EstadoPartida } from './EstadoPartida';
 
 /** Paragem favorita com o que se sabe dela (nome, operador e posição, se foi guardada no Perto) */
@@ -19,7 +20,7 @@ export interface ParagemFavorita {
 }
 
 /** As paragens favoritas, pela ordem em que foram guardadas (no máximo 6) */
-export function paragensFavoritas(max = 6): ParagemFavorita[] {
+export function paragensFavoritas(max = 6, perto?: ParagemComNome[]): ParagemFavorita[] {
   const ids = Array.from(getFavoriteStopIds()).map((id) => (id.startsWith('stop-') ? id.slice(5) : id));
   const meta = new Map(getLocalFavorites().filter((f) => f.category === 'paragens' || f.type === 'paragem' || f.type === 'estacao')
     .map((f) => [f.id.startsWith('stop-') ? f.id.slice(5) : f.id, f] as const));
@@ -31,7 +32,7 @@ export function paragensFavoritas(max = 6): ParagemFavorita[] {
     const f = meta.get(id);
     lista.push({
       id,
-      nome: f?.title || id,
+      nome: nomeParagemFixada(id, f?.title, perto),
       operador: f?.operatorName && f.operatorName !== 'Transporte Público' ? f.operatorName : undefined,
       lat: typeof f?.latitude === 'number' ? f.latitude : undefined,
       lon: typeof f?.longitude === 'number' ? f.longitude : undefined,
@@ -40,6 +41,11 @@ export function paragensFavoritas(max = 6): ParagemFavorita[] {
     if (lista.length >= max) break;
   }
   return lista;
+}
+
+/** Quando a lista de perto chega, troca identificadores em bruto pelo nome real da paragem. */
+export function resolverNomesParagensFixadas(lista: ParagemFavorita[], perto: ParagemComNome[]): ParagemFavorita[] {
+  return lista.map((p) => ({ ...p, nome: nomeParagemFixada(p.id, p.nome, perto) }));
 }
 
 type Estado = { estado: 'a-calcular' } | { estado: 'pronto'; partidas: ApiStopDeparture[] } | { estado: 'erro' };

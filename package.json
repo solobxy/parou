@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/server/paragensGrupo.test.ts src/server/realtimeEngine.test.ts src/server/comunidade/ocorrenciasLimite.test.ts tests/moradasPortugal.test.ts tests/sugestoesLocais.test.ts tests/planeadorEdgeCases.test.ts tests/stopClustering.test.ts",
+    "test": "tsx --test src/server/paragensGrupo.test.ts src/server/realtimeEngine.test.ts src/server/comunidade/ocorrenciasLimite.test.ts tests/moradasPortugal.test.ts tests/sugestoesLocais.test.ts tests/planeadorEdgeCases.test.ts tests/stopClustering.test.ts tests/estatisticasCrawler.test.ts tests/aeroportoRanking.test.ts tests/paragemFixada.test.ts",
     "test:canary": "tsx --test --test-force-exit tests/canary/commuterCanary.test.ts"
   },
   "dependencies": {
@@ -39,7 +39,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
+        "esbuild": "^0.28.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
     "vite-plugin-pwa": "^1.3.0"

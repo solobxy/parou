@@ -3,22 +3,42 @@
 // Faz o mesmo que a app (ver src/services/estatisticas.ts e src/server/estatisticas.ts): o servidor conta cada
 // pessoa uma só vez por dia. Aqui, no máximo um aviso de 30 em 30 minutos (e um por dia novo), para navegar
 // de página em página não contar como várias aberturas.
+// Só páginas públicas: espera ~3 s com o separador à vista, ou um gesto da pessoa, para não contar robôs
+// que abrem e fecham. A app (entrada app) continua a avisar logo, sem esta espera.
 export function scriptVisita(idioma: string): string {
   return `(function(){try{
-if(navigator.webdriver)return;
+var I=${JSON.stringify(idioma)};
+function enviar(r){
+var o='site';
+try{if(document.referrer.indexOf('android-app://')===0)o='android';else if((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true)o='instalada'}catch(x){}
+var b={o:o,i:I,e:'pagina',p:location.pathname};
+if(r)b.r=r;
+try{fetch('/api/estatisticas/visita',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),credentials:'same-origin',keepalive:true}).catch(function(){})}catch(x){}
+}
+if(navigator.webdriver===true){enviar('webdriver');return}
 var K='parou_visita_pagina',MS=1800000,D='';
 try{D=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Lisbon'})}catch(x){}
 try{var g=(localStorage.getItem(K)||'').split('|');if(g[1]===D&&Date.now()-(+g[0]||0)<MS)return}catch(x){}
-var o='site';
-try{if(document.referrer.indexOf('android-app://')===0)o='android';else if((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true)o='instalada'}catch(x){}
-var feito=false;
+var feito=false,desde=0,timer=0;
 function avisar(){
 if(feito||document.visibilityState!=='visible')return;
 feito=true;
+if(timer){clearTimeout(timer);timer=0}
 try{localStorage.setItem(K,Date.now()+'|'+D)}catch(x){}
-try{fetch('/api/estatisticas/visita',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({o:o,i:${JSON.stringify(idioma)},e:'pagina'}),credentials:'same-origin',keepalive:true}).catch(function(){})}catch(x){}
+enviar();
 }
-avisar();
-if(!feito)document.addEventListener('visibilitychange',avisar);
+function agendar(){
+if(feito)return;
+if(document.visibilityState!=='visible'){desde=0;if(timer){clearTimeout(timer);timer=0}return}
+if(!desde)desde=Date.now();
+if(Date.now()-desde>=3000){avisar();return}
+if(timer)clearTimeout(timer);
+timer=setTimeout(agendar,3000-(Date.now()-desde));
+}
+['scroll','pointerdown','keydown','touchstart'].forEach(function(ev){
+document.addEventListener(ev,function(){if(!feito)avisar()},{passive:true});
+});
+agendar();
+document.addEventListener('visibilitychange',agendar);
 }catch(x){}})();`;
 }

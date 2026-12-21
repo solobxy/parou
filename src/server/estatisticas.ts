@@ -5,7 +5,8 @@
 //    aleatório num cookie (parou_visita, 13 meses) e guarda só uma versão cifrada desse número (SHA-256).
 //  - Assim, abrir e fechar a app 50 vezes no mesmo dia conta como UMA pessoa nesse dia, e quem volta
 //    noutro dia é reconhecido como a mesma pessoa (não como uma pessoa nova).
-//  - Não se guarda IP, nem tipo de browser, nem nome, nem email, nem posição. Só: o dia, o número cifrado,
+//  - Não se guarda IP, nem tipo de browser, nem nome, nem email, nem posição. Sem cookie, o mesmo browser conta uma vez por dia
+//    (mapa em memória, sal do dia; apaga-se à meia-noite). Só: o dia, o número cifrado,
 //    se abriu pela app Android / app instalada / site (e o 1.º dia em que abriu a app instalada), e o idioma, e se chegou
 //    pela app ou por uma página pública.
 //  - Não se liga à conta de ninguém e não há terceiros (nada de Google Analytics).
@@ -19,6 +20,7 @@ import path from 'path';
 import { base, emTransacao } from './comunidade/baseDados';
 import { dentroDoLimite } from './limites';
 import { linhasDasCidades, cidadesValidas } from './linhasDasCidades';
+import { registarFiltroVisita } from './robos';
 
 const PASTA = process.env.PAROU_DATA_DIR || '/tmp/parou-dados';
 const COOKIE_VISITA = 'parou_visita';
@@ -493,6 +495,43 @@ function ipDe(req: Request): string {
   return (local ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '') || remoto;
 }
 
+// Visitas sem cookie: o mesmo browser (IP + User-Agent, com sal do dia) conta uma vez. O mapa fica só em memória
+// e apaga-se à meia-noite de Lisboa. Nunca se grava IP nem User-Agent no disco.
+const LIMITE_PAGINAS_RAJADA = 12;
+const JANELA_RAJADA_MS = 60_000;
+type EstadoSemCookie = { id: string; crawler: boolean; paginas: Array<{ p: string; t: number }> };
+let diaSemCookie = '';
+let salSemCookie = crypto.randomBytes(16);
+const visitasSemCookie = new Map<string, EstadoSemCookie>();
+
+function garantirDiaSemCookie(agora: number) {
+  const dia = diaDe(agora);
+  if (dia === diaSemCookie) return;
+  diaSemCookie = dia;
+  salSemCookie = crypto.randomBytes(16);
+  visitasSemCookie.clear();
+}
+
+function hashSemCookie(ip: string, ua: string): string {
+  return crypto.createHash('sha256').update(salSemCookie).update('\0').update(ip).update('\0').update(ua).digest('hex');
+}
+
+function paginaDoPedido(req: Request): string {
+  const bruto = String(req.body?.p || '');
+  if (bruto.startsWith('/') && bruto.length <= 200) return bruto.split('?')[0].slice(0, 200);
+  try {
+    const ref = String(req.headers.referer || req.headers.referrer || '');
+    if (ref) return new URL(ref).pathname.slice(0, 200) || '/';
+  } catch { /* referer inválido */ }
+  return '';
+}
+
+/** Para os testes: limpa o mapa diário das visitas sem cookie. */
+export function limparVisitasSemCookieParaTestes() {
+  diaSemCookie = '';
+  visitasSemCookie.clear();
+}
+
 const porIp = new Map<string, number[]>();
 const ultimoPorId = new Map<string, number>();
 function passaLimites(ip: string, id: string, conhecido: boolean): boolean {
@@ -551,12 +590,46 @@ export function registarRotasEstatisticas(app: Express, opcoes: { eAdmin: (req: 
       const pedido = String(req.body?.i);
       const idioma = pedido === 'en' || pedido === 'de' || pedido === 'fr' ? pedido : 'pt';
       const entrada: Entrada = req.body?.e === 'pagina' ? 'pagina' : 'app';
+      // Browser automático (navigator.webdriver): não conta como pessoa; fica o motivo no registo dos robôs
+      if (req.body?.r === 'webdriver' || req.body?.w === true || req.body?.w === 1) {
+        try { registarFiltroVisita('webdriver'); } catch { /* o registo nunca trava um pedido */ }
+        return res.status(204).end();
+      }
+      const agora = Date.now();
+      const ip = ipDe(req);
       let id = lerCookie(req, COOKIE_VISITA);
+      const cookieValido = Boolean(id && ID_VALIDO.test(id));
+      // Sem cookie: o mesmo IP+UA no mesmo dia reutiliza o número já dado (nunca se cria outro UUID a cada página)
+      if (!cookieValido) {
+        garantirDiaSemCookie(agora);
+        const chave = hashSemCookie(ip, ua);
+        let estado = visitasSemCookie.get(chave);
+        if (!estado) {
+          estado = { id: crypto.randomUUID(), crawler: false, paginas: [] };
+          visitasSemCookie.set(chave, estado);
+        }
+        if (estado.crawler) return res.status(204).end();
+        if (entrada === 'pagina') {
+          const pagina = paginaDoPedido(req) || `/${estado.paginas.length}`;
+          estado.paginas = estado.paginas.filter((x) => agora - x.t < JANELA_RAJADA_MS);
+          if (!estado.paginas.some((x) => x.p === pagina)) estado.paginas.push({ p: pagina, t: agora });
+          const distintas = new Set(estado.paginas.map((x) => x.p)).size;
+          if (distintas > LIMITE_PAGINAS_RAJADA) {
+            estado.crawler = true;
+            try { registarFiltroVisita('cookieless_burst'); } catch { /* idem */ }
+            return res.status(204).end();
+          }
+        }
+        id = estado.id;
+        pôrCookie(req, res, COOKIE_VISITA, id, VALIDADE_S);
+        // Já vimos este hash hoje: não conta como pessoa nova no limite por IP
+        if (passaLimites(ip, id, true)) registarVisita(id, origem, idioma, agora, entrada);
+        return res.status(204).end();
+      }
       // "Conhecido" = o número do cookie já existe nas nossas contas (um número inventado não escapa ao limite de pessoas novas)
-      const conhecido = Boolean(id && ID_VALIDO.test(id) && visitanteExiste(id));
-      if (!id || !ID_VALIDO.test(id)) id = crypto.randomUUID();
-      pôrCookie(req, res, COOKIE_VISITA, id, VALIDADE_S);
-      if (passaLimites(ipDe(req), id, conhecido)) registarVisita(id, origem, idioma, Date.now(), entrada);
+      const conhecido = Boolean(visitanteExiste(id!));
+      pôrCookie(req, res, COOKIE_VISITA, id!, VALIDADE_S);
+      if (passaLimites(ip, id!, conhecido)) registarVisita(id!, origem, idioma, agora, entrada);
     } catch (err: any) {
       console.warn('[Estatísticas] Erro ao registar visita:', err?.message || err);
     }

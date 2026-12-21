@@ -87,7 +87,7 @@ import {
 import { CentralAlert } from '../types/alerts';
 import { LineChip } from './LineChip';
 import { SeloModoLinha, estiloTintaLinha, codigoLinhaCurto } from './SeloLinha';
-import { FavoritasSemLocalizacao, ParagensRapidas, paragensFavoritas, type ParagemFavorita } from './FavoritasSemLocalizacao';
+import { FavoritasSemLocalizacao, ParagensRapidas, paragensFavoritas, resolverNomesParagensFixadas, type ParagemFavorita } from './FavoritasSemLocalizacao';
 import { AvisoPartida, AvisoPartidaParagem } from './AvisoPartida';
 import { EstadoPartida } from './EstadoPartida';
 import { FrescuraDados } from './FrescuraDados';
@@ -761,7 +761,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
   const [favoriteLineIds, setFavoriteLineIds] = useState<Set<string>>(() => getFavoriteLineIds());
   // Sem localização: as paragens favoritas aparecem logo, com as próximas partidas, e o convite fica pequeno
-  const [favoritasSemLoc, setFavoritasSemLoc] = useState<ParagemFavorita[]>(() => paragensFavoritas());
+  const [favoritasSemLoc, setFavoritasSemLoc] = useState<ParagemFavorita[]>(() => paragensFavoritas(6, lastNearbyStops));
   const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(null);
   const [lastStopFetchedAt, setLastStopFetchedAt] = useState<number | null>(null);
   const [atualizacaoParagem, setAtualizacaoParagem] = useState(0);
@@ -770,7 +770,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
     setFavoriteStopIds(getFavoriteStopIds());
     setFavoriteLineIds(getFavoriteLineIds());
     // Também quando os favoritos mudam noutro sítio ou são repostos da cópia no servidor
-    const reler = () => { setFavoriteStopIds(getFavoriteStopIds()); setFavoriteLineIds(getFavoriteLineIds()); setFavoritasSemLoc(paragensFavoritas()); };
+    const reler = () => { setFavoriteStopIds(getFavoriteStopIds()); setFavoriteLineIds(getFavoriteLineIds()); setFavoritasSemLoc(paragensFavoritas(6, lastNearbyStops)); };
     window.addEventListener('parou_favorites_updated', reler);
     window.addEventListener('parou_dados_repostos', reler);
     return () => {
@@ -859,6 +859,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         if (data.stops) {
           lastNearbyStops = data.stops;
           setStops(data.stops);
+          setFavoritasSemLoc((atual) => resolverNomesParagensFixadas(atual, data.stops));
           const pendente = paragemPendenteRef.current;
           if (pendente) {
             const alvo = data.stops.find((st: NearbyStopItem) => st.id === pendente.id)

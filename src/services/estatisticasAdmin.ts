@@ -47,6 +47,8 @@ export interface EstatisticasAdmin {
   porOrigemUltimos30Dias: Record<string, number>;
   porIdiomaUltimos30Dias: Record<string, number>;
   serieDiaria30Dias: DiaPessoas[];
+  /** Visitas filtradas hoje (só motivos; o painel confirma que só robôs saem da conta) */
+  robosFiltradosHoje?: { webdriver: number; cookieless_burst: number };
   outrosNumeros: {
     contasCriadas: number | null;
     ocorrenciasGuardadas: number | null;
