@@ -1,6 +1,5 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
-import App from './App.tsx';
 import { ProtecaoErros, apanharErrosGlobais } from './components/ProtecaoErros';
 import { ligarDiagnosticoGps } from './utils/diagGps';
 import './index.css';
@@ -32,22 +31,6 @@ if (typeof document !== 'undefined') {
     'gesturechange',
     (e) => {
       if (bloquearGesto(e)) e.preventDefault();
-    },
-    { passive: false }
-  );
-
-  // Bloqueia o zoom da página com duplo toque, menos nos campos e nos mapas (lá o duplo toque aproxima o mapa)
-  let lastTouchEnd = 0;
-  document.addEventListener(
-    'touchend',
-    (e) => {
-      const now = Date.now();
-      if (now - lastTouchEnd <= 300) {
-        if (!(e.target as HTMLElement)?.closest('.map-canvas-container, .leaflet-container, input, textarea, select')) {
-          e.preventDefault();
-        }
-      }
-      lastTouchEnd = now;
     },
     { passive: false }
   );
@@ -89,11 +72,19 @@ ligarDiagnosticoGps();
 // app só substitui o esqueleto quando o CSS já está aplicado (nunca um ecrã sem estilos). No máximo 4 s à espera.
 function cssPronto(): Promise<void> {
   const l = document.getElementById('parou-css') as HTMLLinkElement | null;
-  if (!l || (l.rel === 'stylesheet' && l.sheet)) return Promise.resolve();
+  if (!l) return Promise.resolve();
+  // Preload em cache: o "load" pode já ter disparado. Promove já e lê l.sheet no mesmo instante.
+  if (l.rel !== 'stylesheet') l.rel = 'stylesheet';
+  if (l.media === 'print') l.media = 'all';
+  if (l.sheet) return Promise.resolve();
   return new Promise((resolver) => {
     let acabou = false;
     const fim = () => { if (!acabou) { acabou = true; resolver(); } };
-    const ver = () => { if (l.rel === 'stylesheet' && l.sheet) fim(); };
+    const ver = () => {
+      if (l.rel !== 'stylesheet') l.rel = 'stylesheet';
+      if (l.media === 'print') l.media = 'all';
+      if (l.sheet) fim();
+    };
     l.addEventListener('load', () => { ver(); requestAnimationFrame(ver); });
     l.addEventListener('error', fim);
     const intervalo = setInterval(() => { ver(); if (acabou) clearInterval(intervalo); }, 30);
@@ -104,14 +95,15 @@ function cssPronto(): Promise<void> {
 // Viagem partilhada (parou.pt/v/<id>): página própria, leve, sem o resto da app
 const viagemPartilhada = typeof window !== 'undefined' ? /^\/v\/([a-z0-9]{12})\/?$/.exec(window.location.pathname) : null;
 const ViagemPartilhada = React.lazy(() => import('./components/ViagemPartilhada').then((m) => ({ default: m.ViagemPartilhada })));
+const App = React.lazy(() => import('./App.tsx'));
 
 void cssPronto().then(() => {
   createRoot(document.getElementById('root')!).render(
     <ProtecaoErros>
       {viagemPartilhada ? (
-        <React.Suspense fallback={null}><ViagemPartilhada id={viagemPartilhada[1]} /></React.Suspense>
+        <ProtecaoErros><React.Suspense fallback={null}><ViagemPartilhada id={viagemPartilhada[1]} /></React.Suspense></ProtecaoErros>
       ) : (
-        <App />
+        <React.Suspense fallback={null}><App /></React.Suspense>
       )}
     </ProtecaoErros>,
   );

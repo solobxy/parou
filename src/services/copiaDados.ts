@@ -120,7 +120,7 @@ async function buscarCopia(tentativa = 0): Promise<void> {
 
   // A partir daqui, qualquer mudança nos favoritos é copiada para o servidor
   enviar();
-  setInterval(() => enviar(), 4000);
+  setInterval(() => { if (!document.hidden) enviar(); }, 30_000);
   window.addEventListener('parou_favorites_updated', () => setTimeout(() => enviar(), 300));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') enviar(true); });
   window.addEventListener('pagehide', () => enviar(true));

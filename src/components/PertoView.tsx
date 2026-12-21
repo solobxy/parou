@@ -1317,7 +1317,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
         .catch(() => { if (!cancelado) setPartidasExtra((atual) => ({ id, deps: atual?.id === id ? atual.deps : [], aCarregar: false })); });
     };
     carregar(false);
-    const t = setInterval(() => carregar(true), 30_000);
+    const t = setInterval(() => { if (document.hidden) return; carregar(true); }, 30_000);
     return () => { cancelado = true; clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedStop?.id, Boolean(horaVer)]);
@@ -1386,13 +1386,14 @@ export const PertoView: React.FC<PertoViewProps> = ({
     });
 
     // Mosaicos raster do OpenStreetMap
+    const tatil = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© OpenStreetMap',
-      // Os mosaicos vão chegando enquanto arrastas (em vez de só no fim), com margem extra à volta
-      updateWhenIdle: false,
+      // No telemóvel: menos mosaicos à volta e só quando o gesto pára (menos pedidos OSM e menos bateria)
+      updateWhenIdle: tatil,
       updateWhenZooming: false,
-      keepBuffer: 3,
+      keepBuffer: tatil ? 1 : 3,
     }).addTo(map);
 
     // O filtro dos mosaicos (cinzento neutro; mais escuro ou quente nos outros temas) vem do CSS: .leaflet-tile-pane em index.css e temas.css
@@ -1937,7 +1938,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const temUnir = Object.keys(unirPorParagem).length > 0;
   useEffect(() => {
     if (!temUnir) return;
-    const t = setInterval(() => setTiqueUnir((n) => n + 1), 30_000);
+    const t = setInterval(() => { if (document.hidden) return; setTiqueUnir((n) => n + 1); }, 30_000);
     return () => clearInterval(t);
   }, [temUnir]);
   const partidasUnirDe = (stop: NearbyStopItem | null, todas = false): any[] => {

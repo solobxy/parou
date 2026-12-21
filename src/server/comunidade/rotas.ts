@@ -26,6 +26,13 @@ import { relatorioAParte, PERIODOS, type Periodo } from '../relatorios';
 
 const COOKIE = 'parou_sessao';
 
+/** Sem ?limit= devolve 50; um limite explícito fica entre 1 e 400. */
+export function limiteOcorrencias(bruto: unknown): number {
+  const n = Number(Array.isArray(bruto) ? bruto[0] : bruto);
+  if (!Number.isFinite(n) || n <= 0) return 50;
+  return Math.min(400, Math.max(1, Math.floor(n)));
+}
+
 function lerCookie(req: Request, nome: string): string | null {
   for (const parte of (req.headers.cookie || '').split(';')) {
     const [k, ...v] = parte.trim().split('=');
@@ -256,11 +263,12 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
   app.get('/api/comunidade/ocorrencias', (req, res) => {
     try {
       const admin = eAdmin(req, res);
-      const etag = `"o${admin ? 'a' : 'p'}${versaoConteudo()}"`;
+      const limite = limiteOcorrencias(req.query.limit);
+      const etag = `"o${admin ? 'a' : 'p'}${versaoConteudo()}l${limite}"`;
       if (req.headers['if-none-match'] === etag) return res.status(304).end();
       res.setHeader('ETag', etag);
       res.setHeader('Cache-Control', 'no-cache');
-      res.json({ ocorrencias: listarOcorrencias(admin) });
+      res.json({ ocorrencias: listarOcorrencias(admin, limite), limite });
     } catch (err) { erro(res, err); }
   });
 

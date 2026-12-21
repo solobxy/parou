@@ -874,6 +874,7 @@ app.get('/api/lines', async (req: Request, res: Response) => {
     if (ids) {
       const idList = ids.split(',').map((s) => s.trim()).filter(Boolean);
       const lines = await LinesEngine.getLinesByIds(idList);
+      res.setHeader('Cache-Control', 'public, max-age=120');
       return res.json({ lines, total: lines.length });
     }
 
@@ -886,10 +887,12 @@ app.get('/api/lines', async (req: Request, res: Response) => {
         return res.json({ status: 'loading', isLoading: true, message: 'A preparar as tuas cidades…', lines: [], total: 0, page: 1, total_pages: 1 });
       }
       const filtrado = await LinesEngine.searchLines(q, mode, page, 50, rotas);
+      res.setHeader('Cache-Control', 'public, max-age=120');
       return res.json({ ...filtrado, cidades });
     }
 
     const result = await LinesEngine.searchLines(q, mode, page, 50);
+    res.setHeader('Cache-Control', 'public, max-age=120');
     return res.json(result);
   } catch (err: any) {
     console.error('[API /api/lines] Erro:', err);
@@ -1922,6 +1925,7 @@ import { FeedItem } from './src/types/coverage';
 app.get('/api/coverage', (_req: Request, res: Response) => {
   try {
     const report = getCoverageReport();
+    res.setHeader('Cache-Control', 'public, max-age=120');
     // nunca mostrar chaves de acesso dos operadores, mesmo vazias
     return res.json(JSON.parse(JSON.stringify(report, (k, v) => (k === 'auth_key' || k === 'authKey' || k === 'apiKey' ? undefined : v))));
   } catch (err: any) {
@@ -2171,6 +2175,7 @@ app.get('/api/transit/stops', async (req: Request, res: Response) => {
 app.get('/api/transit/vehicles', async (_req: Request, res: Response) => {
   try {
     const vehicles = await RealtimeEngine.getLiveVehicles();
+    res.setHeader('Cache-Control', 'public, max-age=5');
     return res.json({ vehicles, total: vehicles.length, timestamp: new Date().toISOString() });
   } catch (err: any) {
     return res.status(500).json({ error: 'Erro ao obter veículos em direto', details: err?.message });

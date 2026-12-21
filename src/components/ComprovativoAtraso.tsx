@@ -68,7 +68,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
     if (!aberto || partida || res) return;
     let vivo = true;
     setEstado('a-carregar'); setPartidas(null); setErro('');
-    fetch(`/api/comprovativo/partidas?${consulta()}`)
+    fetch(`/api/comprovativo/partidas?${consulta()}`, { signal: AbortSignal.timeout(12000) })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((j) => { if (vivo) { setPartidas(Array.isArray(j?.partidas) ? j.partidas : []); setRegistadas(Boolean(j?.registadas)); setEstado('idle'); } })
       .catch(() => { if (vivo) { setEstado('erro'); setErro(t('Não foi possível carregar o horário. Tenta outra vez.')); } });
@@ -84,7 +84,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
   const escolherPartida = async (p: Partida) => {
     setPartida(p); setParagens(null); setEstado('a-carregar'); setErro('');
     try {
-      const r = await fetch(`/api/comprovativo/paragens?${consulta({ s: String(p.s), ...(registadas ? { registada: '1' } : {}) })}`);
+      const r = await fetch(`/api/comprovativo/paragens?${consulta({ s: String(p.s), ...(registadas ? { registada: '1' } : {}) })}`, { signal: AbortSignal.timeout(12000) });
       const j = await r.json().catch(() => ({}));
       setParagens(r.ok && Array.isArray(j?.paragens) ? j.paragens : []);
       setEstado('idle');
@@ -98,6 +98,7 @@ export const ComprovativoAtraso: React.FC<{ lineId: string; stopId: string; viag
       const r = await fetch('/api/comprovativo', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ linha: lineId, paragem: stopId, viagem, data: dias[dia].data, s: partida.s, saida: saida?.id }),
+        signal: AbortSignal.timeout(12000),
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j?.ok && j.comprovativo) {
