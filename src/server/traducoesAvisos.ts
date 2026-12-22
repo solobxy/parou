@@ -6,8 +6,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export type LinguaAviso = 'en' | 'fr' | 'de';
-export const LINGUAS_AVISOS: LinguaAviso[] = ['en', 'fr', 'de'];
+export type LinguaAviso = 'en' | 'fr' | 'de' | 'es' | 'it' | 'nl' | 'pl';
+/** Por esta ordem: as línguas mais usadas na app traduzem-se primeiro (a quota do serviço é diária) */
+export const LINGUAS_AVISOS: LinguaAviso[] = ['en', 'es', 'fr', 'de', 'it', 'nl', 'pl'];
 
 const FICHEIRO = path.join(process.env.PAROU_DATA_DIR || '/tmp/parou-dados', 'traducoes-avisos.json');
 const MAX_POR_HORA = 400;

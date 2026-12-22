@@ -503,7 +503,7 @@ async function ocorrenciasOficiais(regiao: Regiao, distrito: string): Promise<Oc
     const greve = a.tipo === 'greve';
     if (!daRegiao && !greve) continue;
     const categoria: OcorrenciaOficial['categoria'] = greve ? 'greve' : a.tipo === 'obras' ? 'obras' : 'rede';
-    const resumo = String(a.descrição || '').replace(/\s+/g, ' ').trim();
+    const resumo = semLixoNoInicio(String(a.descrição || '').replace(/\s+/g, ' ').trim());
     lista.push({
       id: String(a.id),
       categoria,
@@ -589,7 +589,13 @@ function limparTexto(s: string): string {
   t = decodificarEntidades(t);
   t = t.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1'); // alguns feeds escapam o CDATA
   t = t.replace(/<[^>]+>/g, ' ');
-  return decodificarEntidades(t).replace(/\s+/g, ' ').trim();
+  // «. A MTS recebeu…» (o texto do site começa por um ponto solto) e «2h Incêndio em…» (o jornal junta «há quanto tempo» ao título)
+  return semLixoNoInicio(decodificarEntidades(t).replace(/\s+/g, ' ').trim());
+}
+
+/** Tira do início de um texto a pontuação solta e o «2h»/«35min» que alguns sites juntam ao título */
+export function semLixoNoInicio(s: string): string {
+  return s.replace(/^[\s.,;:·|]+(?=[\p{L}\p{N}«"“])/u, '').replace(/^\d{1,2}\s?(?:h|min)\s+(?=\p{Lu})/u, '');
 }
 
 function campo(item: string, nome: string): string {
@@ -1471,7 +1477,7 @@ export async function obterGreves(): Promise<{ atualizado: string; greves: Greve
     const inicioMs = a.start_datetime ? Date.parse(String(a.start_datetime)) : NaN;
     if (!Number.isFinite(fimMs) && Number.isFinite(inicioMs) && agora - inicioMs > 30 * 3600_000) continue;
     if (Number.isFinite(inicioMs) && inicioMs - agora > 45 * 24 * 3600_000) continue;
-    const resumo = String(a.descrição || '').replace(/\s+/g, ' ').trim();
+    const resumo = semLixoNoInicio(String(a.descrição || '').replace(/\s+/g, ' ').trim());
     const tituloOf = String(a.título || 'Greve').replace(/\s+/g, ' ').trim();
     const chavesOf = operadoresNoTexto(String(a.operador || ''));
     greves.push({

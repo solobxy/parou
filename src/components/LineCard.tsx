@@ -65,7 +65,7 @@ export const LineCard: React.FC<LineCardProps> = ({
         
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-            <span className="d6-codigo-linha shrink-0">{codigoLinhaCurto(line.code)}</span>
+            <span className="d6-codigo-linha min-w-0 max-w-full break-words">{codigoLinhaCurto(line.code)}</span>
             {/* destino que não cabe ao lado do número desce inteiro para baixo dele (antes partia-se: «Matosinh os…») */}
             {/* linhas com o nome do destino (urbanos da CP: «Braga» para Braga) não o repetem */}
             {rawDest.toLowerCase() !== codigoLinhaCurto(line.code).toLowerCase() && (

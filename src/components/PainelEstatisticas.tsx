@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NOME_IDIOMA_PT } from '../i18n/linguas';
 import { RefreshCw, Users } from 'lucide-react';
 import { Folha } from './Folha';
 import { PainelContas } from './PainelContas';
-import { eAdmin } from '../utils/admin';
+import { cabecalhosAdmin, eAdmin } from '../utils/admin';
 import { utilizadorAutenticado } from '../services/conta';
 import { fetchEstatisticasAdmin, type EstatisticasAdmin } from '../services/estatisticasAdmin';
 import { fetchSegurancaAdmin, type ResumoSeguranca } from '../services/segurancaAdmin';
@@ -18,7 +19,7 @@ const diaCurto = (d: string) => d.split('-').reverse().slice(0, 2).join('/');
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
 
 const NOME_ORIGEM: Record<string, string> = { android: 'App Android (Play Store)', instalada: 'App instalada no ecrã principal', site: 'Site no browser' };
-const NOME_IDIOMA: Record<string, string> = { pt: 'Português', en: 'Inglês', de: 'Alemão', fr: 'Francês' };
+const NOME_IDIOMA = NOME_IDIOMA_PT;
 
 interface Props { aberta: boolean; onFechar: () => void }
 
@@ -260,6 +261,51 @@ const CartaoSeguranca: React.FC = () => {
   );
 };
 
+interface ResumoAvaliacoes { total: number; media: number | null; ultimos30Dias: { total: number; media: number | null }; porEstrela: Record<string, number>; comTexto: number; opinioes: Array<{ id: string; criado: number; estrelas: number; texto: string; lingua: string; origem: string }> }
+const ORIGEM_AVALIACAO: Record<string, string> = { android: 'app Android', instalada: 'app instalada', site: 'site' };
+
+/** Estrelas e opiniões dadas no cartão que aparece a quem usa a PAROU em 3 dias diferentes */
+const Avaliacoes: React.FC = () => {
+  const [r, setR] = useState<ResumoAvaliacoes | null>(null);
+  const [erro, setErro] = useState(false);
+  const [todas, setTodas] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    fetch('/api/avaliacao/resumo', { credentials: 'same-origin', headers: cabecalhosAdmin() }).then((x) => (x.ok ? x.json() : Promise.reject(new Error()))).then((j) => { if (vivo) setR(j); }).catch(() => { if (vivo) setErro(true); });
+    return () => { vivo = false; };
+  }, []);
+  const media = (m: number | null) => (m == null ? '—' : m.toFixed(1).replace('.', ','));
+  return (
+    <Cartao titulo="Avaliações" nota="1 a 5 estrelas, pedidas a quem abriu a PAROU em 3 dias diferentes. Cada pessoa conta uma vez de 20 em 20 dias. São anónimas.">
+      {erro && <p className="text-[14px] text-[#5C5C5C]">Não deu para carregar.</p>}
+      {!r && !erro && <p className="text-[14px] text-[#5C5C5C]">A carregar…</p>}
+      {r && (r.total === 0 ? <p className="text-[14px] text-[#111111]">Ainda ninguém respondeu.</p> : (
+        <div data-teste="painel-avaliacoes">
+          <div className="grid grid-cols-2 gap-2.5">
+            <Valor rotulo="Média" valor={media(r.media)} sub={`${num(r.total)} ${r.total === 1 ? 'resposta' : 'respostas'}`} />
+            <Valor rotulo="Últimos 30 dias" valor={media(r.ultimos30Dias.media)} sub={`${num(r.ultimos30Dias.total)} ${r.ultimos30Dias.total === 1 ? 'resposta' : 'respostas'}`} />
+          </div>
+          <ul className="mt-4 space-y-2.5">{[5, 4, 3, 2, 1].map((n) => <BarraH key={n} nome={n === 1 ? '1 estrela' : `${n} estrelas`} valor={r.porEstrela[n] || 0} total={r.total} />)}</ul>
+          {r.opinioes.length > 0 && (
+            <div className="mt-4 pt-4 border-t border-[#E6E6E3]">
+              <h4 className="text-[13px] font-bold uppercase tracking-[0.1em] text-[#5C5C5C]">Opiniões ({num(r.comTexto)})</h4>
+              <ul className="mt-2 divide-y divide-[#E6E6E3]">
+                {(todas ? r.opinioes : r.opinioes.slice(0, 5)).map((o) => (
+                  <li key={o.id} className="py-2.5">
+                    <p className="text-[13px] text-[#5C5C5C]"><b className="text-[#111111]">{o.estrelas}/5</b> · {new Date(o.criado).toLocaleDateString('pt-PT')} · {ORIGEM_AVALIACAO[o.origem] || o.origem}{o.lingua !== 'pt' ? ` · ${NOME_IDIOMA[o.lingua] || o.lingua}` : ''}</p>
+                    <p className="mt-0.5 text-[15px] leading-snug text-[#111111] whitespace-pre-line break-words">{o.texto}</p>
+                  </li>
+                ))}
+              </ul>
+              {r.opinioes.length > 5 && !todas && <button type="button" onClick={() => setTodas(true)} className="mt-1 min-h-[44px] text-[14px] font-semibold text-[#111111] underline underline-offset-2 cursor-pointer">Ver todas</button>}
+            </div>
+          )}
+        </div>
+      ))}
+    </Cartao>
+  );
+};
+
 const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ d, aoVerContas }) => {
   const origens = Object.entries(d.porOrigemUltimos30Dias);
   const totalOrigens = origens.reduce((a, [, v]) => a + v, 0);
@@ -291,6 +337,8 @@ const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ 
         <Resumo d={d} />
       </Cartao>
 
+      <Avaliacoes />
+
       <Cartao titulo="Pessoas por dia" nota="Cada pessoa conta uma vez por dia, mesmo que abra a app muitas vezes. Toca numa barra para ver o dia.">
         <Barras
           unidade="pessoas"
@@ -309,7 +357,7 @@ const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ 
           <Valor rotulo="Pessoas na semana" valor={num(semana.atual.pessoas)} sub={variacaoTexto(semana.variacaoPessoas, semana.comparavel, semana.anterior.pessoas)} />
           <Valor rotulo="Novas na semana" valor={num(semana.atual.novas)} sub={variacaoTexto(semana.variacaoNovas, semana.comparavel, semana.anterior.novas)} />
           <Valor rotulo="Pessoas por dia" valor={num(semana.atual.mediaPessoasPorDia)} sub="média dos últimos 7 dias completos" />
-          <Valor rotulo="Usam num dia normal" valor={d.evolucao.usoRegular.percentagem == null ? '—' : `${d.evolucao.usoRegular.percentagem}%`} sub="das pessoas do mês (média de 7 dias)" />
+          <Valor rotulo="Usam num dia normal" valor={d.evolucao.usoRegular.percentagem == null ? '—' : `${String(d.evolucao.usoRegular.percentagem).replace('.', ',')}%`} sub="das pessoas do mês (média de 7 dias)" />
         </div>
         {mes.comparavel && (
           <div className="mt-2.5 grid grid-cols-2 gap-2.5">
@@ -324,14 +372,14 @@ const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ 
         nota="Só entram pessoas com tempo para voltar (quem chegou ontem ainda não teve oportunidade). A amostra diz de quantas pessoas é a percentagem: com poucas, o número oscila muito."
       >
         <div className="grid grid-cols-2 gap-2.5">
-          <Valor rotulo="Voltam no dia seguinte" valor={f.noDiaSeguinte.percentagem == null ? '—' : `${f.noDiaSeguinte.percentagem}%`} sub={amostraTexto(f.noDiaSeguinte)} />
-          <Valor rotulo="Voltam na 1.ª semana" valor={f.naPrimeiraSemana.percentagem == null ? '—' : `${f.naPrimeiraSemana.percentagem}%`} sub={amostraTexto(f.naPrimeiraSemana)} />
+          <Valor rotulo="Voltam no dia seguinte" valor={f.noDiaSeguinte.percentagem == null ? '—' : `${String(f.noDiaSeguinte.percentagem).replace('.', ',')}%`} sub={amostraTexto(f.noDiaSeguinte)} />
+          <Valor rotulo="Voltam na 1.ª semana" valor={f.naPrimeiraSemana.percentagem == null ? '—' : `${String(f.naPrimeiraSemana.percentagem).replace('.', ',')}%`} sub={amostraTexto(f.naPrimeiraSemana)} />
           <Valor rotulo="Usaram em 3+ dias (30 dias)" valor={num(f.pessoasQueUsaramEm3OuMaisDiasNosUltimos30)} sub={f.percentagemDoMes == null ? undefined : `${f.percentagemDoMes}% das pessoas do mês`} />
           {f.naPrimeiraSemanaComAppInstalada && (
-            <Valor rotulo="1.ª semana, com a app instalada" valor={f.naPrimeiraSemanaComAppInstalada.percentagem == null ? '—' : `${f.naPrimeiraSemanaComAppInstalada.percentagem}%`} sub={amostraTexto(f.naPrimeiraSemanaComAppInstalada)} />
+            <Valor rotulo="1.ª semana, com a app instalada" valor={f.naPrimeiraSemanaComAppInstalada.percentagem == null ? '—' : `${String(f.naPrimeiraSemanaComAppInstalada.percentagem).replace('.', ',')}%`} sub={amostraTexto(f.naPrimeiraSemanaComAppInstalada)} />
           )}
           {f.naPrimeiraSemanaSoSite && (
-            <Valor rotulo="1.ª semana, só pelo site" valor={f.naPrimeiraSemanaSoSite.percentagem == null ? '—' : `${f.naPrimeiraSemanaSoSite.percentagem}%`} sub={amostraTexto(f.naPrimeiraSemanaSoSite)} />
+            <Valor rotulo="1.ª semana, só pelo site" valor={f.naPrimeiraSemanaSoSite.percentagem == null ? '—' : `${String(f.naPrimeiraSemanaSoSite.percentagem).replace('.', ',')}%`} sub={amostraTexto(f.naPrimeiraSemanaSoSite)} />
           )}
           {d.instalacoes && (
             <Valor rotulo="Abriram a app instalada (7 dias)" valor={num(d.instalacoes.ultimos7Dias)} sub={`${num(d.instalacoes.ultimos30Dias)} em 30 dias${d.instalacoes.percentagemDasNovas30Dias == null ? '' : ` · ${d.instalacoes.percentagemDasNovas30Dias}% das novas`}`} />

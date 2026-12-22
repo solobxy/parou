@@ -308,13 +308,16 @@ function diaDaSemana(iso: string): string {
   return new Date(Date.UTC(a, (m || 1) - 1, d)).toLocaleDateString(LOCALE, { timeZone: 'UTC', weekday: 'long' });
 }
 
-const MESES_CURTOS = idioma === 'en'
-  ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  : idioma === 'de'
-    ? ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.']
-    : idioma === 'fr'
-      ? ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
-      : ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MESES_CURTOS: string[] = ({
+  pt: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  de: ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'],
+  fr: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
+  es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'],
+  it: ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'],
+  nl: ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'],
+  pl: ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'],
+})[idioma];
 
 function filtroDaComunidade(o: Occurrence): Exclude<Filtro, 'tudo'> {
   // avisos do IPMA que chegam como ocorrências: contam em «Tempo», como a etiqueta diz
@@ -802,7 +805,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
             <div className="pl-4 pr-1.5 text-[12px] text-white/75 border-t border-white/10 flex items-center justify-between gap-2">
               <span className="py-2 flex items-center gap-1.5 min-w-0">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{ZONAS_ILHAS.has(dados.local.area) ? t('Sem avisos meteorológicos para esta zona · IPMA, Open-Meteo') : t('Sem avisos meteorológicos no distrito · IPMA, Open-Meteo')}</span>
+                <span className="leading-snug">{ZONAS_ILHAS.has(dados.local.area) ? t('Sem avisos meteorológicos para esta zona · IPMA, Open-Meteo') : t('Sem avisos meteorológicos no distrito · IPMA, Open-Meteo')}</span>
               </span>
               <button
                 type="button"

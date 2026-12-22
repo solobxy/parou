@@ -1,3 +1,4 @@
+import { obterIndice, NOME_REGIAO, modoDoTipo } from './src/server/seo/indice';
 import express, { Request, Response, NextFunction } from 'express';
 import compression from 'compression';
 import path from 'path';
@@ -32,6 +33,7 @@ import { registarSeguranca, registarEvento } from './src/server/registoSeguranca
 import { registarCspScripts } from './src/server/cspScripts';
 import { registarTravaoRaspagem } from './src/server/travaoRaspagem';
 import { registarRotasEstatisticas } from './src/server/estatisticas';
+import { registarRotasAvaliacoes } from './src/server/avaliacoes';
 import { registarRotasPush } from './src/server/avisosPush';
 import { registarRotasPartilha } from './src/server/partilhaViagem';
 import { registarRotasAutocarroEmFalta } from './src/server/autocarroEmFalta';
@@ -223,6 +225,7 @@ registarRotasComunidade(app, {
 });
 // Contagem anónima de utilizadores (só a administração vê os números)
 registarRotasEstatisticas(app, { eAdmin: pedidoDeAdmin });
+registarRotasAvaliacoes(app, { eAdmin: pedidoDeAdmin });
 // Notificações push (greves, avisos de mau tempo, perturbações graves), mesmo com a app fechada
 registarRotasPush(app);
 registarRotasPartilha(app);
@@ -520,22 +523,31 @@ const FEED_DO_CATALOGO: Record<string, string | null> = {
   'cam-madeira': 'cam_madeira',
   'vamus-algarve': 'vamus',
   'guimabus': 'guimabus',
-  'mobilis-leiria': null,
+  'mobilis-leiria': 'mobilis_leiria',
   'mobicascais': 'mdb-1272',
   'muv-viana': null,
-  'tut-torres-vedras': null,
+  'tut-torres-vedras': 'barraqueiro_oeste',
   'covilha-mobilidade': null,
 };
 function catalogoComEstadoDosDados(): any[] {
   const feeds = getManifestFeedsMap();
   if (!feeds || feeds.size === 0) return transitCatalogState;
-  return transitCatalogState.map((c: any) => {
+  const lista = transitCatalogState.map((c: any) => {
     if (!(c.id in FEED_DO_CATALOGO)) return c; // portais de dados: fica o teste ao site
     const feedId = FEED_DO_CATALOGO[c.id];
     const f = feedId ? feeds.get(feedId) : null;
     const ok = Boolean(f && String(f.status || '').toUpperCase() === 'OK' && Number(f.stops || 0) > 0);
     return { ...c, sync_status: ok ? 'Online' : 'Pendente' };
   });
+  // Os operadores com horários na PAROU que ainda não têm ficha escrita à mão (o catálogo dizia 25 quando há mais de 50)
+  const comFicha = new Set(Object.values(FEED_DO_CATALOGO).filter(Boolean));
+  const novos = (obterIndice()?.operadores || []).filter((o) => o.linhas.length && !comFicha.has(o.feedId)).map((o) => ({
+    id: `auto-${o.slug}`, official_name: o.nome, short_name: o.nome, authority: '', region: NOME_REGIAO[o.regiao] || o.regiao || 'Outros operadores', municipalities: [],
+    transport_modes: [...new Set(o.linhas.map((l: any) => modoDoTipo(l.tipo)))], network_scope: 'Regional', network_description: '', official_website: '', source: 'GTFS', source_url: '',
+    source_type: 'GTFS', format: 'GTFS', realtime_available: false, alerts_available: false, last_update: '', validation_status: 'Ativa', sync_status: 'Online', last_checked_at: '',
+  }));
+  const portais = lista.findIndex((c: any) => !(c.id in FEED_DO_CATALOGO));
+  return portais < 0 ? [...lista, ...novos] : [...lista.slice(0, portais), ...novos, ...lista.slice(portais)];
 }
 
 // Obter catálogo completo com estados de validação em tempo real

@@ -11,6 +11,7 @@ import { Occurrence, FilterState } from '../types';
 import { t } from '../i18n';
 import { DISTRITOS_OPTIONS } from '../data/mockData';
 import { getAvailableConcelhos, countActiveFilters } from '../utils/filterUtils';
+import { localDeOcorrencia, separarTitulo } from '../utils/textoOcorrencia';
 import { quandoAconteceu } from '../utils/quando';
 
 interface ReportsViewProps {
@@ -144,7 +145,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         {/* Primary Action Button: Brand chamfer */}
         <button
           onClick={onOpenReportModal}
-          className="flex items-center gap-1.5 px-4 py-2 bg-[#FF6B1A] text-[#111111] font-bold text-xs rounded-[8px] brand-chamfer min-h-[44px] cursor-pointer"
+          className="flex items-center justify-center gap-1.5 px-4 py-2 bg-[#FF6B1A] text-[#111111] font-bold text-xs rounded-[8px] brand-chamfer min-h-[44px] cursor-pointer"
         >
           <Plus className="w-4 h-4 stroke-[2.5]" />
           <span>{t('Reportar ocorrência')}</span>
@@ -182,9 +183,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               handleFilterUpdate('distrito', e.target.value);
               handleFilterUpdate('concelho', 'Todos');
             }}
-            className="px-2.5 py-1.5 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-xs text-[#111111] min-h-[36px]"
+            className="w-full min-w-0 px-2.5 py-1.5 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-xs text-[#111111] min-h-[36px]"
           >
-            <option value="Todos">{t('Todos os distritos')}</option>
+            <option value="Todos">{t('Distrito')}</option>
             {DISTRITOS_OPTIONS.filter((d) => d !== 'Todos').map((d) => (
               <option key={d} value={d}>{t(d)}</option>
             ))}
@@ -195,9 +196,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             value={activeFilters.concelho || 'Todos'}
             onChange={(e) => handleFilterUpdate('concelho', e.target.value)}
             disabled={activeFilters.distrito === 'Todos'}
-            className="px-2.5 py-1.5 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-xs text-[#111111] disabled:opacity-50 min-h-[36px]"
+            className="w-full min-w-0 px-2.5 py-1.5 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-xs text-[#111111] disabled:opacity-50 min-h-[36px]"
           >
-            <option value="Todos">{t('Todos os concelhos')}</option>
+            <option value="Todos">{t('Concelho')}</option>
             {concelhosOptions.filter((c) => c !== 'Todos').map((c) => (
               <option key={c} value={c}>{t(c)}</option>
             ))}
@@ -209,7 +210,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             onChange={(e) => setSelectedGravidade(e.target.value)}
             className="col-span-2 sm:col-span-1 px-2.5 py-1.5 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-xs text-[#111111] min-h-[36px]"
           >
-            <option value="Todas">{t('Todas as gravidades')}</option>
+            <option value="Todas">{t('Gravidade')}</option>
             <option value="Grave">{t('Grave')}</option>
             <option value="Moderada">{t('Moderada')}</option>
             <option value="Informação">{t('Informação')}</option>
@@ -281,6 +282,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         ) : (
           filteredAndSortedOccurrences.map((occ) => {
             const isSevere = occ.severity === 'Grave';
+            const { operador, titulo } = separarTitulo(occ.title);
 
             return (
               <div
@@ -291,12 +293,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 tabIndex={0}
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-start gap-2">
                     {isSevere && (
-                      <AlertTriangle className="w-4 h-4 text-[#B42318] stroke-[2] shrink-0" />
+                      <AlertTriangle className="w-4 h-4 mt-0.5 text-[#B42318] stroke-[2] shrink-0" />
                     )}
-                    <p className="text-base font-semibold text-[#111111] leading-tight truncate">
-                      {occ.title}
+                    <p className="text-base font-semibold text-[#111111] leading-tight line-clamp-2 break-words min-w-0">
+                      {titulo}
                     </p>
                   </div>
 
@@ -304,21 +306,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     {occ.description}
                   </p>
 
-                  <div className="flex items-center gap-2 text-xs text-[#5C5C5C] mt-1">
-                    <span className="flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-[#111111] stroke-[2] shrink-0" />
-                      <span>{t(occ.district)}{occ.concelho ? ` · ${t(occ.concelho)}` : ''}</span>
+                  <div className="flex items-start gap-1 text-xs text-[#5C5C5C] mt-1">
+                    <MapPin className="w-3.5 h-3.5 mt-px text-[#111111] stroke-[2] shrink-0" aria-hidden="true" />
+                    <span className="min-w-0">
+                      {[quandoAconteceu(occ), localDeOcorrencia(occ, t), operador, occ.transporte].filter(Boolean).join(' · ')}
                     </span>
-                    {occ.transporte && <span>· {occ.transporte}</span>}
                   </div>
                 </div>
 
-                <div className="shrink-0 flex items-center gap-2 text-right">
-                  <span className="font-condensada text-[13px] text-[#5C5C5C] tabular-nums">
-                    {quandoAconteceu(occ)}
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-[#5C5C5C] stroke-[2]" />
-                </div>
+                <ChevronRight className="shrink-0 w-4 h-4 text-[#5C5C5C] stroke-[2]" aria-hidden="true" />
               </div>
             );
           })

@@ -1,4 +1,5 @@
 import React from 'react';
+import { localDeOcorrencia, separarTitulo } from '../utils/textoOcorrencia';
 import { t } from '../i18n';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { Occurrence } from '../types';
@@ -56,11 +57,11 @@ export const RecentOccurrencesFeed: React.FC<RecentOccurrencesFeedProps> = ({
                       <AlertTriangle className="w-3.5 h-3.5 text-[#B42318] stroke-[2] shrink-0" />
                     )}
                     <h4 className="text-sm font-semibold text-[#111111] truncate">
-                      {item.title}
+                      {separarTitulo(item.title).titulo}
                     </h4>
                   </div>
                   <div className="text-xs text-[#5C5C5C] mt-0.5 truncate">
-                    {item.district}{item.concelho ? ` · ${item.concelho}` : ''}
+                    {localDeOcorrencia(item, t)}
                     {item.transporte ? ` · ${item.transporte}` : ''}
                   </div>
                 </div>

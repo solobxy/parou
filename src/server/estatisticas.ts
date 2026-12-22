@@ -21,6 +21,7 @@ import { base, emTransacao } from './comunidade/baseDados';
 import { dentroDoLimite, ipDe } from './limites';
 import { linhasDasCidades, cidadesValidas } from './linhasDasCidades';
 import { registarFiltroVisita } from './robos';
+import { eIdioma } from '../i18n/linguas';
 
 const PASTA = process.env.PAROU_DATA_DIR || '/tmp/parou-dados';
 const COOKIE_VISITA = 'parou_visita';
@@ -583,7 +584,7 @@ export function registarRotasEstatisticas(app: Express, opcoes: { eAdmin: (req: 
       if (sitio && sitio !== 'same-origin' && sitio !== 'same-site') return res.status(204).end();
       const origem = ORIGENS.has(String(req.body?.o)) ? String(req.body.o) : 'site';
       const pedido = String(req.body?.i);
-      const idioma = pedido === 'en' || pedido === 'de' || pedido === 'fr' ? pedido : 'pt';
+      const idioma = eIdioma(pedido) ? pedido : 'pt';
       const entrada: Entrada = req.body?.e === 'pagina' ? 'pagina' : 'app';
       // Browser automático (navigator.webdriver): não conta como pessoa; fica o motivo no registo dos robôs
       if (req.body?.r === 'webdriver' || req.body?.w === true || req.body?.w === 1) {

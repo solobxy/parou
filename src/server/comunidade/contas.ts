@@ -1,6 +1,7 @@
 // Contas com email e palavra-passe, sessões e favoritos guardados na conta.
 // As palavras-passe nunca se guardam: só um resumo irreversível (scrypt, com sal único).
 // A sessão é um número aleatório num cookie; no servidor guarda-se só o resumo dele.
+import { IDIOMAS } from '../../i18n/linguas';
 import crypto from 'crypto';
 import { base, emTransacao } from './baseDados';
 import { avatarOuPadrao, validarAvatar, ConfigAvatar, proximaPeca, CATEGORIAS_AVATAR, exclusivasDe } from '../../utils/avatarCatalogo';
@@ -358,7 +359,7 @@ export function darPontos(id: string | undefined | null, pontos: number, novaOco
 }
 
 // ------------------------------- último acesso e idioma -------------------------------
-const IDIOMAS_DA_CONTA = new Set(['pt', 'en', 'de', 'fr']);
+const IDIOMAS_DA_CONTA = new Set<string>(IDIOMAS);
 /** Não se regista outra vez o acesso de uma conta antes de passarem estes minutos (poupa escritas) */
 const INTERVALO_ACESSO_MS = 5 * 60_000;
 

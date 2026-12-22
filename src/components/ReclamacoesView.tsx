@@ -194,7 +194,7 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
 
         <button
           onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-1.5 px-4 py-2 bg-[#FF6B1A] text-[#111111] font-bold text-xs rounded-[8px] brand-chamfer min-h-[44px] cursor-pointer"
+          className="flex items-center justify-center gap-1.5 px-4 py-2 bg-[#FF6B1A] text-[#111111] font-bold text-xs rounded-[8px] brand-chamfer min-h-[44px] cursor-pointer"
         >
           <Plus className="w-4 h-4 stroke-[2.5]" />
           <span>{t('Nova reclamação')}</span>
@@ -249,31 +249,28 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
 
             return (
               <div key={item.id} className="p-4 hover:bg-[#F4F4F2]/50 transition-colors">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-2 text-xs text-[#5C5C5C]">
+                <div className="space-y-2.5">
+                  <div className="min-w-0 space-y-1">
+                    <div className="text-xs leading-snug text-[#5C5C5C]">
                       <strong className="text-[#111111]">{t(item.company || item.companyOrService || "")}</strong>
-                      <span>·</span>
-                      <span>{item.district}</span>
-                      <span>·</span>
-                      <span className="font-condensada tabular-nums">
-                        {new Date(item.timestamp).toLocaleDateString(LOCALE)}
-                      </span>
+                      {[item.district, new Date(item.timestamp).toLocaleDateString(LOCALE)].filter(Boolean).map((x) => ` · ${x}`).join('')}
                     </div>
 
-                    <h3 className="text-base font-semibold text-[#111111] leading-snug">
+                    <h3 className="text-base font-semibold text-[#111111] leading-snug break-words">
                       {item.title}
                     </h3>
 
-                    <p className="text-sm text-[#5C5C5C] leading-relaxed">
+                    <p className="text-sm text-[#5C5C5C] leading-relaxed break-words">
                       {item.text}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2">
                     <button
+                      aria-label={t('Concordo ({n})', { n: item.upvotes || 0 })}
+                      aria-pressed={Boolean(hasVoted)}
                       onClick={(e) => handleVote(e, item.id)}
-                      className={`flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] text-xs font-semibold min-h-[36px] transition-colors cursor-pointer ${
+                      className={`flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] text-xs font-semibold min-h-[44px] min-w-[52px] justify-center transition-colors cursor-pointer ${
                         hasVoted
                           ? 'bg-[#111111] text-[#FFFFFF]'
                           : 'bg-[#F4F4F2] hover:bg-[#E6E6E3] text-[#111111]'
@@ -284,8 +281,10 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
                     </button>
 
                     <button
+                      aria-label={t('Comentários ({n})', { n: item.commentsCount || 0 })}
+                      aria-expanded={isExpanded}
                       onClick={() => handleToggleComments(item.id)}
-                      className="flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[#F4F4F2] hover:bg-[#E6E6E3] text-[#111111] text-xs font-semibold min-h-[36px] cursor-pointer"
+                      className="flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[#F4F4F2] hover:bg-[#E6E6E3] text-[#111111] text-xs font-semibold min-h-[44px] min-w-[52px] justify-center cursor-pointer"
                     >
                       <MessageSquare className="w-3.5 h-3.5 stroke-[2]" />
                       <span className="font-condensada tabular-nums">{item.commentsCount || 0}</span>
@@ -325,7 +324,8 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
                       <button
                         type="submit"
                         disabled={submittingComment === item.id}
-                        className="p-2 bg-[#111111] text-[#FFFFFF] rounded-[6px] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+                        className="p-2 bg-[#111111] text-[#FFFFFF] rounded-[6px] cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
+                        aria-label={t('Enviar')}
                       >
                         <Send className="w-3.5 h-3.5 stroke-[2]" />
                       </button>

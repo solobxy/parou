@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronRight, AlertTriangle } from 'lucide-react';
 import { Occurrence } from '../types';
+import { localDeOcorrencia, separarTitulo } from '../utils/textoOcorrencia';
 import { quandoAconteceu } from '../utils/quando';
 import { t, tn } from '../i18n';
 
@@ -39,6 +40,7 @@ export const ImportantOccurrencesList: React.FC<ImportantOccurrencesListProps> =
         ) : (
           occurrences.map((item) => {
             const isSevere = item.severity === 'Grave';
+            const { operador, titulo } = separarTitulo(item.title);
 
             return (
               <div
@@ -49,26 +51,20 @@ export const ImportantOccurrencesList: React.FC<ImportantOccurrencesListProps> =
                 tabIndex={0}
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-start gap-2">
                     {isSevere && (
-                      <AlertTriangle className="w-3.5 h-3.5 text-[#B42318] stroke-[2] shrink-0" />
+                      <AlertTriangle className="w-3.5 h-3.5 mt-[3px] text-[#B42318] stroke-[2] shrink-0" />
                     )}
-                    <h3 className="text-sm font-semibold text-[#111111] truncate">
-                      {item.title}
+                    <h3 className="text-sm font-semibold text-[#111111] leading-snug line-clamp-2 break-words min-w-0">
+                      {titulo}
                     </h3>
                   </div>
-                  <div className="text-xs text-[#5C5C5C] mt-0.5 truncate">
-                    {item.district}{item.concelho ? ` · ${item.concelho}` : ''}
-                    {item.transporte ? ` · ${item.transporte}` : ''}
+                  <div className="text-xs text-[#5C5C5C] mt-0.5">
+                    {[quandoAconteceu(item), localDeOcorrencia(item, t), operador, item.transporte].filter(Boolean).join(' · ')}
                   </div>
                 </div>
 
-                <div className="shrink-0 flex items-center gap-2 text-right">
-                  <span className="font-condensada text-[13px] text-[#5C5C5C] tabular-nums">
-                    {quandoAconteceu(item)}
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-[#5C5C5C] stroke-[2]" />
-                </div>
+                <ChevronRight className="shrink-0 w-4 h-4 text-[#5C5C5C] stroke-[2]" aria-hidden="true" />
               </div>
             );
           })

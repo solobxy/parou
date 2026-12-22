@@ -380,7 +380,7 @@ export const PaginaInformativa: React.FC<Props> = ({ pagina, onVoltar, onAbrir }
         <ArrowLeft className="w-4 h-4" /> {t('Voltar')}
       </button>
       <h1 className="text-[28px] leading-tight font-bold tracking-tight text-[#111111]">{titulo}</h1>
-      {idioma === 'en'
+      {idioma !== 'pt' && idioma !== 'de' && idioma !== 'fr' /* as outras línguas leem a versão inglesa dos textos legais */
         ? (pagina === 'sobre' ? <SobreEn onAbrir={onAbrir} /> : pagina === 'privacidade' ? <PrivacidadeEn /> : pagina === 'contactar' ? <ContactarEn /> : pagina === 'apagar-conta' ? <ApagarContaEn /> : <TermosEn />)
         : idioma === 'de'
           ? <React.Suspense fallback={<div className="min-h-[100dvh]" aria-hidden="true" />}><PaginaDe pagina={pagina} onAbrir={onAbrir} /></React.Suspense>

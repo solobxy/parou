@@ -58,7 +58,7 @@ export const MinhasOcorrencias: React.FC<Props> = ({ ocorrencias, onAbrir, onNov
           className="flex-1 min-w-0 h-11 px-3 rounded-[12px] bg-[#FFFFFF] border border-[#D5D5D0] hover:border-[#111111] text-[14px] font-bold text-[#111111] inline-flex items-center justify-center gap-2 cursor-pointer"
         >
           <ListChecks className="w-4 h-4 stroke-[2.2] shrink-0" aria-hidden="true" />
-          <span className="truncate">{t('Ver ocorrências')}</span>
+          <span className="truncate">{t('As minhas ocorrências')}</span>
           <span className="shrink-0 min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#111111] text-[#FFFFFF] font-condensada text-[13px] leading-[22px] tabular-nums text-center" aria-label={String(ocorrencias.length)}>{ocorrencias.length}</span>
         </button>
         <button

@@ -19,7 +19,7 @@ export interface InfoTema {
   /** Só aparece no seletor durante a época (Natal) */
   sazonal?: boolean;
   /** Nome noutras línguas quando a tradução geral não serve (ex.: «Natal» é «Christmas Day» como feriado) */
-  nomes?: Partial<Record<'en' | 'de' | 'fr', string>>;
+  nomes?: Partial<Record<string, string>>;
 }
 
 export const TEMAS: InfoTema[] = [
@@ -30,7 +30,7 @@ export const TEMAS: InfoTema[] = [
   { id: 'vermelho', nome: 'Vermelho', descricao: 'Carmim e branco', corBarra: '#FFFFFF', mini: { fundo: '#F6EEEF', cartao: '#FFFFFF', texto: '#1F0E12', destaque: '#A3123A' } },
   { id: 'verde', nome: 'Verde', descricao: 'Verde-garrafa e branco', corBarra: '#FFFFFF', mini: { fundo: '#EEF4F0', cartao: '#FFFFFF', texto: '#0E1C14', destaque: '#17703F' } },
   { id: 'xp', nome: 'XP', descricao: 'Windows XP, à moda antiga', corBarra: '#0A55D6', mini: { fundo: '#ECE9D8', cartao: '#FFFFFF', texto: '#000000', destaque: '#0A55D6' } },
-  { id: 'natal', nome: 'Natal', descricao: 'Até ao Dia de Reis', corBarra: '#FFFFFF', mini: { fundo: '#F8F1E7', cartao: '#FFFFFF', texto: '#1F1A17', destaque: '#B3122E' }, sazonal: true, nomes: { en: 'Christmas', de: 'Weihnachten', fr: 'Noël' } },
+  { id: 'natal', nome: 'Natal', descricao: 'Até ao Dia de Reis', corBarra: '#FFFFFF', mini: { fundo: '#F8F1E7', cartao: '#FFFFFF', texto: '#1F1A17', destaque: '#B3122E' }, sazonal: true, nomes: { en: 'Christmas', de: 'Weihnachten', fr: 'Noël', es: 'Navidad', it: 'Natale', nl: 'Kerst', pl: 'Święta' } },
 ];
 
 const CHAVE = 'parou_tema';

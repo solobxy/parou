@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { nomeDeLocal, separarTitulo } from '../utils/textoOcorrencia';
 import { t } from '../i18n';
 import { useVoltarFecha } from '../utils/janelas';
 import { 
@@ -117,12 +118,12 @@ export const ClusterDetailModal: React.FC<ClusterDetailModalProps> = ({
                     <div className="flex items-center gap-2">
                       {isSevere && <AlertTriangle className="w-3.5 h-3.5 text-[#B42318] stroke-[2] shrink-0" />}
                       <h4 className="text-sm font-semibold text-[#111111] truncate">
-                        {occ.title}
+                        {separarTitulo(occ.title).titulo}
                       </h4>
                     </div>
 
                     <div className="text-xs text-[#5C5C5C] mt-0.5 truncate">
-                      {occ.concelho || occ.district}
+                      {nomeDeLocal(occ.concelho || occ.district)}
                       {occ.transporte ? ` · ${occ.transporte}` : ''}
                     </div>
                   </div>

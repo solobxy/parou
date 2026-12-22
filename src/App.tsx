@@ -78,6 +78,7 @@ const ComunidadeView = React.lazy(() => import('./components/ComunidadeView').th
 const AdminModerationModal = React.lazy(() => import('./components/AdminModerationModal').then((m) => ({ default: m.AdminModerationModal })));
 const PainelWhatsApp = React.lazy(() => import('./components/PainelWhatsApp').then((m) => ({ default: m.PainelWhatsApp })));
 const PainelEstatisticas = React.lazy(() => import('./components/PainelEstatisticas').then((m) => ({ default: m.PainelEstatisticas })));
+const CartaoAvaliacao = React.lazy(() => import('./components/CartaoAvaliacao').then((m) => ({ default: m.CartaoAvaliacao })));
 const BemVindo = React.lazy(() => import('./components/BemVindo').then((m) => ({ default: m.BemVindo })));
 const OccurrenceDetailModal = React.lazy(() => import('./components/OccurrenceDetailModal').then((m) => ({ default: m.OccurrenceDetailModal })));
 
@@ -1329,9 +1330,9 @@ export default function App() {
       {/* Footer Nacional de Transportes com Link para /coverage */}
       <footer className="w-full border-t border-[var(--d6-hairline)] bg-[var(--d6-page)] mt-auto py-5 pb-24 lg:pb-6 px-4 text-xs text-[var(--d6-ink-soft)]">
         <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-center sm:text-left">
+          <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2 text-center sm:text-left">
             <Logo size={20} className="text-[#111111]" />
-            <span>·</span>
+            <span className="hidden sm:inline" aria-hidden="true">·</span>
             <span>{t('Informação em direto de transportes em Portugal')}</span>
           </div>
 
@@ -1422,6 +1423,7 @@ export default function App() {
 
       <ProtecaoErros><React.Suspense fallback={null}><PainelWhatsApp aberta={isWhatsAppOpen} onFechar={() => setIsWhatsAppOpen(false)} /></React.Suspense></ProtecaoErros>
       <ProtecaoErros><React.Suspense fallback={null}><PainelEstatisticas aberta={isEstatisticasOpen} onFechar={() => setIsEstatisticasOpen(false)} /></React.Suspense></ProtecaoErros>
+      <ProtecaoErros><React.Suspense fallback={null}><CartaoAvaliacao pausado={Boolean(bemVindo)} /></React.Suspense></ProtecaoErros>
       {bemVindo && <ProtecaoErros><React.Suspense fallback={null}><BemVindo
         demo={bemVindo.demo}
         passoInicial={bemVindo.passo}

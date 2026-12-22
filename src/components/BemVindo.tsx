@@ -26,7 +26,11 @@ const OPCOES_IDIOMA: { id: Idioma; nome: string; convite: string; lang: string }
   { id: 'pt', nome: 'Português', convite: 'Clica aqui para português', lang: 'pt-PT' },
   { id: 'en', nome: 'English', convite: 'Click here for English', lang: 'en' },
   { id: 'fr', nome: 'Français', convite: 'Cliquez ici pour le français', lang: 'fr' },
+  { id: 'es', nome: 'Español', convite: 'Haz clic aquí para español', lang: 'es' },
   { id: 'de', nome: 'Deutsch', convite: 'Hier klicken für Deutsch', lang: 'de' },
+  { id: 'it', nome: 'Italiano', convite: "Clicca qui per l'italiano", lang: 'it' },
+  { id: 'nl', nome: 'Nederlands', convite: 'Klik hier voor Nederlands', lang: 'nl' },
+  { id: 'pl', nome: 'Polski', convite: 'Kliknij, aby wybrać polski', lang: 'pl' },
 ];
 
 // Quatro passos (eram sete, com a escolha do idioma à parte, e quase metade de quem os via carregava em «Seguinte» à pressa

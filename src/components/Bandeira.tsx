@@ -2,7 +2,7 @@ import React, { useId } from 'react';
 import type { Idioma } from '../i18n';
 
 /**
- * Bandeiras reais (Portugal, Reino Unido, Alemanha e França) desenhadas em SVG, sem imagens externas.
+ * Bandeiras reais desenhadas em SVG, sem imagens externas.
  * Todas na proporção 3:2 e com um contorno fino, para lerem-se bem a 24–28 px nas barras do topo,
  * nos três temas (a bandeira de França é branca no meio e precisa do contorno no tema claro).
  */
@@ -58,6 +58,34 @@ function Franca() {
   );
 }
 
+function Espanha() {
+  // Riscas 1:2:1 e o escudo simplificado (a 27 px o brasão completo seria uma mancha)
+  return (
+    <>
+      <rect width="30" height="20" fill="#AA151B" />
+      <rect y="5" width="30" height="10" fill="#F1BF00" />
+      <rect x="7.2" y="7.4" width="4" height="5.2" rx="1.2" fill="#AA151B" />
+      <rect x="8.2" y="6" width="2" height="1.4" fill="#AA151B" />
+    </>
+  );
+}
+
+function RiscasVerticais({ cores }: { cores: [string, string, string] }) {
+  return <>{cores.map((c, i) => <rect key={c} x={i * 10} width="10.05" height="20" fill={c} />)}</>;
+}
+
+function RiscasHorizontais({ cores }: { cores: string[] }) {
+  const h = 20 / cores.length;
+  return <>{cores.map((c, i) => <rect key={c} y={i * h} width="30" height={h + 0.05} fill={c} />)}</>;
+}
+
+const DESENHO: Partial<Record<Idioma, React.ReactNode>> = {
+  pt: <Portugal />, de: <Alemanha />, fr: <Franca />, es: <Espanha />,
+  it: <RiscasVerticais cores={['#009246', '#FFFFFF', '#CE2B37']} />,
+  nl: <RiscasHorizontais cores={['#AE1C28', '#FFFFFF', '#21468B']} />,
+  pl: <RiscasHorizontais cores={['#FFFFFF', '#DC143C']} />,
+};
+
 /** Bandeira de um idioma (decorativa: o nome do idioma vem sempre escrito ao lado ou no rótulo do botão) */
 export const Bandeira: React.FC<{ idioma: Idioma; className?: string }> = ({ idioma, className = 'w-[27px] h-[18px]' }) => {
   const id = `bd${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -70,7 +98,7 @@ export const Bandeira: React.FC<{ idioma: Idioma; className?: string }> = ({ idi
       focusable="false"
       data-bandeira={idioma}
     >
-      {idioma === 'pt' ? <Portugal /> : idioma === 'en' ? <ReinoUnido id={id} /> : idioma === 'de' ? <Alemanha /> : <Franca />}
+      {idioma === 'en' ? <ReinoUnido id={id} /> : DESENHO[idioma]}
     </svg>
   );
 };

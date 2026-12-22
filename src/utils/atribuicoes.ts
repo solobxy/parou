@@ -13,7 +13,7 @@ const ATRIBUICOES: Readonly<Record<string, string>> = {
 };
 
 /** A palavra «Fonte» nas outras línguas; o resto do texto fica como o operador o pediu */
-const FONTE_LINGUA: Readonly<Record<string, string>> = { pt: 'Fonte', en: 'Source', de: 'Quelle', fr: 'Source', es: 'Fuente' };
+const FONTE_LINGUA: Readonly<Record<string, string>> = { pt: 'Fonte', en: 'Source', de: 'Quelle', fr: 'Source', es: 'Fuente', it: 'Fonte', nl: 'Bron', pl: 'Źródło' };
 
 /** Texto de atribuição de uma fonte (id do feed), ou null se não houver um pedido específico. */
 export function atribuicaoDaFonte(id: string): string | null {

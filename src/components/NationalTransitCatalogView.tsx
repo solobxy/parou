@@ -96,10 +96,10 @@ export const NationalTransitCatalogView: React.FC<NationalTransitCatalogViewProp
 
         <div className="flex items-center gap-2 text-xs">
           <span className="font-condensada font-bold text-[#111111] tabular-nums text-sm">
-            {stats.totalOperators} operadores
+            {t('{n} operadores', { n: stats.totalOperators })}
           </span>
           <span className="text-[#5C5C5C]">·</span>
-          <span className="text-[#5C5C5C]">{stats.activeSources} ativos</span>
+          <span className="text-[#5C5C5C]">{t('{n} ativos', { n: stats.activeSources })}</span>
         </div>
       </div>
 
@@ -166,7 +166,7 @@ export const NationalTransitCatalogView: React.FC<NationalTransitCatalogViewProp
                       <div className="text-[13px] text-[#5C5C5C] line-clamp-2">{op.official_name}</div>
                     )}
                     <div className="text-[13px] text-[#5C5C5C] mt-0.5 line-clamp-2">
-                      {op.region} · {op.transport_modes.join(', ')}
+                      {t(op.region)} · {op.transport_modes.map((m) => t(m)).join(', ')}
                     </div>
                   </div>
 

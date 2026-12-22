@@ -3,6 +3,7 @@
 // serviço reduzido). Os dados vêm do servidor (grevesPartidas.ts), lidos dos avisos oficiais e atualizados sozinhos.
 import React from 'react';
 import { TriangleAlert, ArrowUpRight } from 'lucide-react';
+import { semGritar } from '../utils/semGritar';
 import { t } from '../i18n';
 import { proximosDias } from './HorarioDoDia';
 
@@ -24,14 +25,6 @@ export interface ResumoGreve {
   /** Aviso do operador para algumas linhas (não é greve): supressão ou desvio */
   aviso?: 'suprimido' | 'desvio';
 }
-
-/** Títulos dos avisos escritos todos em maiúsculas («SUPRESSÃO DA LINHA - …») ficam em letra normal */
-const semGritar = (s: string): string => {
-  const letras = s.replace(/[^A-Za-zÀ-ÿ]/g, '');
-  if (letras.length < 8 || letras !== letras.toUpperCase()) return s;
-  const m = s.toLocaleLowerCase('pt-PT');
-  return m.charAt(0).toLocaleUpperCase('pt-PT') + m.slice(1);
-};
 
 /** «Hoje», «Amanhã», «Sex 27» ou a data */
 function rotuloDia(data: string): string {

@@ -4,6 +4,7 @@ import { getStcpLiveVehicles } from './portoOpenDataService';
 import { chegadasStcpOficial } from './stcpApi';
 import { getDatabase, registerCacheClearCallback } from './db/gtfsDatabase';
 import { estimativaTub, posicoesTub, viagensTub } from './tubTempoReal';
+import { estimativaCarris, veiculosCarris, viagensCarris } from './carrisTempoReal';
 import { anotarAnteriores } from './historicoPosicoes';
 import { podarMapa } from './cacheLimitada';
 import { aindaNaOrigem, horaEstimada, soHorario } from './stcpFantasmas';
@@ -216,7 +217,7 @@ export class RealtimeEngine {
     const validVehicles: LiveVehicle[] = [];
 
     // Parallel execution of all operators with complete fault tolerance (Requirement 3 & 4)
-    const [cmResult, stcpResult, tubResult, unirResult] = await Promise.allSettled([
+    const [cmResult, stcpResult, tubResult, unirResult, carrisResult] = await Promise.allSettled([
       // 1. Carris Metropolitana
       comPrazoVeiculos((async () => {
         const res = await fetch('https://api.carrismetropolitana.pt/v2/vehicles', {
@@ -288,6 +289,9 @@ export class RealtimeEngine {
         }
         return saida;
       })(), VEICULOS_PRAZO_OPERADOR_MS, []),
+
+      // 5. Carris (cidade de Lisboa): autocarros e elétricos, dados abertos da Carris (carrisTempoReal.ts)
+      comPrazoVeiculos(veiculosCarris(), VEICULOS_PRAZO_OPERADOR_MS, []),
     ]);
 
     if (cmResult.status === 'fulfilled' && Array.isArray(cmResult.value)) {
@@ -331,6 +335,9 @@ export class RealtimeEngine {
 
     if (unirResult.status === 'fulfilled' && Array.isArray(unirResult.value)) {
       validVehicles.push(...unirResult.value);
+    }
+    if (carrisResult.status === 'fulfilled' && Array.isArray(carrisResult.value)) {
+      validVehicles.push(...carrisResult.value);
     }
 
     if (validVehicles.length > 0) anotarAnteriores(validVehicles, now);
@@ -797,6 +804,8 @@ export class RealtimeEngine {
 
     // TUB (Braga): previsões por viagem e paragem (só se esta paragem tem partidas da TUB)
     const tubViagens = departures.some((d) => d.feed_id === 'tub_braga') ? await viagensTub(1000) : null;
+    // Carris (Lisboa): atraso de cada viagem em curso, pela posição do veículo
+    const carrisViagens = departures.some((d) => d.feed_id === 'carris') ? await comPrazoVeiculos(viagensCarris(), 2500, null) : null;
 
     // Check CP feature flag (Rule 3: CP real-time unofficial endpoints only behind feature flag, OFF by default)
     const cpRealtimeEnabled = process.env.ENABLE_CP_REALTIME === 'true';
@@ -897,6 +906,22 @@ export class RealtimeEngine {
           mergedDep.is_delayed = atraso > 90;
           if (e.veiculo) mergedDep.vehicle_id = e.veiculo;
           mergedDep.state_reason = motivoTub(atraso);
+        }
+      }
+
+      // Case A4: Carris (Lisboa): a hora do horário mais o atraso do veículo que está a fazer esta viagem
+      else if (dep.feed_id === 'carris') {
+        const e = carrisViagens ? estimativaCarris(dep, carrisViagens, nowEpochSecs) : null;
+        if (e) {
+          const atraso = e.epoch - dep.dep_epoch_secs;
+          mergedDep.state = 'TEMPO REAL';
+          mergedDep.is_realtime = true;
+          mergedDep.realtime_epoch_secs = e.epoch;
+          mergedDep.realtime_time = DateTime.fromSeconds(e.epoch, { zone: 'Europe/Lisbon' }).toFormat('HH:mm');
+          mergedDep.delay_seconds = atraso;
+          mergedDep.is_delayed = atraso > 90;
+          mergedDep.vehicle_id = e.veiculo;
+          mergedDep.state_reason = atraso > 90 ? `Atraso de ${Math.round(atraso / 60)} min, pela posição GPS do veículo` : 'Hora estimada pela posição GPS do veículo';
         }
       }
 

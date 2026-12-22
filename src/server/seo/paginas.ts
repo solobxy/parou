@@ -600,7 +600,7 @@ function paginaHub(): string {
   });
 }
 
-// Operadores com tempo real na PAROU (Carris Metropolitana, STCP, TUB e Metro de Lisboa); nos outros só há o horário oficial
+// Operadores com tempo real na PAROU (Carris Metropolitana, STCP, TUB, Carris e Metro de Lisboa); nos outros só há o horário oficial
 const COM_TEMPO_REAL = new Set(['carris-metropolitana', 'stcp', 'tub-braga', 'metro-de-lisboa']);
 
 // Linhas principais de um operador: primeiro as mais abertas na PAROU (pelo menos 3 pessoas), depois as que

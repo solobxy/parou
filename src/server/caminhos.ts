@@ -197,7 +197,7 @@ export function caminhoDoTrocoUnir(rota: string, sentido: number, paragens: Pont
 // Desenhos de uma linha com autocarros em direto (STCP, Carris Metropolitana, TUB): para o mapa pôr os autocarros a andar
 // pela estrada em vez de em linha reta entre as posições do operador. Até 8 desenhos (sentidos e variantes), os mais usados primeiro.
 // ------------------------------------------------------------------------------------------------
-const FEEDS_DO_OPERADOR: Record<string, string[]> = { stcp: ['stcp'], cm: ['cmh', 'carris_metropolitana'], tub: ['tub_braga'], unir: ['unirh', 'unir'] };
+const FEEDS_DO_OPERADOR: Record<string, string[]> = { stcp: ['stcp'], cm: ['cmh', 'carris_metropolitana'], tub: ['tub_braga'], unir: ['unirh', 'unir'], carris: ['carris'] };
 const desenhosDeLinha = new Map<string, string[]>();
 registerCacheClearCallback(() => desenhosDeLinha.clear());
 

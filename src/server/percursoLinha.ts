@@ -194,6 +194,10 @@ export function rotasDaLinha(op: OperadorVeiculos, linha: string, rotaDoOperador
   } else if (op === 'unir') {
     // UNIR: as viagens do horário estão em "unirh:<linha>" (a linha da app é "unir:<linha>")
     ids.add(`unirh:${linha}`);
+  } else if (op === 'carris') {
+    if (rotaDoOperador) ids.add(rotaDoOperador.startsWith('carris:') ? rotaDoOperador : `carris:${rotaDoOperador}`);
+    const rows = db.prepare("SELECT route_id AS id FROM routes WHERE feed_id = 'carris' AND UPPER(route_short_name) = ? LIMIT 8").all(linha.toUpperCase()) as Array<{ id: string }>;
+    for (const r of rows) ids.add(r.id);
   } else if (op === 'tub') {
     if (rotaDoOperador) ids.add(`tub_braga:${rotaDoOperador}`);
     const rows = db.prepare("SELECT route_id AS id FROM routes WHERE route_id LIKE 'tub_braga:%' AND UPPER(route_short_name) = ? LIMIT 8").all(linha.toUpperCase()) as Array<{ id: string }>;
@@ -230,7 +234,7 @@ export function percursoPorVeiculo(
   const mover = (v.vel ?? 0) >= 3;
   const ponto = { lat: v.lat, lon: v.lon };
   if (v.viagem) {
-    const ids = v.op === 'stcp' ? [`stcp:${v.viagem}`, v.viagem] : v.op === 'tub' ? [`tub_braga:${v.viagem}`, v.viagem] : v.op === 'unir' ? [`unirh:${v.viagem}`, v.viagem] : [v.viagem, `cmh:${v.viagem}`];
+    const ids = v.op === 'stcp' ? [`stcp:${v.viagem}`, v.viagem] : v.op === 'tub' ? [`tub_braga:${v.viagem}`, v.viagem] : v.op === 'unir' ? [`unirh:${v.viagem}`, v.viagem] : v.op === 'carris' ? [`carris:${v.viagem}`, v.viagem] : [v.viagem, `cmh:${v.viagem}`];
     for (const id of ids) {
       const p = percursoDeViagemEmCache(id);
       if (p) return { percurso: p, origem: 'viagem' };

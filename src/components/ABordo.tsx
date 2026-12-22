@@ -308,7 +308,7 @@ export const PerguntaABordo: React.FC<{ controlo: ControloABordo }> = ({ control
 export const CartaoAutocarro: React.FC<{ veiculo: VeiculoLeve; agoraS: number; aoConfirmar: () => void; aoFechar: () => void }> = ({ veiculo, agoraS, aoConfirmar, aoFechar }) => {
   const idade = Math.max(0, Math.round(agoraS - veiculo.t));
   // A cor da roda no mapa já diz o operador; aqui diz-se por extenso (a cor não é a única pista)
-  const operador = veiculo.op === 'cm' ? 'Carris Metropolitana' : veiculo.op === 'tub' ? 'TUB' : veiculo.op === 'unir' ? 'UNIR' : 'STCP';
+  const operador = veiculo.op === 'cm' ? 'Carris Metropolitana' : veiculo.op === 'tub' ? 'TUB' : veiculo.op === 'unir' ? 'UNIR' : veiculo.op === 'carris' ? 'Carris' : 'STCP';
   return (
     <div
       role="group"
@@ -387,7 +387,7 @@ export const PainelABordo: React.FC<{ controlo: ControloABordo; aoVerNoMapa: (la
       aria-label={t('A bordo')}
     >
       <div className="shrink-0 px-4 pt-3 pb-2.5 flex items-center gap-2.5 border-b border-[#E6E6E3]">
-        <LineChip number={linha || '—'} color={dados?.cor} operatorId={alvo.op === 'cm' ? 'carris_metropolitana' : alvo.op === 'tub' ? 'tub_braga' : alvo.op === 'unir' ? 'unir' : 'stcp'} />
+        <LineChip number={linha || '—'} color={dados?.cor} operatorId={alvo.op === 'cm' ? 'carris_metropolitana' : alvo.op === 'tub' ? 'tub_braga' : alvo.op === 'unir' ? 'unir' : alvo.op === 'carris' ? 'carris' : 'stcp'} />
         <div className="min-w-0 flex-1">
           <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5C5C5C] leading-none">{t('A bordo')}</div>
           <div className="text-[15px] font-semibold text-[#111111] truncate mt-0.5">{destino ? t('para {d}', { d: destino }) : t('Autocarro {l}', { l: linha })}</div>

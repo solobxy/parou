@@ -15,6 +15,9 @@ function detetarOrigem(): Origem {
   return 'site';
 }
 
+/** De onde esta pessoa abriu a PAROU (serve também à avaliação) */
+export function origemDaVisita(): Origem { return iniciado ? origem : detetarOrigem(); }
+
 const MEIA_HORA = 30 * 60_000;
 let iniciado = false;
 let ultimoAviso = 0;

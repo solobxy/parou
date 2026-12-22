@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NOME_IDIOMA_PT } from '../i18n/linguas';
 import { RefreshCw, Search, X } from 'lucide-react';
 import { Folha } from './Folha';
 import { Bandeira } from './Bandeira';
@@ -14,7 +15,7 @@ const fmtDia = new Intl.DateTimeFormat('pt-PT', { timeZone: ZONA, day: '2-digit'
 const fmtHora = new Intl.DateTimeFormat('pt-PT', { timeZone: ZONA, hour: '2-digit', minute: '2-digit', hour12: false });
 const dia = (ms: number) => (ms > 0 ? fmtDia.format(ms) : '—');
 const diaHora = (ms: number) => (ms > 0 ? `${fmtDia.format(ms)} ${fmtHora.format(ms)}` : '—');
-const NOME_IDIOMA: Record<string, string> = { pt: 'Português', en: 'Inglês', de: 'Alemão', fr: 'Francês' };
+const NOME_IDIOMA = NOME_IDIOMA_PT;
 const semAcentos = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 type Ordem = 'recentes' | 'acesso' | 'nome';

@@ -1233,7 +1233,16 @@ export class LinesEngine {
       }
     }
 
+    // «CP» é um operador: antes vinham primeiro as linhas da STCP e da Cascais Próxima, que têm «cp» lá no meio
+    let ordemPesquisa = '';
+    const ordemParams: any[] = [];
     if (q && q.trim()) {
+      const exato = q.trim();
+      ordemPesquisa = `CASE WHEN r.route_short_name = ? COLLATE NOCASE THEN 0
+          WHEN r.feed_id = ? COLLATE NOCASE OR f.operator_name = ? COLLATE NOCASE THEN 1
+          WHEN f.operator_name LIKE ? OR r.route_short_name LIKE ? OR r.route_long_name LIKE ? THEN 2
+          ELSE 3 END ASC,`;
+      ordemParams.push(exato, exato, exato, `${exato} %`, `${exato}%`, `${exato}%`);
       const term = `%${q.trim()}%`;
       whereClause += ` AND (r.route_short_name LIKE ? OR r.route_long_name LIKE ? OR f.operator_name LIKE ? OR r.feed_id LIKE ?)`;
       params.push(term, term, term, term);
@@ -1261,12 +1270,12 @@ export class LinesEngine {
       FROM routes r
       JOIN feeds f ON r.feed_id = f.id
       ${whereClause}
-      ORDER BY 
+      ORDER BY ${ordemPesquisa}
         CASE WHEN r.route_short_name GLOB '[0-9]*' THEN CAST(r.route_short_name AS INTEGER) ELSE 999999 END ASC,
         r.route_short_name ASC
       LIMIT ? OFFSET ?
     `;
-    const rows = db.prepare(dataSql).all(...params, pageSize, offset) as Array<{
+    const rows = db.prepare(dataSql).all(...params, ...ordemParams, pageSize, offset) as Array<{
       route_id: string;
       feed_id: string;
       route_short_name: string;

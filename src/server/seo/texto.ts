@@ -99,8 +99,10 @@ export function nomeParaEndereco(nome: string): string {
       }
       const chave = semAcentos(p.toLowerCase()).replace(/[^a-z]/g, '');
       if (ACENTOS[chave] && semAcentos(p) === p) {
+        // «(Terminal» e «Guarda)»: a pontuação à volta fica (perdia-se o parêntese e saía «terminal Rodoviário)»)
+        const pref = p.match(/^[^A-Za-zÀ-ÿ]*/)?.[0] || '', suf = p.match(/[^A-Za-zÀ-ÿ]*$/)?.[0] || '', letra = p.charAt(pref.length);
         const novo = ACENTOS[chave];
-        return p[0] === p[0].toLowerCase() ? novo.toLowerCase() : novo;
+        return pref + (letra === letra.toLowerCase() ? novo.toLowerCase() : novo) + suf;
       }
       return p;
     })

@@ -48,7 +48,7 @@ const ROTULO_TIPO_AVISO: Record<string, string> = {
 };
 /** Título do aviso na língua da app: o original em português, a tradução do servidor, ou o tipo do aviso */
 function tituloDoAviso(a: any): string {
-  const pt = String(a?.título || a?.title || '');
+  const pt = semGritar(String(a?.título || a?.title || ''));
   if (idioma === 'pt') return pt;
   return a?.titulos?.[idioma] || t(ROTULO_TIPO_AVISO[a?.tipo] || 'Aviso');
 }
@@ -96,6 +96,7 @@ import { FrescuraDados } from './FrescuraDados';
 import { minutosAtePartida } from '../utils/frescura';
 import { pushSuportado } from '../services/notifications';
 import { EtiquetaAtraso } from './EtiquetaAtraso';
+import { semGritar } from '../utils/semGritar';
 import { AvisoMesmaHora } from './AvisoMesmaHora';
 import { InputPesquisa } from './InputPesquisa';
 import { ConteudoSugestao } from './SugestaoDestino';
@@ -1753,7 +1754,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
     });
     // Onde estou
     const aqui = pts[indice];
-    L.circleMarker([aqui.lat, aqui.lon], { radius: 9, color: '#111111', weight: 3, fillColor: '#FF6B1A', fillOpacity: 1 })
+    const marcaAqui = L.circleMarker([aqui.lat, aqui.lon], { radius: 9, color: '#111111', weight: 3, fillColor: '#FF6B1A', fillOpacity: 1 })
       .bindTooltip(nomeTip(aqui.nome, aqui.hora), { permanent: true, direction: 'top', offset: [0, -9], className: 'parou-rota-tip' })
       .addTo(grupo);
     // Fim da linha
@@ -1771,6 +1772,17 @@ export const PertoView: React.FC<PertoViewProps> = ({
     }
 
     grupo.addTo(map);
+    // Com a linha pequena no ecrã, a etiqueta do fim tapava a de «aqui»: esconde-se esta (a lista já diz «Estás aqui»)
+    const acertarEtiquetas = () => {
+      const el = marcaAqui.getTooltip()?.getElement();
+      if (!el || !grupo.getLayers().length || !map.hasLayer(grupo)) return;
+      const a = map.latLngToContainerPoint([aqui.lat, aqui.lon]), b = map.latLngToContainerPoint([fim.lat, fim.lon]);
+      const tapa = pts.length - 1 !== indice && Math.abs(a.x - b.x) < 210 && a.y - b.y > -20 && a.y - b.y < 74;
+      el.style.visibility = tapa ? 'hidden' : '';
+    };
+    map.on('zoomend moveend', acertarEtiquetas);
+    grupo.on('remove', () => { map.off('zoomend moveend', acertarEtiquetas); });
+    setTimeout(acertarEtiquetas, 0);
     linhaLayerRef.current = grupo;
     setFollowMode(false);
     try {
@@ -3283,8 +3295,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
                               subtitle={(
                                 <>
                                   {dep.operatorName || stop.operatorName || ''}
+                                  {parsed.delayMinutes != null && (dep.operatorName || stop.operatorName) ? ' · ' : ''}
                                   {etiquetaGreve(dep, destination)}
-                                  {parsed.delayMinutes != null && <EtiquetaAtraso discreto minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} className="mt-1" />}
+                                  {parsed.delayMinutes != null && <EtiquetaAtraso discreto minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} />}
                                   {!dep.greve && <AvisoMesmaHora linha={dep.mesmaHoraQue} />}
                                 </>
                               )}
@@ -3358,14 +3371,15 @@ export const PertoView: React.FC<PertoViewProps> = ({
                   {(() => {
                     const estilo = ESTILO_MODO[normalizeTransportMode(selectedStop.transportMode)] || ESTILO_MODO.Autocarro;
                     return (
-                      <h2 className="flex items-center gap-2 font-bold text-[17px] text-[var(--d6-ink)] leading-tight min-w-0">
+                      <h2 className="flex items-start gap-2 font-bold text-[17px] text-[var(--d6-ink)] leading-tight min-w-0">
                         <span
                           className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center [&_svg]:w-[13px] [&_svg]:h-[13px] [&_span]:!text-[12px]"
                           style={{ background: estilo.cor }}
                           aria-hidden="true"
                           dangerouslySetInnerHTML={{ __html: estilo.simbolo }}
                         />
-                        <span className="truncate">{estilo.plural} – {formatTransitName(selectedStop.name)}</span>
+                        {/* o ícone já diz o transporte: o nome da paragem fica com a largura toda e até duas linhas */}
+                        <span className="min-w-0 line-clamp-2 break-words pt-[2px]"><span className="sr-only">{t(estilo.plural)}, </span>{formatTransitName(selectedStop.name)}</span>
                       </h2>
                     );
                   })()}
