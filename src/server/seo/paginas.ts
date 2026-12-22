@@ -7,6 +7,7 @@
 // =====================================================================================
 import { paragemComVisitas } from './paragensVisitadas';
 import type { Express, Request, Response, NextFunction } from 'express';
+import { dentroDoLimite, ipDe } from '../limites';
 import { CIDADES, naCidade } from '../../data/cidades';
 import { DateTime } from 'luxon';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -2116,6 +2117,14 @@ function normal(s: string) {
   return slug(s, 200).replace(/-/g, ' ');
 }
 
+// Nomes já sem acentos, guardados por linha e paragem (tratar 50 000 nomes a cada pesquisa parava o servidor ~140 ms)
+const nomesNormais = new WeakMap<object, string[]>();
+function normalGuardado(o: object, i: number, texto: string): string {
+  let v = nomesNormais.get(o);
+  if (!v) nomesNormais.set(o, (v = []));
+  return (v[i] ??= normal(texto));
+}
+
 function paginaPesquisa(q: string): string {
   const ix = obterIndice()!;
   const termo = normal(q).trim();
@@ -2124,12 +2133,12 @@ function paginaPesquisa(q: string): string {
   if (termo.length >= 2) {
     for (const o of ix.operadores) {
       for (const l of o.linhas) {
-        const cod = normal(l.codigo);
-        if (cod === termo || normal(`${l.codigo} ${l.nome}`).includes(termo)) linhas.push({ o, l });
+        const cod = normalGuardado(l, 0, l.codigo);
+        if (cod === termo || normalGuardado(l, 1, `${l.codigo} ${l.nome}`).includes(termo)) linhas.push({ o, l });
         if (linhas.length > 60) break;
       }
       for (const g of o.paragens) {
-        if (normal(g.nome).includes(termo)) paragens.push({ o, g });
+        if (normalGuardado(g, 0, g.nome).includes(termo)) paragens.push({ o, g });
         if (paragens.length > 120) break;
       }
     }
@@ -2862,6 +2871,7 @@ export function registarPaginasSeo(app: Express) {
   app.get(['/noticias', '/news'], (_req, res) => res.redirect(301, '/alertas'));
 
   app.get('/pesquisa', comIdioma, pronto, (req, res) => {
+    if (!dentroDoLimite(`pesquisa-pagina:${ipDe(req)}`, 120, 60_000)) return void res.status(429).set('Retry-After', '60').type('text/plain; charset=utf-8').send('Demasiadas pesquisas seguidas. Tenta outra vez daqui a um minuto.');
     const q = String(req.query.q || '').slice(0, 80);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300');

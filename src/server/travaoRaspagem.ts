@@ -18,7 +18,7 @@ import type { Express, NextFunction, Request, Response } from 'express';
 import { ipDe } from './limites';
 import { registarEvento } from './registoSeguranca';
 
-export const LIMITES = { ipMinuto: 30, ipHora: 300, pegadaHora: 4 };
+export const LIMITES = { ipMinuto: 30, ipHora: 300, pegadaHora: 4, roboMinuto: 300 };
 export const MAX_IPS = 50_000;
 
 export type Regra = 'ip-minuto' | 'ip-hora' | 'pegada';
@@ -78,9 +78,10 @@ export function avaliarPedido(p: Pedido, agora = Date.now()): Regra | null {
   const metodo = String(p.metodo || '').toUpperCase();
   if (metodo !== 'GET' && metodo !== 'HEAD') return null;
   if (!PAGINA_FUNDA.test(String(p.caminho || ''))) return null;
-  if (ROBO_DECLARADO.test(String(p.ua || ''))) return null;
   const ip = String(p.ip || '').trim();
   if (LOCAL.has(ip)) return null;
+  // Um robô que diz quem é tem um limite muito mais largo, mas tem limite: qualquer programa pode escrever "bot" no nome
+  if (ROBO_DECLARADO.test(String(p.ua || ''))) return porIpMinuto.mais(`robo:${ip}`, agora) > LIMITES.roboMinuto ? 'ip-minuto' : null;
   const nMin = porIpMinuto.mais(ip, agora);
   const nHora = porIpHora.mais(ip, agora);
   if (nMin > LIMITES.ipMinuto) return 'ip-minuto';

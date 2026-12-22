@@ -72,6 +72,11 @@ function erro(res: Response, err: unknown) {
   return res.status(500).json({ erro: 'Algo correu mal. Tenta outra vez dentro de instantes.', codigo: 'interno' });
 }
 
+/** Sem conta, o identificador vem do telemóvel e pode ser inventado: 3 votos ou denúncias por dia na mesma coisa e na mesma ligação (casa, escola ou rede móvel partilhada). */
+function repetidoSemConta(tipo: string, conta: Conta | null, req: Request): boolean {
+  return !conta && !dentroDoLimite(`anon-${tipo}:${ipDe(req)}:${String(req.params.id).slice(0, 128)}`, 3, 24 * 3600_000);
+}
+
 function semLimite(res: Response) {
   return res.status(429).json({ erro: 'Demasiados pedidos. Espera um pouco e tenta outra vez.', codigo: 'limite' });
 }
@@ -135,7 +140,7 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
   app.post('/api/conta/entrar', async (req, res) => {
     try {
       const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 150);
-      if (!dentroDoLimite(`entrar-ip:${ipDe(req)}`, 40, 10 * 60_000) || !dentroDoLimite(`entrar-email:${email}`, 10, 10 * 60_000)) return semLimite(res);
+      if (!dentroDoLimite(`entrar-ip:${ipDe(req)}`, 40, 10 * 60_000) || !dentroDoLimite(`entrar-email:${email}|${ipDe(req)}`, 10, 10 * 60_000) || !dentroDoLimite(`entrar-email-total:${email}`, 100, 3600_000)) return semLimite(res);
       const { conta, token } = await entrar(email, req.body?.palavraPasse);
       pôrCookie(req, res, token);
       try { marcarAcesso(conta.id, lerCookie(req, 'parou_idioma')); } catch {}
@@ -212,7 +217,8 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
       if (pedido) {
         const base = (process.env.PUBLIC_URL || 'https://parou.pt').replace(/\/$/, '');
         const ligacao = `${base}/?redefinir=${pedido.token}`;
-        await enviarEmail(
+        // Não espera pelo envio: a resposta demorava mais quando a conta existia, e isso dizia quem tem conta
+        void enviarEmail(
           pedido.conta.email,
           'Recuperar a palavra-passe da PAROU',
           `Olá ${pedido.conta.nome},\n\nPediste para recuperar a palavra-passe. Abre este link (vale 1 hora):\n${ligacao}\n\nSe não foste tu, ignora este email: a tua conta continua segura.\n\nPAROU.PT`,
@@ -223,7 +229,7 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
             botao: { texto: 'Clica aqui para alterar a palavra-passe', url: ligacao },
             notas: ['O link vale 1 hora.', 'Se não foste tu, ignora este email: a tua conta continua segura.'],
           }),
-        );
+        ).catch((e) => console.error('[Conta] Email de recuperação não saiu:', e?.message || e));
       }
       // Responde sempre o mesmo, haja conta ou não (não revela quem tem conta)
       res.json({ ok: true, enviado: true });
@@ -295,6 +301,7 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
     try {
       const conta = contaDoPedido(req, res);
       if (!dentroDoLimite(`voto:${ipDe(req)}`, 60, 60_000)) return semLimite(res);
+      if (repetidoSemConta('voto', conta, req)) return res.json({ success: false, status: 'already_voted' });
       res.json(votarOcorrencia(req.params.id, req.body?.acao, identificarVotante(conta, req.body?.votante), conta));
     } catch (err) { erro(res, err); }
   });
@@ -303,7 +310,8 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
     try {
       const conta = contaDoPedido(req, res);
       if (!dentroDoLimite(`denuncia:${ipDe(req)}`, 30, 3600_000)) return semLimite(res);
-      res.json(denunciarOcorrencia(req.params.id, identificarVotante(conta, req.body?.denunciante)));
+      if (repetidoSemConta('denuncia', conta, req)) return res.json({ success: false, status: 'Em análise' });
+      res.json(denunciarOcorrencia(req.params.id, identificarVotante(conta, req.body?.denunciante), Boolean(conta)));
     } catch (err) { erro(res, err); }
   });
 
@@ -349,6 +357,7 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
     try {
       const conta = contaDoPedido(req, res);
       if (!dentroDoLimite(`voto:${ipDe(req)}`, 60, 60_000)) return semLimite(res);
+      if (repetidoSemConta('voto', conta, req)) return res.json({ votado: false });
       res.json({ votado: votarReclamacao(req.params.id, identificarVotante(conta, req.body?.votante)) });
     } catch (err) { erro(res, err); }
   });
@@ -357,7 +366,8 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
     try {
       const conta = contaDoPedido(req, res);
       if (!dentroDoLimite(`denuncia:${ipDe(req)}`, 30, 3600_000)) return semLimite(res);
-      res.json(denunciarReclamacao(req.params.id, identificarVotante(conta, req.body?.denunciante)));
+      if (repetidoSemConta('denuncia', conta, req)) return res.json({ success: false, status: 'Em análise' });
+      res.json(denunciarReclamacao(req.params.id, identificarVotante(conta, req.body?.denunciante), Boolean(conta)));
     } catch (err) { erro(res, err); }
   });
 

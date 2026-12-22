@@ -18,7 +18,7 @@ import { DatabaseSync } from 'node:sqlite';
 import crypto from 'crypto';
 import path from 'path';
 import { base, emTransacao } from './comunidade/baseDados';
-import { dentroDoLimite } from './limites';
+import { dentroDoLimite, ipDe } from './limites';
 import { linhasDasCidades, cidadesValidas } from './linhasDasCidades';
 import { registarFiltroVisita } from './robos';
 
@@ -489,11 +489,6 @@ export function eCentroDeDados(ip: string): boolean {
   const n = ((Number(m[1]) * 256 + Number(m[2])) * 256 + Number(m[3])) * 256 + Number(m[4]);
   return CENTROS_DE_DADOS.some(([a, b]) => n >= a && n <= b);
 }
-function ipDe(req: Request): string {
-  const remoto = req.socket.remoteAddress || '';
-  const local = remoto === '127.0.0.1' || remoto === '::1' || remoto === '::ffff:127.0.0.1';
-  return (local ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '') || remoto;
-}
 
 // Visitas sem cookie: o mesmo browser (IP + User-Agent, com sal do dia) conta uma vez. O mapa fica só em memória
 // e apaga-se à meia-noite de Lisboa. Nunca se grava IP nem User-Agent no disco.
@@ -604,7 +599,9 @@ export function registarRotasEstatisticas(app: Express, opcoes: { eAdmin: (req: 
         garantirDiaSemCookie(agora);
         const chave = hashSemCookie(ip, ua);
         let estado = visitasSemCookie.get(chave);
+        const novaPessoa = !estado;
         if (!estado) {
+          if (visitasSemCookie.size > 200_000) return res.status(204).end();
           estado = { id: crypto.randomUUID(), crawler: false, paginas: [] };
           visitasSemCookie.set(chave, estado);
         }
@@ -622,8 +619,8 @@ export function registarRotasEstatisticas(app: Express, opcoes: { eAdmin: (req: 
         }
         id = estado.id;
         pôrCookie(req, res, COOKIE_VISITA, id, VALIDADE_S);
-        // Já vimos este hash hoje: não conta como pessoa nova no limite por IP
-        if (passaLimites(ip, id, true)) registarVisita(id, origem, idioma, agora, entrada);
+        // A primeira vez deste hash hoje é uma pessoa nova (entra no limite por IP); as seguintes não
+        if (passaLimites(ip, id, !novaPessoa)) registarVisita(id, origem, idioma, agora, entrada);
         return res.status(204).end();
       }
       // "Conhecido" = o número do cookie já existe nas nossas contas (um número inventado não escapa ao limite de pessoas novas)

@@ -564,10 +564,8 @@ export function registarRotasPush(app: Express) {
   app.get('/api/push/estado', async (_req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
-      const n = (base().prepare('SELECT COUNT(*) AS n FROM subscricoes').get() as { n: number }).n;
       const candidatos = await fonteCandidatos();
       res.json({
-        subscricoes: n,
         ultimoCiclo,
         candidatosAgora: candidatos.map((c) => ({ titulo: c.titulo, corpo: c.corpo, distritos: c.distritos, urgente: c.urgente, ...(c.linhas?.length ? { linhas: c.linhas.length } : {}) })),
       });

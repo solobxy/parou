@@ -583,6 +583,7 @@ app.post('/api/transit-catalog/probe', exigirAdmin, async (req: Request, res: Re
 
 // API: Pesquisa de Horários Normalizados em Portugal
 app.get('/api/transit/search', async (req: Request, res: Response) => {
+  if (!dentroDoLimite(`pesquisa-geral:${ipDe(req)}`, 200, 60_000)) return res.status(429).json({ error: 'Demasiadas pesquisas seguidas. Tenta outra vez daqui a um minuto.' });
   try {
     if (!isDadosProntosPronto()) {
       const estado = getEstadoDadosProntos();
@@ -2168,8 +2169,9 @@ app.get('/api/transit/stops', async (req: Request, res: Response) => {
         total: 0,
       });
     }
-    const q = typeof req.query.q === 'string' ? req.query.q : '';
+    const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 80) : '';
     if (q) {
+      if (!dentroDoLimite(`pesquisa:${ipDe(req)}`, 240, 60_000)) return res.status(429).json({ error: 'Demasiadas pesquisas seguidas. Tenta outra vez daqui a um minuto.' });
       const stops = await StopsEngine.searchUnifiedStops(q, 30);
       return res.json({ stops, total: stops.length });
     }

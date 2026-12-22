@@ -3,7 +3,7 @@
 // quem escreve não pode fazer-se passar por outra pessoa, nem inventar votos de outra conta.
 import crypto from 'crypto';
 import { base, emTransacao } from './baseDados';
-import { Conta, ErroConta, darPontos } from './contas';
+import { Conta, ErroConta, darPontos, ganharPontos, contaPorId } from './contas';
 import { calculateConfidence } from '../../utils/confidenceUtils';
 import { distritoDaDescricaoANEPC } from '../../utils/distritos';
 import { posicaoDaOcorrencia, dentroDePortugal } from './posicaoOcorrencia';
@@ -38,7 +38,8 @@ export const pareceSpam = (...textos: string[]) => SPAM.some((re) => textos.some
 export function identificarVotante(conta: Conta | null, votanteAnonimo: unknown): string {
   if (conta) return conta.id;
   const v = String(votanteAnonimo || '');
-  if (/^[A-Za-z0-9_\-]{6,80}$/.test(v)) return v;
+  // sem sessão não se pode votar em nome de uma conta
+  if (/^[A-Za-z0-9_\-]{6,80}$/.test(v) && !(v.length === 36 && contaPorId(v))) return v;
   throw new ErroConta('votante', 'Não foi possível identificar o dispositivo.', 400);
 }
 
@@ -208,7 +209,8 @@ export function votarOcorrencia(id: string, acao: unknown, votante: string, cont
       if (jaNegou) { unconfirmedBy.splice(unconfirmedBy.indexOf(votante), 1); nao = Math.max(0, nao - 1); }
       confirmedBy.push(votante);
       confirmacoes += 1;
-      if (d.authorId && d.authorId !== votante) darPontos(d.authorId, 5);
+      // Só votos de quem tem conta dão pontos ao autor, e no máximo 20 por dia (sem conta bastava inventar identificadores)
+      if (contaVotante && d.authorId && d.authorId !== contaVotante.id) ganharPontos(d.authorId, 'confirmada', 5, 20);
       if (contaVotante && contaVotante.id !== d.authorId) darPontos(contaVotante.id, 2);
     } else {
       if (jaNegou) return { success: false, status: 'already_voted' as const };
@@ -231,8 +233,11 @@ export function votarOcorrencia(id: string, acao: unknown, votante: string, cont
   });
 }
 
-/** Denúncia de uma ocorrência: 2 denúncias = em análise; 4 ou mais = ocultada. */
-export function denunciarOcorrencia(id: string, denunciante: string) {
+/**
+ * Denúncia de uma ocorrência: 2 denúncias = em análise; escondida só com 4 ou mais, das quais 3 de quem tem conta.
+ * As ocorrências de fontes oficiais nunca se escondem por denúncias (só a administração o pode fazer).
+ */
+export function denunciarOcorrencia(id: string, denunciante: string, comConta = false) {
   if (!idValido(id)) return { success: false, status: 'Ativa' };
   return emTransacao(() => {
     const o = lerOcorrencia(id);
@@ -243,8 +248,10 @@ export function denunciarOcorrencia(id: string, denunciante: string) {
     por.push(denunciante);
     const n = (typeof d.reportsCount === 'number' ? d.reportsCount : 0) + 1;
     let estado = d.status || 'Ativa';
-    if (n >= 4) estado = 'Ocultada'; else if (n >= 2 && estado === 'Ativa') estado = 'Em análise';
-    Object.assign(d, { reportedBy: por, reportsCount: n, status: estado });
+    const deContas = (Number(d.reportsContas) || 0) + (comConta ? 1 : 0);
+    const oficial = Boolean((base().prepare('SELECT id_externo AS x FROM ocorrencias WHERE id = ?').get(id) as { x: string | null } | undefined)?.x);
+    if (!oficial) { if (n >= 4 && deContas >= 3) estado = 'Ocultada'; else if (n >= 2 && estado === 'Ativa') estado = 'Em análise'; }
+    Object.assign(d, { reportedBy: por, reportsCount: n, reportsContas: deContas, status: estado });
     gravarOcorrencia(id, d);
     return { success: true, status: estado };
   });
@@ -262,7 +269,7 @@ export function mudarEstadoOcorrencia(id: string, estado: unknown, quem: { admin
     if (!quem.admin && !['Ativa', 'Em resolução', 'Resolvida'].includes(String(estado))) throw new ErroConta('proibido', 'Sem permissão.', 403);
     o.d.status = estado;
     o.d.updatedAt = Date.now();
-    if (zerarDenuncias && quem.admin) { o.d.reportsCount = 0; o.d.reportedBy = []; }
+    if (zerarDenuncias && quem.admin) { o.d.reportsCount = 0; o.d.reportsContas = 0; o.d.reportedBy = []; }
     gravarOcorrencia(id, o.d);
   });
 }
@@ -443,7 +450,7 @@ export function votarReclamacao(id: string, votante: string): boolean {
   });
 }
 
-export function denunciarReclamacao(id: string, denunciante: string) {
+export function denunciarReclamacao(id: string, denunciante: string, comConta = false) {
   if (!idValido(id)) return { success: false, status: 'Pública' };
   return emTransacao(() => {
     const d = lerReclamacao(id);
@@ -453,8 +460,9 @@ export function denunciarReclamacao(id: string, denunciante: string) {
     por.push(denunciante);
     const n = (typeof d.reportsCount === 'number' ? d.reportsCount : 0) + 1;
     let estado = d.status || 'Pública';
-    if (n >= 4) estado = 'Ocultada'; else if (n >= 2 && estado === 'Pública') estado = 'Em análise';
-    Object.assign(d, { reportedBy: por, reportsCount: n, status: estado });
+    const deContas = (Number(d.reportsContas) || 0) + (comConta ? 1 : 0);
+    if (n >= 4 && deContas >= 3) estado = 'Ocultada'; else if (n >= 2 && estado === 'Pública') estado = 'Em análise';
+    Object.assign(d, { reportedBy: por, reportsCount: n, reportsContas: deContas, status: estado });
     gravarReclamacao(id, d);
     return { success: true, status: estado };
   });
@@ -466,7 +474,7 @@ export function mudarEstadoReclamacao(id: string, estado: unknown, zerarDenuncia
     const d = lerReclamacao(id);
     if (!d) throw new ErroConta('nao_existe', 'Reclamação não encontrada.', 404);
     d.status = estado;
-    if (zerarDenuncias) { d.reportsCount = 0; d.reportedBy = []; }
+    if (zerarDenuncias) { d.reportsCount = 0; d.reportsContas = 0; d.reportedBy = []; }
     gravarReclamacao(id, d);
   });
 }

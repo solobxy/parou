@@ -28,5 +28,14 @@ setInterval(() => {
 export function ipDe(req: Request): string {
   const remoto = req.socket.remoteAddress || '';
   const local = remoto === '127.0.0.1' || remoto === '::1' || remoto === '::ffff:127.0.0.1';
-  return (local ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '') || remoto;
+  return redeDe((local ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '') || remoto);
+}
+
+/** Em IPv6 cada casa recebe uma rede /64 inteira (milhões de endereços): os limites contam a rede, não o endereço. */
+export function redeDe(ip: string): string {
+  if (!ip.includes(':') || /^::ffff:\d+\./i.test(ip) || ip === '::1') return ip;
+  const [a, b] = ip.toLowerCase().split('::');
+  const esq = a ? a.split(':') : [], dir = b ? b.split(':') : [];
+  const todos = b === undefined ? esq : [...esq, ...Array(Math.max(0, 8 - esq.length - dir.length)).fill('0'), ...dir];
+  return `${todos.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':')}::/64`;
 }

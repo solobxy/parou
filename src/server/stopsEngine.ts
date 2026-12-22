@@ -131,6 +131,8 @@ function getModeFromFeed(feedId: string, feedsMap: Map<string, any>): string {
  * Loads all stops, groups by parent_station,
  * and merges only the same pole across operators (never the same operator, never opposite sides).
  */
+const nomesTratados = new WeakMap<UnifiedStop, [string, string]>();
+
 export class StopsEngine {
   public static calculateDistanceMeters = calculateDistanceMeters;
   private static cachedUnifiedStops: UnifiedStop[] | null = null;
@@ -355,18 +357,21 @@ export class StopsEngine {
     const all = await this.getUnifiedStops();
     const qNorm = normalizeStopName(query);
     if (!qNorm) return all.slice(0, limit);
-
-    const matches = all.filter((s) => {
-      const sNorm = normalizeStopName(s.name);
-      return (
-        sNorm.includes(qNorm) ||
-        s.name.toLowerCase().includes(query.toLowerCase()) ||
-        s.operators.some((op) => op.toLowerCase().includes(query.toLowerCase())) ||
-        s.lines.some((l) => l.route_short_name.toLowerCase() === query.toLowerCase())
-      );
-    });
-
-    return matches.slice(0, limit);
+    const qMin = query.toLowerCase();
+    // Os nomes já tratados ficam guardados e a procura pára nas primeiras `limit`: tratava 50 000 nomes a cada pedido
+    // (~340 ms com o servidor parado) e um só visitante conseguia pôr o site lento.
+    const out: UnifiedStop[] = [];
+    for (const s of all) {
+      let n = nomesTratados.get(s);
+      if (!n) { n = [normalizeStopName(s.name), s.name.toLowerCase()]; nomesTratados.set(s, n); }
+      if (n[0].includes(qNorm) || n[1].includes(qMin)
+        || s.operators.some((op) => op.toLowerCase().includes(qMin))
+        || s.lines.some((l) => l.route_short_name.toLowerCase() === qMin)) {
+        out.push(s);
+        if (out.length >= limit) break;
+      }
+    }
+    return out;
   }
 
   /**

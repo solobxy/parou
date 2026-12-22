@@ -207,6 +207,8 @@ export function contaPorId(id: string): Conta | null {
 export async function registar(emailBruto: unknown, palavra: unknown, nome: unknown): Promise<{ conta: Conta; token: string }> {
   const email = limparEmail(emailBruto);
   if (!emailValido(email)) throw new ErroConta('email_invalido', 'Escreve um email válido.');
+  // O email não é confirmado no registo: um email de administração nunca se pode registar por aqui (dava logo a administração)
+  if (contaEAdmin({ email })) throw new ErroConta('email_existe', 'Já existe uma conta com este email. Entra ou recupera a palavra-passe.', 409);
   const pass = String(palavra || '');
   validarPalavra(pass);
   const resumoPalavra = await criarResumo(pass);
