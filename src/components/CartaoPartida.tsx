@@ -59,14 +59,13 @@ export const CartaoPartida: React.FC<{
   >
     <SeloModoLinha modo={modo} color={color} operatorId={operatorId} operatorName={operatorName} lineCode={lineCode} lineName={lineName} />
     <div className="d6-partida-meio min-w-0">
-      <div className="d6-codigo-linha">{codigoLinhaCurto(lineCode)}</div>
-      <div className="d6-partida-destino">{destination}</div>
+      {/* Número e destino na mesma linha: cabem mais partidas no ecrã. Um destino comprido passa para a linha de baixo */}
+      <div className="d6-partida-destino"><span className="d6-codigo-linha">{codigoLinhaCurto(lineCode)}</span> {destination}</div>
       {subtitle ? <div className="d6-partida-sub">{subtitle}</div> : null}
     </div>
     <div className="d6-partida-direita">
       <div className={`d6-eta ${etaClassName}`}>{eta}</div>
-      {meta ? <div className="d6-partida-hora">{meta}</div> : null}
-      {estado}
+      {meta || estado ? <div className="d6-partida-estado">{meta ? <span className="d6-partida-hora">{meta}</span> : null}{estado}</div> : null}
     </div>
     {trailing}
   </div>

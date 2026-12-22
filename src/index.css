@@ -574,7 +574,7 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   background: var(--d6-pill);
   color: var(--d6-pill-text);
   border-color: transparent;
-  box-shadow: 0 6px 16px rgba(11, 22, 44, 0.16);
+  box-shadow: 0 1px 3px rgba(11, 22, 44, 0.14); /* curta: a fila que desliza cortava a sombra grande a direito */
 }
 .d6-tab-capsula {
   display: inline-flex;
@@ -663,9 +663,16 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 12px 14px;
-  margin: 8px 0 0;
+  padding: 9px 12px;
+  margin: 6px 0 0;
 }
+.d6-partida .d6-selo-modo { width: 38px; height: 38px; }
+.d6-partida-destino .d6-codigo-linha { font-size: 19px; margin-right: 3px; }
+.d6-partida-estado { display: flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+/* Na folha da paragem há o sino ao lado: a hora e o estado ficam um por baixo do outro */
+[data-teste="folha-paragem-scroll"] .d6-partida-estado { flex-direction: column; align-items: flex-end; gap: 4px; }
+/* Uma paragem e as suas partidas: sem caixa à volta (era uma caixa dentro de outra e roubava espaço dos dois lados) */
+.d6-grupo { padding: 4px 2px 6px; border-radius: 16px; }
 .folha-paragem-scroll .d6-partida,
 [data-teste="folha-paragem-scroll"] .d6-partida {
   padding: 10px 12px;
@@ -680,14 +687,14 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
 [data-teste="folha-paragem-scroll"] .d6-eta { font-size: 19px; }
 .d6-partida-meio { flex: 1; min-width: 0; }
 .d6-partida-destino {
-  margin-top: 3px;
   font-size: 15px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.3;
   color: var(--d6-ink);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 /* Com a etiqueta da greve ou do desvio ao lado do operador, a linha pode partir em duas (a 320 px a etiqueta ficava cortada) */
 .d6-partida-sub:has([data-teste="greve-partida"]) { white-space: normal !important; overflow: visible !important; }

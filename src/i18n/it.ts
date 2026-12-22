@@ -1480,4 +1480,6 @@ export const IT: Record<string, string> = {
   "Não deu para procurar. Verifica a ligação e tenta outra vez.": "La ricerca non è riuscita. Controlla la connessione e riprova.",
   "Nada encontrado com esse nome.": "Nessun risultato con questo nome.",
   "Horas do horário. Este vem com {n} min de atraso.": "Orari da tabella. Questo ha {n} min di ritardo.",
+  "Nenhuma das tuas paragens guardadas é deste tipo.": "Nessuna delle tue fermate salvate è di questo tipo.",
+  "depois às {h}": "poi alle {h}",
 };

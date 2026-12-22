@@ -1480,4 +1480,6 @@ export const PL: Record<string, string> = {
   "Não deu para procurar. Verifica a ligação e tenta outra vez.": "Wyszukiwanie się nie powiodło. Sprawdź połączenie i spróbuj ponownie.",
   "Nada encontrado com esse nome.": "Nic nie znaleziono pod tą nazwą.",
   "Horas do horário. Este vem com {n} min de atraso.": "Godziny według rozkładu. Ten jest opóźniony o {n} min.",
+  "Nenhuma das tuas paragens guardadas é deste tipo.": "Żaden z zapisanych przystanków nie jest tego typu.",
+  "depois às {h}": "potem {h}",
 };

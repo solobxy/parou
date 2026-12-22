@@ -6,6 +6,7 @@ import { getFavoriteStopIds } from '../services/pertoApi';
 import { fetchStopDepartures, type ApiStopDeparture } from '../services/transitApi';
 import { formatTransitName, sortDepartures, destinoLegivel, parseDepartureTime } from '../utils/transitFormatter';
 import { nomeParagemFixada, type ParagemComNome } from '../utils/paragemFixada';
+import { agruparPartidas, intercalar } from '../utils/agruparPartidas';
 import { EstadoPartida } from './EstadoPartida';
 import { CartaoPartida } from './CartaoPartida';
 
@@ -74,7 +75,7 @@ export const FavoritasSemLocalizacao: React.FC<{ paragens: ParagemFavorita[]; ao
   }, [chave, tentativa]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div data-teste="favoritas-sem-localizacao" className="d6-card p-3.5">
+    <div data-teste="favoritas-sem-localizacao" className="d6-grupo">
       <div className="flex items-center justify-between gap-2 mb-1">
         <p className="d6-secao">{t('As tuas paragens')}</p>
         <Star className="w-4 h-4 text-[var(--d6-muted)] stroke-[2]" aria-hidden="true" />
@@ -162,35 +163,41 @@ export const ParagensRapidas: React.FC<{
     if (!paragens.length) return;
     const ac = new AbortController();
     for (const p of paragens) {
-      fetchStopDepartures(p.id, 3, ac.signal)
-        .then((r) => setEstados((e) => ({ ...e, [p.id]: { estado: 'pronto', partidas: sortDepartures(r.departures || []).slice(0, 3) } })))
+      fetchStopDepartures(p.id, 9, ac.signal)
+        .then((r) => setEstados((e) => ({ ...e, [p.id]: { estado: 'pronto', partidas: sortDepartures(r.departures || []) } })))
         .catch(() => { if (!ac.signal.aborted) setEstados((e) => (e[p.id]?.estado === 'pronto' ? e : { ...e, [p.id]: { estado: 'erro' } })); });
     }
     return () => ac.abort();
   }, [chave]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!paragens.length) return null;
-  type CartaoRapido = { p: ParagemFavorita; est: Estado; d: ApiStopDeparture | null; i: number };
-  const cartoes: CartaoRapido[] = paragens.flatMap((p): CartaoRapido[] => {
+  type CartaoRapido = { p: ParagemFavorita; est: Estado; d: ApiStopDeparture | null; seguintes: string[] };
+  const cartoes: CartaoRapido[] = intercalar(paragens.map((p): CartaoRapido[] => {
     const est = estados[p.id] || { estado: 'a-calcular' as const };
-    if (est.estado !== 'pronto' || est.partidas.length === 0) return [{ p, est, d: null, i: 0 }];
-    return est.partidas.map((d, i) => ({ p, est, d, i }));
-  }).slice(0, 4);
+    if (est.estado !== 'pronto' || est.partidas.length === 0) return [{ p, est, d: null, seguintes: [] }];
+    return agruparPartidas(est.partidas, (d) => `${d.line_id || d.line_code}|${String(d.destination || '').toLowerCase().trim()}|${d.greve?.estado || ''}`)
+      .map((g) => ({ p, est, d: g.primeira, seguintes: g.seguintes }));
+  }), Math.max(4, paragens.length))
+    // o que passa primeiro vem primeiro; as paragens sem partidas ficam no fim
+    .map((c, i) => ({ c, i, min: c.d ? parseDepartureTime(c.d).minutesDiff : 1e6 }))
+    .sort((a, b) => a.min - b.min || a.i - b.i)
+    .map((x) => x.c);
 
   return (
-    <div data-teste="paragens-rapidas" className="d6-card p-3.5">
+    <div data-teste="paragens-rapidas" className="d6-grupo">
       <div className="flex items-center justify-between gap-2">
         <p className="d6-secao">{t('As tuas paragens')}</p>
+        {/* Era só uma estrela, igual à de guardar; com o nome percebe-se que abre os Favoritos */}
         <button
           type="button"
           onClick={aoVerTodos}
-          className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--d6-muted)] cursor-pointer"
-          aria-label={t('Favoritos')}
+          className="h-10 -my-2 -mr-1 px-2 rounded-full inline-flex items-center gap-0.5 text-[14px] font-semibold text-[var(--d6-muted)] cursor-pointer"
         >
-          <Star className="w-4 h-4 stroke-[2]" aria-hidden="true" />
+          {t('Favoritos')}
+          <ChevronRight className="w-4 h-4 stroke-[2.25]" aria-hidden="true" />
         </button>
       </div>
-      {cartoes.map(({ p, est, d, i }) => {
+      {cartoes.map(({ p, est, d, seguintes }, i) => {
         if (!d) {
           return (
             <button
@@ -221,7 +228,7 @@ export const ParagensRapidas: React.FC<{
             lineName={d.line_name}
             lineCode={d.line_code}
             destination={destinoLegivel(d.destination, d.line_name) || formatTransitName(p.nome)}
-            subtitle={formatTransitName(p.nome)}
+            subtitle={seguintes.length > 0 ? <>{formatTransitName(p.nome)}<span className="max-[359px]:hidden"> · {t('depois às {h}', { h: seguintes[0] })}</span></> : formatTransitName(p.nome)}
             eta={parsed.bigText}
             estado={<EstadoPartida isRealtime={parsed.isRealtime} greve={d.greve?.estado} />}
             className="cursor-pointer"

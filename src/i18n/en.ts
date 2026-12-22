@@ -1596,4 +1596,6 @@ export const EN: Record<string, string> = {
   "Não deu para procurar. Verifica a ligação e tenta outra vez.": "Search didn't work. Check your connection and try again.",
   "Nada encontrado com esse nome.": "Nothing found with that name.",
   "Horas do horário. Este vem com {n} min de atraso.": "Timetable times. This one is running {n} min late.",
+  "Nenhuma das tuas paragens guardadas é deste tipo.": "None of your saved stops are of this type.",
+  "depois às {h}": "then {h}",
 };

@@ -63,10 +63,12 @@ const etiquetaGreve = (dep: any, destino: string) => dep?.greve
   : null;
 
 /** As 3 partidas do cartão de uma paragem: primeiro as que se realizam (numa greve, as sem serviço vão para o fim) */
-function partidasDoCartao(deps: any[]): any[] {
+function partidasDoCartao(deps: any[]): Array<{ primeira: any; seguintes: string[] }> {
   const ordem = sortDepartures(deps);
-  return [...ordem.filter((d: any) => d?.greve !== 'sem-servico'), ...ordem.filter((d: any) => d?.greve === 'sem-servico')].slice(0, 3);
+  const boas = [...ordem.filter((d: any) => d?.greve !== 'sem-servico'), ...ordem.filter((d: any) => d?.greve === 'sem-servico')];
+  return agruparPartidas(boas, (d: any) => [d.operatorId || '', d.lineCode || d.route_short_name || '', String(d.destination || d.headsign || '').toLowerCase().trim(), d.greve || '', d.greveCada || ''].join('|')).slice(0, 3);
 }
+import { agruparPartidas } from '../utils/agruparPartidas';
 import { passagensUnir, partidasParaMostrar, codigosUnir, viagemUnir, motivosFalhaUnir, type PassagemUnir } from '../services/unirAmp';
 import { 
   fetchNearbyTransit, 
@@ -588,7 +590,6 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const aBordoNoMapa = aBordo.fase === 'a-bordo' && aBordo.paragens.length > 1;
   // O painel de baixo tem um só tamanho (27/11/2026: «há pessoas menos tecnológicas que não vão saber estender/diminuir
   // o tamanho dessa aba»): sem pega, sem arrastar e sem o botão de aumentar o mapa
-  const mapaExpandido = false;
   const mapaElRef = useRef<HTMLElement | null>(null);
   const [pesquisarLocal, setPesquisarLocal] = useState<boolean>(false);
   const [pedidoLento, setPedidoLento] = useState<boolean>(false);
@@ -2223,7 +2224,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
       mapRef.current?.invalidateSize();
     }, 320);
     return () => clearTimeout(timer);
-  }, [mapaExpandido, Boolean(linhaAberta)]);
+  }, [Boolean(linhaAberta), localizacaoPronta, conviteCompleto, pesquisarLocal, ajudaLocalizacao]);
 
   // Avisos no topo: até dois, os mais próximos no tempo (26/11/2026: com a greve da CP a decorrer, a do Metro do Porto do dia
   // seguinte, com o serviço a acabar mais cedo nessa noite, ficava escondida porque só se mostrava o primeiro da lista).
@@ -2246,7 +2247,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
       .map((a, i) => ({ a, i, dist: Math.abs((inicioEfetivo(a) || 0) - agora) }))
       .sort((x, y) => x.dist - y.dist || x.i - y.i)
       .slice(0, 2)
-      .map((x) => x.a);
+      .map((x) => x.a)
+      // o segundo só ocupa uma linha se for uma greve: duas obras noutras ruas tapavam uma partida (ficam nos Alertas)
+      .filter((a, i) => i === 0 || a.tipo === 'greve');
   }, [contextualAlerts]);
   /** O que se diz à direita de cada aviso: «Greve» a decorrer, ou quando começa («Hoje 22h», «Amanhã», «Sex») */
   const quandoAviso = (a: CentralAlert): string => {
@@ -2861,7 +2864,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
     >
       {/* Painel: Transportes perto */}
       <aside className="d6-sheet relative z-10 -mt-4 lg:mt-0 lg:!rounded-none [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!mt-0 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!rounded-none [@media(max-height:480px)_and_(min-width:560px)]:max-lg:h-full [@media(max-height:480px)_and_(min-width:560px)]:max-lg:min-w-0 flex-1 min-h-0 lg:flex-none lg:w-[460px] lg:h-full flex flex-col lg:rounded-none lg:shadow-none lg:border-r lg:border-[var(--d6-hairline)]">
-        <span className="d6-grabber lg:!hidden" aria-hidden="true" />
+        {/* Sem pega: o painel não se arrasta (decisão de 27/11/2026) e a pega fazia crer que sim */}
         {/* Cabeçalho (telemóvel): na rota, seta para voltar aos transportes perto */}
         {emRota && (selectedDestination || emViagem) && (
           <div className="lg:hidden shrink-0 px-4 pt-2 pb-2.5">
@@ -2907,10 +2910,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
           </div>
         )}
         {/* Cabeçalho (telemóvel) */}
-        <div className={`${emRota ? 'hidden ' : ''}lg:hidden shrink-0 px-4 pt-3 pb-2`}>
+        <div className={`${emRota ? 'hidden ' : ''}lg:hidden shrink-0 px-4 pt-3.5 pb-2`}>
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="d6-titulo d6-titulo-linha">
+              <h2 className="d6-titulo d6-titulo-linha !text-[18px]">
                 {t('Transportes perto')}
               </h2>
               <p className="sr-only">{subtitulo}</p>
@@ -2939,12 +2942,13 @@ export const PertoView: React.FC<PertoViewProps> = ({
           <div className="flex items-center justify-between">
             {/* O logótipo já está no topo: aqui o título do painel, como no telemóvel */}
             <div>
-              <h2 className="d6-titulo text-[22px]">{t('Transportes perto')}</h2>
+              <h2 className="d6-titulo d6-titulo-linha !text-[20px]">{t('Transportes perto')}</h2>
               <FrescuraDados quando={lastFetchedAt} aoAtualizar={() => loadNearbyDataRef.current?.()} />
             </div>
             <div className="flex items-center gap-3">
               {botaoFavoritos}
-              <div className="flex items-center gap-1.5">
+              {/* Sem localização já o diz o aviso por cima do mapa, com o botão para a ligar */}
+              <div className={`flex items-center gap-1.5 ${gpsStatus === 'active' || gpsStatus === 'requesting' ? '' : 'hidden'}`}>
               <span className={`w-2 h-2 rounded-full ${gpsStatus === 'active' ? 'bg-[#16A34A]' : 'bg-[#6B6B6B]'}`} />
               <span className="text-xs text-[#5C5C5C] font-medium">
                 {t(gpsStatus === 'active' ? (userCoords?.isManual ? 'Local escolhido' : 'GPS ativo') : gpsStatus === 'requesting' ? 'A localizar…' : 'Localização desligada')}
@@ -3016,13 +3020,12 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
         {/* Filtros por modo */}
         {!emRota && (
-        <div className="flex items-center px-2.5 lg:px-4 pb-2.5 lg:py-2 lg:border-b lg:border-[#E6E6E3] gap-1 overflow-x-auto shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex items-center px-3 lg:px-4 pb-2.5 lg:py-2 lg:border-b lg:border-[#E6E6E3] gap-1.5 overflow-x-auto shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(['todos', 'autocarro', 'metro', 'comboio', 'barco', 'favoritos'] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveFilterTab(tab)}
-              disabled={!localizacaoPronta}
-              className={`d6-pill shrink-0 h-9 px-2.5 text-[12px] font-semibold capitalize whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-default ${
+              className={`d6-pill shrink-0 h-10 !px-3.5 text-[14px] font-semibold capitalize whitespace-nowrap cursor-pointer ${
                 tab === 'favoritos' ? 'max-[420px]:hidden' : ''
               } ${
                 activeFilterTab === tab ? 'd6-pill-ativa' : ''
@@ -3153,7 +3156,13 @@ export const PertoView: React.FC<PertoViewProps> = ({
           {!localizacaoPronta && gpsStatus !== 'requesting' ? (
             // Sem localização: primeiro as paragens favoritas com as próximas partidas; depois pontos de partida reais
             <>
-            {favoritasSemLoc.length > 0 && activeFilterTab !== 'todos' && <FavoritasSemLocalizacao paragens={favoritasSemLoc} aoAbrir={abrirFavoritaSemLoc} />}
+            {favoritasSemLoc.length > 0 && activeFilterTab !== 'todos' && (() => {
+              // Os filtros também servem sem localização: escolhem entre as paragens guardadas (e as do mapa)
+              const doModo = activeFilterTab === 'favoritos' ? favoritasSemLoc : favoritasSemLoc.filter((p) => normalizeTransportMode(p.modo || '').toLowerCase() === activeFilterTab);
+              return doModo.length > 0
+                ? <FavoritasSemLocalizacao paragens={doModo} aoAbrir={abrirFavoritaSemLoc} />
+                : <p className="px-1 py-3 text-[14px] text-[var(--d6-muted)]" data-teste="sem-favoritas-do-modo">{t('Nenhuma das tuas paragens guardadas é deste tipo.')}</p>;
+            })()}
             <div data-teste="pontos-partida" className={favoritasSemLoc.length > 0 ? 'pt-3' : undefined}>
               <p className="px-1 pt-1 pb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5C5C5C]">{t('Ou começa por uma estação')}</p>
               <div className="rounded-[14px] border border-[#E6E6E3] divide-y divide-[#E6E6E3] overflow-hidden">
@@ -3223,7 +3232,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 <div
                   key={stop.id}
                   data-teste="paragem-perto"
-                  className={`d6-card p-3.5 cursor-pointer ${
+                  className={`d6-grupo cursor-pointer ${
                     isSelected ? 'ring-2 ring-[var(--d6-pill)]' : ''
                   }`}
                   onClick={() => {
@@ -3271,7 +3280,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                         </div>
                       )}
 
-                      {partidasDoCartao(stopDeps).map((dep: any, dIdx: number) => {
+                      {partidasDoCartao(stopDeps).map(({ primeira: dep, seguintes }, dIdx) => {
                         const parsed = parseDepartureTime(dep);
                         const lineCode = dep.lineCode || dep.route_short_name || stop.lines?.[0]?.code || '—';
                         const lineColor = dep.lineColor || stop.lines?.[0]?.color;
@@ -3302,8 +3311,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
                               subtitle={(
                                 <>
                                   {parsed.delayMinutes != null && <EtiquetaAtraso discreto minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} />}
-                                  {parsed.delayMinutes != null && (dep.operatorName || stop.operatorName) ? ' · ' : ''}
-                                  {dep.operatorName || stop.operatorName || ''}
+                                  {parsed.delayMinutes != null && (seguintes.length > 0 || dep.operatorName || stop.operatorName) ? ' · ' : ''}
+                                  {seguintes.length > 0 ? t('depois às {h}', { h: seguintes.slice(0, parsed.delayMinutes != null ? 1 : 2).join(', ') }) : dep.operatorName || stop.operatorName || ''}
                                   {etiquetaGreve(dep, destination)}
                                   {!dep.greve && <AvisoMesmaHora linha={dep.mesmaHoraQue} />}
                                 </>
@@ -3934,11 +3943,16 @@ export const PertoView: React.FC<PertoViewProps> = ({
         className={`perto-mapa relative order-first lg:order-none w-full shrink-0 lg:shrink lg:flex-1 lg:h-full lg:max-h-none bg-[var(--d6-page)] overflow-hidden select-none transition-[height] duration-300 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!w-[46%] [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!h-full [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!min-h-0 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!max-h-none ${
           selectedStop || emRota
             ? 'h-[24dvh] min-h-[132px] max-h-[28dvh] [@media(max-height:700px)]:max-lg:h-[15dvh] [@media(max-height:700px)]:max-lg:min-h-[96px] [@media(max-height:700px)]:max-lg:max-h-[17dvh]'
-            : !localizacaoPronta && !(localizacaoJaDada && gpsStatus !== 'denied' && gpsStatus !== 'unavailable' && !pedidoLento)
-            ? (gpsStatus === 'denied' || gpsStatus === 'unavailable' || pedidoLento
-                ? (ajudaLocalizacao ? 'h-[84%]' : 'h-[62%] min-h-[340px]')
-                : 'h-[52%] min-h-[320px] max-h-[460px]')
-            : mapaExpandido ? (linhaAberta ? 'h-[78%]' : 'h-[68%]') : 'h-[42%] min-h-[230px] max-h-[400px] [@media(max-height:780px)]:max-lg:h-[34%] [@media(max-height:780px)]:max-lg:min-h-[170px]'
+            // Convite grande da localização aberto por cima do mapa: precisa de espaço
+            : !localizacaoPronta && ajudaLocalizacao
+            ? 'h-[84%]'
+            : !localizacaoPronta && (conviteCompleto || pesquisarLocal)
+            ? 'h-[62%] min-h-[340px]'
+            : !localizacaoPronta && aPedirLocalizacao && !localizacaoJaDada
+            ? 'h-[52%] min-h-[320px] max-h-[460px]'
+            // O mesmo tamanho com e sem localização: o que se vem ver são as partidas (22/12/2026: sem localização o mapa ocupava
+            // mais de metade do ecrã e só cabia uma)
+            : 'h-[35%] min-h-[200px] max-h-[320px] sm:max-h-[420px] [@media(max-height:780px)]:max-lg:h-[32%] [@media(max-height:780px)]:max-lg:min-h-[160px]'
         }`}
       >
         {/* Linha aberta sem nenhum autocarro a enviar a posição (por cima do mapa: não empurra nada) */}

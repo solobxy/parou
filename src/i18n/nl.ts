@@ -1480,4 +1480,6 @@ export const NL: Record<string, string> = {
   "Não deu para procurar. Verifica a ligação e tenta outra vez.": "Zoeken is niet gelukt. Controleer je verbinding en probeer het opnieuw.",
   "Nada encontrado com esse nome.": "Niets gevonden met die naam.",
   "Horas do horário. Este vem com {n} min de atraso.": "Tijden volgens de dienstregeling. Deze is {n} min te laat.",
+  "Nenhuma das tuas paragens guardadas é deste tipo.": "Geen van je bewaarde haltes is van dit type.",
+  "depois às {h}": "daarna {h}",
 };
