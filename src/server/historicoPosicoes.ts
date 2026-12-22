@@ -33,3 +33,14 @@ export function anotarAnteriores(lista: LiveVehicle[], agoraMs: number): void {
 
 export function limparHistoricoPosicoes(): void { historico.clear(); }
 export function tamanhoHistoricoPosicoes(): number { return historico.size; }
+
+/**
+ * Junta à lista nova os autocarros da lista anterior que faltam agora, enquanto a posição medida tiver menos de `maxIdadeS`.
+ * As fontes dos operadores falham por momentos: a 22/12/2026 a da Unir desceu de 245 para 16 autocarros e voltou aos 153 na mesma
+ * hora, e os autocarros piscavam no mapa. Quem abre um autocarro vê sempre a hora da posição; passado o limite, sai como antes.
+ */
+export function manterRecentes(nova: LiveVehicle[], anterior: LiveVehicle[], agoraMs: number, maxIdadeS: number): LiveVehicle[] {
+  const ha = new Set(nova.map((v) => v.id));
+  const guardados = anterior.filter((v) => v.id && !ha.has(v.id) && agoraMs / 1000 - v.timestamp <= maxIdadeS);
+  return guardados.length ? [...nova, ...guardados] : nova;
+}

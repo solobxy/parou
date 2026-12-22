@@ -7,7 +7,7 @@ import { minutosAte } from '../utils/minutos';
 import { getDatabase, registerCacheClearCallback } from './db/gtfsDatabase';
 import { estimativaTub, posicoesTub, viagensTub } from './tubTempoReal';
 import { estimativaCarris, veiculosCarris, viagensCarris } from './carrisTempoReal';
-import { anotarAnteriores } from './historicoPosicoes';
+import { anotarAnteriores, manterRecentes } from './historicoPosicoes';
 import { podarMapa } from './cacheLimitada';
 import { aindaNaOrigem, horaEstimada, soHorario } from './stcpFantasmas';
 import { paragensStcpDoGrupo, pedeTempoReal } from './paragensGrupo';
@@ -344,9 +344,10 @@ export class RealtimeEngine {
     }
 
     if (validVehicles.length > 0) anotarAnteriores(validVehicles, now);
-    vehiclesCache.data = validVehicles;
+    const comRecentes = manterRecentes(validVehicles, vehiclesCache.data, Date.now(), MAX_STALE_AGE_SECS);
+    vehiclesCache.data = comRecentes;
     vehiclesCache.timestamp = now;
-    return validVehicles;
+    return comRecentes;
   }
 
   /**

@@ -5,6 +5,8 @@
 // /greves, /pesquisa e os sitemaps. Cada página tem conteúdo próprio e útil (horários reais,
 // próximas partidas, paragens perto), dados estruturados (schema.org) e liga às outras e à app.
 // =====================================================================================
+import fs from 'node:fs';
+import path from 'node:path';
 import { paragemComVisitas } from './paragensVisitadas';
 import type { Express, Request, Response, NextFunction } from 'express';
 import { dentroDoLimite, ipDe } from '../limites';
@@ -716,16 +718,39 @@ ${oficiais.length ? `<h2>${html(x.anunciadas)}</h2>${oficiais.map((g) => `<div c
 // Fora de Portugal procuram-se metro, comboio, barco e elétrico, e as linhas de zonas de férias e dos aeroportos. As outras linhas
 // de autocarro (milhares, quase iguais em cada língua) ficam abertas em inglês, alemão e francês, mas só a página portuguesa se indexa.
 const OPERADORES_VISITANTES = new Set(['vamus-algarve', 'proximo-faro', 'giro-albufeira', 'sobe-e-desce-tavira', 'a-onda', 'vai-e-vem', 'horarios-do-funchal', 'siga-rodoeste', 'mobicascais']);
+// Esta lista lê ~100 mil horários espalhados pela base. Com a base acabada de trocar (cada publicação e cada dia) demorava 8,5 s
+// de uma só vez e o site parava esse tempo todo (medido a 22/12/2026). Agora calcula-se paragem a paragem, a ceder a vez, e até
+// acabar vale a lista anterior, guardada em disco.
+const FICHEIRO_AEROPORTOS = path.join(process.env.PAROU_DATA_DIR || '/tmp/parou-dados', 'linhas-aeroportos.json');
 let linhasAeroportoMemo: { versao: string; ids: Set<string> } | null = null;
+let aeroportosACalcular = false;
+async function calcularLinhasDosAeroportos(versao: string): Promise<void> {
+  if (aeroportosACalcular) return;
+  aeroportosACalcular = true;
+  try {
+    const bd = getDatabase();
+    const paragens = bd.prepare("SELECT stop_id AS s FROM stops WHERE stop_name LIKE '%aeroporto%'").all() as Array<{ s: string }>;
+    const linhas = bd.prepare('SELECT DISTINCT t.route_id AS r FROM stop_times st JOIN trips t ON t.trip_id = st.trip_id WHERE st.stop_id = ?');
+    const ids = new Set<string>();
+    for (const { s: paragem } of paragens) {
+      for (const x of linhas.all(paragem) as Array<{ r: string }>) ids.add(x.r.replace(/^cmh:/, 'cm:'));
+      await new Promise((ok) => setImmediate(ok));
+    }
+    if (!ids.size) return;
+    linhasAeroportoMemo = { versao, ids };
+    fs.writeFileSync(`${FICHEIRO_AEROPORTOS}.tmp`, JSON.stringify([...ids]));
+    fs.renameSync(`${FICHEIRO_AEROPORTOS}.tmp`, FICHEIRO_AEROPORTOS);
+  } catch { /* base a meio da troca: fica a lista anterior e tenta-se no próximo pedido */ } finally { aeroportosACalcular = false; }
+}
 function linhasDosAeroportos(): Set<string> {
   const versao = String(getVersaoBaseAtiva() || '');
-  if (linhasAeroportoMemo?.versao === versao) return linhasAeroportoMemo.ids;
-  let ids = new Set<string>();
-  try {
-    ids = new Set((getDatabase().prepare("SELECT DISTINCT t.route_id AS r FROM stops s JOIN stop_times st ON st.stop_id = s.stop_id JOIN trips t ON t.trip_id = st.trip_id WHERE s.stop_name LIKE '%aeroporto%'").all() as Array<{ r: string }>).map((x) => x.r.replace(/^cmh:/, 'cm:')));
-  } catch { /* sem base: só contam os modos */ }
-  linhasAeroportoMemo = { versao, ids };
-  return ids;
+  if (!linhasAeroportoMemo) {
+    let ids: string[] = [];
+    try { ids = JSON.parse(fs.readFileSync(FICHEIRO_AEROPORTOS, 'utf8')); } catch { /* primeira vez */ }
+    linhasAeroportoMemo = { versao: '', ids: new Set(ids) };
+  }
+  if (linhasAeroportoMemo.versao !== versao) void calcularLinhasDosAeroportos(versao);
+  return linhasAeroportoMemo.ids;
 }
 function linhaParaVisitantes(op: Operador, l: Linha): boolean {
   const modo = op.modo !== 'Autocarro' ? op.modo : modoDoTipo(l.tipo);
