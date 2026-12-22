@@ -63,12 +63,16 @@ const etiquetaGreve = (dep: any, destino: string) => dep?.greve
   : null;
 
 /** As 3 partidas do cartão de uma paragem: primeiro as que se realizam (numa greve, as sem serviço vão para o fim) */
+/** Com localização, quantas paragens das mais perto aparecem antes das guardadas */
+const PERTO_PRIMEIRO = 3;
+
 function partidasDoCartao(deps: any[]): Array<{ primeira: any; seguintes: string[] }> {
   const ordem = sortDepartures(deps);
   const boas = [...ordem.filter((d: any) => d?.greve !== 'sem-servico'), ...ordem.filter((d: any) => d?.greve === 'sem-servico')];
   return agruparPartidas(boas, (d: any) => [d.operatorId || '', d.lineCode || d.route_short_name || '', String(d.destination || d.headsign || '').toLowerCase().trim(), d.greve || '', d.greveCada || ''].join('|')).slice(0, 3);
 }
 import { agruparPartidas } from '../utils/agruparPartidas';
+import { ordenarPerto } from '../utils/ordemPerto';
 import { passagensUnir, partidasParaMostrar, codigosUnir, viagemUnir, motivosFalhaUnir, type PassagemUnir } from '../services/unirAmp';
 import { 
   fetchNearbyTransit, 
@@ -2014,9 +2018,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
     return partidasParaMostrar(e.passagens, cores, todas ? Infinity : 40);
   };
 
-  // Os cartões vêm por distância; aqui passam a ficar por hora: primeiro a paragem onde passa algo mais cedo
-  // (em empate, a mais perto; sem partidas, no fim). Assim "3 min" nunca aparece depois de "35 min".
-  const paragensPorHora = useMemo(() => {
+  // Primeiro a paragem onde se está, depois as mais perto; à mesma distância a pé, a que tem algo mais cedo (utils/ordemPerto)
+  const paragensPorOrdem = useMemo(() => {
     const proxima = (stop: NearbyStopItem): number => {
       const deps = [...(stop.nextDepartures || []), ...partidasUnirDe(stop)];
       let melhor = Infinity;
@@ -2027,13 +2030,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
       }
       return melhor;
     };
-    return filteredStops
-      .map((stop, i) => ({ stop, i, k: proxima(stop) }))
-      .sort((a, b) => (a.k === b.k ? a.i - b.i : a.k - b.k))
-      .map((x) => x.stop);
+    return ordenarPerto(filteredStops, (s) => Number(s.distanceMeters) || 0, proxima);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filteredStops, unirPorParagem, tiqueUnir]);
-  const paragensVisiveis = useMemo(() => paragensPorHora.slice(0, maxParagens), [paragensPorHora, maxParagens]);
+  const paragensVisiveis = useMemo(() => paragensPorOrdem.slice(0, maxParagens), [paragensPorOrdem, maxParagens]);
   // «Ao vivo» só quando alguma partida à vista vem mesmo do tempo real (Faro e Funchal só têm horário)
   const haTempoReal = useMemo(() => paragensVisiveis.some((st: any) => (st.nextDepartures || []).some((d: any) =>
     d?.isRealtime || d?.is_realtime || d?.state === 'Tempo Real' || d?.state === 'REALTIME' || d?.state === 'TEMPO REAL')), [paragensVisiveis]);
@@ -2856,6 +2856,15 @@ export const PertoView: React.FC<PertoViewProps> = ({
     );
   };
 
+  const asTuasParagens = (lista: ParagemFavorita[]) => (!selectedStop && activeFilterTab === 'todos' && lista.length > 0 ? (
+    <ParagensRapidas
+      paragens={lista.slice(0, 4)}
+      haMais={paragensFavoritas(20).length > 4}
+      aoAbrir={abrirFavoritaSemLoc}
+      aoVerTodos={onAbrirFavoritos}
+    />
+  ) : null);
+
   return (
     <div
       className="relative flex flex-col lg:flex-row [@media(max-height:480px)_and_(min-width:560px)]:max-lg:flex-row w-full h-full bg-[var(--d6-page)] overflow-hidden"
@@ -3145,14 +3154,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
         {/* Lista de paragens */}
         {!emRota && (
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pt-1 pb-4 lg:px-3 lg:pt-3 space-y-2">
-          {!selectedStop && activeFilterTab === 'todos' && favoritasSemLoc.length > 0 && (
-            <ParagensRapidas
-              paragens={favoritasSemLoc.slice(0, 4)}
-              haMais={paragensFavoritas(20).length > 4}
-              aoAbrir={abrirFavoritaSemLoc}
-              aoVerTodos={onAbrirFavoritos}
-            />
-          )}
+          {/* Com localização as guardadas vêm depois das paragens mais perto (em cima do metro, o primeiro é o metro) */}
+          {!localizacaoPronta && !(gpsStatus === 'requesting' && localizacaoJaDada) && asTuasParagens(favoritasSemLoc)}
+          {localizacaoPronta && filteredStops.length === 0 && asTuasParagens(favoritasSemLoc)}
           {!localizacaoPronta && gpsStatus !== 'requesting' ? (
             // Sem localização: primeiro as paragens favoritas com as próximas partidas; depois pontos de partida reais
             <>
@@ -3187,6 +3191,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             </div>
             </>
           ) : !localizacaoPronta ? (
+            <>
             <div className="space-y-2" aria-hidden="true">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="rounded-[14px] border border-[#E6E6E3] p-3.5" style={{ opacity: 1 - i * 0.28 }}>
@@ -3202,6 +3207,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 </div>
               ))}
             </div>
+            {localizacaoJaDada && asTuasParagens(favoritasSemLoc)}
+            </>
           ) : isDbLoading && filteredStops.length === 0 ? (
             <div className="p-8 text-center text-sm text-[#5C5C5C] flex items-center justify-center gap-2">
               <RefreshCw className="w-4 h-4 animate-spin text-[#111111] stroke-[2]" />
@@ -3214,7 +3221,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             </div>
           ) : filteredStops.length > 0 ? (
             <>
-            {paragensVisiveis.map((stop) => {
+            {paragensVisiveis.map((stop, ordemStop) => {
               const isSelected = selectedStop?.id === stop.id;
               const stopDeps = [...(stop.nextDepartures || []), ...partidasUnirDe(stop)];
               const IconeModo = iconeModo(stop.transportMode);
@@ -3229,8 +3236,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 : (outdatedDeps.length > 0 ? (stop.operatorName || 'STCP') : null);
 
               return (
+                <React.Fragment key={stop.id}>
                 <div
-                  key={stop.id}
                   data-teste="paragem-perto"
                   className={`d6-grupo cursor-pointer ${
                     isSelected ? 'ring-2 ring-[var(--d6-pill)]' : ''
@@ -3332,6 +3339,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     </div>
                   )}
                 </div>
+                {ordemStop === Math.min(PERTO_PRIMEIRO, paragensVisiveis.length) - 1
+                  && asTuasParagens(favoritasSemLoc.filter((f) => !paragensVisiveis.slice(0, PERTO_PRIMEIRO).some((s) => s.id === f.id)))}
+                </React.Fragment>
               );
             })}
             {filteredStops.length > paragensVisiveis.length && (
