@@ -5,7 +5,7 @@ import type { Express, Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { todosOsEnderecos, enderecosNasLinguas, PAGINAS_APP, ENDERECOS_GREVES } from './paginas';
+import { todosOsEnderecos, enderecosNasLinguas, enderecosGuias, PAGINAS_APP, ENDERECOS_GREVES } from './paginas';
 import { obterIndice } from './indice';
 
 const PASTA = process.env.PAROU_DATA_DIR || '/tmp/parou-dados';
@@ -23,7 +23,7 @@ function chave(): string {
   return k;
 }
 
-type Estado = { tudo?: number; principais?: number; linguas?: number };
+type Estado = { tudo?: number; principais?: number; linguas?: number; guias?: number };
 function lerEstado(): Estado {
   try { return JSON.parse(fs.readFileSync(FICH_ESTADO, 'utf8')); } catch { return {}; }
 }
@@ -66,9 +66,12 @@ async function talvezEnviar(k: string) {
     } else if (!e.linguas) {
       // Páginas novas em inglês, alemão e francês: avisar uma vez
       if (await enviar(k, enderecosNasLinguas())) { e.linguas = agora; gravarEstado(e); }
+    } else if (!e.guias) {
+      // Guias para visitantes e línguas novas (22/12/2026): avisar uma vez
+      if (await enviar(k, enderecosGuias())) { e.guias = agora; gravarEstado(e); }
     } else if (!e.principais || agora - e.principais > 7 * 24 * 3600_000) {
       const ix = obterIndice();
-      const principais = [...PAGINAS_APP.map((p) => p.loc), ...ENDERECOS_GREVES, ...(ix?.operadores || []).map((o) => `/linhas/${o.slug}`)];
+      const principais = [...PAGINAS_APP.map((p) => p.loc), ...ENDERECOS_GREVES, ...enderecosGuias(), ...(ix?.operadores || []).map((o) => `/linhas/${o.slug}`)];
       if (await enviar(k, principais)) { e.principais = agora; gravarEstado(e); }
     }
   } finally {

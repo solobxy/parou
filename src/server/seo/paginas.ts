@@ -32,6 +32,10 @@ import { HOSPITAIS, UNIVERSIDADES, paragemConfirmaLugar, type Lugar, type TipoLu
 import { FEEDS_COM_FAMILIAS, familias, principal } from '../../seo/familiasLinhas';
 import { proximasDoDia } from '../../seo/proximas';
 import { respostaGreves } from '../../seo/respostaGreves';
+import { IDIOMAS, eIdioma, LOCALES, LANG_HTML, NOME_IDIOMA, type Idioma } from '../../i18n/linguas';
+import { fraseNova, GREVES_NOVAS } from './frasesNovas';
+import { GUIAS, TEXTOS, PASTA_GUIAS, caminhoGuia, caminhoGuias, guiaPorSlug, dadosDoGuia, numerosDe, pelaOrdemDoDia, textoDuracao, type Guia } from './guias';
+const PASTAS_GUIAS = new Set(Object.values(PASTA_GUIAS));
 
 const SITE = 'https://parou.pt';
 const ZONA = 'Europe/Lisbon';
@@ -42,11 +46,17 @@ const ZONA = 'Europe/Lisbon';
 // Sem prefixo é sempre o português; quem escolheu outra língua (cookie parou_idioma) é levado à versão dela.
 // O idioma do pedido segue o código através de um AsyncLocalStorage (várias páginas são montadas em funções assíncronas).
 // ------------------------------------------------------------------------------------
-type Lang = 'pt' | 'en' | 'de' | 'fr';
+type Lang = Idioma;
 export const LINGUAS_PREFIXO = ['en', 'de', 'fr'] as const;
+/** Línguas com página inicial, guias e greves próprias; o resto do site abre em inglês (não se fazem milhares de páginas iguais) */
+export const LINGUAS_GUIAS = ['es', 'it', 'nl', 'pl'] as const;
+const eLinguaGuia = (l: Lang): l is (typeof LINGUAS_GUIAS)[number] => (LINGUAS_GUIAS as readonly string[]).includes(l);
+const COMPLETAS: Lang[] = ['pt', 'en', 'de', 'fr'];
 const idiomaPedido = new AsyncLocalStorage<Lang>();
 const lang = (): Lang => idiomaPedido.getStore() || 'pt';
-const PREFIXO: Record<Lang, string> = { pt: '', en: '/en', de: '/de', fr: '/fr' };
+const PREFIXO: Record<Lang, string> = { pt: '', en: '/en', de: '/de', fr: '/fr', es: '/es', it: '/it', nl: '/nl', pl: '/pl' };
+/** /greves em cada língua: nas línguas novas o endereço leva a palavra que as pessoas procuram */
+const CAMINHO_GREVES: Record<Lang, string> = { pt: '/greves', en: '/en/greves', de: '/de/greves', fr: '/fr/greves', es: '/es/huelgas', it: '/it/scioperi', nl: '/nl/stakingen', pl: '/pl/strajki' };
 /** Endereço de uma página do servidor numa língua ("/" em inglês é "/en") */
 export function urlNoIdioma(caminho: string, l: Lang): string {
   if (l === 'pt') return caminho;
@@ -62,7 +72,8 @@ const ROTA_APP = /^\/(mapa|alertas|sobre|privacidade|termos|apagar-conta|contact
  */
 function localizarLigacoes(doc: string, l: Lang): string {
   if (l === 'pt') return doc;
-  const pre = PREFIXO[l];
+  const pre = eLinguaGuia(l) ? PREFIXO.en : PREFIXO[l];
+  if (eLinguaGuia(l)) doc = doc.replace(/href="\/greves"/g, `href="${CAMINHO_GREVES[l]}"`);
   const comLang = (url: string) => `${url}${url.includes('?') ? '&' : '?'}lang=${l}`;
   return doc
     .replace(/(href|action)="(\/[^"]*)"/g, (m, attr: string, url: string) => {
@@ -79,32 +90,33 @@ const emIngles = (): boolean => lang() !== 'pt';
 /** Texto no idioma do pedido: L('português', 'english', 'deutsch', 'français'). Sem alemão/francês, aparece o inglês. */
 const L = (pt: string, ingles: string, de?: string, fr?: string): string => {
   const l = lang();
-  return l === 'pt' ? pt : l === 'de' ? (de ?? ingles) : l === 'fr' ? (fr ?? ingles) : ingles;
+  return l === 'pt' ? pt : l === 'de' ? (de ?? ingles) : l === 'fr' ? (fr ?? ingles) : eLinguaGuia(l) ? fraseNova(ingles, LINGUAS_GUIAS.indexOf(l)) : ingles;
 };
 /** Um texto nos quatro idiomas (dados como as alternativas de greve) */
 interface Textos { pt: string; en: string; de: string; fr: string }
 const LT = (t: Textos): string => L(t.pt, t.en, t.de, t.fr);
-const LOCALES: Record<Lang, string> = { pt: 'pt-PT', en: 'en-GB', de: 'de-DE', fr: 'fr-FR' };
-const OG_LOCALES: Record<Lang, string> = { pt: 'pt_PT', en: 'en_GB', de: 'de_DE', fr: 'fr_FR' };
-const LANG_HTML: Record<Lang, string> = { pt: 'pt-PT', en: 'en', de: 'de', fr: 'fr' };
+const OG_LOCALES: Record<Lang, string> = { pt: 'pt_PT', en: 'en_GB', de: 'de_DE', fr: 'fr_FR', es: 'es_ES', it: 'it_IT', nl: 'nl_NL', pl: 'pl_PL' };
 const LOCALE = (): string => LOCALES[lang()];
 const num = (n: number): string => n.toLocaleString(LOCALE());
 /** Língua pedida no endereço (/en/…): posta pelo primeiro passo do servidor (ver registarPrefixosIdioma) */
 const idiomaDoEndereco = (req: Request): Lang | undefined => (req as any).parouIdiomaUrl as Lang | undefined;
-const eLang = (v: unknown): v is Lang => v === 'pt' || v === 'en' || v === 'de' || v === 'fr';
+const eLang = eIdioma;
 /** Primeiro passo de cada rota: fixa o idioma do pedido para tudo o que vem a seguir */
 const comIdioma = (req: Request, res: Response, next: NextFunction) => {
   const doEndereco = idiomaDoEndereco(req);
   if (doEndereco) return idiomaPedido.run(doEndereco, () => next());
   // Sem prefixo: ?lang=en leva à versão inglesa; quem escolheu outra língua (cookie) também lá vai parar
   const q = String(req.query.lang || '');
-  const c = /(?:^|;\s*)parou_idioma=(en|de|fr)(?:;|$)/.exec(req.headers.cookie || '')?.[1];
-  const quer: Lang | undefined = eLang(q) ? q : (c as Lang | undefined);
+  const c = /(?:^|;\s*)parou_idioma=(en|de|fr|es|it|nl|pl)(?:;|$)/.exec(req.headers.cookie || '')?.[1];
+  const quer0: Lang | undefined = eLang(q) ? q : (c as Lang | undefined);
+  const greves = req.path === '/greves';
+  // Espanhol, italiano, neerlandês e polaco só têm página própria das greves; as outras abrem em inglês
+  const quer: Lang | undefined = quer0 && eLinguaGuia(quer0) && !greves ? 'en' : quer0;
   if (req.method === 'GET' && quer && quer !== 'pt') {
     const url = new URL(req.originalUrl, SITE);
     url.searchParams.delete('lang');
     res.setHeader('Vary', 'Cookie');
-    return void res.redirect(eLang(q) ? 301 : 302, `${PREFIXO[quer]}${url.pathname}${url.search}`);
+    return void res.redirect(eLang(q) ? 301 : 302, `${greves ? CAMINHO_GREVES[quer] : `${PREFIXO[quer]}${url.pathname}`}${url.search}`);
   }
   idiomaPedido.run('pt', () => next());
 };
@@ -115,10 +127,23 @@ const comIdioma = (req: Request, res: Response, next: NextFunction) => {
  */
 export function registarPrefixosIdioma(app: Express) {
   app.use((req, res, next) => {
-    const m = /^\/(en|de|fr)(\/.*)?$/.exec(req.path);
+    const m = /^\/(en|de|fr|es|it|nl|pl)(\/.*)?$/.exec(req.path);
     if (!m) return next();
     const l = m[1] as Lang;
     const resto = m[2] || '/';
+    // Guias (/en/guides/…, /es/guias/…) e greves nas línguas novas (/es/huelgas): endereços com a palavra de cada língua
+    const g = resto.endsWith('/') ? null : /^\/([a-z]+)(\/[a-z0-9-]+)?$/.exec(resto);
+    if (g && PASTAS_GUIAS.has(g[1])) {
+      if (g[1] !== PASTA_GUIAS[l]) return void res.redirect(301, `${caminhoGuias(l)}${g[2] || ''}`);
+      (req as any).parouIdiomaUrl = l;
+      req.url = `/guias${g[2] || ''}${req.url.slice(req.path.length)}`;
+      return next();
+    }
+    if (eLinguaGuia(l)) {
+      if (`/${l}${resto}` === CAMINHO_GREVES[l]) { (req as any).parouIdiomaUrl = l; req.url = `/greves${req.url.slice(req.path.length)}`; return next(); }
+      if (resto === '/greves') return void res.redirect(301, CAMINHO_GREVES[l]);
+      if (resto !== '/' && ROTA_SEO.test(resto)) return void res.redirect(302, `/en${req.originalUrl.slice(3)}`);
+    }
     if (resto !== '/' && resto.endsWith('/')) return void res.redirect(301, `/${l}${resto.replace(/\/+$/, '')}${req.url.slice(req.path.length)}`);
     if (resto !== '/' && !ROTA_SEO.test(resto)) {
       // Não é uma página do servidor: abre a app nessa língua
@@ -142,6 +167,8 @@ interface OpcoesPagina {
   caminho: string; // canónico, ex.: /linhas/stcp (em português; nas outras línguas leva o prefixo)
   /** false = esta página só existe em português para os motores de pesquisa (as versões noutras línguas não são indexadas) */
   outrasLinguas?: boolean;
+  /** endereço próprio em cada língua (guias, greves); sem isto é o mesmo caminho com o prefixo da língua */
+  caminhos?: Partial<Record<Lang, string>>;
   corpo: string;
   migalhas?: Migalha[];
   jsonld?: object[];
@@ -283,20 +310,23 @@ html[data-tema=porto] footer.rodape{background:#EDF2FA;border-color:#DAE3F1;colo
 
 const SCRIPT_TEMA = `try{var t=localStorage.getItem('parou_tema');if(t==='escuro'||t==='ambar'||t==='porto'){document.documentElement.setAttribute('data-tema',t);var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',t==='escuro'?'#161618':t==='ambar'?'#FFE9D2':'#FFFFFF')}}catch(e){}`;
 
-const NOME_IDIOMA: Record<Lang, string> = { pt: 'Português', en: 'English', de: 'Deutsch', fr: 'Français' };
 // Bandeiras (as mesmas da app) em SVG simples
 const BANDEIRA_SVG: Record<Lang, string> = {
   pt: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><rect width="30" height="20" fill="#F00"/><rect width="12" height="20" fill="#060"/><circle cx="12" cy="10" r="5.2" fill="none" stroke="#FC0" stroke-width="1.1"/><path d="M12 4.8C9.6 4.8 8.4 6.6 8.4 8.6V11.4C8.4 13.2 10 14.8 12 15.6 14 14.8 15.6 13.2 15.6 11.4V8.6C15.6 6.6 14.4 4.8 12 4.8Z" fill="#F00" stroke="#fff" stroke-width=".55"/><path d="M12 7.2C10.9 7.2 10.4 8 10.4 8.9V11C10.4 11.9 11 12.6 12 13 13 12.6 13.6 11.9 13.6 11V8.9C13.6 8 13.1 7.2 12 7.2Z" fill="#fff"/><circle cx="12" cy="10" r=".9" fill="#039"/></svg>',
   en: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><clipPath id="gbs"><path d="M0 0v20h30V0z"/></clipPath><clipPath id="gbt"><path d="M30 15h30v15zv15h-30zh-30v-15zv-15h30z" transform="scale(.5 .6667)"/></clipPath><g clip-path="url(#gbs)"><path d="M0 0v20h30V0z" fill="#012169"/><path d="M0 0L30 20M30 0L0 20" stroke="#fff" stroke-width="4"/><path d="M0 0L30 20M30 0L0 20" clip-path="url(#gbt)" stroke="#C8102E" stroke-width="2.6"/><path d="M15 0v20M0 10h30" stroke="#fff" stroke-width="6.6"/><path d="M15 0v20M0 10h30" stroke="#C8102E" stroke-width="4"/></g></svg>',
   de: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><rect width="30" height="20" fill="#FFCE00"/><rect width="30" height="13.34" fill="#D00"/><rect width="30" height="6.67"/></svg>',
   fr: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><rect width="30" height="20" fill="#fff"/><rect width="10" height="20" fill="#0055A4"/><rect x="20" width="10" height="20" fill="#EF4135"/></svg>',
+  es: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><rect width="30" height="20" fill="#AA151B"/><rect y="5" width="30" height="10" fill="#F1BF00"/><rect x="7.2" y="7.4" width="4" height="5.2" rx="1.2" fill="#AA151B"/></svg>',
+  it: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><rect width="30" height="20" fill="#fff"/><rect width="10" height="20" fill="#009246"/><rect x="20" width="10" height="20" fill="#CE2B37"/></svg>',
+  nl: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><rect width="30" height="20" fill="#fff"/><rect width="30" height="6.67" fill="#AE1C28"/><rect y="13.33" width="30" height="6.67" fill="#21468B"/></svg>',
+  pl: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><rect width="30" height="20" fill="#fff"/><rect y="10" width="30" height="10" fill="#DC143C"/></svg>',
 };
 
 // Troca de idioma nas páginas do servidor: guarda a escolha (cookie para o servidor, localStorage para a app) e recarrega
 const SCRIPT_IDIOMA = `function parouIdioma(l){try{localStorage.setItem('parou_idioma',l)}catch(e){}try{document.cookie='parou_idioma='+l+';path=/;max-age=31536000;samesite=lax'}catch(e){}}document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-idioma]');if(b){parouIdioma(b.getAttribute('data-idioma'));if(!b.getAttribute('href'))location.reload()}});`;
 
 // Troca as datas por "hoje/amanhã/ontem" no browser (no dia em que se vê a página, hora de Lisboa)
-const SCRIPT_QUANDO = `(function(){var L=(document.documentElement.lang||'pt').slice(0,2),W={pt:['ontem','hoje','amanhã',' às '],en:['yesterday','today','tomorrow',' at '],de:['gestern','heute','morgen',' um '],fr:['hier','aujourd\\'hui','demain',' à ']}[L]||null;if(!W)return;var f=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'});function d(x){var p=f.format(x).split('-');return Date.UTC(+p[0],+p[1]-1,+p[2])/864e5}var h=d(new Date());document.querySelectorAll('time[data-quando]').forEach(function(t){var x=new Date(t.getAttribute('datetime'));if(isNaN(x))return;var n=Math.round(d(x)-h);if(n<-1||n>1)return;var hm=t.getAttribute('data-quando');t.textContent=W[n+1]+(hm?W[3]+hm+(L==='de'?' Uhr':''):'')})})();`;
+const SCRIPT_QUANDO = `(function(){var L=(document.documentElement.lang||'pt').slice(0,2),W={pt:['ontem','hoje','amanhã',' às '],en:['yesterday','today','tomorrow',' at '],de:['gestern','heute','morgen',' um '],fr:['hier','aujourd\\'hui','demain',' à '],es:['ayer','hoy','mañana',' a las '],it:['ieri','oggi','domani',' alle '],nl:['gisteren','vandaag','morgen',' om '],pl:['wczoraj','dziś','jutro',' o ']}[L]||null;if(!W)return;var f=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'});function d(x){var p=f.format(x).split('-');return Date.UTC(+p[0],+p[1]-1,+p[2])/864e5}var h=d(new Date());document.querySelectorAll('time[data-quando]').forEach(function(t){var x=new Date(t.getAttribute('datetime'));if(isNaN(x))return;var n=Math.round(d(x)-h);if(n<-1||n>1)return;var hm=t.getAttribute('data-quando');t.textContent=W[n+1]+(hm?W[3]+hm+(L==='de'?' Uhr':''):'')})})();`;
 
 function migalhasHtml(m: Migalha[]): string {
   if (!m.length) return '';
@@ -319,16 +349,18 @@ function rodape(): string {
 }
 
 /** Botões das línguas: ligações para a mesma página noutra língua (o Google também as segue) */
-function seletorIdiomas(caminho: string): string {
-  return `<p class="idiomas" role="group" aria-label="${L('Idioma', 'Language', 'Sprache', 'Langue')}">${(['pt', 'en', 'de', 'fr'] as Lang[]).map((l) => l === lang()
+function seletorIdiomas(versoes: Partial<Record<Lang, string>>): string {
+  // Numa página que não existe numa língua, o botão leva à página inicial dessa língua
+  return `<p class="idiomas" role="group" aria-label="${L('Idioma', 'Language', 'Sprache', 'Langue')}">${IDIOMAS.map((l) => l === lang()
     ? `<span class="idioma ativo" lang="${LANG_HTML[l]}" aria-current="true">${BANDEIRA_SVG[l]}${NOME_IDIOMA[l]}</span>`
-    : `<a class="idioma" lang="${LANG_HTML[l]}" hreflang="${LANG_HTML[l]}" href="${html(urlNoIdioma(caminho, l))}" data-idioma="${l}">${BANDEIRA_SVG[l]}${NOME_IDIOMA[l]}</a>`).join('')}</p>`;
+    : `<a class="idioma" lang="${LANG_HTML[l]}" hreflang="${LANG_HTML[l]}" href="${html(versoes[l] ?? PREFIXO[l])}" data-idioma="${l}">${BANDEIRA_SVG[l]}${NOME_IDIOMA[l]}</a>`).join('')}</p>`;
 }
 
 /** As versões da mesma página em cada língua (hreflang), para o Google mostrar a certa a cada pessoa */
-function alternativas(caminho: string): string {
-  const linhas = (['pt', 'en', 'de', 'fr'] as Lang[]).map((l) => `<link rel="alternate" hreflang="${LANG_HTML[l]}" href="${html(SITE + urlNoIdioma(caminho, l))}">`);
-  linhas.push(`<link rel="alternate" hreflang="x-default" href="${html(SITE + caminho)}">`);
+function alternativas(versoes: Partial<Record<Lang, string>>): string {
+  const linhas = IDIOMAS.filter((l) => versoes[l]).map((l) => `<link rel="alternate" hreflang="${LANG_HTML[l]}" href="${html(SITE + versoes[l])}">`);
+  // Quem não tem versão própria: nos guias é o inglês (são para quem visita), no resto a página portuguesa
+  linhas.push(`<link rel="alternate" hreflang="x-default" href="${html(SITE + (versoes.pt?.startsWith('/guias') ? versoes.en : versoes.pt))}">`);
   return linhas.join('');
 }
 
@@ -351,7 +383,8 @@ function pagina(o: OpcoesPagina): string {
   const ingles = emIngles() && o.outrasLinguas === false;
   const indexavel = o.indexar !== false && !ingles;
   // O canónico é o da própria língua (/en/linhas/…); as páginas que só se indexam em português apontam para a portuguesa
-  const canonico = `${SITE}${ingles ? o.caminho : urlNoIdioma(o.caminho, lang())}`;
+  const canonico = `${SITE}${ingles ? o.caminho : o.caminhos?.[lang()] ?? urlNoIdioma(o.caminho, lang())}`;
+  const versoes: Partial<Record<Lang, string>> = o.caminhos ?? Object.fromEntries((o.caminho === '/' ? IDIOMAS : COMPLETAS).map((l) => [l, urlNoIdioma(o.caminho, l)]));
   const titulo = o.titulo;
   // Descrição inteira (até ~155 caracteres), sem reticências: frases completas, nunca cortada a meio
   const desc = descricaoInteira(o.descricao);
@@ -373,7 +406,7 @@ function pagina(o: OpcoesPagina): string {
 <meta name="description" content="${html(desc)}">
 <meta name="robots" content="${indexavel ? 'index, follow, max-image-preview:large, max-snippet:-1' : 'noindex, follow'}">
 <link rel="canonical" href="__PAROU_CANONICO__"><!--PAROU_ALTERNATIVAS-->
-<meta property="og:type" content="website"><meta property="og:site_name" content="PAROU"><meta property="og:locale" content="${OG_LOCALES[lang()]}">${(['pt', 'en', 'de', 'fr'] as Lang[]).filter((l) => l !== lang()).map((l) => `<meta property="og:locale:alternate" content="${OG_LOCALES[l]}">`).join('')}
+<meta property="og:type" content="website"><meta property="og:site_name" content="PAROU"><meta property="og:locale" content="${OG_LOCALES[lang()]}">${(Object.keys(versoes) as Lang[]).filter((l) => l !== lang()).map((l) => `<meta property="og:locale:alternate" content="${OG_LOCALES[l]}">`).join('')}
 <meta property="og:url" content="__PAROU_CANONICO__"><meta property="og:title" content="${html(titulo)}"><meta property="og:description" content="${html(desc)}">
 <meta property="og:image" content="${SITE}${o.imagem || '/og-image.png'}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${html(titulo)}"><meta name="twitter:description" content="${html(desc)}"><meta name="twitter:image" content="${SITE}${o.imagem || '/og-image.png'}">
@@ -396,8 +429,8 @@ ${o.corpo.includes('data-quando=') ? `<script>${SCRIPT_QUANDO}</script>` : ''}
   // que já levam os endereços certos de cada língua
   return localizarLigacoes(doc, lang())
     .split('__PAROU_CANONICO__').join(html(canonico))
-    .replace('<!--PAROU_IDIOMAS-->', () => seletorIdiomas(o.caminho))
-    .replace('<!--PAROU_ALTERNATIVAS-->', () => (o.indexar !== false && o.outrasLinguas !== false ? alternativas(o.caminho) : ''));
+    .replace('<!--PAROU_IDIOMAS-->', () => seletorIdiomas(versoes))
+    .replace('<!--PAROU_ALTERNATIVAS-->', () => (o.indexar !== false && o.outrasLinguas !== false ? alternativas(versoes) : ''));
 }
 
 function chip(l: Linha): string {
@@ -474,7 +507,7 @@ const NOME_TIPO_DIA_FR: Record<TipoDia, string> = { uteis: 'Jours ouvrables', sa
 const tab = <T,>(en: T, de: T, fr: T): T => (lang() === 'de' ? de : lang() === 'fr' ? fr : en);
 
 /** Nome do modo no idioma do pedido (Autocarro / Bus) */
-function nomeModo(modo: string): string { return emIngles() ? tab(NOME_MODO_EN, NOME_MODO_DE, NOME_MODO_FR)[modo] || modo : modo; }
+function nomeModo(modo: string): string { return emIngles() ? (eLinguaGuia(lang()) ? L('', NOME_MODO_EN[modo] || modo) : tab(NOME_MODO_EN, NOME_MODO_DE, NOME_MODO_FR)[modo]) || modo : modo; }
 /** "autocarros" / "buses" */
 function pluralModo(modo: string): string { return emIngles() ? tab(MODO_PLURAL_EN, MODO_PLURAL_DE, MODO_PLURAL_FR)[modo] || L('', 'transport', 'Verkehrsmittel', 'transports') : MODO_PLURAL[modo] || 'transportes'; }
 function nomeRegiao(r: string): string { return emIngles() ? tab(NOME_REGIAO_EN, NOME_REGIAO_DE, NOME_REGIAO_FR)[r] || r : NOME_REGIAO[r] || r; }
@@ -538,7 +571,7 @@ function paginaInicioIdioma(): string {
     [L('', 'Which cities and operators does it cover?', 'Welche Städte und Verkehrsunternehmen sind dabei?', 'Quelles villes et quels opérateurs ?'),
       L('', `Lisbon, Porto, Braga, Coimbra, the Algarve, Madeira and more: ${ix ? num(ix.operadores.length) : 'dozens of'} operators, including Carris, Carris Metropolitana, Metro de Lisboa, Metro do Porto, STCP and CP trains.`, `Lissabon, Porto, Braga, Coimbra, die Algarve, Madeira und mehr: ${ix ? num(ix.operadores.length) : 'Dutzende'} Verkehrsunternehmen, darunter Carris, Carris Metropolitana, Metro de Lisboa, Metro do Porto, STCP und die Züge der CP.`, `Lisbonne, Porto, Braga, Coimbra, l'Algarve, Madère et plus : ${ix ? num(ix.operadores.length) : 'des dizaines d\''} opérateurs, dont Carris, Carris Metropolitana, Metro de Lisboa, Metro do Porto, STCP et les trains CP.`)],
     [L('', 'Does it show real-time arrivals?', 'Zeigt sie Ankünfte in Echtzeit?', 'Affiche-t-elle les passages en temps réel ?'),
-      L('', 'Yes, wherever the operator publishes it (for example Carris Metropolitana, STCP, Metro do Porto and TUB). Elsewhere it shows the official timetable.', 'Ja, überall dort, wo das Verkehrsunternehmen sie veröffentlicht (zum Beispiel Carris Metropolitana, STCP, Metro do Porto und TUB). Sonst zeigt sie den offiziellen Fahrplan.', 'Oui, partout où l\'opérateur la publie (par exemple Carris Metropolitana, STCP, Metro do Porto et TUB). Ailleurs, elle affiche l\'horaire officiel.')],
+      L('', 'Yes, wherever the operator publishes it (for example Carris, Carris Metropolitana, STCP and Metro de Lisboa). Elsewhere it shows the official timetable.', 'Ja, überall dort, wo das Verkehrsunternehmen sie veröffentlicht (zum Beispiel Carris, Carris Metropolitana, STCP und Metro de Lisboa). Sonst zeigt sie den offiziellen Fahrplan.', 'Oui, partout où l\'opérateur la publie (par exemple Carris, Carris Metropolitana, STCP et Metro de Lisboa). Ailleurs, elle affiche l\'horaire officiel.')],
     [L('', 'Can it plan a trip from A to B?', 'Kann sie eine Route von A nach B planen?', 'Peut-elle calculer un trajet de A à B ?'),
       L('', 'Yes. Type where you want to go (a street, a shopping centre, a monument) and PAROU shows the best bus, metro, train and ferry connections with today\'s timetables, including the walking parts.', 'Ja. Gib ein, wohin du willst (eine Straße, ein Einkaufszentrum, ein Denkmal), und PAROU zeigt die besten Verbindungen mit Bus, U-Bahn, Zug und Fähre nach den heutigen Fahrplänen, mit den Fußwegen.', 'Oui. Indiquez où vous allez (une rue, un centre commercial, un monument) et PAROU affiche les meilleures correspondances en bus, métro, train et bateau avec les horaires du jour, trajets à pied compris.')],
     [L('', 'Does it warn about strikes?', 'Warnt sie vor Streiks?', 'Prévient-elle des grèves ?'),
@@ -547,6 +580,8 @@ function paginaInicioIdioma(): string {
   const corpo = `<h1>${L('', 'PAROU — buses, metro and trains in Portugal, in real time', 'PAROU — Busse, U-Bahn und Züge in Portugal, in Echtzeit', 'PAROU — bus, métro et trains au Portugal, en temps réel')}</h1>
 <p class="sub">${L('', 'See what is coming near you right now, plan your trip and check the timetables of buses, metro, trains and ferries all over Portugal. Free, no ads, no sign-up.', 'Sieh, was gerade in deiner Nähe fährt, plane deine Fahrt und finde die Fahrpläne von Bussen, U-Bahn, Zügen und Fähren in ganz Portugal. Kostenlos, ohne Werbung, ohne Anmeldung.', 'Voyez ce qui passe près de vous en ce moment, préparez votre trajet et consultez les horaires des bus, métros, trains et bateaux dans tout le Portugal. Gratuit, sans publicité, sans inscription.')}</p>
 <p><a class="btn laranja" href="/">${L('', 'Open PAROU', 'PAROU öffnen', 'Ouvrir PAROU')}</a> <a class="btn claro" href="/linhas">${L('', 'Lines and timetables', 'Linien und Fahrpläne', 'Lignes et horaires')}</a></p>
+<h2>${html(TEXTOS[lang()].guias)}</h2>
+${grelhaGuias(GUIAS)}
 <h2>${L('', 'Timetables by operator', 'Fahrpläne nach Verkehrsunternehmen', 'Horaires par opérateur')}</h2>
 <div class="grelha ops">${ops.map((o) => `<a href="/linhas/${o.slug}"><b>${html(o.nome)}</b><small>${html(nomeModo(o.modo))} · ${nLinhas(o.linhas.length)}</small></a>`).join('')}</div>
 <h2>${L('', 'By city', 'Nach Stadt', 'Par ville')}</h2><p>${CIDADES.slice(0, 18).map((c) => `<a href="/cidade/${c.slug}">${html(c.nome)}</a>`).join(' · ')} · <a href="/cidades">${L('', 'all cities', 'alle Städte', 'toutes les villes')}</a></p>
@@ -564,6 +599,136 @@ ${perguntas.map(([q, r]) => `<details><summary>${html(q)}</summary><div class="d
       { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: perguntas.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })) },
     ],
   });
+}
+
+// ------------------------------------------------------------------------------------
+// Guias (guias.ts): «do aeroporto ao centro», «de Lisboa a Sintra»… nas oito línguas
+// ------------------------------------------------------------------------------------
+const caminhosDoGuia = (g: Guia): Record<Lang, string> => Object.fromEntries(IDIOMAS.map((l) => [l, caminhoGuia(g, l)])) as Record<Lang, string>;
+const caminhosGuias = (): Record<Lang, string> => Object.fromEntries(IDIOMAS.map((l) => [l, caminhoGuias(l)])) as Record<Lang, string>;
+function grelhaGuias(gs: Guia[]): string {
+  const l = lang();
+  const x = TEXTOS[l];
+  return `<div class="grelha">${gs.map((g) => `<a href="${caminhoGuia(g, l)}"><b>${html(g.nomeDe[l])} → ${html(g.nomePara[l])}</b><small>${html(maiuscula(x.modo[g.modo]))} · ${html(g.nomeOperador)}</small></a>`).join('')}</div>`;
+}
+const maiuscula = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+/** «22 de dezembro» na língua da página */
+const diaPorExtenso = (d: DateTime): string => d.setLocale(LOCALE()).toLocaleString({ day: 'numeric', month: 'long' });
+
+function paginaListaGuias(): string {
+  const l = lang();
+  const x = TEXTOS[l];
+  const aeroportos = GUIAS.filter((g) => g.id.startsWith('aeroporto'));
+  const corpo = `<h1>${html(x.todos)}</h1><p class="sub">${html(x.intro)}</p>
+<h2>${html(x.aeroportos)}</h2>${grelhaGuias(aeroportos)}
+<h2>${html(maiuscula(x.modo.comboio))}</h2>${grelhaGuias(GUIAS.filter((g) => g.modo === 'comboio'))}
+<p><a class="btn laranja" href="/">${L('Abrir a PAROU', 'Open PAROU', 'PAROU öffnen', 'Ouvrir PAROU')}</a> <a class="btn claro" href="/greves">${html(x.verGreves)}</a></p>`;
+  return pagina({ titulo: `${x.todos} | PAROU`, descricao: x.intro, caminho: '/guias', caminhos: caminhosGuias(), corpo,
+    migalhas: [{ nome: L('Início', 'Home', 'Start', 'Accueil'), url: '/' }, { nome: x.guias, url: caminhoGuias(l) }] });
+}
+
+async function paginaGuia(g: Guia): Promise<string | null> {
+  const l = lang();
+  const x = TEXTOS[l];
+  const agora = DateTime.now().setZone(ZONA);
+  // De madrugada (antes das 3 h) ainda corre o dia anterior no horário; a página fala do dia que começa
+  const { ida, volta } = dadosDoGuia(g, agora);
+  const n = numerosDe(ida);
+  if (!n) return null;
+  const de = g.nomeDe[l], para = g.nomePara[l], modo = x.modo[g.modo];
+  const dur = textoDuracao(n.duracaoMin);
+  const { greves, completo } = await grevesPartilhadas().catch(() => ({ greves: [] as GreveResumo[], completo: false }));
+  const chave = OPERADORES_GREVE.find((o) => o.slug === g.operador)?.chave;
+  const greve = chave ? grevesDoOperador(greves, chave, completo) : null;
+  const emGreve = greve?.estado === 'ativa';
+  const diasGreve = greve ? diasDasGreves([...greve.ativas, ...greve.futuras]) : '';
+  const dia = diaPorExtenso(agora);
+  const agoraS = agora.hour * 3600 + agora.minute * 60 + agora.second;
+  const proximas = ida.filter((v) => v.parte >= agoraS && v.parte < 27 * 3600).slice(0, 6);
+  const perguntas: Array<[string, string]> = [
+    [x.qDura(de, para), x.rDura(dur)],
+    [x.qUltima(de, para), x.rUltima(n.ultima, dia)],
+    ...(greve && (emGreve || greve.estado === 'nenhuma' || greve.estado === 'anunciada') ? [[x.qGreve(g.nomeOperador), emGreve ? x.greveSim(g.nomeOperador) : `${x.greveNao(g.nomeOperador)}${diasGreve ? ` ${LT(PILULA_GREVE.anunciada)}: ${diasGreve}.` : ''}`] as [string, string]] : []),
+  ];
+  const tabela = (vs: ReturnType<typeof pelaOrdemDoDia>): string => {
+    const porHora = new Map<string, string[]>();
+    for (const v of pelaOrdemDoDia(vs)) { const h = hora(v.parte); porHora.set(h.slice(0, 2), [...(porHora.get(h.slice(0, 2)) || []), h.slice(3)]); }
+    return `<table class="horas">${[...porHora].map(([h, ms]) => `<tr><td>${h}</td><td>${ms.join(' &nbsp; ')}</td></tr>`).join('')}</table>`;
+  };
+  const greves0 = chave ? (l === 'pt' || COMPLETAS.includes(l) ? `/greves/${g.operador}` : '/greves') : '/greves';
+  const corpo = `<h1>${html(x.titulo(de, para, modo))}</h1>
+<p class="sub resposta">${html(x.resposta({ de, para, modo, dur, n: n.total, p: n.primeira, u: n.ultima, cada: n.cada, op: g.nomeOperador }))}</p>
+${emGreve || greve?.estado === 'anunciada' ? `<div class="aviso"><b>${html(emGreve ? x.greveSim(g.nomeOperador) : `${g.nomeOperador} · ${LT(PILULA_GREVE.anunciada)}`)}</b>${diasGreve ? ` (${html(diasGreve)})` : ''} · <a href="${greves0}">${html(x.verGreves)}</a></div>` : ''}
+<div class="resumo"><div><b>${dur}</b><span>${html(x.duracao)}</span></div><div><b>${n.primeira}</b><span>${html(x.primeira)}</span></div><div><b>${n.ultima}</b><span>${html(x.ultima)}</span></div>${n.cada ? `<div><b>${html(x.cadaValor(n.cada))}</b><span>${html(x.cada)}</span></div>` : `<div><b>${n.total}</b><span>${html(x.porDia)}</span></div>`}</div>
+<p><a class="btn laranja" href="/?local=${g.lat.toFixed(5)},${g.lon.toFixed(5)}&amp;nome=${encodeURIComponent(g.nomeDe[l])}">${html(x.aoVivo)}</a></p>
+<h2>${html(x.proximas)}</h2>
+${proximas.length ? `<ul class="lista">${proximas.map((v) => `<li><span class="linha"><b>${hora(v.parte)}</b><span class="t">${html(para)}<small>${html(textoDuracao(Math.round((v.chega - v.parte) / 60)))}${v.linha ? ` · ${html(v.linha)}` : ''}</small></span><span class="dir">${hora(v.chega)}</span></span></li>`).join('')}</ul>` : `<p>${html(x.semMais)}</p>`}
+<h2>${html(x.dicas)}</h2><ul class="dicas">${g.dicas[l].map((d) => `<li>${html(d)}</li>`).join('')}</ul>
+<h2>${html(x.precos)}</h2><p>${html(x.precosTexto)} <a href="${html(g.bilhetes)}" rel="noopener" target="_blank">${html(x.precosLink)}</a></p>
+<h2>${html(x.horario)}</h2><p class="nota">${html(x.notaHorario(dia))}</p>
+<details${ida.length <= 60 ? ' open' : ''}><summary>${html(x.ida)}: ${html(de)} → ${html(para)}</summary><div class="dentro">${tabela(ida)}</div></details>
+${volta.length ? `<details><summary>${html(x.volta)}: ${html(para)} → ${html(de)}</summary><div class="dentro">${tabela(volta)}</div></details>` : ''}
+<h2>${html(x.perguntas)}</h2>
+${perguntas.map(([q, r]) => `<details><summary>${html(q)}</summary><div class="dentro"><p>${html(r)}</p></div></details>`).join('')}
+<h2>${html(x.mais)}</h2>${grelhaGuias(GUIAS.filter((o) => o.id !== g.id).sort((a, b) => Number(b.feed === g.feed) - Number(a.feed === g.feed)).slice(0, 6))}`;
+  const curto = `${x.titulo(de, para, modo)}`;
+  return pagina({
+    titulo: curto.length <= 52 ? `${curto} | PAROU` : cortar(curto, 62),
+    descricao: x.descricao({ de, para, modo, dur, p: n.primeira, u: n.ultima }),
+    caminho: caminhoGuia(g, 'pt'), caminhos: caminhosDoGuia(g), corpo,
+    migalhas: [{ nome: L('Início', 'Home', 'Start', 'Accueil'), url: '/' }, { nome: x.guias, url: caminhoGuias(l) }, { nome: `${de} – ${para}`, url: caminhoGuia(g, l) }],
+    jsonld: [
+      { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: perguntas.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })) },
+      { '@context': 'https://schema.org', '@type': 'WebPage', name: curto, inLanguage: LANG_HTML[l], dateModified: agora.toISODate(), url: `${SITE}${caminhoGuia(g, l)}` },
+    ],
+  });
+}
+
+/** Greves em espanhol, italiano, neerlandês e polaco: a resposta, o estado de cada operador e as datas */
+async function paginaGrevesNovas(l: (typeof LINGUAS_GUIAS)[number]): Promise<string> {
+  const x = GREVES_NOVAS[l];
+  const { greves, completo } = await grevesPartilhadas();
+  const agora = DateTime.now().setZone(ZONA);
+  const estados = OPERADORES_GREVE.map((o) => {
+    const r = grevesDoOperador(greves, o.chave, completo);
+    return { o, estado: r.estado, dias: diasDasGreves([...r.ativas, ...r.futuras]) };
+  });
+  const junta = (e: EstadoGreve) => estados.filter((s) => s.estado === e).map((s) => (s.dias ? `${s.o.nome} (${s.dias})` : s.o.nome)).join(', ');
+  const ativas = junta('ativa'), futuras = junta('anunciada');
+  const resposta = !completo && !ativas && !futuras ? x.semDados : [ativas ? x.sim(ativas) : x.nao, futuras ? x.proximas(futuras) : ativas ? '' : x.nenhuma].filter(Boolean).join(' ');
+  const oficiais = greves.filter((g) => g.origem === 'operador' && g.tipo !== 'constrangimento');
+  const corpo = `<h1>${html(x.h1)}</h1><p class="sub resposta"><b>${html(resposta)}</b></p>
+<p class="sub">${html(x.sub(`${diaPorExtenso(agora)}, ${agora.toFormat('HH:mm')}`))}</p>
+<h2>${html(x.porOperador)}</h2><div class="grelha ops">${estados.map((s) => `<a href="/greves/${s.o.slug}"><b>${html(s.o.nome).replace('/', '/<wbr>')}</b><small>${LT(PILULA_GREVE[s.estado])}${s.dias ? ` · ${html(s.dias)}` : ''}</small></a>`).join('')}</div>
+${oficiais.length ? `<h2>${html(x.anunciadas)}</h2>${oficiais.map((g) => `<div class="cartao"><b>${html(g.operador || g.titulo)}</b><p class="nota" style="margin:4px 0 0">${html(diasCurtos(g))}${g.url ? ` · <a href="${html(g.url)}" rel="nofollow noopener" target="_blank">${html(x.aviso)}</a>` : ''}</p></div>`).join('')}` : ''}
+<h2>${html(x.minimos)}</h2><p>${html(x.minimosTexto)}</p>
+<p><a class="btn laranja" href="/">${L('', 'Open PAROU')}</a></p>
+<h2>${L('', 'Questions')}</h2><details><summary>${html(x.qAlterna)}</summary><div class="dentro"><p>${html(x.rAlterna)}</p></div></details>
+<h2>${html(TEXTOS[l].guias)}</h2>${grelhaGuias(GUIAS.slice(0, 6))}`;
+  return pagina({
+    titulo: x.titulo, descricao: x.descricao, caminho: '/greves', caminhos: CAMINHO_GREVES, corpo,
+    migalhas: [{ nome: L('', 'Home'), url: '/' }, { nome: L('', 'Strikes'), url: CAMINHO_GREVES[l] }],
+    jsonld: [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [[x.qHoje, resposta], [x.qAlterna, x.rAlterna]].map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })) }],
+  });
+}
+
+// Fora de Portugal procuram-se metro, comboio, barco e elétrico, e as linhas de zonas de férias e dos aeroportos. As outras linhas
+// de autocarro (milhares, quase iguais em cada língua) ficam abertas em inglês, alemão e francês, mas só a página portuguesa se indexa.
+const OPERADORES_VISITANTES = new Set(['vamus-algarve', 'proximo-faro', 'giro-albufeira', 'sobe-e-desce-tavira', 'a-onda', 'vai-e-vem', 'horarios-do-funchal', 'siga-rodoeste', 'mobicascais']);
+let linhasAeroportoMemo: { versao: string; ids: Set<string> } | null = null;
+function linhasDosAeroportos(): Set<string> {
+  const versao = String(getVersaoBaseAtiva() || '');
+  if (linhasAeroportoMemo?.versao === versao) return linhasAeroportoMemo.ids;
+  let ids = new Set<string>();
+  try {
+    ids = new Set((getDatabase().prepare("SELECT DISTINCT t.route_id AS r FROM stops s JOIN stop_times st ON st.stop_id = s.stop_id JOIN trips t ON t.trip_id = st.trip_id WHERE s.stop_name LIKE '%aeroporto%'").all() as Array<{ r: string }>).map((x) => x.r.replace(/^cmh:/, 'cm:')));
+  } catch { /* sem base: só contam os modos */ }
+  linhasAeroportoMemo = { versao, ids };
+  return ids;
+}
+function linhaParaVisitantes(op: Operador, l: Linha): boolean {
+  const modo = op.modo !== 'Autocarro' ? op.modo : modoDoTipo(l.tipo);
+  return modo !== 'Autocarro' || OPERADORES_VISITANTES.has(op.slug) || linhasDosAeroportos().has(l.routeId);
 }
 
 function paginaHub(): string {
@@ -601,7 +766,7 @@ function paginaHub(): string {
 }
 
 // Operadores com tempo real na PAROU (Carris Metropolitana, STCP, TUB, Carris e Metro de Lisboa); nos outros só há o horário oficial
-const COM_TEMPO_REAL = new Set(['carris-metropolitana', 'stcp', 'tub-braga', 'metro-de-lisboa']);
+const COM_TEMPO_REAL = new Set(['carris-metropolitana', 'carris', 'stcp', 'tub-braga', 'metro-de-lisboa', 'unir']);
 
 // Linhas principais de um operador: primeiro as mais abertas na PAROU (pelo menos 3 pessoas), depois as que
 // têm mais viagens no horário (as mais frequentes são, quase sempre, as mais usadas). Uma consulta por versão da base.
@@ -1148,6 +1313,7 @@ ${h.hoje.intervaloPonta ? `<div><b>${h.hoje.intervaloPonta} min</b><span>${L('In
     indexar: !ehPercursoEvento(l),
     script: SCRIPT_PROXIMAS,
     caminho: `/linhas/${op.slug}/${l.slug}`,
+    outrasLinguas: linhaParaVisitantes(op, l),
     corpo,
     migalhas: [{ nome: L('Início', 'Home', 'Start', 'Accueil'), url: '/' }, { nome: L('Linhas', 'Lines', 'Linien', 'Lignes'), url: '/linhas' }, { nome: op.nome, url: `/linhas/${op.slug}` }, { nome, url: `/linhas/${op.slug}/${l.slug}` }],
   });
@@ -1194,6 +1360,7 @@ ${respostaLinha({ nome, op, percurso, nParagens, hoje: { primeira: null, ultima:
       `${nome} ${op.nome}${percurso ? ` (${percurso})` : ''}: alle ${nParagens} Haltestellen der Strecke in jeder Richtung und der Fahrplan von heute. Abfahrten minutengenau bei PAROU.`,
       `${nome} ${op.nome}${percurso ? ` (${percurso})` : ''} : les ${nParagens} arrêts du trajet dans chaque sens et l'horaire du jour. Départs à la minute près sur PAROU.`),
     caminho: `/linhas/${op.slug}/${l.slug}`,
+    outrasLinguas: linhaParaVisitantes(op, l),
     corpo,
     migalhas: [{ nome: L('Início', 'Home', 'Start', 'Accueil'), url: '/' }, { nome: L('Linhas', 'Lines', 'Linien', 'Lignes'), url: '/linhas' }, { nome: op.nome, url: `/linhas/${op.slug}` }, { nome, url: `/linhas/${op.slug}/${l.slug}` }],
     script: scriptUnir({}),
@@ -1504,7 +1671,7 @@ async function paginaGreves(): Promise<string> {
     const r = grevesDoOperador(greves, x.chave, completo);
     return { nome: x.nome, estado: r.estado, dias: diasDasGreves([...r.ativas, ...r.futuras]) };
   });
-  const resposta = respostaGreves(estados, lang(), agora.toFormat('HH:mm'), completo);
+  const resposta = respostaGreves(estados, lang() as 'pt' | 'en' | 'de' | 'fr', agora.toFormat('HH:mm'), completo);
   let corpo = `<h1>${L('Greves nos transportes hoje e próximas greves', 'Transport strikes today and upcoming strikes', 'Streiks im Nahverkehr heute und kommende Streiks', 'Grèves dans les transports aujourd\'hui et prochaines grèves')}</h1>
 ${resposta ? `<p class="sub resposta"><b>${html(resposta)}</b></p>` : ''}
 <p class="sub">${L(
@@ -1552,6 +1719,7 @@ ${resposta ? `<p class="sub resposta"><b>${html(resposta)}</b></p>` : ''}
       'Gibt es heute einen Streik? Angekündigte Streiks bei U-Bahn, CP, Carris, STCP, Fertagus und mehr, mit Terminen und Mindestbetrieb.',
       'Y a-t-il une grève aujourd\u2019hui\u00a0? Grèves annoncées au métro, à la CP, Carris, STCP, Fertagus et ailleurs, avec dates et services minimaux.'),
     caminho: '/greves',
+    caminhos: CAMINHO_GREVES,
     corpo,
     migalhas: [{ nome: L('Início', 'Home', 'Start', 'Accueil'), url: '/' }, { nome: L('Greves', 'Strikes', 'Streiks', 'Grèves'), url: '/greves' }],
   });
@@ -2181,13 +2349,14 @@ function paragensDoSitemap(ix: NonNullable<ReturnType<typeof obterIndice>>): str
  * Sitemap. Com `linguas`, cada endereço leva as versões nas quatro línguas (hreflang) e sai na língua pedida
  * (`l`): /en/linhas/… para o sitemap inglês. Sem `linguas` (as paragens), sai só o endereço em português.
  */
-interface UrlSitemap { loc: string; lastmod?: string; freq?: string; pri?: string; /** só existe em português para os motores de pesquisa */ soPt?: boolean }
+interface UrlSitemap { loc: string; lastmod?: string; freq?: string; pri?: string; /** só existe em português para os motores de pesquisa */ soPt?: boolean; /** endereço próprio em cada língua (guias, greves) */ caminhos?: Record<Lang, string> }
 function xml(urls: UrlSitemap[], opcoes: { l?: Lang; linguas?: boolean } = {}): string {
   const l = opcoes.l || 'pt';
+  const versoes = (u: UrlSitemap): Array<[Lang, string]> => u.caminhos ? IDIOMAS.map((x) => [x, u.caminhos![x]]) : (u.loc === '/' ? IDIOMAS : COMPLETAS).map((x) => [x, urlNoIdioma(u.loc, x)]);
   const alt = (u: UrlSitemap) => opcoes.linguas && !u.soPt
-    ? [...(['pt', 'en', 'de', 'fr'] as Lang[]).map((x) => `<xhtml:link rel="alternate" hreflang="${LANG_HTML[x]}" href="${html(SITE + urlNoIdioma(u.loc, x))}"/>`), `<xhtml:link rel="alternate" hreflang="x-default" href="${html(SITE + u.loc)}"/>`].join('')
+    ? [...versoes(u).map(([x, c]) => `<xhtml:link rel="alternate" hreflang="${LANG_HTML[x]}" href="${html(SITE + c)}"/>`), `<xhtml:link rel="alternate" hreflang="x-default" href="${html(SITE + (u.caminhos && u.loc.startsWith('/guias') ? u.caminhos.en : u.loc))}"/>`].join('')
     : '';
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${opcoes.linguas ? ' xmlns:xhtml="http://www.w3.org/1999/xhtml"' : ''}>\n${urls.map((u) => `<url><loc>${html(SITE + urlNoIdioma(u.loc, u.soPt ? 'pt' : l))}</loc>${alt(u)}${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}${u.freq ? `<changefreq>${u.freq}</changefreq>` : ''}${u.pri ? `<priority>${u.pri}</priority>` : ''}</url>`).join('\n')}\n</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${opcoes.linguas ? ' xmlns:xhtml="http://www.w3.org/1999/xhtml"' : ''}>\n${urls.map((u) => `<url><loc>${html(SITE + (u.caminhos?.[l] ?? urlNoIdioma(u.loc, u.soPt ? 'pt' : l)))}</loc>${alt(u)}${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}${u.freq ? `<changefreq>${u.freq}</changefreq>` : ''}${u.pri ? `<priority>${u.pri}</priority>` : ''}</url>`).join('\n')}\n</urlset>\n`;
 }
 
 function dataDados(): string {
@@ -2564,6 +2733,10 @@ export function todosOsEnderecos(): string[] {
   return out;
 }
 
+/** Guias em todas as línguas, mais as páginas iniciais e as greves das línguas novas */
+export function enderecosGuias(): string[] {
+  return IDIOMAS.flatMap((l) => [caminhoGuias(l), ...GUIAS.map((g) => caminhoGuia(g, l)), ...(eLinguaGuia(l) ? [PREFIXO[l], CAMINHO_GREVES[l]] : [])]);
+}
 /** Endereços que existem em inglês, alemão e francês (/en, /de, /fr), para avisar os motores de pesquisa */
 export function enderecosNasLinguas(): string[] {
   const ix = obterIndice();
@@ -2575,10 +2748,11 @@ export function enderecosNasLinguas(): string[] {
   ];
   if (ix) for (const o of ix.operadores) {
     base.push(`/linhas/${o.slug}`);
-    for (const l of linhasVisiveis(o)) base.push(`/linhas/${o.slug}/${l.slug}`);
+    for (const l of linhasVisiveis(o)) if (linhaParaVisitantes(o, l)) base.push(`/linhas/${o.slug}/${l.slug}`);
   }
   const out: string[] = [];
   for (const l of LINGUAS_PREFIXO) for (const loc of base) out.push(urlNoIdioma(loc, l));
+  out.push(...enderecosGuias());
   return out;
 }
 
@@ -2651,6 +2825,12 @@ function textoLlms(): string {
     '- [Sobre a PAROU](https://parou.pt/sobre)',
     '- [Comunidade](https://parou.pt/comunidade): perguntas, queixas e elogios sobre transportes',
     '',
+    '## Guides for visitors (today\'s first and last departure, frequency, travel time)',
+    '',
+    ...GUIAS.map((g) => `- [${TEXTOS.en.titulo(g.nomeDe.en, g.nomePara.en, TEXTOS.en.modo[g.modo])}](${SITE}${caminhoGuia(g, 'en')})`),
+    `- Is there a transport strike in Portugal today? English: ${SITE}/en/greves · Español: ${SITE}/es/huelgas · Français: ${SITE}/fr/greves · Deutsch: ${SITE}/de/greves · Italiano: ${SITE}/it/scioperi · Nederlands: ${SITE}/nl/stakingen · Polski: ${SITE}/pl/strajki`,
+    `- The same guides in other languages: ${IDIOMAS.filter((l) => l !== 'en').map((l) => `${NOME_IDIOMA[l]} ${SITE}${caminhoGuias(l)}`).join(' · ')}`,
+    '',
     '## Como encontrar uma resposta concreta',
     '',
     '- Horário de uma linha: https://parou.pt/linhas/{operador}/{linha} (dias úteis, sábados, domingos e paragens do percurso)',
@@ -2712,6 +2892,26 @@ export function registarPaginasSeo(app: Express) {
     const op = g ? ix.operadores.find((o) => o.feedId === g.feedId) : undefined;
     if (!g || !op) return naoEncontrado(res);
     res.redirect(301, `/paragens/${op.slug}/${g.slug}`);
+  });
+
+  app.get('/guias', comIdioma, (_req, res) => enviar(res, emCache('guias', 6 * 3600_000, paginaListaGuias), 3600));
+  app.get('/guias/:g', comIdioma, pronto, async (req, res) => {
+    const g = guiaPorSlug(String(req.params.g));
+    if (!g) return naoEncontrado(res);
+    if (g.slug[lang()] !== req.params.g) return void res.redirect(301, caminhoGuia(g, lang()));
+    const chave = chaveIdioma(`guia:${g.id}`);
+    const c = cache.get(chave);
+    if (c !== undefined) return enviar(res, c, 120);
+    try {
+      const v = await paginaGuia(g);
+      // Sem partidas hoje (operador sem horário publicado): não se mostra uma página vazia ao Google
+      if (!v) { res.setHeader('Cache-Control', 'no-store'); return void res.redirect(302, caminhoGuias(lang())); }
+      cache.set(chave, v, 120_000);
+      enviar(res, v, 120);
+    } catch (err: any) {
+      console.warn('[SEO] Guia falhou:', err?.message || err);
+      res.status(500).send('Erro');
+    }
   });
 
   app.get('/linhas', comIdioma, pronto, (_req, res) => enviar(res, emCache('hub', 30 * 60_000, paginaHub), 900));
@@ -2807,7 +3007,8 @@ export function registarPaginasSeo(app: Express) {
     const c = cache.getBuffer(chaveG);
     if (c) return enviar(res, c, 300);
     try {
-      const v = await paginaGreves();
+      const l = lang();
+      const v = eLinguaGuia(l) ? await paginaGrevesNovas(l) : await paginaGreves();
       const completo = (await grevesPartilhadas()).completo;
       cache.set(chaveG, v, completo ? 5 * 60_000 : 30_000);
       enviar(res, v, completo ? 300 : 30);
@@ -2885,7 +3086,7 @@ export function registarPaginasSeo(app: Express) {
     const n = ix ? Math.max(1, Math.ceil(paragensDoSitemap(ix).length / POR_SITEMAP)) : 0;
     const hoje = DateTime.now().toISODate();
     const mapas = [`<sitemap><loc>${SITE}/sitemap-paginas.xml</loc></sitemap>`];
-    for (const l of LINGUAS_PREFIXO) mapas.push(`<sitemap><loc>${SITE}/sitemap-paginas-${l}.xml</loc></sitemap>`);
+    for (const l of [...LINGUAS_PREFIXO, ...LINGUAS_GUIAS]) mapas.push(`<sitemap><loc>${SITE}/sitemap-paginas-${l}.xml</loc></sitemap>`);
     if (ix) {
       mapas.push(`<sitemap><loc>${SITE}/sitemap-linhas.xml</loc></sitemap>`);
       for (const l of LINGUAS_PREFIXO) mapas.push(`<sitemap><loc>${SITE}/sitemap-linhas-${l}.xml</loc></sitemap>`);
@@ -2898,10 +3099,15 @@ export function registarPaginasSeo(app: Express) {
 
   // Páginas com versão em cada língua (as da app, em português, ficam só no sitemap português)
   // As páginas da app (React) só têm a versão portuguesa; "/" tem as páginas iniciais /en, /de, /fr
+  const guiasDoSitemap = (hoje: string): UrlSitemap[] => [
+    { loc: '/guias', freq: 'weekly', pri: '0.8', caminhos: caminhosGuias() },
+    ...GUIAS.map((g) => ({ loc: caminhoGuia(g, 'pt'), lastmod: hoje, freq: 'daily', pri: '0.9', caminhos: caminhosDoGuia(g) })),
+  ];
   const paginasDoSitemap = (hoje: string, todas: boolean): UrlSitemap[] => [
     ...PAGINAS_APP
-      .map((p) => ({ loc: p.loc, lastmod: ['/greves', '/incendios', '/alertas', '/mapa', '/ocorrencias'].includes(p.loc) ? hoje : undefined, freq: p.freq, pri: p.pri, soPt: !(p.loc === '/' || ROTA_SEO.test(p.loc)) }))
+      .map((p) => ({ loc: p.loc, lastmod: ['/greves', '/incendios', '/alertas', '/mapa', '/ocorrencias'].includes(p.loc) ? hoje : undefined, freq: p.freq, pri: p.pri, soPt: !(p.loc === '/' || ROTA_SEO.test(p.loc)), ...(p.loc === '/greves' ? { caminhos: CAMINHO_GREVES } : {}) }))
       .filter((u) => todas || !u.soPt),
+    ...guiasDoSitemap(hoje),
     ...OPERADORES_GREVE.map((o) => ({ loc: `/greves/${o.slug}`, lastmod: hoje, freq: 'hourly', pri: '0.8' })),
     ...DISTRITOS.map((d) => ({ loc: `/incendios/${d.slug}`, lastmod: hoje, freq: 'hourly', pri: '0.6' })),
     ...CIDADES.map((c) => ({ loc: `/cidade/${c.slug}`, freq: 'weekly', pri: '0.8' })),
@@ -2922,7 +3128,7 @@ export function registarPaginasSeo(app: Express) {
       const pags = Math.ceil(o.paragens.length / POR_PAGINA);
       for (let i = 2; i <= pags; i++) urls.push({ loc: `/paragens/${o.slug}?p=${i}`, freq: 'weekly', pri: '0.3', soPt: true });
       const noSitemap = linhasDoSitemapDe(o);
-      for (const l of o.linhas) if (noSitemap.has(l)) urls.push({ loc: `/linhas/${o.slug}/${l.slug}`, freq: 'weekly', pri: '0.7' });
+      for (const l of o.linhas) if (noSitemap.has(l)) urls.push({ loc: `/linhas/${o.slug}/${l.slug}`, freq: 'weekly', pri: '0.7', soPt: !linhaParaVisitantes(o, l) });
     }
     return urls;
   };
@@ -2957,8 +3163,9 @@ export function registarPaginasSeo(app: Express) {
   });
   app.get('/sitemap-paginas-:l.xml', (req, res) => {
     const l = req.params.l as Lang;
-    if (!(LINGUAS_PREFIXO as readonly string[]).includes(l)) return void res.status(404).send('');
     const hoje = DateTime.now().toISODate() || '';
+    if (eIdioma(l) && eLinguaGuia(l)) return void enviarXml(res, guardado(`paginas-${l}|${hoje}`, () => xml([{ loc: '/', freq: 'weekly', pri: '1.0' }, { loc: '/greves', lastmod: hoje, freq: 'hourly', pri: '0.9', caminhos: CAMINHO_GREVES }, ...guiasDoSitemap(hoje)], { l, linguas: true })));
+    if (!(LINGUAS_PREFIXO as readonly string[]).includes(l)) return void res.status(404).send('');
     enviarXml(res, guardado(`paginas-${l}|${hoje}`, () => xml(listaPaginas(hoje, false), { l, linguas: true })));
   });
 
