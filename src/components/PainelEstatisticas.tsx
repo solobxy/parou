@@ -271,7 +271,7 @@ const Avaliacoes: React.FC = () => {
   const [todas, setTodas] = useState(false);
   useEffect(() => {
     let vivo = true;
-    fetch('/api/avaliacao/resumo', { credentials: 'same-origin', headers: cabecalhosAdmin() }).then((x) => (x.ok ? x.json() : Promise.reject(new Error()))).then((j) => { if (vivo) setR(j); }).catch(() => { if (vivo) setErro(true); });
+    fetch('/api/comunidade/admin/avaliacoes', { credentials: 'same-origin', headers: cabecalhosAdmin() }).then((x) => (x.ok ? x.json() : Promise.reject(new Error()))).then((j) => { if (vivo) setR(j); }).catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
   }, []);
   const media = (m: number | null) => (m == null ? '—' : m.toFixed(1).replace('.', ','));

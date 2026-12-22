@@ -1,5 +1,6 @@
 // Rotas da comunidade: contas, favoritos na conta, ocorrências e reclamações.
 import { resumoEstatisticas, resumoDeContas } from '../estatisticas';
+import { resumoAvaliacoes } from '../avaliacoes';
 import { resumoFiltrosVisita } from '../robos';
 import type { Express, Request, Response, NextFunction } from 'express';
 import {
@@ -492,6 +493,14 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
     } catch (err) { erro(res, err); }
   });
   // Estatísticas de utilizadores (pessoas que abrem a app + contas criadas). Chave de administração ou conta do Criador.
+  // Estrelas e opiniões: aqui (e não só em /api/avaliacao/resumo, que pede a chave do servidor) para quem entra com a conta do Criador
+  app.get('/api/comunidade/admin/avaliacoes', (req, res) => {
+    try {
+      if (!eAdmin(req, res)) return res.status(403).json({ erro: 'Só para administração.' });
+      res.json(resumoAvaliacoes());
+    } catch (err) { erro(res, err); }
+  });
+
   app.get('/api/comunidade/admin/estatisticas', (req, res) => {
     if (!eAdmin(req, res)) return void res.status(403).json({ erro: 'Só para administração.', codigo: 'proibido' });
     try {

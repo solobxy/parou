@@ -2858,8 +2858,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
       onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } }}
     >
       {/* Painel: Transportes perto */}
-      <aside className="d6-sheet relative z-10 -mt-4 lg:mt-0 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!mt-0 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!rounded-none [@media(max-height:480px)_and_(min-width:560px)]:max-lg:h-full [@media(max-height:480px)_and_(min-width:560px)]:max-lg:min-w-0 flex-1 min-h-0 lg:flex-none lg:w-[460px] lg:h-full flex flex-col lg:rounded-none lg:shadow-none lg:border-r lg:border-[var(--d6-hairline)]">
-        <span className="d6-grabber lg:hidden" aria-hidden="true" />
+      <aside className="d6-sheet relative z-10 -mt-4 lg:mt-0 lg:!rounded-none [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!mt-0 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!rounded-none [@media(max-height:480px)_and_(min-width:560px)]:max-lg:h-full [@media(max-height:480px)_and_(min-width:560px)]:max-lg:min-w-0 flex-1 min-h-0 lg:flex-none lg:w-[460px] lg:h-full flex flex-col lg:rounded-none lg:shadow-none lg:border-r lg:border-[var(--d6-hairline)]">
+        <span className="d6-grabber lg:!hidden" aria-hidden="true" />
         {/* Cabeçalho (telemóvel): na rota, seta para voltar aos transportes perto */}
         {emRota && (selectedDestination || emViagem) && (
           <div className="lg:hidden shrink-0 px-4 pt-2 pb-2.5">
@@ -3931,12 +3931,12 @@ export const PertoView: React.FC<PertoViewProps> = ({
         ref={mapaElRef}
         className={`perto-mapa relative order-first lg:order-none w-full shrink-0 lg:shrink lg:flex-1 lg:h-full lg:max-h-none bg-[var(--d6-page)] overflow-hidden select-none transition-[height] duration-300 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!w-[46%] [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!h-full [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!min-h-0 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!max-h-none ${
           selectedStop || emRota
-            ? 'h-[24dvh] min-h-[132px] max-h-[28dvh] [@media(max-height:700px)]:h-[15dvh] [@media(max-height:700px)]:min-h-[96px] [@media(max-height:700px)]:max-h-[17dvh]'
+            ? 'h-[24dvh] min-h-[132px] max-h-[28dvh] [@media(max-height:700px)]:max-lg:h-[15dvh] [@media(max-height:700px)]:max-lg:min-h-[96px] [@media(max-height:700px)]:max-lg:max-h-[17dvh]'
             : !localizacaoPronta && !(localizacaoJaDada && gpsStatus !== 'denied' && gpsStatus !== 'unavailable' && !pedidoLento)
             ? (gpsStatus === 'denied' || gpsStatus === 'unavailable' || pedidoLento
                 ? (ajudaLocalizacao ? 'h-[84%]' : 'h-[62%] min-h-[340px]')
                 : 'h-[52%] min-h-[320px] max-h-[460px]')
-            : mapaExpandido ? (linhaAberta ? 'h-[78%]' : 'h-[68%]') : 'h-[42%] min-h-[230px] max-h-[400px] [@media(max-height:780px)]:h-[34%] [@media(max-height:780px)]:min-h-[170px]'
+            : mapaExpandido ? (linhaAberta ? 'h-[78%]' : 'h-[68%]') : 'h-[42%] min-h-[230px] max-h-[400px] [@media(max-height:780px)]:max-lg:h-[34%] [@media(max-height:780px)]:max-lg:min-h-[170px]'
         }`}
       >
         {/* Linha aberta sem nenhum autocarro a enviar a posição (por cima do mapa: não empurra nada) */}
