@@ -1266,6 +1266,7 @@ export const NL: Record<string, string> = {
   'Transbordo arriscado: só {n} minuto de folga e o transporte anterior atrasa muitas vezes mais do que isso.': 'Krappe overstap: maar {n} minuut speling en de vorige rit heeft vaak meer vertraging.',
   'Transbordo arriscado: só {n} minutos de folga e o transporte anterior atrasa muitas vezes mais do que isso.': 'Krappe overstap: maar {n} minuten speling en de vorige rit heeft vaak meer vertraging.',
   'A esta hora, esta linha quase nunca atrasa mais de 5 min.': 'Op dit tijdstip heeft deze lijn bijna nooit meer dan 5 min vertraging.',
+  'A esta hora, {n} em cada 10 passagens desta linha são antes da hora. Vai mais cedo.': 'Op dit tijdstip zijn {n} van de 10 ritten van deze lijn te vroeg. Ga eerder.',
   'A esta hora, {n} em cada 10 passagens desta linha atrasam mais de 5 min.': 'Op dit tijdstip hebben {n} van de 10 ritten van deze lijn meer dan 5 min vertraging.',
   'Ver notícia': 'Nieuws bekijken',
   'Aviso por volta das {h}, com o transporte em direto': 'Melding rond {h}, met het vervoer live',

@@ -1826,7 +1826,7 @@ app.get('/api/transit/plan-route', async (req: Request, res: Response) => {
         rotas: routeData.routes as any, extras: (routeData.unir?.length || 0) + (routeData.hibridas?.length || 0) + (routeData.pontes?.length || 0) });
     }
     // Atrasos medidos por linha e hora: em ensaio, só para a administração (ver fiabilidade.ts)
-    if (process.env.PAROU_FIABILIDADE === 'todos' || pedidoDeAdmin(req)) return res.json({ ...routeData, routes: comFiabilidade(routeData.routes as any, quando) });
+    if (process.env.PAROU_FIABILIDADE !== 'admin' || pedidoDeAdmin(req)) return res.json({ ...routeData, routes: comFiabilidade(routeData.routes as any, quando) });
     return res.json(routeData);
   } catch (err: any) {
     if (err instanceof FilaCheia) { res.setHeader('Retry-After', '10'); return res.status(503).json({ error: 'Muitos pedidos de percurso agora. Tenta daqui a pouco.' }); }

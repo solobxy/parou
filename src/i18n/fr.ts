@@ -1375,6 +1375,7 @@ export const FR: Record<string, string> = {
   'Transbordo arriscado: só {n} minuto de folga e o transporte anterior atrasa muitas vezes mais do que isso.': 'Correspondance risquée : {n} minute de marge seulement et le service précédent a souvent plus de retard.',
   'Transbordo arriscado: só {n} minutos de folga e o transporte anterior atrasa muitas vezes mais do que isso.': 'Correspondance risquée : {n} minutes de marge seulement et le service précédent a souvent plus de retard.',
   'A esta hora, esta linha quase nunca atrasa mais de 5 min.': 'À cette heure-ci, cette ligne n’a presque jamais plus de 5 min de retard.',
+  'A esta hora, {n} em cada 10 passagens desta linha são antes da hora. Vai mais cedo.': 'À cette heure-ci, {n} passages sur 10 de cette ligne sont en avance. Venez plus tôt.',
   'A esta hora, {n} em cada 10 passagens desta linha atrasam mais de 5 min.': 'À cette heure-ci, {n} passages sur 10 de cette ligne ont plus de 5 min de retard.',
   'Ver notícia': 'Voir l’article',
   'Aviso por volta das {h}, com o transporte em direto': 'Alerte vers {h}, selon le véhicule en direct',

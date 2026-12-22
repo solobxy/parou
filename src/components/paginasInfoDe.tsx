@@ -17,7 +17,7 @@ export function SobreDe({ onAbrir }: { onAbrir: (p: PaginaInfo) => void }) {
       <div className="rounded-[14px] bg-[#F4F4F2] p-4 flex gap-3">
         <Heart className="w-5 h-5 text-[#FF6B1A] shrink-0 mt-0.5" />
         <p className="text-[14px] text-[#111111] leading-snug">
-          <strong>Kostenlos und gemeinnützig.</strong> Keine Werbung, keine Abos und kein Verkauf von Daten. Gemacht für die Bürgerinnen und Bürger.
+          <strong>Kostenlos und gemeinnützig.</strong> Keine Werbung, keine Abos und kein Verkauf personenbezogener Daten. Gemacht für die Bürgerinnen und Bürger.
         </p>
       </div>
       <Secao titulo="Woher die Daten stammen">
@@ -154,7 +154,12 @@ export function PrivacidadeDe() {
       </Secao>
       <Secao titulo="An wen wir Daten weitergeben">
         <p>
-          Wir verkaufen keine Daten und geben sie nicht weiter. Wir nutzen diese Dienstleister, nur um PAROU zu betreiben: Hetzner
+          Wir verkaufen keine personenbezogenen Daten und geben sie nicht weiter. Wir können, kostenlos oder gegen Entgelt, Statistiken
+          über den Betrieb der Verkehrsunternehmen bereitstellen (zum Beispiel Verspätungen nach Linie, Gemeinde und Uhrzeit), die aus deren
+          veröffentlichten Daten entstehen: Sie enthalten keine Daten der Nutzerinnen und Nutzer von PAROU.
+        </p>
+        <p>
+          Wir nutzen diese Dienstleister, nur um PAROU zu betreiben: Hetzner
           (Server-Hosting in Deutschland, wo auch Konten, Vorfälle und die Favoriten-Kopie gespeichert werden), die
           Benachrichtigungsdienste von Google, Apple und Mozilla (sie stellen Benachrichtigungen zu, wenn du sie einschaltest),
           OpenStreetMap (dein Browser lädt Karten direkt von den OpenStreetMap-Servern, die deine IP-Adresse sehen können) und Photon von

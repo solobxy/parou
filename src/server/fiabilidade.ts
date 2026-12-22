@@ -2,7 +2,8 @@
 // do planeador: «em 10 passagens desta linha a esta hora, 4 atrasam mais de 5 minutos», e o aviso quando um transbordo tem pouca
 // folga e o transporte anterior atrasa muitas vezes. Nenhuma outra app em Portugal o diz, porque ninguém mede.
 //
-// Está em ensaio: só a administração o vê, até o Dinis decidir se quer estes números à vista (PAROU_FIABILIDADE=todos no servidor).
+// À vista de todos desde 22/12/2026 (decisão do Dinis). PAROU_FIABILIDADE=admin no servidor volta a mostrá-lo só à administração.
+// Também se diz quando a linha passa muitas vezes ANTES da hora: quem confia no horário perde-a, e «quase nunca atrasa» enganava.
 // Os ficheiros completos nunca saem do servidor.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -62,7 +63,7 @@ export function comFiabilidade<R extends { legs?: Troco[] }>(rotas: R[], quando:
       }
       anterior = f && chega !== null ? { chega, atrasado: f.atrasado } : null;
       aPe = 0;
-      return f || folga !== undefined ? { ...leg, ...(f ? { fiabilidade: { atrasado: f.atrasado, p90: f.p90, n: f.n } } : {}), ...(folga !== undefined ? { folgaCurta: folga } : {}) } : leg;
+      return f || folga !== undefined ? { ...leg, ...(f ? { fiabilidade: { atrasado: f.atrasado, adiantado: Math.max(0, Math.round(100 - f.aHoras - f.atrasado)), p90: f.p90, n: f.n } } : {}), ...(folga !== undefined ? { folgaCurta: folga } : {}) } : leg;
     });
     return { ...rota, legs };
   });

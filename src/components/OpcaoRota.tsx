@@ -249,7 +249,9 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
                           )}
                           {leg.fiabilidade && (
                             <span className="text-[#5C5C5C]">
-                              {leg.fiabilidade.atrasado < 10
+                              {leg.fiabilidade.adiantado >= 25 && leg.fiabilidade.adiantado >= leg.fiabilidade.atrasado
+                                ? t('A esta hora, {n} em cada 10 passagens desta linha são antes da hora. Vai mais cedo.', { n: Math.max(3, Math.min(9, Math.round(leg.fiabilidade.adiantado / 10))) })
+                                : leg.fiabilidade.atrasado < 10
                                 ? t('A esta hora, esta linha quase nunca atrasa mais de 5 min.')
                                 : t('A esta hora, {n} em cada 10 passagens desta linha atrasam mais de 5 min.', { n: Math.min(9, Math.round(leg.fiabilidade.atrasado / 10)) })}
                             </span>

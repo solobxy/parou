@@ -16,7 +16,7 @@ export function SobreEn({ onAbrir }: { onAbrir: (p: PaginaInfo) => void }) {
       <div className="rounded-[14px] bg-[#F4F4F2] p-4 flex gap-3">
         <Heart className="w-5 h-5 text-[#FF6B1A] shrink-0 mt-0.5" />
         <p className="text-[14px] text-[#111111] leading-snug">
-          <strong>Free and non-profit.</strong> No ads, no subscriptions and no selling of data. Made for citizens.
+          <strong>Free and non-profit.</strong> No ads, no subscriptions and no selling of personal data. Made for citizens.
         </p>
       </div>
       <Secao titulo="Where the data comes from">
@@ -150,7 +150,11 @@ export function PrivacidadeEn() {
       </Secao>
       <Secao titulo="Who we share it with">
         <p>
-          We do not sell or hand over data. We use these providers, only to run PAROU: Hetzner (server hosting, in Germany, where
+          We do not sell or hand over personal data. We may provide, free or for a fee, statistics about the operators’ service (for
+          example, delays by line, municipality and time of day), built from the data they publish: they contain no data about PAROU users.
+        </p>
+        <p>
+          We use these providers, only to run PAROU: Hetzner (server hosting, in Germany, where
           accounts, incidents and the favourites copy are also stored), the Google, Apple and Mozilla notification services (they
           deliver notifications, if you turn them on), OpenStreetMap (your browser downloads maps directly from OpenStreetMap
           servers, which can see your IP address) and Photon, by Komoot (when you search for an address, our server sends it only

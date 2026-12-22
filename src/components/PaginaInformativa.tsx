@@ -27,7 +27,7 @@ function Sobre({ onAbrir }: { onAbrir: (p: PaginaInfo) => void }) {
       <div className="rounded-[14px] bg-[#F4F4F2] p-4 flex gap-3">
         <Heart className="w-5 h-5 text-[#FF6B1A] shrink-0 mt-0.5" />
         <p className="text-[14px] text-[#111111] leading-snug">
-          <strong>Gratuita e sem fins lucrativos.</strong> Sem publicidade, sem subscrições e sem venda de dados. Feita para os cidadãos.
+          <strong>Gratuita e sem fins lucrativos.</strong> Sem publicidade, sem subscrições e sem venda de dados pessoais. Feita para os cidadãos.
         </p>
       </div>
       <Secao titulo="De onde vêm os dados">
@@ -160,7 +160,11 @@ function Privacidade() {
       </Secao>
       <Secao titulo="Com quem partilhamos">
         <p>
-          Não vendemos nem cedemos dados. Usamos estes prestadores, só para o funcionamento da PAROU: Hetzner (alojamento do servidor,
+          Não vendemos nem cedemos dados pessoais. Podemos fornecer, com ou sem custos, estatísticas sobre o serviço dos operadores
+          (por exemplo, atrasos por linha, concelho e hora), feitas a partir dos dados que eles publicam: não contêm dados de quem usa a PAROU.
+        </p>
+        <p>
+          Usamos estes prestadores, só para o funcionamento da PAROU: Hetzner (alojamento do servidor,
           na Alemanha, onde ficam também as contas, as ocorrências e a cópia dos favoritos), os serviços de
           notificações da Google, Apple e Mozilla (entregam as notificações, se as ligares) e OpenStreetMap (o teu browser descarrega
           os mapas diretamente dos servidores do OpenStreetMap, que veem o teu endereço IP) e Photon, da Komoot (quando procuras uma

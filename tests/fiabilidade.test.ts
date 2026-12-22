@@ -16,6 +16,7 @@ test('junta o atraso medido e avisa do transbordo com menos folga do que o atras
   const antes = JSON.stringify(rota);
   const [r] = comFiabilidade([rota], terca) as any;
   assert.equal(r.legs[1].fiabilidade.atrasado, 57);
+  assert.equal(r.legs[1].fiabilidade.adiantado, 10); // 100 - 33 a horas - 57 atrasadas
   assert.equal(r.legs[3].folgaCurta, 4); // chega 18:00, 2 min a pé, parte 18:06; 57% atrasam mais de 5 min
   assert.equal(r.legs[4].folgaCurta, undefined); // só 5% da 801 atrasam mais de 5 min
   assert.equal(r.legs[4].fiabilidade, undefined); // a CP não é medida

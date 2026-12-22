@@ -17,7 +17,7 @@ export function SobreFr({ onAbrir }: { onAbrir: (p: PaginaInfo) => void }) {
       <div className="rounded-[14px] bg-[#F4F4F2] p-4 flex gap-3">
         <Heart className="w-5 h-5 text-[#FF6B1A] shrink-0 mt-0.5" />
         <p className="text-[14px] text-[#111111] leading-snug">
-          <strong>Gratuit et à but non lucratif.</strong> Sans publicité, sans abonnement et sans vente de données. Fait pour les citoyens.
+          <strong>Gratuit et à but non lucratif.</strong> Sans publicité, sans abonnement et sans vente de données personnelles. Fait pour les citoyens.
         </p>
       </div>
       <Secao titulo="D’où viennent les données">
@@ -154,7 +154,12 @@ export function PrivacidadeFr() {
       </Secao>
       <Secao titulo="Avec qui nous partageons les données">
         <p>
-          Nous ne vendons ni ne cédons de données. Nous faisons appel à ces prestataires, uniquement pour faire fonctionner PAROU : Hetzner
+          Nous ne vendons ni ne cédons de données personnelles. Nous pouvons fournir, gratuitement ou contre paiement, des statistiques sur le
+          service des opérateurs (par exemple, les retards par ligne, commune et heure), établies à partir des données qu’ils publient : elles
+          ne contiennent aucune donnée sur les utilisateurs de PAROU.
+        </p>
+        <p>
+          Nous faisons appel à ces prestataires, uniquement pour faire fonctionner PAROU : Hetzner
           (hébergement du serveur, en Allemagne, où sont aussi conservés les comptes, les incidents et la copie des favoris), les services
           de notifications de Google, d’Apple et de Mozilla (ils acheminent les notifications, si vous les activez), OpenStreetMap (votre
           navigateur télécharge les cartes directement depuis les serveurs d’OpenStreetMap, qui peuvent voir votre adresse IP) et Photon, de
