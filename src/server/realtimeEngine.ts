@@ -1,7 +1,9 @@
 import { UnifiedStop } from './stopsEngine';
 import { DateTime } from 'luxon';
 import { getStcpLiveVehicles } from './portoOpenDataService';
-import { chegadasStcpOficial } from './stcpApi';
+import { chegadasStcpOficial, type ChegadaStcpOficial } from './stcpApi';
+import { chegadasNaRede, mesmoDestino, redeStcp, viagemDoHorario } from './stcpViagens';
+import { minutosAte } from '../utils/minutos';
 import { getDatabase, registerCacheClearCallback } from './db/gtfsDatabase';
 import { estimativaTub, posicoesTub, viagensTub } from './tubTempoReal';
 import { estimativaCarris, veiculosCarris, viagensCarris } from './carrisTempoReal';
@@ -119,6 +121,7 @@ const ARRIVALS_CACHE_TTL_MS = 30 * 1000; // 30 s
 // 10 em 10 s, com limite de 15 000 pedidos por dia); reserva: https://stcp.pt/api/stops/{código}/realtime
 const STCP_CACHE_TTL_MS = 30 * 1000; // 30 s por paragem (a API oficial tem limite de 15 000 pedidos por dia)
 const STCP_ERRO_TTL_MS = 5 * 1000; // erro: volta a tentar daqui a pouco, sem gravar «sem autocarros» 30 s
+const STCP_IDADE_MAXIMA_MS = 90 * 1000; // sem resposta nova, uma previsão com mais de 90 s já engana: fica o horário
 const STCP_TIMEOUT_MS = 6000;
 const stcpArrivalsCache = new Map<string, { data: any[]; timestamp: number; ok: boolean }>();
 /** Último pedido a esta paragem falhou e não havia dados bons guardados */
@@ -482,7 +485,7 @@ export class RealtimeEngine {
       const diffSecs = depEpoch - nowEpochSecs;
       let displayText = `${scheduledStr} · Programado · daqui a ~${Math.max(0, Math.round(diffSecs / 60))} min`;
       if (state === 'TEMPO REAL') {
-        const mins = Math.max(0, Math.round(diffSecs / 60));
+        const mins = minutosAte(diffSecs, true);
         displayText = aindaNaOrigemAtrasado
           ? `Atrasado ${Math.max(1, Math.round((delaySecs || 0) / 60))} min · ainda não saiu`
           : (mins === 0 ? 'a chegar' : `chega em ${mins} min`);
@@ -575,6 +578,9 @@ export class RealtimeEngine {
     const sid = stopId.startsWith('stcp:') ? stopId : `stcp:${stopId}`;
     const saida: any[] = [];
     for (const a of brutas) {
+      // A viagem acaba aqui: é uma chegada, não uma partida. Antes emprestava a hora à partida seguinte da mesma linha
+      // (Campanhã, 22/12/2026: o 207 das 7:30 para a Foz aparecia às 7:34 por causa do 207 que lá acabava)
+      if (a?.trip_id && viagemDoHorario(String(a.trip_id))?.ultimaParagem === sid) continue;
       if (/CANCEL/i.test(String(a?.status || ''))) { saida.push(a); continue; }
       if (soHorario(a)) continue;
       const est = horaEstimada(a, agora);
@@ -583,8 +589,9 @@ export class RealtimeEngine {
         estEpoch: est, atrasoS: atraso * 60, agora,
         naOrigem: this.paragemDeOrigemStcp(sid, String(a?.route_short_name || '').trim(), String(a?.trip_headsign || '')),
       });
-      const mins = Number.isFinite(Number(a?.arrival_minutes)) ? Number(a.arrival_minutes) : (est - agora) / 60;
-      saida.push(origem ? { ...a, ainda_na_origem: true, arrival_minutes: mins } : { ...a, arrival_minutes: a.arrival_minutes ?? mins });
+      // Os minutos contam-se agora, a partir da hora prevista: os que vinham na resposta guardada já tinham envelhecido
+      const mins = (est - agora) / 60;
+      saida.push(origem ? { ...a, ainda_na_origem: true, arrival_minutes: mins } : { ...a, arrival_minutes: mins });
     }
     return saida;
   }
@@ -602,7 +609,7 @@ export class RealtimeEngine {
   }
 
   private static guardarStcpFalha(code: string, cached: { data: any[]; timestamp: number; ok: boolean } | undefined): any[] {
-    if (cached?.ok && cached.data) {
+    if (cached?.ok && cached.data && Date.now() - cached.timestamp <= STCP_IDADE_MAXIMA_MS) {
       // Últimos dados bons: mantêm-se, sem renovar os 30 s, para se voltar a tentar já
       stcpFalhouSemReserva.delete(code);
       return cached.data;
@@ -613,9 +620,32 @@ export class RealtimeEngine {
     return [];
   }
 
+  /** Formato comum das chegadas da STCP, com a hora exata (epoch) */
+  private static comoChegadaStcp(c: ChegadaStcpOficial): any {
+    return {
+      epoch: c.epoch,
+      arrival_minutes: (c.epoch - Date.now() / 1000) / 60,
+      route_short_name: c.linha,
+      route_id: c.routeId,
+      route_long_name: c.longa,
+      route_color: corDaLinha({ feedId: 'stcp', operatorName: 'STCP', routeColor: c.cor, lineCode: c.linha }),
+      trip_headsign: c.destino,
+      trip_id: c.tripId ? `stcp:${c.tripId}` : '',
+      delay_minutes: c.atrasoS / 60,
+      status: c.cancelada ? 'CANCELLED' : '',
+      com_gps: c.comGps,
+    };
+  }
+
   private static async getStcpArrivalsBrutas(stopId: string): Promise<any[]> {
     const code = stopId.replace(/^stcp:/, '').trim();
     if (!code) return [];
+    // Fonte principal: as previsões da rede toda, num só ficheiro (stcpViagens.ts)
+    const rede = await redeStcp();
+    if (rede) {
+      stcpFalhouSemReserva.delete(code);
+      return chegadasNaRede(rede, code).map((c) => this.comoChegadaStcp(c));
+    }
     const now = Date.now();
     const cached = stcpArrivalsCache.get(code);
     const ttl = cached?.ok === false ? STCP_ERRO_TTL_MS : STCP_CACHE_TTL_MS;
@@ -628,20 +658,7 @@ export class RealtimeEngine {
         const oficial = await chegadasStcpOficial(code);
         if (oficial) {
           // Mesmo formato da fonte anterior, com a hora exata (epoch) em vez de minutos
-          const agora = Date.now() / 1000;
-          const data = oficial.map((c) => ({
-            epoch: c.epoch,
-            arrival_minutes: (c.epoch - agora) / 60,
-            route_short_name: c.linha,
-            route_id: c.routeId,
-            route_long_name: c.longa,
-            route_color: corDaLinha({ feedId: 'stcp', operatorName: 'STCP', routeColor: c.cor, lineCode: c.linha }),
-            trip_headsign: c.destino,
-            trip_id: c.tripId ? `stcp:${c.tripId}` : '',
-            delay_minutes: c.atrasoS / 60,
-            status: c.cancelada ? 'CANCELLED' : '',
-            com_gps: c.comGps,
-          }));
+          const data = oficial.map((c) => this.comoChegadaStcp(c));
           return this.guardarStcpOk(code, data);
         }
         const res = await fetch(`https://stcp.pt/api/stops/${encodeURIComponent(code)}/realtime`, {
@@ -652,7 +669,7 @@ export class RealtimeEngine {
         const json: any = await res.json();
         // Sem fonte de tempo real: não é «não há autocarros»; tenta-se a última resposta boa
         if (json?.data_source !== 'realtime' || !Array.isArray(json?.arrivals)) return this.guardarStcpFalha(code, cached);
-        return this.guardarStcpOk(code, json.arrivals);
+        return this.guardarStcpOk(code, json.arrivals.map((a: any) => (a?.trip_id && !String(a.trip_id).startsWith('stcp:') ? { ...a, trip_id: `stcp:${a.trip_id}` } : a)));
       } catch {
         return this.guardarStcpFalha(code, cached);
       } finally {
@@ -725,6 +742,7 @@ export class RealtimeEngine {
     const stcpTempoReal = new Map<LiveDeparture, { estEpoch: number; vehicleId?: string; cancelada: boolean; porGps: boolean; aindaNaOrigem: boolean }>();
     const stcpNovas: LiveDeparture[] = [];
     const paragensStcp = paragensStcpDoGrupo(stop.member_stop_ids);
+    const stcpSuprimidas = paragensStcp.length ? (await redeStcp())?.suprimidas : undefined;
     const listasStcp = await Promise.all(paragensStcp.map(async (sid) => ({ sid, chegadas: await this.getStcpArrivals(sid) })));
     for (const { sid, chegadas } of listasStcp) {
       for (const a of chegadas) {
@@ -747,15 +765,16 @@ export class RealtimeEngine {
         // Daqui a mais de 45 min e sem atraso nenhum: é a hora do horário, não uma previsão do GPS (não se chama «em direto»)
         if (!cancelada && mins > 45 && Math.abs(Number(a.delay_minutes) || 0) < 1) continue;
         const porGps = a.com_gps !== false;
-        // Mesma viagem (identificador igual, quando os horários são os oficiais) ou, senão, a partida
-        // da mesma linha com a hora mais próxima (até 6 min)
+        // Mesma viagem (identificador igual). Só quando o horário não conhece a viagem é que se procura a partida da mesma
+        // linha, para o mesmo destino, com a hora mais próxima (até 6 min): uma viagem conhecida nunca toma o lugar de outra
         let melhor: LiveDeparture | null = a.trip_id
           ? departures.find((d) => d.feed_id === 'stcp' && d.trip_id === a.trip_id && d.stop_id === sid && !stcpTempoReal.has(d)) || null
           : null;
         let melhorDif = 6 * 60 + 1;
-        if (!melhor) {
+        if (!melhor && !(a.trip_id && viagemDoHorario(String(a.trip_id)))) {
           for (const d of departures) {
             if (d.feed_id !== 'stcp' || stcpTempoReal.has(d)) continue;
+            if (!mesmoDestino(d.headsign, a.trip_headsign)) continue;
             if (String(d.route_short_name || '').trim().toUpperCase() !== linha.toUpperCase()) continue;
             const dif = Math.abs(d.dep_epoch_secs - progEpoch);
             if (dif < melhorDif) { melhor = d; melhorDif = dif; }
@@ -864,6 +883,13 @@ export class RealtimeEngine {
             }
           }
         }
+      }
+
+      // Case A1b: viagem que a STCP diz ter suprimido
+      else if (dep.feed_id === 'stcp' && stcpSuprimidas?.has(dep.trip_id.replace(/^stcp:/, ''))) {
+        mergedDep.state = 'SUPRIMIDO';
+        mergedDep.state_reason = 'Viagem suprimida pela STCP';
+        mergedDep.is_realtime = true;
       }
 
       // Case A2: STCP com chegada em tempo real

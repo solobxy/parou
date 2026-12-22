@@ -546,7 +546,7 @@ export const NL: Record<string, string> = {
   'Explique o que aconteceu...': 'Leg uit wat er is gebeurd...',
   'Nova reclamação': 'Nieuwe klacht',
   'Partilha e consulta experiências com os operadores.': 'Deel en bekijk ervaringen met vervoerders.',
-  'Pesquisar por assunto ou operador...': 'Zoeken op onderwerp of vervoerder...',
+  'Assunto ou operador': 'Onderwerp of vervoerder',
   'Sem reclamações registadas.': 'Geen klachten geregistreerd.',
   'Submeter reclamação': 'Klacht versturen',
   'Título': 'Titel',

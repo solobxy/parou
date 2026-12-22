@@ -632,7 +632,7 @@ export const EN: Record<string, string> = {
   'Explique o que aconteceu...': 'Explain what happened…',
   'Nova reclamação': 'New complaint',
   'Partilha e consulta experiências com os operadores.': 'Share and read experiences with operators.',
-  'Pesquisar por assunto ou operador...': 'Search by subject or operator…',
+  'Assunto ou operador': 'Subject or operator',
   'Sem reclamações registadas.': 'No complaints yet.',
   'Submeter reclamação': 'Submit complaint',
   'Título': 'Title',

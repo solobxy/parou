@@ -632,7 +632,7 @@ export const FR: Record<string, string> = {
   'Explique o que aconteceu...': 'Expliquez ce qui s’est passé…',
   'Nova reclamação': 'Nouvelle réclamation',
   'Partilha e consulta experiências com os operadores.': 'Partagez et consultez les expériences avec les opérateurs.',
-  'Pesquisar por assunto ou operador...': 'Rechercher par sujet ou opérateur…',
+  'Assunto ou operador': 'Sujet ou opérateur',
   'Sem reclamações registadas.': 'Aucune réclamation pour le moment.',
   'Submeter reclamação': 'Envoyer la réclamation',
   'Título': 'Titre',

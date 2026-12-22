@@ -85,6 +85,7 @@ import {
   searchDestinationSuggestions,
   cacheControlDestinos,
 } from './src/server/pertoEngine';
+import { minutosAte } from './src/utils/minutos';
 
 dotenv.config();
 // Enforce DISABLE_HMR in AI Studio runtime to disable WebSocket HMR
@@ -1377,8 +1378,8 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
         displayText: d.display_text,
         scheduledTime: d.scheduled_time,
         expectedTime: d.is_realtime && d.realtime_time ? d.realtime_time : undefined,
-        etaMinutes: Math.max(0, Math.round(((d.is_realtime && d.realtime_epoch_secs ? d.realtime_epoch_secs : d.dep_epoch_secs) - Math.floor(Date.now() / 1000)) / 60)),
-        departureMinutes: Math.max(0, Math.round(((d.is_realtime && d.realtime_epoch_secs ? d.realtime_epoch_secs : d.dep_epoch_secs) - Math.floor(Date.now() / 1000)) / 60)),
+        etaMinutes: minutosAte((d.is_realtime && d.realtime_epoch_secs ? d.realtime_epoch_secs : d.dep_epoch_secs) - Date.now() / 1000, Boolean(d.is_realtime && d.realtime_epoch_secs)),
+        departureMinutes: minutosAte((d.is_realtime && d.realtime_epoch_secs ? d.realtime_epoch_secs : d.dep_epoch_secs) - Date.now() / 1000, Boolean(d.is_realtime && d.realtime_epoch_secs)),
         isRealtime: d.state === 'TEMPO REAL',
         state: d.state,
         statusDescription: d.state_reason || d.state,

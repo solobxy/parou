@@ -97,6 +97,7 @@ import { FrescuraDados } from './FrescuraDados';
 import { minutosAtePartida } from '../utils/frescura';
 import { pushSuportado } from '../services/notifications';
 import { EtiquetaAtraso } from './EtiquetaAtraso';
+import { minutosAte } from '../utils/minutos';
 import { semGritar } from '../utils/semGritar';
 import { AvisoMesmaHora } from './AvisoMesmaHora';
 import { InputPesquisa } from './InputPesquisa';
@@ -930,7 +931,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
       const RETRY_DELAYS = [5000, 10000, 20000];
       const delay = isDbLoading 
         ? RETRY_DELAYS[Math.min(retryAttemptRef.current++, RETRY_DELAYS.length - 1)]
-        : 30000;
+        : 20000;
       timer = setTimeout(async () => {
         await loadNearbyData();
         scheduleNext();
@@ -1343,9 +1344,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
             displayText: d.display_text,
             scheduledTime: d.scheduled_time,
             expectedTime: d.is_realtime && d.realtime_time ? d.realtime_time : undefined,
-            etaMinutes: Math.max(0, Math.round(((d.realtime_epoch_secs || d.dep_epoch_secs) - agora) / 60)),
-            departureMinutes: Math.max(0, Math.round(((d.realtime_epoch_secs || d.dep_epoch_secs) - agora) / 60)),
-            countdown_minutes: Math.max(0, Math.round(((d.realtime_epoch_secs || d.dep_epoch_secs) - agora) / 60)),
+            etaMinutes: minutosAte((d.realtime_epoch_secs || d.dep_epoch_secs) - agora, d.state === 'TEMPO REAL'),
+            departureMinutes: minutosAte((d.realtime_epoch_secs || d.dep_epoch_secs) - agora, d.state === 'TEMPO REAL'),
+            countdown_minutes: minutosAte((d.realtime_epoch_secs || d.dep_epoch_secs) - agora, d.state === 'TEMPO REAL'),
             isRealtime: d.state === 'TEMPO REAL',
             state: d.state,
             statusDescription: d.state_reason || d.state,
@@ -1360,7 +1361,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
         .catch(() => { if (!cancelado) setPartidasExtra((atual) => ({ id, deps: atual?.id === id ? atual.deps : [], aCarregar: false })); });
     };
     carregar(false);
-    const t = setInterval(() => { if (document.hidden) return; carregar(true); }, 30_000);
+    // De 15 em 15 s: a STCP atualiza de 10 em 10 s e a paragem aberta é onde se decide se vale a pena correr
+    const t = setInterval(() => { if (document.hidden) return; carregar(true); }, 15_000);
     return () => { cancelado = true; clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedStop?.id, Boolean(horaVer), atualizacaoParagem]);

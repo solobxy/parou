@@ -19,6 +19,7 @@ import { getUnirStopDepartures } from './unirQiHorasService';
 import { idsUnirParaPartidas, pedeTempoReal } from './paragensGrupo';
 import { getFeedTimezone } from './dadosProntos';
 import { podarMapa } from './cacheLimitada';
+import { minutosAte } from '../utils/minutos';
 import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
 
 /** Sem destino no horário do operador (Próximo em Faro, Carris 51E): o nome da última paragem da viagem, em vez de «Destino terminal» */
@@ -134,7 +135,7 @@ export function isFeedOutdated(feed?: any, todayDateStr?: string): boolean {
 }
 
 function formatDisplayMinutes(diffSecs: number): string {
-  const mins = Math.max(0, Math.round(diffSecs / 60));
+  const mins = minutosAte(diffSecs, true);
   if (mins === 0) return 'a chegar';
   if (mins === 1) return 'chega em 1 min';
   return `chega em ${mins} min`;
@@ -713,7 +714,8 @@ export class DepartureEngine {
     if (stopIdKey) {
       nextDeparturesCache.set(cacheKey, {
         data: result,
-        expiresAt: Date.now() + 30000,
+        // Com dados em direto guarda-se pouco tempo: as esperas somam-se (operador + aqui + telemóvel)
+        expiresAt: Date.now() + (pedeTempoReal(stop) ? 8_000 : 30_000),
       });
       podarMapa(nextDeparturesCache, 3000);
     }

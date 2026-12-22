@@ -45,7 +45,9 @@ export interface ParagemPrevistaTub {
   /** Atraso em segundos (só quando a TUB o envia em vez da hora) */
   atrasoChegada?: number;
   atrasoPartida?: number;
-  /** A TUB diz que o autocarro não pára aqui */
+  /** Atraso em segundos, sempre que o ficheiro o traz (também quando há hora) */
+  atraso?: number;
+  /** O operador diz que o autocarro não pára aqui */
   saltada: boolean;
 }
 
@@ -164,6 +166,7 @@ export function lerViagensTub(buf: Uint8Array, horaDoFicheiro = 0): ViagemTub[] 
             ...(partida.tempo ? { partida: partida.tempo } : {}),
             ...(chegada.atraso !== undefined && !chegada.tempo ? { atrasoChegada: chegada.atraso } : {}),
             ...(partida.atraso !== undefined && !partida.tempo ? { atrasoPartida: partida.atraso } : {}),
+            ...((partida.atraso ?? chegada.atraso) !== undefined ? { atraso: partida.atraso ?? chegada.atraso } : {}),
             saltada: numero(s.find((c) => c.n === 5 && c.t === 0)) === 1,
           });
         } catch {

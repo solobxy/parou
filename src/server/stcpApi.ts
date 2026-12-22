@@ -2,7 +2,8 @@
 // As credenciais (STCP_APP_ID e STCP_API_KEY) só existem no servidor e nunca saem daqui:
 // não se registam em logs, não se enviam para o navegador e só servem esta plataforma.
 //
-//   GET /v1/real/tempos/{paragem}  -> próximas chegadas à paragem (atualizadas de 10 em 10 s)
+//   GET /v1/ficheiros/real/stream/tripupdates -> previsões da rede toda (usado em stcpViagens.ts)
+//   GET /v1/real/tempos/{paragem}  -> próximas chegadas à paragem (reserva, se o ficheiro da rede falhar)
 //
 // Se a API falhar, estiver sem credenciais ou pedir para abrandar, devolve null e o motor de tempo real
 // recorre à fonte anterior (stcp.pt), como acontecia antes.
@@ -39,11 +40,13 @@ export function stcpApiConfigurada(): boolean {
 // Limites da STCP (confirmados por eles): 15 000 pedidos por dia e, para não pesar na API, no máximo um
 // pedido a cada 10 s a cada endpoint de tempo real. Por isso:
 //  - as posições (um só ficheiro para todos os autocarros) pedem-se no máximo de 14 em 14 s e no máximo 5 500 por dia;
-//  - as chegadas por paragem têm orçamento próprio por hora e por dia (<= 8 500 por dia);
-//  - o resto (horários, verificações) fica com mais de 2 000 pedidos de folga.
+//  - as previsões da rede toda (um só ficheiro) pedem-se no máximo de 14 em 14 s (<= 6 200 por dia);
+//  - as chegadas por paragem são só a reserva desse ficheiro (<= 1 500 por dia);
+//  - o resto (horários, verificações) fica com mais de 1 500 pedidos de folga.
 // Quando o orçamento acaba, a PAROU usa a fonte anterior até o período seguinte; nunca fica sem tempo real.
-const MAX_CHEGADAS_HORA = 600;
-const MAX_CHEGADAS_DIA = 8500;
+const MAX_CHEGADAS_HORA = 300;
+const MAX_CHEGADAS_DIA = 1500;
+const MAX_VIAGENS_DIA = 6200;
 const orcamento = { dia: '', hora: -1, nDia: 0, nHora: 0, avisouDia: false };
 
 function temOrcamentoChegadas(): boolean {
@@ -90,7 +93,7 @@ function pedidoBemSucedido(): void {
 interface InfoLinha { curta: string; longa: string; cor: string }
 let linhasCache: { mapa: Map<string, InfoLinha>; ate: number } | null = null;
 
-function infoDasLinhas(): Map<string, InfoLinha> {
+export function infoDasLinhas(): Map<string, InfoLinha> {
   const agora = Date.now();
   if (linhasCache && agora < linhasCache.ate) return linhasCache.mapa;
   const mapa = new Map<string, InfoLinha>();
@@ -306,6 +309,47 @@ async function pedirPosicoes(agora: number): Promise<PosicaoStcpOficial[] | null
     pedidoBemSucedido();
     posicoesCache = { dados, quando: agora };
     return dados;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Previsões de todas as viagens (GTFS-Realtime, atualizado de 10 em 10 s)
+//   GET /v1/ficheiros/real/stream/tripupdates
+// ---------------------------------------------------------------------------
+const orcamentoViagens = { dia: '', n: 0 };
+
+/** O ficheiro das previsões da rede, ou null (sem credenciais, em pausa, sem orçamento ou com erro). */
+export async function pedirViagensStcp(): Promise<Uint8Array | null> {
+  if (!stcpApiConfigurada() || Date.now() < pausadoAte) return null;
+  const dia = new Date().toISOString().slice(0, 10);
+  if (orcamentoViagens.dia !== dia) { orcamentoViagens.dia = dia; orcamentoViagens.n = 0; }
+  if (orcamentoViagens.n >= MAX_VIAGENS_DIA) return null;
+  orcamentoViagens.n++;
+  try {
+    const res = await fetch(`${BASE}/v1/ficheiros/real/stream/tripupdates`, {
+      headers: {
+        'X-App-Id': process.env.STCP_APP_ID as string,
+        'X-Api-Key': process.env.STCP_API_KEY as string,
+        'User-Agent': 'PAROU.PT/2.0 (+https://parou.pt)',
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.status === 401 || res.status === 403) {
+      pausar(10 * 60 * 1000, `a API recusou as credenciais (HTTP ${res.status})`);
+      return null;
+    }
+    if (res.status === 429) {
+      const espera = Number(res.headers.get('retry-after'));
+      pausar(Number.isFinite(espera) && espera > 0 ? Math.min(espera, 600) * 1000 : 60 * 1000, 'a API pediu para abrandar (HTTP 429)');
+      return null;
+    }
+    if (!res.ok) return null;
+    const corpo = new Uint8Array(await res.arrayBuffer());
+    if (corpo.byteLength === 0 || corpo.byteLength > MAX_POSICOES_BYTES) return null;
+    pedidoBemSucedido();
+    return corpo;
   } catch {
     return null;
   }

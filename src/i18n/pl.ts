@@ -546,7 +546,7 @@ export const PL: Record<string, string> = {
   'Explique o que aconteceu...': 'Wyjaśnij, co się stało...',
   'Nova reclamação': 'Nowa skarga',
   'Partilha e consulta experiências com os operadores.': 'Dziel się doświadczeniami z przewoźnikami i czytaj opinie innych.',
-  'Pesquisar por assunto ou operador...': 'Szukaj według tematu lub przewoźnika...',
+  'Assunto ou operador': 'Temat lub przewoźnik',
   'Sem reclamações registadas.': 'Brak skarg.',
   'Submeter reclamação': 'Wyślij skargę',
   'Título': 'Tytuł',

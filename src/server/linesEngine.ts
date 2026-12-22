@@ -5,6 +5,8 @@ import { horarioPreenchido } from './avisoHorario';
 import { getActiveServices, isServiceActive, filtroServicosHoje } from './dadosProntos';
 import { RealtimeEngine } from './realtimeEngine';
 import { podarMapa } from './cacheLimitada';
+import { mesmoDestino } from './stcpViagens';
+import { minutosAte } from '../utils/minutos';
 import { origemDaPartida } from './grevesPartidas';
 import { corDaLinha } from '../data/coresOperadores';
 
@@ -473,7 +475,7 @@ async function aplicarTempoRealStcpNasLinhas(linhas: LineSummary[], paragemDaPar
   await Promise.all(paragens.map(async (id) => { porParagem.set(id, await chegadasStcp(id)); }));
   const usadas = new Set<any>();
   for (const { linha, partida, paragem } of alvo) {
-    const chegadas = (porParagem.get(paragem) || []).filter((a) => linhaIgual(a?.route_short_name, linha.code));
+    const chegadas = (porParagem.get(paragem) || []).filter((a) => linhaIgual(a?.route_short_name, linha.code) && mesmoDestino(a?.trip_headsign, partida.destination));
     if (chegadas.length === 0) continue;
     const a = escolherChegada(chegadas, usadas, partida.countdown_minutes);
     if (!a) continue;
@@ -483,11 +485,11 @@ async function aplicarTempoRealStcpNasLinhas(linhas: LineSummary[], paragemDaPar
       partida.displayText = 'suprimido';
       continue;
     }
-    const mins = Math.max(0, Math.round(Number(a.arrival_minutes)));
+    const mins = minutosAte(Number(a.arrival_minutes) * 60, true);
     partida.state = 'Tempo Real';
     delete partida.aviso_horario;
     delete linha.aviso_horario; // há autocarros a circular: o aviso de horário antigo não ajuda
-    partida.time = horaLisboaDaquiA(mins);
+    partida.time = horaLisboaDaquiA(Number(a.arrival_minutes));
     partida.countdown_minutes = mins;
     partida.displayText = formatCountdown(mins);
   }
@@ -500,7 +502,7 @@ async function aplicarTempoRealStcpNaParagem(stopId: string, departures: StopDep
   const usadas = new Set<any>();
   for (const d of departures) {
     if (d.state !== 'Programado') continue;
-    const a = escolherChegada(chegadas.filter((c) => linhaIgual(c?.route_short_name, d.line_code)), usadas, d.countdown_minutes);
+    const a = escolherChegada(chegadas.filter((c) => linhaIgual(c?.route_short_name, d.line_code) && mesmoDestino(c?.trip_headsign, d.destination)), usadas, d.countdown_minutes);
     if (!a) continue;
     usadas.add(a);
     if (/CANCEL/i.test(String(a.status || ''))) {
@@ -508,11 +510,11 @@ async function aplicarTempoRealStcpNaParagem(stopId: string, departures: StopDep
       d.displayText = 'suprimido';
       continue;
     }
-    const mins = Math.max(0, Math.round(Number(a.arrival_minutes)));
+    const mins = minutosAte(Number(a.arrival_minutes) * 60, true);
     const atraso = Number(a.delay_minutes);
     d.state = 'Tempo Real';
     delete d.aviso_horario;
-    d.actual_time = horaLisboaDaquiA(mins);
+    d.actual_time = horaLisboaDaquiA(Number(a.arrival_minutes));
     d.countdown_minutes = mins;
     d.delay_minutes = Number.isFinite(atraso) ? Math.round(atraso) : 0;
     d.displayText = formatCountdown(mins);
@@ -526,7 +528,7 @@ async function aplicarTempoRealStcpNaParagem(stopId: string, departures: StopDep
     if (!linha || !Number.isFinite(mins) || mins < 0 || mins > 120) continue;
     const m = modelo(linha);
     const atraso = Number(a.delay_minutes);
-    const minsR = Math.max(0, Math.round(mins));
+    const minsR = minutosAte(mins * 60, true);
     const cor = corDaLinha({ feedId: 'stcp', operatorName: 'STCP', routeColor: a.route_color || m?.color, lineCode: linha, lineName: m?.line_name });
     departures.push({
       line_id: m?.line_id || `stcp:${linha}`,
@@ -536,8 +538,8 @@ async function aplicarTempoRealStcpNaParagem(stopId: string, departures: StopDep
       mode: 'Autocarro',
       operator: m?.operator || 'STCP',
       destination: String(a.trip_headsign || m?.destination || 'Destino'),
-      scheduled_time: horaLisboaDaquiA(Number.isFinite(atraso) ? Math.round(mins - atraso) : minsR),
-      actual_time: horaLisboaDaquiA(minsR),
+      scheduled_time: horaLisboaDaquiA(Number.isFinite(atraso) ? mins - atraso : mins),
+      actual_time: horaLisboaDaquiA(mins),
       state: 'Tempo Real',
       countdown_minutes: minsR,
       delay_minutes: Number.isFinite(atraso) ? Math.round(atraso) : 0,
@@ -1670,7 +1672,7 @@ export class LinesEngine {
               if (departures.length >= limit) break;
               const comGps = Boolean(a.estimated_arrival);
               const diffSecs = estSecs - currentSecs;
-              let diffMins = Math.round(diffSecs / 60);
+              let diffMins = minutosAte(diffSecs, comGps);
               let displayText = `daqui a ${diffMins} min`;
               if (diffSecs <= 60) {
                 diffMins = 0;

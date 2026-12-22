@@ -209,12 +209,13 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('Pesquisar por assunto ou operador...')}
+            placeholder={t('Assunto ou operador')}
+            aria-label={t('Assunto ou operador')}
             className="w-full pl-9 pr-3 py-2 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111] min-h-[44px]"
           />
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {['Todos', ...COMMON_OPERATORS].map((op) => (
             <button
               key={op}
@@ -300,13 +301,13 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
                       <div className="space-y-1.5 divide-y divide-[#E6E6E3]">
                         {comments.map((com) => (
                           <div key={com.id} className="pt-1.5 text-xs">
-                            <div className="flex items-center gap-2 text-[#5C5C5C]">
+                            <div className="flex items-center flex-wrap gap-x-2 text-[#5C5C5C]">
                               <strong className="text-[#111111]">{t(com.authorName)}</strong>
                               <span className="font-condensada tabular-nums">
-                                {new Date(com.timestamp).toLocaleTimeString(LOCALE)}
+                                {new Date(com.timestamp).toLocaleString(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                               </span>
                             </div>
-                            <p className="text-[#111111] mt-0.5">{com.text}</p>
+                            <p className="text-[#111111] mt-0.5 leading-relaxed whitespace-pre-line break-words">{com.text}</p>
                           </div>
                         ))}
                       </div>

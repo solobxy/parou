@@ -546,7 +546,7 @@ export const IT: Record<string, string> = {
   'Explique o que aconteceu...': 'Spiega cosa è successo...',
   'Nova reclamação': 'Nuovo reclamo',
   'Partilha e consulta experiências com os operadores.': 'Condividi e consulta esperienze con gli operatori.',
-  'Pesquisar por assunto ou operador...': 'Cerca per oggetto o operatore...',
+  'Assunto ou operador': 'Oggetto o operatore',
   'Sem reclamações registadas.': 'Nessun reclamo registrato.',
   'Submeter reclamação': 'Invia reclamo',
   'Título': 'Titolo',

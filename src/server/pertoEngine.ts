@@ -9,6 +9,7 @@ import { StopsEngine } from './stopsEngine';
 import { DepartureEngine } from './departureEngine';
 import { corDaLinha } from '../data/coresOperadores';
 import { RealtimeEngine } from './realtimeEngine';
+import { minutosAte } from '../utils/minutos';
 import { 
   NearbyStopItem, 
   NearbyVehicleItem, 
@@ -102,8 +103,8 @@ export async function getNearbyTransitData(
       departureTime: d.display_text,
       displayText: d.display_text,
       scheduledTime: d.scheduled_time,
-      etaMinutes: Math.max(0, Math.round((d.dep_epoch_secs - Math.floor(Date.now() / 1000)) / 60)),
-      departureMinutes: Math.max(0, Math.round((d.dep_epoch_secs - Math.floor(Date.now() / 1000)) / 60)),
+      etaMinutes: minutosAte((d.is_realtime && d.realtime_epoch_secs ? d.realtime_epoch_secs : d.dep_epoch_secs) - Date.now() / 1000, Boolean(d.is_realtime && d.realtime_epoch_secs)),
+      departureMinutes: minutosAte((d.is_realtime && d.realtime_epoch_secs ? d.realtime_epoch_secs : d.dep_epoch_secs) - Date.now() / 1000, Boolean(d.is_realtime && d.realtime_epoch_secs)),
       isRealtime: d.state === 'TEMPO REAL',
       state: d.state,
       statusDescription: d.state_reason || d.state,

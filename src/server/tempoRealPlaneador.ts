@@ -6,6 +6,7 @@
 //   - Carris Metropolitana: previsões da plataforma GO da TML (organização LA3SO), com os mesmos códigos de viagem do GTFS
 //     que a base guarda como "cmh:<viagem>";
 //   - UNIR: previsões da TMP na mesma plataforma (organização 53JAZ), com os códigos do GTFS da TMP ("unirh:<viagem>");
+//   - STCP: previsões oficiais da rede toda ("stcp:<viagem>"), só dos autocarros que já andam;
 //   - TUB (Braga): as mesmas previsões que a app já usa nas partidas ("tub_braga:<viagem>").
 // Para cada viagem com previsão calcula-se o atraso em cada paragem do padrão: o motor passa a usar a hora prevista para
 // entrar, sair e fazer transbordos, deixa de propor viagens suprimidas e não entra em paragens por onde o veículo já passou
@@ -15,6 +16,7 @@ import { DateTime } from 'luxon';
 import type { Indice } from './planeadorIndice';
 import { lerHoraDoFicheiro, lerViagensTub, viagensTub, type ViagemTub } from './tubTempoReal';
 import { registerCacheClearCallback } from './db/gtfsDatabase';
+import { comPosicao, redeStcp } from './stcpViagens';
 
 /** Previsões em GTFS-Realtime da Carris Metropolitana (plataforma GO da TML; sem chave) */
 export const URL_PREVISOES_CM = 'https://go.tmlmobilidade.pt/hub/api/v1/LA3SO/eta/gtfs.pb';
@@ -73,6 +75,8 @@ async function pedirTml(f: FonteTml): Promise<void> {
 const idade = (f: { hora: number; quando: number }) => Math.max((Date.now() - f.quando) / 1000, f.hora ? Date.now() / 1000 - f.hora : 0);
 
 let tub: Fonte | null = null;
+let stcp: Fonte | null = null;
+let stcpDe: unknown = null;
 
 /**
  * Atualiza as previsões e espera por elas até `maxEsperaMs` (só se não houver nenhumas de há menos de 1 min: aí usa-se o
@@ -91,6 +95,15 @@ export async function atualizarTempoReal(maxEsperaMs = 800): Promise<void> {
   }
   espera.push(viagensTub(recente(tub) ? 0 : maxEsperaMs).then((d) => {
     if (d && (!tub || tub.viagens !== d.dados)) { tub = { prefixo: 'tub_braga:', feed: 'tub_braga', viagens: d.dados, hora: Math.floor(Date.now() / 1000 - d.idadeS), quando: Date.now() - d.idadeS * 1000 }; versao++; }
+  }).catch(() => undefined));
+  espera.push(redeStcp(recente(stcp) ? 0 : maxEsperaMs).then((r) => {
+    if (!r || r === stcpDe) return;
+    stcpDe = r;
+    const viagens = new Map<string, ViagemTub>();
+    for (const [id, v] of r.viagens) if (comPosicao(v)) viagens.set(id, v);
+    for (const id of r.suprimidas) viagens.set(id, { tripId: id, routeId: '', cancelada: true, epoch: r.hora, paragens: [] });
+    stcp = { prefixo: 'stcp:', feed: 'stcp', viagens, hora: r.hora, quando: r.quando };
+    versao++;
   }).catch(() => undefined));
   let t: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([Promise.all(espera), new Promise<void>((r) => { t = setTimeout(r, maxEsperaMs); })]);
@@ -112,7 +125,7 @@ function viagensDoIndice(ix: Indice): Map<string, number> {
   if (viagemDe && viagemDe.ix === ix) return viagemDe.mapa;
   const mapa = new Map<string, number>();
   ix.padroes.forEach((pd, p) => {
-    if (pd.freq || (pd.feed !== 'cmh' && pd.feed !== 'unirh' && pd.feed !== 'tub_braga')) return;
+    if (pd.freq || (pd.feed !== 'cmh' && pd.feed !== 'unirh' && pd.feed !== 'tub_braga' && pd.feed !== 'stcp')) return;
     for (let t = 0; t < pd.nT; t++) mapa.set(pd.tripId[t], p * 1048576 + t);
   });
   viagemDe = { ix, mapa };
@@ -124,7 +137,7 @@ function viagensDoIndice(ix: Indice): Map<string, number> {
  * Fica em memória enquanto as previsões não mudarem.
  */
 export function camadaTempoReal(ix: Indice, diaServico: string): CamadaTempoReal | undefined {
-  const fontes = [...fontesTml.map((f) => f.dados), tub].filter((f): f is Fonte => !!f && idade(f) <= IDADE_MAXIMA_S);
+  const fontes = [...fontesTml.map((f) => f.dados), tub, stcp].filter((f): f is Fonte => !!f && idade(f) <= IDADE_MAXIMA_S);
   if (!fontes.length) return undefined;
   if (camadasDe !== ix) { camadas.clear(); camadasDe = ix; }
   const chave = `${diaServico}|${versao}|${fontes.map((f) => f.feed).join(',')}`;
