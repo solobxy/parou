@@ -2156,7 +2156,7 @@ app.get('/api/transit/percurso', (req: Request, res: Response) => {
     const percurso = trip
       ? (percursoDeViagem(trip, stop || undefined) || (rota && stop ? percursoPorLinha(rota, txt(req.query.dest) || undefined, stop) : null))
       : route && stop
-        ? percursoUnir(route, stop, txt(req.query.sentido) || undefined, txt(req.query.destino) || undefined)
+        ? percursoUnir(route, stop, txt(req.query.sentido) || undefined, txt(req.query.destino) || undefined, txt(req.query.hora) || undefined)
         // Partida sem viagem identificada (só se sabe a linha, o destino e a paragem): usa uma viagem da mesma linha
         : rota && stop
           ? percursoPorLinha(rota, txt(req.query.dest) || undefined, stop)

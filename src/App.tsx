@@ -20,6 +20,7 @@ import { Header } from './components/Header';
 import { Logo } from './components/Logo';
 import { TopLoadingBanner } from './components/TopLoadingBanner';
 import { AvisoSemRede } from './components/AvisoSemRede';
+import { AbasAlertas } from './components/AbasAlertas';
 import { ConviteInstalar } from './components/ConviteInstalar';
 import { ConviteAvisosLinha } from './components/ConviteAvisosLinha';
 import { PontoDiario } from './components/PontoDiario';
@@ -918,10 +919,11 @@ export default function App() {
           {/* o mesmo h1 que o HTML do servidor tinha (o Google lê a página depois de a app arrancar) */}
           {t(activeNavTab === 'perto' ? 'PAROU — autocarros, metro e comboios em tempo real perto de ti' : activeNavTab === 'horarios' ? 'Horários de autocarros, metro e comboios em Portugal' : 'Alertas nos transportes: greves, mau tempo e perturbações')}
         </h1>}
-        {/* Separador Alertas (computador): convite para seguir o canal de WhatsApp. No telemóvel fica no fim da página:
-            ali o espaço do topo é do mapa e dos avisos (o convite tinha ~9 toques por mês) */}
         {ecraGrande && activeNavTab === 'mapa' && activeMobileView === 'mapa' && !selectedOccurrence && !isNotFound && (
-          <BotaoWhatsApp variante="cartao" className="mb-3 sm:mb-4" />
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-[28px] leading-none font-bold tracking-tight text-[var(--d6-ink)]">{t('Alertas')}</h2>
+            <AbasAlertas ativa="mapa" onMudar={() => handleTabSelect('alertas')} />
+          </div>
         )}
 
         {isNotFound ? (
@@ -1062,6 +1064,7 @@ export default function App() {
                   onSelectOccurrence={handleSelectOccurrence}
                   onViewAll={() => handleTabSelect('reports')}
                 />
+                <BotaoWhatsApp variante="cartao" />
               </section>
 
               {/* Central Column: Interactive Portugal Map with live counts */}
@@ -1115,6 +1118,10 @@ export default function App() {
           {/* 1. Tab Mapa */}
           {activeMobileView === 'mapa' && (
             <div className="space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1">
+                <h2 className="text-[28px] leading-none font-bold tracking-tight text-[var(--d6-ink)]">{t('Alertas')}</h2>
+                <AbasAlertas ativa="mapa" onMudar={() => handleTabSelect('alertas')} />
+              </div>
               <ProtecaoErros><React.Suspense fallback={<div className="h-[460px] sm:h-[520px] md:h-[580px] w-full rounded-[8px] parou-esqueleto" />}><PortugalMap
                 selectedDistrict={selectedDistrictOnMap}
                 onSelectDistrict={handleDistrictSelectFromMap}
@@ -1344,7 +1351,7 @@ export default function App() {
               ['/transportes', 'Horários', () => handleTabSelect('horarios')],
               ['/cidades', 'Cidades', () => { window.location.href = '/cidades'; }],
               ['/linhas', 'Linhas', () => { window.location.href = '/linhas'; }],
-              ['/alertas', 'Notícias', () => handleTabSelect('alertas')],
+              ['/alertas', 'Alertas', () => handleTabSelect('alertas')],
               ['/ocorrencias', 'Ocorrências', () => handleTabSelect('reports')],
               ['/comunidade', 'Comunidade', () => handleTabSelect('comunidade')],
               ['/catalogo', 'Catálogo', () => handleTabSelect('catalogo')],

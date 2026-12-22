@@ -1,5 +1,5 @@
 import React from 'react';
-import { TriangleAlert, Newspaper, Compass, Clock, Users } from 'lucide-react';
+import { TriangleAlert, Compass, Clock, Users } from 'lucide-react';
 import { t } from '../i18n';
 
 export type MobileTab = 'mapa' | 'reports' | 'perto' | 'horarios' | 'favoritos' | 'alertas' | 'catalogo' | 'filtros' | 'reclamacoes' | 'comunidade';
@@ -21,8 +21,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
   const tabs: Array<{ id: MobileTab; label: string; icon: React.ElementType }> = [
     { id: 'perto' as MobileTab, label: 'Perto', icon: Compass },
     { id: 'horarios' as MobileTab, label: 'Horários', icon: Clock },
-    { id: 'mapa' as MobileTab, label: 'Alertas', icon: TriangleAlert },
-    { id: 'alertas' as MobileTab, label: 'Notícias', icon: Newspaper },
+    { id: 'alertas' as MobileTab, label: 'Alertas', icon: TriangleAlert },
     { id: 'comunidade' as MobileTab, label: 'Comunidade', icon: Users },
   ];
 
@@ -31,12 +30,12 @@ export const MobileNav: React.FC<MobileNavProps> = ({
       aria-label={t('Navegação inferior')}
       className="d6-tabbar lg:hidden fixed bottom-0 left-0 right-0 z-40 pb-[env(safe-area-inset-bottom)] w-full overflow-hidden"
     >
-      <div className="grid grid-cols-5 items-center h-16 max-w-lg mx-auto px-0 min-[360px]:px-1 gap-0 min-[360px]:gap-0.5">
+      <div className="grid grid-cols-4 items-center h-16 max-w-lg mx-auto px-0 min-[360px]:px-1 gap-0 min-[360px]:gap-0.5">
         {tabs.map((tab) => {
           const Icon = tab.icon;
-          // As ocorrências da comunidade vivem dentro do Mapa e os Favoritos dentro do Perto
+          // O mapa e as ocorrências vivem dentro dos Alertas e os Favoritos dentro do Perto
           const isActive = activeMobileView === tab.id
-            || (tab.id === 'mapa' && activeMobileView === 'reports')
+            || (tab.id === 'alertas' && (activeMobileView === 'mapa' || activeMobileView === 'reports'))
             || (tab.id === 'perto' && activeMobileView === 'favoritos');
 
           return (

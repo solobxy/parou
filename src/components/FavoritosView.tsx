@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Star, 
   MapPin, 
@@ -11,8 +11,7 @@ import {
 } from 'lucide-react';
 import { useFavorites } from '../hooks/useFavorites';
 import { FavoriteItem, FavoriteCategory } from '../types/favorites';
-import { INITIAL_TRANSIT_CATALOG } from '../data/nationalTransitCatalog';
-import { CIDADES_OPTIONS } from '../data/mockData';
+import { AdicionarFavorito } from './AdicionarFavorito';
 import { LineChip } from './LineChip';
 import { InstalarApp } from './InstalarApp';
 import { SeletorCidades, BotaoCidades } from './SeletorCidades';
@@ -49,8 +48,13 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
   const [cidades, mudarCidades] = useCidades();
   const [seletorAberto, setSeletorAberto] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
-  const [quickAddSearch, setQuickAddSearch] = useState('');
+  const [aAdicionar, setAAdicionar] = useState(false);
+  const [removido, setRemovido] = useState<FavoriteItem | null>(null);
+  useEffect(() => {
+    if (!removido) return;
+    const x = setTimeout(() => setRemovido(null), 8000);
+    return () => clearTimeout(x);
+  }, [removido]);
 
   const displayedFavorites = useMemo(() => {
     let list = filteredFavorites;
@@ -67,49 +71,6 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
     }
     return list;
   }, [filteredFavorites, searchQuery]);
-
-  const quickAddSuggestions = useMemo(() => {
-    if (!quickAddSearch.trim() || quickAddSearch.length < 2) return [];
-    const q = quickAddSearch.toLowerCase();
-    const suggestions: Omit<FavoriteItem, 'addedAt'>[] = [];
-
-    for (const op of INITIAL_TRANSIT_CATALOG) {
-      const opName = op.short_name || op.official_name;
-      if (
-        opName.toLowerCase().includes(q) ||
-        op.official_name.toLowerCase().includes(q) ||
-        op.region.toLowerCase().includes(q)
-      ) {
-        suggestions.push({
-          id: `op-${op.id}`,
-          type: 'operador',
-          category: 'transportes',
-          title: opName,
-          subtitle: `Operador · ${op.region}`,
-          operatorId: op.id,
-          operatorName: opName,
-          locality: op.region,
-        });
-        if (suggestions.length >= 8) break;
-      }
-    }
-
-    for (const cidade of CIDADES_OPTIONS) {
-      if (cidade.toLowerCase().includes(q)) {
-        suggestions.push({
-          id: `city-${cidade.toLowerCase().replace(/\s+/g, '-')}`,
-          type: 'cidade',
-          category: 'locais',
-          title: cidade,
-          subtitle: 'Cidade',
-          locality: cidade,
-        });
-        if (suggestions.length >= 12) break;
-      }
-    }
-
-    return suggestions;
-  }, [quickAddSearch]);
 
   const handleItemClick = (item: FavoriteItem) => {
     if (item.category === 'paragens' && item.latitude && item.longitude && onNavigateToPertoWithDestination) {
@@ -152,7 +113,8 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
         </div>
 
         <button
-          onClick={() => setIsQuickAddOpen(!isQuickAddOpen)}
+          onClick={() => setAAdicionar((v) => !v)}
+          aria-expanded={aAdicionar}
           className="shrink-0 flex items-center gap-1.5 px-4 py-2 bg-[#FF6B1A] text-[#111111] font-bold text-xs rounded-[8px] brand-chamfer min-h-[44px] cursor-pointer"
         >
           <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -160,62 +122,10 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
         </button>
       </div>
 
-      {/* As minhas cidades: os Horários passam a mostrar só as linhas delas */}
-      <div className="flex flex-col items-start gap-1" data-teste="cidades-favoritos">
-        <BotaoCidades escolhidas={cidades} onAbrir={() => setSeletorAberto(true)} />
-        <p className="text-[13px] text-[#5C5C5C] leading-snug">
-          {cidades.length > 0
-            ? t('Nos Horários só vês as linhas que passam nestas cidades.')
-            : t('Escolhe as cidades onde viajas e os Horários mostram só as linhas delas.')}
-        </p>
-      </div>
-      <SeletorCidades aberto={seletorAberto} onFechar={() => setSeletorAberto(false)} escolhidas={cidades} onMudar={mudarCidades} />
+      {aAdicionar && <AdicionarFavorito onFechar={() => setAAdicionar(false)} />}
 
-      {/* Instalar no ecrã principal (só aparece quando faz sentido) */}
-      <InstalarApp />
-
-      {/* Quick Add Search Panel */}
-      {isQuickAddOpen && (
-        <div className="p-3 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] space-y-2">
-          <input
-            type="text"
-            value={quickAddSearch}
-            onChange={(e) => setQuickAddSearch(e.target.value)}
-            placeholder={t('Pesquisar operador ou cidade...')}
-            className="w-full px-3 py-2 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] text-sm text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111] min-h-[44px]"
-            autoFocus
-          />
-
-          {quickAddSuggestions.length > 0 && (
-            <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] max-h-48 overflow-y-auto">
-              {quickAddSuggestions.map((sug) => (
-                <div
-                  key={sug.id}
-                  className="p-2.5 flex items-center justify-between gap-2 hover:bg-[#F4F4F2] transition-colors"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#111111] truncate">{sug.title}</div>
-                    <div className="text-xs text-[#5C5C5C] truncate">{sug.subtitle}</div>
-                  </div>
-                  <button
-                    onClick={() => {
-                      addFavorite(sug);
-                      setIsQuickAddOpen(false);
-                      setQuickAddSearch('');
-                    }}
-                    className="px-2.5 py-1 bg-[#111111] text-[#FFFFFF] rounded-[6px] text-xs font-semibold cursor-pointer min-h-[32px]"
-                  >
-                    {t('Guardar')}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Category Tabs */}
-      <div className="flex items-center gap-1 border-b border-[#E6E6E3] pb-1 overflow-x-auto">
+      {/* Separadores: só quando há muita coisa guardada (com meia dúzia vê-se tudo de uma vez) */}
+      {(countsByCategory['todos'] || 0) > 6 && <div className="flex items-center gap-1 border-b border-[#E6E6E3] pb-1 overflow-x-auto">
         {(['todos', 'paragens', 'transportes', 'locais'] as (FavoriteCategory | 'todos')[]).map((cat) => {
           const isActive = activeCategory === cat;
           const count = countsByCategory[cat] || 0;
@@ -234,9 +144,9 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
             </button>
           );
         })}
-      </div>
+      </div>}
 
-      {/* List */}
+      {/* Lista */}
       <div className="border border-[#E6E6E3] rounded-[8px] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
         {displayedFavorites.length === 0 ? (
           <div className="px-6 py-10 text-center">
@@ -306,9 +216,9 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
                             {parsed.bigText}
                           </span>
                         </div>
-                        {parsed.exactTime && (
+                        {(parsed.exactTime === parsed.bigText ? parsed.subText : parsed.exactTime) && (
                           <span className="font-condensada text-[13px] text-[#5C5C5C] tabular-nums mt-0.5">
-                            {parsed.exactTime}
+                            {parsed.exactTime === parsed.bigText ? parsed.subText : parsed.exactTime}
                           </span>
                         )}
                       </div>
@@ -319,9 +229,11 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
                     onClick={(e) => {
                       e.stopPropagation();
                       removeFavorite(item.id);
+                      setRemovido(item);
                     }}
-                    className="p-2 text-[#5C5C5C] hover:text-[#B42318] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+                    className="p-2 text-[#5C5C5C] hover:text-[#B42318] cursor-pointer min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center"
                     title={t('Remover')}
+                    aria-label={t('Remover {x} dos favoritos', { x: item.title })}
                   >
                     <Trash2 className="w-4 h-4 stroke-[2]" />
                   </button>
@@ -331,6 +243,27 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
           })
         )}
       </div>
+
+      {removido && (
+        <div role="status" className="flex items-center justify-between gap-3 rounded-[12px] bg-[#111111] text-[#FFFFFF] pl-4 pr-2 py-1 text-[14px]" data-teste="favorito-removido">
+          <span className="min-w-0 truncate">{t('{x} saiu dos favoritos.', { x: formatTransitName(removido.title) })}</span>
+          <button type="button" onClick={() => { void addFavorite(removido); setRemovido(null); }} className="shrink-0 h-10 px-3 font-bold underline underline-offset-2 cursor-pointer">{t('Anular')}</button>
+        </div>
+      )}
+
+      {/* As minhas cidades: os Horários passam a mostrar só as linhas delas */}
+      <div className="flex flex-col items-start gap-1" data-teste="cidades-favoritos">
+        <BotaoCidades escolhidas={cidades} onAbrir={() => setSeletorAberto(true)} />
+        <p className="text-[13px] text-[#5C5C5C] leading-snug">
+          {cidades.length > 0
+            ? t('Nos Horários só vês as linhas que passam nestas cidades.')
+            : t('Escolhe as cidades onde viajas e os Horários mostram só as linhas delas.')}
+        </p>
+      </div>
+      <SeletorCidades aberto={seletorAberto} onFechar={() => setSeletorAberto(false)} escolhidas={cidades} onMudar={mudarCidades} />
+
+      {/* Instalar no ecrã principal (só aparece quando faz sentido) */}
+      <InstalarApp />
     </div>
   );
 };

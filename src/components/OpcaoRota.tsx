@@ -9,7 +9,7 @@ import type { UserCoords } from '../hooks/useUserLocation';
 import type { PartilhaAtiva } from '../services/partilhaViagem';
 import { formatTransitName } from '../utils/transitFormatter';
 import { t, tn, LOCALE } from '../i18n';
-import type { TransitRouteOption } from '../types/perto';
+import type { RouteLeg, TransitRouteOption } from '../types/perto';
 import { minutosDaViagem } from '../utils/escolhaOpcoes';
 import { corDaLinha as corMarcaDaLinha } from '../data/coresOperadores';
 
@@ -63,6 +63,38 @@ function partesDuracao(minutos: number): { grande: string; pequena: string } {
 /** «linha 205», «Linha de Cascais» (sem repetir «linha»), «comboio CP / IC» (CP é o operador, não a linha) */
 const rotuloDaLinha = (c: string): string =>
   /^linha\b/i.test(c) ? c : /^(cp|r|ir|ic|ap|u)$/i.test(c) ? `${t('comboio')} ${c}` : `${t('linha')} ${c}`.trim();
+
+/** «7 paragens · 12 min · STCP»; tocar mostra os nomes das paragens pelo caminho (muita gente tocava aqui e não acontecia nada) */
+function DetalheTroco({ leg }: { leg: RouteLeg }) {
+  const [aberto, setAberto] = React.useState(false);
+  const meio = (leg.pontos || []).slice(1, -1).map((p) => p.nome).filter((n): n is string => Boolean(n));
+  const texto = [
+    leg.stopsCount ? tn(leg.stopsCount, '{n} paragem', '{n} paragens') : '',
+    leg.durationMinutes ? `${leg.durationMinutes} min` : '',
+    leg.operatorName || '',
+    leg.isRealtime ? textoDireto(leg.atrasoMinutos) : '',
+  ].filter(Boolean).join(' · ');
+  if (!meio.length) return <span>{texto}</span>;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setAberto((v) => !v)}
+        aria-expanded={aberto}
+        data-teste="paragens-do-troco"
+        className="min-w-0 flex-1 min-h-[40px] inline-flex items-center gap-1 text-left cursor-pointer"
+      >
+        <span>{texto}</span>
+        <ChevronDown className={`w-4 h-4 shrink-0 stroke-[2.25] transition-transform ${aberto ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {aberto && (
+        <ol className="basis-full pb-1 space-y-1.5 text-[14px] text-[#111111]">
+          {meio.map((n, i) => <li key={`${n}-${i}`}>{formatTransitName(n)}</li>)}
+        </ol>
+      )}
+    </>
+  );
+}
 
 export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, avisar = true, onSelecionar, partilha }: Props) {
   const aPe = route.id === 'a-pe';
@@ -196,9 +228,6 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
               {t('Sem dados em direto: estes autocarros costumam vir uns minutos atrasados. Se já tiver passado, segue a primeira opção.')}
             </p>
           )}
-          {avisar && !route.possivelAtraso && <AvisoPartida route={route} />}
-          {route.tarifa && <BilheteRota tarifa={route.tarifa} />}
-          {partilha && <BotaoPartilharViagem route={route} destino={partilha.destino} posicao={partilha.posicao} ativa={partilha.ativa} />}
           {/* Linha do tempo (como no Google Maps e no Citymapper): horas à esquerda, a cor da linha ao meio, as paragens à
               direita; os troços a pé a tracejado. O que importa (onde entrar, onde sair, a que horas) lê-se de relance. */}
           <ol className="mt-3 pt-3 border-t border-[#E6E6E3]" data-teste="passo-a-passo">
@@ -210,7 +239,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
                 return (
                   <li key={i} className="grid grid-cols-[44px_20px_1fr] gap-x-2">
                     <span />
-                    <span className="flex justify-center" aria-hidden="true"><span className="w-0 border-l-[3px] border-dotted border-[#B5B5B0] h-full min-h-[34px]" /></span>
+                    <span className="flex justify-center" aria-hidden="true"><span className="w-0 border-l-[3px] border-dotted border-current text-[#5C5C5C] h-full min-h-[34px]" /></span>
                     <span className="py-2 flex items-center gap-1.5 text-[13px] text-[#5C5C5C] leading-snug">
                       <Footprints className="w-4 h-4 shrink-0 stroke-[2]" aria-hidden="true" />
                       <span>{`${t('A pé até {p}', { p: paraOnde })} · ${leg.durationMinutes} min${(leg.distanceMeters ?? 0) >= 50 ? ` (${textoDistancia(leg.distanceMeters as number)})` : ''}`}</span>
@@ -231,14 +260,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
                     <span className="flex justify-center" aria-hidden="true"><span className="w-[5px] rounded-full h-full min-h-[44px]" style={{ background: cor }} /></span>
                     <span className="py-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#5C5C5C] leading-snug">
                       <LineChip number={leg.lineCode || '—'} color={leg.lineColor} operatorName={leg.operatorName} lineName={leg.lineName} />
-                      <span>
-                        {[
-                          leg.stopsCount ? tn(leg.stopsCount, '{n} paragem', '{n} paragens') : '',
-                          leg.durationMinutes ? `${leg.durationMinutes} min` : '',
-                          leg.operatorName || '',
-                          leg.isRealtime ? textoDireto(leg.atrasoMinutos) : '',
-                        ].filter(Boolean).join(' · ')}
-                      </span>
+                      <DetalheTroco leg={leg} />
                       {(leg.fiabilidade || leg.folgaCurta !== undefined) && (
                         <span className="basis-full flex flex-col gap-1 text-[13px] leading-snug" data-teste="fiabilidade-troco">
                           {leg.folgaCurta !== undefined && (
@@ -309,6 +331,12 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
             </li>
             <li className="mt-3 text-[12px] text-[#5C5C5C]">{route.realtimeStatus === 'TEMPO_REAL' ? t('Horas em direto do operador nas linhas marcadas; as outras são programadas.') : route.realtimeLabel === 'Horário da AMP' ? t('Horários programados da AMP; podem mudar com o trânsito.') : t('Horários programados; podem mudar com o trânsito.')}</li>
           </ol>
+          {/* Primeiro o caminho; o bilhete, o aviso e a partilha vêm depois (antes empurravam os passos para fora do ecrã) */}
+          <div className="mt-3 pt-1 border-t border-[#E6E6E3]">
+            {avisar && !route.possivelAtraso && <AvisoPartida route={route} />}
+            {route.tarifa && <BilheteRota tarifa={route.tarifa} />}
+            {partilha && <BotaoPartilharViagem route={route} destino={partilha.destino} posicao={partilha.posicao} ativa={partilha.ativa} />}
+          </div>
         </div>
       )}
     </div>

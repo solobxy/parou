@@ -147,6 +147,7 @@ const Resumo: React.FC<{ d: EstatisticasAdmin }> = ({ d }) => {
   const maisDeUmAno = Boolean(desde && desde < d.ultimos365Dias.desde);
   const linhas: Array<{ nome: string; valores: number[]; total?: boolean }> = [
     { nome: 'Hoje', valores: [d.hoje.pessoas, d.hoje.novas, d.hoje.aberturas] },
+    { nome: 'Ontem', valores: [d.ontem.pessoas, d.ontem.novas, d.ontem.aberturas] },
     { nome: '7 dias', valores: [d.ultimos7Dias.pessoas, d.ultimos7Dias.novas, d.ultimos7Dias.aberturas] },
     { nome: '30 dias', valores: [d.ultimos30Dias.pessoas, d.ultimos30Dias.novas, d.ultimos30Dias.aberturas] },
     ...(maisDeUmAno ? [{ nome: '365 dias', valores: [d.ultimos365Dias.pessoas, d.ultimos365Dias.novas, d.ultimos365Dias.aberturas] }] : []),
@@ -327,7 +328,7 @@ const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ 
           <div className="mt-1 text-[15px] font-semibold">pessoas hoje</div>
           <div className="mt-1 text-[15px] font-semibold text-right">últimos 30 min</div>
         </div>
-        <p className="mt-3 pt-3 border-t border-[#FFFFFF]/20 text-[14px] text-[#C9C9C4]">Ontem: {num(d.ontem.pessoas)} · Novas hoje: {num(d.hoje.novas)}</p>
+        <p className="mt-3 pt-3 border-t border-[#FFFFFF]/20 text-[14px] text-[#C9C9C4]">Ontem: {num(d.ontem.pessoas)}</p>
       </section>
 
       <Cartao

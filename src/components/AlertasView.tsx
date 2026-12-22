@@ -1,3 +1,4 @@
+import { AbasAlertas } from './AbasAlertas';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Sun,
@@ -445,7 +446,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
   const [verMaisNoticias, setVerMaisNoticias] = useState(false);
   // O tempo aparece completo por defeito; quem quiser encurta no botão (e a escolha fica guardada)
   const [tempoRecolhido, setTempoRecolhido] = useState<boolean>(() => {
-    try { return localStorage.getItem('parou_tempo_recolhido') === '1'; } catch { return false; }
+    try { return localStorage.getItem('parou_tempo_recolhido') !== '0'; } catch { return true; }
   });
   const alternarTempo = () => {
     const novo = !tempoRecolhido;
@@ -662,21 +663,60 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
   const dias = dados?.tempo?.dias || [];
   const hoje = dias[0];
 
+  // O feriado só vem para cima na véspera e no próprio dia, quando muda os horários; nos outros dias fica no fim
+  const cartaoFeriado = feriado ? (
+        <section className={`rounded-[16px] border p-4 ${feriado.emDias === 0 ? 'bg-[#FF6B1A] border-[#FF6B1A] text-[#111111]' : 'bg-[#FFFFFF] border-[#E6E6E3]'}`}>
+          <div className="flex items-start gap-3">
+            <div className={`w-11 h-11 rounded-[12px] flex flex-col items-center justify-center shrink-0 ${feriado.emDias === 0 ? 'bg-[#111111] text-[#FFFFFF]' : 'bg-[#F4F4F2] text-[#111111]'}`}>
+              <span className="font-condensada text-[18px] font-bold leading-none tabular-nums">{Number(feriado.data.slice(8, 10))}</span>
+              <span className="text-[11px] uppercase tracking-wider font-semibold opacity-80">
+                {MESES_CURTOS[Number(feriado.data.slice(5, 7)) - 1]}
+              </span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className={`text-[12px] uppercase tracking-[0.12em] font-semibold ${feriado.emDias === 0 ? 'text-[#111111]/85' : 'text-[#5C5C5C]'}`}>
+                {feriado.emDias === 0 ? t('Hoje é feriado') : feriado.ambito === 'tolerancia' ? t('Próxima tolerância') : t('Próximo feriado')}
+                {feriado.ambito === 'municipal' && feriado.local ? ` · ${feriado.local}` : ''}
+                {feriado.ambito === 'regional' && feriado.local ? ` · ${feriado.local}` : ''}
+              </div>
+              <div className="text-[17px] font-bold leading-tight mt-0.5">{t(feriado.nome)}</div>
+              <div className={`text-[13px] mt-0.5 ${feriado.emDias === 0 ? 'text-[#111111]/80' : 'text-[#5C5C5C]'}`}>
+                {feriado.emDias === 0
+                  ? t('Os transportes fazem, em regra, o horário de domingos e feriados.')
+                  : `${diaDaSemana(feriado.data)}, ${dataFeriado(feriado.data)} · ${feriado.emDias === 1 ? t('amanhã') : t('daqui a {n} dias', { n: feriado.emDias })}`}
+              </div>
+              {feriado.ambito === 'tolerancia' && (
+                <div className="text-[12px] text-[#5C5C5C] mt-1">{t('Não é feriado obrigatório, mas costuma haver tolerância de ponto.')}</div>
+              )}
+            </div>
+          </div>
+          {outrosFeriados.length > 0 && feriado.emDias !== 0 && (
+            <div className="mt-3 pt-3 border-t border-[#E6E6E3] space-y-1.5">
+              {outrosFeriados.map((f) => (
+                <div key={f.data + f.nome} className="flex items-center justify-between gap-3 text-[13px]">
+                  <span className="text-[#111111] truncate">
+                    <CalendarDays className="w-3.5 h-3.5 inline -mt-0.5 mr-1.5 text-[#5C5C5C]" />
+                    {t(f.nome)}
+                    {f.ambito === 'municipal' && f.local ? <span className="text-[#5C5C5C]"> · {f.local}</span> : null}
+                  </span>
+                  <span className="text-[#5C5C5C] shrink-0 tabular-nums">{dataFeriado(f.data)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+  ) : null;
+  const feriadoPerto = Boolean(feriado && feriado.emDias <= 1);
+
   return (
-    <div className="pagina-raiz w-full max-w-3xl mx-auto px-4 sm:px-6 pt-4 pb-8 space-y-4">
+    <div className="pagina-raiz w-full max-w-3xl mx-auto px-4 sm:px-6 sm:pt-4 pb-8 space-y-4">
       {/* Cabeçalho */}
-      <header className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[28px] leading-none font-bold tracking-tight text-[var(--d6-ink)]">{t('Notícias')}</h1>
-          <p className="text-[13px] text-[#5C5C5C] mt-1.5 leading-snug">{t('Greves, tempo, trânsito e feriados que mexem com as tuas viagens.')}</p>
+      <header>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h1 className="text-[28px] leading-none font-bold tracking-tight text-[var(--d6-ink)]">{t('Alertas')}</h1>
+          {onVerMapa && <AbasAlertas ativa="lista" onMudar={onVerMapa} />}
         </div>
-        <button
-          onClick={() => { setACarregar(true); carregar(); }}
-          className="shrink-0 w-10 h-10 rounded-full bg-[#F4F4F2] text-[#111111] flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
-          aria-label={t('Atualizar notícias')}
-        >
-          <RefreshCw className={`w-4 h-4 stroke-[2] ${aCarregar ? 'animate-spin' : ''}`} />
-        </button>
+        <p className="text-[13px] text-[#5C5C5C] mt-2 leading-snug">{t('Greves, tempo, trânsito e feriados que mexem com as tuas viagens.')}</p>
       </header>
 
       {/* Zona */}
@@ -698,10 +738,16 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
             ))}
           </select>
         </label>
-        {dados && <span className="tabular-nums">{t('Atualizado às {h}', { h: horaLisboa(dados.atualizado) })}</span>}
+        <button
+          type="button"
+          onClick={() => { setACarregar(true); carregar(); }}
+          className="-mr-2 px-2 h-10 rounded-full inline-flex items-center gap-1.5 tabular-nums text-[#5C5C5C] cursor-pointer active:bg-[#F4F4F2]"
+          aria-label={t('Atualizar notícias')}
+        >
+          {dados && t('Atualizado às {h}', { h: horaLisboa(dados.atualizado) })}
+          <RefreshCw className={`w-4 h-4 stroke-[2] ${aCarregar ? 'animate-spin' : ''}`} aria-hidden="true" />
+        </button>
       </div>
-
-      {dados && <ConviteAvisos distrito={dados.local.distrito} onLigados={onAvisosLigados} />}
 
       {erro && !dados && (
         <div className="rounded-[14px] border border-[#E6E6E3] p-5 text-center text-sm text-[#5C5C5C]">
@@ -712,7 +758,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
 
       {/* Tempo */}
       {!dados && aCarregar ? (
-        <div className="rounded-[16px] bg-[#F4F4F2] h-[240px] sm:h-[213px] animate-pulse" />
+        <div className={`rounded-[16px] parou-esqueleto ${tempoRecolhido ? 'h-[56px]' : 'h-[240px] sm:h-[213px]'}`} />
       ) : dados && (agora || hoje) && avisosLocais.length === 0 && tempoRecolhido ? (
         /* Encurtado por escolha da pessoa (só sem avisos): uma linha, toca para voltar ao completo */
         <section className="rounded-[14px] bg-[#111111] text-[#FFFFFF] overflow-hidden" data-teste="tempo-compacto">
@@ -820,50 +866,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
         </section>
       ) : null}
 
-      {/* Feriados (reserva o espaço enquanto carrega, para o resto não saltar) */}
-      {!dados && aCarregar && <div className="rounded-[16px] bg-[#F4F4F2] h-[165px] animate-pulse" aria-hidden="true" />}
-      {feriado && (
-        <section className={`rounded-[16px] border p-4 ${feriado.emDias === 0 ? 'bg-[#FF6B1A] border-[#FF6B1A] text-[#111111]' : 'bg-[#FFFFFF] border-[#E6E6E3]'}`}>
-          <div className="flex items-start gap-3">
-            <div className={`w-11 h-11 rounded-[12px] flex flex-col items-center justify-center shrink-0 ${feriado.emDias === 0 ? 'bg-[#111111] text-[#FFFFFF]' : 'bg-[#F4F4F2] text-[#111111]'}`}>
-              <span className="font-condensada text-[18px] font-bold leading-none tabular-nums">{Number(feriado.data.slice(8, 10))}</span>
-              <span className="text-[11px] uppercase tracking-wider font-semibold opacity-80">
-                {MESES_CURTOS[Number(feriado.data.slice(5, 7)) - 1]}
-              </span>
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className={`text-[12px] uppercase tracking-[0.12em] font-semibold ${feriado.emDias === 0 ? 'text-[#111111]/85' : 'text-[#5C5C5C]'}`}>
-                {feriado.emDias === 0 ? t('Hoje é feriado') : feriado.ambito === 'tolerancia' ? t('Próxima tolerância') : t('Próximo feriado')}
-                {feriado.ambito === 'municipal' && feriado.local ? ` · ${feriado.local}` : ''}
-                {feriado.ambito === 'regional' && feriado.local ? ` · ${feriado.local}` : ''}
-              </div>
-              <div className="text-[17px] font-bold leading-tight mt-0.5">{t(feriado.nome)}</div>
-              <div className={`text-[13px] mt-0.5 ${feriado.emDias === 0 ? 'text-[#111111]/80' : 'text-[#5C5C5C]'}`}>
-                {feriado.emDias === 0
-                  ? t('Os transportes fazem, em regra, o horário de domingos e feriados.')
-                  : `${diaDaSemana(feriado.data)}, ${dataFeriado(feriado.data)} · ${feriado.emDias === 1 ? t('amanhã') : t('daqui a {n} dias', { n: feriado.emDias })}`}
-              </div>
-              {feriado.ambito === 'tolerancia' && (
-                <div className="text-[12px] text-[#5C5C5C] mt-1">{t('Não é feriado obrigatório, mas costuma haver tolerância de ponto.')}</div>
-              )}
-            </div>
-          </div>
-          {outrosFeriados.length > 0 && feriado.emDias !== 0 && (
-            <div className="mt-3 pt-3 border-t border-[#E6E6E3] space-y-1.5">
-              {outrosFeriados.map((f) => (
-                <div key={f.data + f.nome} className="flex items-center justify-between gap-3 text-[13px]">
-                  <span className="text-[#111111] truncate">
-                    <CalendarDays className="w-3.5 h-3.5 inline -mt-0.5 mr-1.5 text-[#5C5C5C]" />
-                    {t(f.nome)}
-                    {f.ambito === 'municipal' && f.local ? <span className="text-[#5C5C5C]"> · {f.local}</span> : null}
-                  </span>
-                  <span className="text-[#5C5C5C] shrink-0 tabular-nums">{dataFeriado(f.data)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+      {feriadoPerto && cartaoFeriado}
 
       {/* Filtros */}
       <nav className="-mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={t('Filtrar notícias')}>
@@ -887,50 +890,6 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
         })}
       </nav>
 
-      {/* Incêndios (Fogos.pt / ANEPC) */}
-      {dados && (filtro === 'incendios' || (filtro === 'tudo' && incendiosPerto.length > 0)) && (
-        <section className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h2 className="font-condensada text-[19px] leading-tight font-bold text-[#111111] flex items-center gap-1.5">
-              <Flame className="w-4 h-4 text-[#FF6B1A]" />
-              {filtro === 'incendios' ? t('Incêndios ativos') : t('Incêndios perto')}
-              <span className="font-condensada text-[13px] text-[#5C5C5C] tabular-nums">
-                {filtro === 'incendios' ? incendios?.total || 0 : incendiosPerto.length}
-              </span>
-            </h2>
-            {onVerMapa && listaIncendios.length > 0 && (
-              <button onClick={onVerMapa} className="text-[13px] font-semibold text-[#5C5C5C] cursor-pointer min-h-[28px] px-1">{t('Ver no mapa')}</button>
-            )}
-          </div>
-          {listaIncendios.length === 0 ? (
-            <div className="rounded-[14px] border border-dashed border-[#E6E6E3] px-4 py-5 text-[13px] text-[#5C5C5C] flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0" />
-              <span>{incendios?.atualizado ? t('Sem incêndios ativos em Portugal neste momento.') : t('A obter os incêndios ativos…')}</span>
-            </div>
-          ) : (
-            <div className="rounded-[14px] border border-[#E6E6E3] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
-              {(filtro === 'incendios' ? listaIncendios : incendiosPerto.slice(0, 3)).map((f) => (
-                <a key={f.id} href="https://fogos.pt" target="_blank" rel="noopener noreferrer" className="block active:bg-[#F4F4F2] transition-colors">
-                  <CartaoIncendio f={f} novo={eNovo(`f:${f.id}`)} />
-                </a>
-              ))}
-            </div>
-          )}
-          {filtro === 'tudo' && (incendios?.total || 0) > Math.min(3, incendiosPerto.length) && (
-            <button
-              onClick={() => setFiltro('incendios')}
-              className="w-full h-11 rounded-[12px] bg-[#F4F4F2] text-[13px] font-semibold text-[#111111] cursor-pointer"
-            >
-              {t('Ver todos os incêndios ativos ({n})', { n: incendios?.total || 0 })}
-            </button>
-          )}
-          <p className="text-[12px] text-[#5C5C5C]">
-            {t('Fonte')}: <a href="https://fogos.pt" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#111111] underline">Fogos.pt</a> {t('(dados da ANEPC)')}
-            {incendios?.atualizado ? ` · ${t('atualizado {x}', { x: haQuanto(Date.parse(incendios.atualizado)) })}` : ''}
-          </p>
-        </section>
-      )}
-
       {/* Em destaque */}
       {filtro !== 'incendios' && (
       <section className="space-y-2">
@@ -942,7 +901,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
         </div>
         {!dados && aCarregar ? (
           <div className="space-y-2">
-            {[0, 1, 2].map((i) => <div key={i} className="h-[86px] rounded-[14px] bg-[#F4F4F2] animate-pulse" />)}
+            {[0, 1, 2].map((i) => <div key={i} className="h-[86px] rounded-[14px] parou-esqueleto" />)}
           </div>
         ) : !dados && erro ? null : destaquesFiltrados.length === 0 ? (
           <div className="rounded-[14px] border border-dashed border-[#E6E6E3] px-4 py-5 text-[13px] text-[#5C5C5C] flex items-center gap-2.5">
@@ -1008,13 +967,60 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
 
       )}
 
+      {/* Incêndios (Fogos.pt / ANEPC) */}
+      {dados && (filtro === 'incendios' || (filtro === 'tudo' && incendiosPerto.length > 0)) && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="font-condensada text-[19px] leading-tight font-bold text-[#111111] flex items-center gap-1.5">
+              <Flame className="w-4 h-4 text-[#FF6B1A]" />
+              {filtro === 'incendios' ? t('Incêndios ativos') : t('Incêndios perto')}
+              <span className="font-condensada text-[13px] text-[#5C5C5C] tabular-nums">
+                {filtro === 'incendios' ? incendios?.total || 0 : incendiosPerto.length}
+              </span>
+            </h2>
+            {onVerMapa && listaIncendios.length > 0 && (
+              <button onClick={onVerMapa} className="text-[13px] font-semibold text-[#5C5C5C] cursor-pointer min-h-[28px] px-1">{t('Ver no mapa')}</button>
+            )}
+          </div>
+          {listaIncendios.length === 0 ? (
+            <div className="rounded-[14px] border border-dashed border-[#E6E6E3] px-4 py-5 text-[13px] text-[#5C5C5C] flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0" />
+              <span>{incendios?.atualizado ? t('Sem incêndios ativos em Portugal neste momento.') : t('A obter os incêndios ativos…')}</span>
+            </div>
+          ) : (
+            <div className="rounded-[14px] border border-[#E6E6E3] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
+              {(filtro === 'incendios' ? listaIncendios : incendiosPerto.slice(0, 3)).map((f) => (
+                <a key={f.id} href="https://fogos.pt" target="_blank" rel="noopener noreferrer" className="block active:bg-[#F4F4F2] transition-colors">
+                  <CartaoIncendio f={f} novo={eNovo(`f:${f.id}`)} />
+                </a>
+              ))}
+            </div>
+          )}
+          {filtro === 'tudo' && (incendios?.total || 0) > Math.min(3, incendiosPerto.length) && (
+            <button
+              onClick={() => setFiltro('incendios')}
+              className="w-full h-11 rounded-[12px] bg-[#F4F4F2] text-[13px] font-semibold text-[#111111] cursor-pointer"
+            >
+              {t('Ver todos os incêndios ativos ({n})', { n: incendios?.total || 0 })}
+            </button>
+          )}
+          <p className="text-[12px] text-[#5C5C5C]">
+            {t('Fonte')}: <a href="https://fogos.pt" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#111111] underline">Fogos.pt</a> {t('(dados da ANEPC)')}
+            {incendios?.atualizado ? ` · ${t('atualizado {x}', { x: haQuanto(Date.parse(incendios.atualizado)) })}` : ''}
+          </p>
+        </section>
+      )}
+
+      {dados && <ConviteAvisos distrito={dados.local.distrito} onLigados={onAvisosLigados} />}
+
+
       {/* Notícias */}
       <section className="space-y-2">
         <h2 className="font-condensada text-[19px] leading-tight font-bold text-[#111111] flex items-center gap-1.5">
           <Newspaper className="w-4 h-4" /> {t('Na imprensa')}
         </h2>
         {!dados && aCarregar ? (
-          <div className="h-[160px] rounded-[14px] bg-[#F4F4F2] animate-pulse" />
+          <div className="h-[160px] rounded-[14px] parou-esqueleto" />
         ) : noticiasFiltradas.length === 0 ? (
           <div className="rounded-[14px] border border-dashed border-[#E6E6E3] px-4 py-5 text-[13px] text-[#5C5C5C]">
             {t('Sem notícias recentes sobre este tema.')}
@@ -1068,6 +1074,8 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
         <p>{t('Outras fontes: Open-Meteo (tempo), operadores de transportes (perturbações), RTP, Público, Observador, Correio da Manhã, Diário de Notícias e SAPO 24 (notícias) e a comunidade PAROU. As notícias abrem no site de origem.')}</p>
         <p className="font-semibold text-[#111111]">{t(AVISO_NAO_GOVERNAMENTAL)}</p>
       </div>
+
+      {!feriadoPerto && cartaoFeriado}
     </div>
   );
 };

@@ -720,7 +720,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
     /** Identificador da linha (o da lista de linhas) e dados para a guardar nos favoritos */
     id?: string; dados?: DadosLinhaFavorita;
     /** Viagem e paragem de onde se abriu (para o horário do dia nesta paragem) */
-    viagem?: string; paragemId?: string;
+    viagem?: string; paragemId?: string; sentido?: number;
     percurso?: { paragens: Array<{ id: string; nome: string; lat: number; lon: number; hora?: string }>; indice: number; caminho?: string; cortes?: Array<number | null> };
   } | null>(null);
   // Folha da linha aberta: o convite para instalar a app (fixo em baixo) escondia o horário do dia e as partidas do comprovativo
@@ -1657,13 +1657,14 @@ export const PertoView: React.FC<PertoViewProps> = ({
       id: idLinha,
       dados: { name: nomeDaLinha, code: linha, color: dep.lineColor, operatorId: dep.operatorId, operatorName: eUnir ? 'UNIR' : dep.operatorName } as DadosLinhaFavorita,
       viagem: dep.tripId ? String(dep.tripId) : undefined,
-      paragemId: dep.stopId ? String(dep.stopId) : undefined,
+      paragemId: dep.stopId ? String(dep.stopId) : (eUnir && dep.unirParagem ? `unir:${dep.unirParagem}` : undefined),
+      sentido: eUnir ? Number(dep.unirSentido) || 0 : 0,
     };
     let url = '';
     if (dep.tripId) {
       url = `/api/transit/percurso?trip=${encodeURIComponent(dep.tripId)}${dep.stopId ? `&stop=${encodeURIComponent(dep.stopId)}` : ''}${dep.routeId ? `&rota=${encodeURIComponent(dep.routeId)}&dest=${encodeURIComponent(dep.destination || dep.headsign || '')}` : ''}`;
     } else if (dep.operatorId === 'unir' && dep.unirLinha && dep.unirParagem) {
-      url = `/api/transit/percurso?route=${encodeURIComponent(`unir:${dep.unirLinha}`)}&stop=${encodeURIComponent(`unir:${dep.unirParagem}`)}&sentido=${encodeURIComponent(dep.unirSentido || '')}&destino=${encodeURIComponent(dep.destination || '')}`;
+      url = `/api/transit/percurso?route=${encodeURIComponent(`unir:${dep.unirLinha}`)}&stop=${encodeURIComponent(`unir:${dep.unirParagem}`)}&sentido=${encodeURIComponent(dep.unirSentido || '')}&destino=${encodeURIComponent(dep.destination || '')}${dep.scheduledTime ? `&hora=${encodeURIComponent(dep.scheduledTime)}` : ''}`;
     } else if (dep.routeId && dep.stopId) {
       // Sem viagem identificada: o servidor usa uma viagem da mesma linha que acabe neste destino
       url = `/api/transit/percurso?rota=${encodeURIComponent(dep.routeId)}&stop=${encodeURIComponent(dep.stopId)}&dest=${encodeURIComponent(dep.destination || dep.headsign || '')}`;
@@ -1682,7 +1683,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
           // Se a partida não trazia o identificador da linha, vem com o percurso
           id: base.id || (p.rota ? String(p.rota) : undefined),
           dados: { ...base.dados, name: base.dados.name || (p.nome ? String(p.nome) : undefined) },
-          viagem: base.viagem,
+          viagem: base.viagem || (p.viagem ? String(p.viagem) : undefined),
+          sentido: base.sentido,
           paragemId: base.paragemId,
           estado: 'ok',
           percurso: {
@@ -2965,7 +2967,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 rotuloLimpar={t('Limpar pesquisa')}
               />
             </div>
-            {localizacaoPronta && !pesquisarLocal && (
+            {localizacaoPronta && !pesquisarLocal && !emRota && (
               <button
                 type="button"
                 onClick={abrirEditor}
@@ -3468,7 +3470,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     <HorarioDoDiaPainel
                       lineId={linhaAberta.id}
                       stopId={linhaAberta.paragemId}
-                      sentido={0}
+                      sentido={linhaAberta.sentido || 0}
                       viagem={linhaAberta.viagem}
                       data={proximosDias(7)[horarioLinhaDia]?.data || proximosDias(7)[0].data}
                       nomeLinha={linhaAberta.dados?.name || linhaAberta.linha}
@@ -3981,7 +3983,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
                   rotuloLimpar={t('Limpar pesquisa')}
                 />
               </div>
-              <button
+              {/* Com a viagem aberta, o «+» está no cabeçalho «Como chegar» (eram dois iguais no mesmo ecrã) */}
+              {!emRota && <button
                 type="button"
                 onClick={abrirEditor}
                 data-teste="juntar-paragem"
@@ -3990,7 +3993,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 title={t('Adicionar paragens à rota')}
               >
                 <Plus className="w-5 h-5 stroke-[2.5]" />
-              </button>
+              </button>}
               <button
                 type="button"
                 onClick={handleRecenterClick}
@@ -4071,19 +4074,20 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
         {/* Sem localização: só um aviso pequeno; o mapa continua nítido e para explorar, e a lista tem as favoritas */}
         {!localizacaoPronta && !conviteCompleto && !pesquisarLocal && !aPedirLocalizacao && (
-          <div className={`absolute top-[64px] lg:top-3 left-3 right-3 z-[25] flex justify-center pointer-events-none ${searchFocused && suggestions.length > 0 ? 'hidden lg:flex' : ''}`}>
-            <div data-teste="convite-localizacao-pequeno" className="pointer-events-auto max-w-full flex items-center gap-2 rounded-full bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_6px_20px_rgba(17,17,17,0.14)] pl-3 pr-1 py-1">
+          <div data-teste="convite-localizacao-pequeno" className={`absolute top-[64px] lg:top-3 left-3 right-3 z-[25] flex justify-center pointer-events-none ${searchFocused && suggestions.length > 0 ? 'hidden lg:flex' : ''}`}>
+            {/* O aviso inteiro é o botão: muita gente tocava no texto e nada acontecia */}
+            <button
+              type="button"
+              data-teste="ativar-localizacao-pequeno"
+              onClick={() => { activateLocation(true); setConviteCompleto(true); }}
+              className="pointer-events-auto max-w-full flex items-center gap-2 rounded-full bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_6px_20px_rgba(17,17,17,0.14)] pl-3 pr-1 py-1 cursor-pointer active:scale-[0.98] transition-transform"
+            >
               <MapPinOff className="w-4 h-4 shrink-0 text-[#5C5C5C] stroke-[2.25]" aria-hidden="true" />
               <span className="text-[13px] text-[#111111] truncate">{estadoCurto}</span>
-              <button
-                type="button"
-                data-teste="ativar-localizacao-pequeno"
-                onClick={() => { activateLocation(true); setConviteCompleto(true); }}
-                className="h-9 px-3 rounded-full bg-[#111111] text-[#FFFFFF] text-[13px] font-semibold shrink-0 cursor-pointer"
-              >
+              <span className="h-9 px-3 rounded-full bg-[#111111] text-[#FFFFFF] text-[13px] font-semibold shrink-0 inline-flex items-center">
                 {t('Ativar')}
-              </button>
-            </div>
+              </span>
+            </button>
           </div>
         )}
 

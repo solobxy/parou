@@ -776,7 +776,7 @@ export interface HorarioDoDia {
   estado: 'ok' | 'sem-partidas' | 'ultima-paragem' | 'sem-dados';
   previsto: boolean;
   dataReferencia?: string;
-  partidas: Array<{ s: number; hora: string; destino: string; greve?: 'sem-servico' | 'incerta' | 'reduzido' | 'garantido' | 'desvio' }>;
+  partidas: Array<{ s: number; hora: string; destino: string; v?: string; greve?: 'sem-servico' | 'incerta' | 'reduzido' | 'garantido' | 'desvio' }>;
   /** Avisos de greve que mudam este dia (lidos dos operadores pelo servidor) */
   greves?: import('../components/GreveNoHorario').ResumoGreve[];
 }
@@ -787,6 +787,20 @@ export async function fetchHorarioDoDia(lineId: string, stopId: string, sentido:
   const res = await fetch(`/api/lines/${encodeURIComponent(lineId)}/dia?${qs}`, { signal: signal || AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`Falha ao obter o horário do dia (${res.status})`);
   return await res.json();
+}
+
+export interface ParagemDaViagem { id: string; nome: string; hora: string }
+
+/** Desta paragem até ao fim da viagem. Uma linha circular passa duas vezes na mesma paragem: conta a passagem da hora tocada. */
+export async function fetchParagensDaViagem(viagem: string, stopId: string, hora: string, signal?: AbortSignal): Promise<ParagemDaViagem[]> {
+  const res = await fetch(`/api/transit/percurso?trip=${encodeURIComponent(viagem)}&stop=${encodeURIComponent(stopId)}`, { signal: signal || AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error(`Percurso indisponível (${res.status})`);
+  const p = await res.json();
+  const todas = (p.paragens || []) as ParagemDaViagem[];
+  const naHora = todas.findIndex((x) => x.id === stopId && x.hora === hora);
+  const lista = todas.slice(naHora >= 0 ? naHora : Math.max(0, Number(p.indice) || 0));
+  if (lista.length < 2 || !lista.every((x) => x.hora)) throw new Error('sem horas');
+  return lista;
 }
 
 export async function fetchStopDepartures(stopId: string, n = 5, signal?: AbortSignal): Promise<{ stop_id: string; stop_name: string; departures: ApiStopDeparture[] }> {

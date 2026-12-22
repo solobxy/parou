@@ -16,7 +16,7 @@ export interface PartidaDoDia {
   /** Segundos desde a meia-noite do dia de serviço (passa de 86400 depois da meia-noite) */
   s: number;
   hora: string;
-  destino: string;
+  destino: string; /** viagem (trip_id): ao tocar na hora vê-se por onde passa */ v?: string;
   /** Greve nesse dia (aviso do operador): sem serviço, pode não se realizar, ou serviço reduzido com outras frequências */
   greve?: EstadoGreve;
 }
@@ -68,6 +68,8 @@ const horaDe = (s: number) => {
 /** Carris Metropolitana: as partidas em direto vêm com códigos da API da CM (linha «cm:3703», paragem «cm:020085», viagem
  *  sem prefixo), mas os horários estão no feed «cmh» («cmh:3703», «cmh:020085», «cmh:[…]3703_0_2_…»). */
 export function codigosCm(routeId: string, stopId: string, viagem?: string): { routeId: string; stopId: string; viagem?: string } {
+  // UNIR: a linha e a paragem da app são «unir:…» e o horário oficial (GTFS da TMP) está em «unirh:…»
+  if (/^unir:/.test(routeId)) return { routeId: routeId.replace(/^unir:/, 'unirh:'), stopId: stopId.replace(/^unir:/, 'unirh:'), viagem };
   const ehCm = /^cm:/.test(routeId) || /^cm:/.test(stopId);
   if (!ehCm) return { routeId, stopId, viagem };
   const r = routeId.replace(/^cm:(\[[^\]]*\])*/, 'cmh:');
@@ -87,8 +89,31 @@ export function codigosCm(routeId: string, stopId: string, viagem?: string): { r
 
 type LinhaParagem = { s: number; sv: string; f: string; h: string | null; pk: number; seq: number; ultima: number; t: string; rs: string | null };
 
+/**
+ * UNIR: na app os sentidos são 1 e 2 (da AMP) e no horário oficial 0 e 1, sem regra certa entre uns e outros. O sentido do
+ * horário é aquele cujas viagens passam, a seguir a esta paragem, por mais paragens do sentido pedido.
+ */
+function sentidoUnir(routeId: string, stopId: string, sentido: number): number {
+  const db = getDatabase();
+  const viagens = db.prepare(`
+    SELECT COALESCE(t.direction_id, 0) AS d, MIN(t.trip_id) AS t FROM stop_times st JOIN trips t ON t.trip_id = st.trip_id
+    WHERE st.stop_id = ? AND t.route_id = ? GROUP BY 1
+  `).all(stopId.replace(/^unir:/, 'unirh:'), routeId.replace(/^unir:/, 'unirh:')) as Array<{ d: number; t: string }>;
+  if (viagens.length < 2) return viagens[0]?.d ?? sentido;
+  const daApp = (db.prepare('SELECT stop_id AS id FROM stop_routes WHERE route_id = ? AND direction_id = ? ORDER BY stop_sequence').all(routeId, sentido) as Array<{ id: string }>).map((x) => x.id);
+  const seguintes = new Set(daApp.slice(daApp.indexOf(stopId) + 1).map((x) => x.replace(/^unir:/, 'unirh:')));
+  let melhor = viagens[0].d, pontos = -1;
+  for (const v of viagens) {
+    const depois = (db.prepare('SELECT stop_id AS id FROM stop_times WHERE trip_id = ? ORDER BY stop_sequence').all(v.t) as Array<{ id: string }>).map((x) => x.id);
+    const n = depois.slice(depois.indexOf(stopId.replace(/^unir:/, 'unirh:')) + 1).filter((x) => seguintes.has(x)).length;
+    if (n > pontos) { pontos = n; melhor = v.d; }
+  }
+  return melhor;
+}
+
 /** As passagens de todas as viagens desta linha (e sentido) nesta paragem, sem olhar ao dia */
 function linhasDaParagem(routeId: string, stopId: string, sentido: number, viagem?: string): LinhaParagem[] {
+  if (/^unir:/.test(routeId) && !viagem) sentido = sentidoUnir(routeId, stopId, sentido);
   ({ routeId, stopId, viagem } = codigosCm(routeId, stopId, viagem));
   const db = getDatabase();
   let linhas: LinhaParagem[];
@@ -181,7 +206,7 @@ export function horarioDoDia(routeId: string, stopId: string, sentido: number, d
       const chave = `${l.s}|${destino}`;
       if (vistas.has(chave)) continue;
       vistas.add(chave);
-      const p: PartidaDoDia = { s: l.s, hora: horaDe(l.s), destino };
+      const p: PartidaDoDia = { s: l.s, hora: horaDe(l.s), destino, v: l.t };
       if (relevantes.length) {
         const ms = data.set({ hour: 12 }).minus({ hours: 12 }).plus({ seconds: l.s }).toMillis(); // meio-dia − 12 h (dias de mudança de hora)
         const g = greveDaPartida(db, { feed: l.f, partidaMs: ms, trip: l.t, paragem: nomeParagem || undefined, linha: l.rs || undefined }, relevantes);

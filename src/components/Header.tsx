@@ -5,7 +5,6 @@ import { Avatar } from './Avatar';
 import { usePontoDiario } from '../hooks/usePontoDiario';
 import { 
   Search, 
-  Newspaper, 
   AlertTriangle, 
   Compass, 
   Clock, 
@@ -165,31 +164,17 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
 
             <button
-              onClick={() => onTabChange('mapa')}
+              onClick={() => onTabChange('alertas')}
               aria-label={t('Alertas')}
               title={t('Alertas')}
               className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-sm font-medium rounded-full transition-transform duration-150 active:scale-95 min-h-[44px] cursor-pointer ${
-                activeTab === 'mapa'
+                activeTab === 'alertas' || activeTab === 'mapa'
                   ? 'd6-pill-ativa font-semibold'
                   : 'text-[var(--d6-ink-soft)] hover:text-[var(--d6-ink)]'
               }`}
             >
               <AlertTriangle className="w-4 h-4 stroke-[2]" />
               <span className="hidden lg:inline">{t('Alertas')}</span>
-            </button>
-
-            <button
-              onClick={() => onTabChange('alertas')}
-              aria-label={t('Notícias')}
-              title={t('Notícias')}
-              className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-sm font-medium rounded-full transition-transform duration-150 active:scale-95 min-h-[44px] cursor-pointer ${
-                activeTab === 'alertas'
-                  ? 'd6-pill-ativa font-semibold'
-                  : 'text-[var(--d6-ink-soft)] hover:text-[var(--d6-ink)]'
-              }`}
-            >
-              <Newspaper className="w-4 h-4 stroke-[2]" />
-              <span className="hidden lg:inline">{t('Notícias')}</span>
             </button>
 
             <button

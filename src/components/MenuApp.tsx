@@ -89,7 +89,7 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
 
             <section className="mt-5" aria-labelledby="menu-idioma-titulo">
               <h3 id="menu-idioma-titulo" className="text-[13px] font-semibold text-[#5C5C5C]">{t('Idioma')}</h3>
-              <div role="radiogroup" aria-labelledby="menu-idioma-titulo" className="mt-2 grid grid-cols-2 gap-2" data-teste="menu-idioma">
+              <div role="radiogroup" aria-labelledby="menu-idioma-titulo" className="mt-2 grid grid-cols-4 gap-2" data-teste="menu-idioma">
                 {IDIOMAS.map((l) => {
                   const ativo = l === idioma;
                   return (
@@ -100,11 +100,11 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
                       aria-checked={ativo}
                       lang={l === 'pt' ? 'pt-PT' : l}
                       onClick={() => { if (!ativo) mudarIdioma(l); else fechar(); }}
-                      className={`flex items-center gap-2.5 min-h-[48px] px-3 rounded-[12px] border text-left cursor-pointer ${ativo ? 'border-[#111111] bg-[#F4F4F2]' : 'border-[#E6E6E3] hover:bg-[#F4F4F2]'}`}
+                      className={`flex flex-col items-center justify-center gap-1.5 min-h-[56px] px-0.5 rounded-[12px] border cursor-pointer ${ativo ? 'border-[#111111] bg-[#F4F4F2]' : 'border-[#E6E6E3] hover:bg-[#F4F4F2]'}`}
                       data-teste={`idioma-${l}`}
                     >
                       <Bandeira idioma={l} className="w-[26px] h-[18px] shrink-0" />
-                      <span className={`min-w-0 flex-1 truncate text-[15px] text-[#111111] ${ativo ? 'font-bold' : 'font-semibold'}`}>{NOME_IDIOMA[l]}</span>
+                      <span className={`max-w-full text-[13px] max-[359px]:text-[12px] max-[359px]:tracking-[-.04em] leading-none text-[#111111] ${ativo ? 'font-bold' : 'font-semibold'}`}>{NOME_IDIOMA[l]}</span>
                     </button>
                   );
                 })}
@@ -132,14 +132,14 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
                         <span className="absolute left-[5px] bottom-[5px] w-[40%] h-[5px] rounded-full" style={{ background: x.mini.texto, opacity: 0.8 }} />
                         <span className="absolute right-[5px] bottom-[4px] w-[10px] h-[8px] rounded-[2px]" style={{ background: x.mini.destaque }} />
                       </span>
-                      <span className="max-w-full text-[13px] max-[359px]:text-[12px] max-[359px]:tracking-[-.03em] font-bold text-[#111111] leading-none">{(idioma !== 'pt' && x.nomes?.[idioma]) || t(x.nome)}</span>
+                      <span className="max-w-full text-[13px] max-[359px]:text-[11px] max-[359px]:tracking-[-.05em] font-bold text-[#111111] leading-none">{(idioma !== 'pt' && x.nomes?.[idioma]) || t(x.nome)}</span>
                     </button>
                   );
                 })}
               </div>
             </section>
 
-            {/* No telemóvel a barra de baixo só tem 5 lugares: o resto fica aqui (no computador está no «Mais» do topo) */}
+            {/* No telemóvel a barra de baixo só tem 4 lugares: o resto fica aqui (no computador está no «Mais» do topo) */}
             {(onAbrir || onAbrirFontes) && (
               <nav className="mt-5 pt-2 border-t border-[#E6E6E3] lg:hidden" aria-label={t('Mais')}>
                 {onAbrir && (

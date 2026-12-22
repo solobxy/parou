@@ -9,14 +9,18 @@ import { exclusivasDe, temTudoAberto } from '../utils/avatarCatalogo';
 import type { UserProfile } from '../types';
 
 // Ponto diário: um aviso pequeno, sempre o primeiro a aparecer quando se abre a app com sessão iniciada e há
-// um ponto por resgatar. Só fecha no X (ou resgatando). Se a pessoa o fechar, volta na próxima vez que abrir
-// a app (ou que voltar a ela depois de uns minutos fora); depois de resgatar, só quando passarem 24 h.
+// um ponto por resgatar. Se a pessoa o fechar, não volta nesse dia (em 14 dias foi fechado 211 vezes e resgatado 125): o
+// ponto continua à espera na conta, com a marca no avatar do topo. Depois de resgatar, só quando passarem 24 h.
 
 const AvatarEditor = React.lazy(() => import('./AvatarEditor').then((m) => ({ default: m.AvatarEditor })));
 
 /** Quanto tempo fora da app conta como "abrir a app outra vez" (no telemóvel a app fica em segundo plano em vez de fechar) */
 const AUSENCIA_QUE_CONTA_MS = 5 * 60_000;
 const FOCAVEIS = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const CHAVE_FECHADO = 'parou_ponto_fechado';
+const diaDeHoje = () => new Date().toLocaleDateString('en-CA');
+const fechadoHoje = () => { try { return localStorage.getItem(CHAVE_FECHADO) === diaDeHoje(); } catch { return false; } };
 
 type Fase = 'pronto' | 'a-resgatar' | 'feito';
 
@@ -43,7 +47,10 @@ export const PontoDiario: React.FC<{ user: UserProfile | null }> = ({ user }) =>
     setAntes(u.proximaPeca ?? null);
     setAberto(true);
   }, []);
-  const fechar = useCallback(() => setAberto(false), []);
+  const fechar = useCallback(() => {
+    try { localStorage.setItem(CHAVE_FECHADO, diaDeHoje()); } catch { /* sem espaço: volta a aparecer */ }
+    setAberto(false);
+  }, []);
   useVoltarFecha(aberto, fechar);
 
   // 1) Ao abrir a app (ou entrar na conta): se há ponto por resgatar, aparece primeiro
@@ -56,7 +63,7 @@ export const PontoDiario: React.FC<{ user: UserProfile | null }> = ({ user }) =>
     }
     if (avaliadoPara.current === user.userId || !user.resgate) return;
     avaliadoPara.current = user.userId;
-    if (estadoDoPonto(user)?.disponivel) abrir(user);
+    if (estadoDoPonto(user)?.disponivel && !fechadoHoje()) abrir(user);
   }, [user, abrir]);
 
   // 2) No telemóvel a app fica em segundo plano em vez de fechar: voltar a ela depois de uns minutos conta como abrir
@@ -70,7 +77,7 @@ export const PontoDiario: React.FC<{ user: UserProfile | null }> = ({ user }) =>
       if (desde === null || Date.now() - desde < AUSENCIA_QUE_CONTA_MS) return;
       void atualizarSessao().then(() => {
         const u = utilizadorAutenticado();
-        if (u && !abertoRef.current && estadoDoPonto(u)?.disponivel) abrir(u);
+        if (u && !abertoRef.current && estadoDoPonto(u)?.disponivel && !fechadoHoje()) abrir(u);
       });
     };
     document.addEventListener('visibilitychange', aoMudar);
@@ -83,7 +90,7 @@ export const PontoDiario: React.FC<{ user: UserProfile | null }> = ({ user }) =>
     const origem = document.activeElement as HTMLElement | null;
     const aoTecla = (e: KeyboardEvent) => {
       if (editorRef.current || !caixa.current) return; // o editor do avatar (por cima) trata das suas teclas
-      if (e.key === 'Escape') { e.stopPropagation(); setAberto(false); return; }
+      if (e.key === 'Escape') { e.stopPropagation(); fechar(); return; }
       if (e.key !== 'Tab') return;
       const lista = Array.from(caixa.current.querySelectorAll<HTMLElement>(FOCAVEIS)).filter((x) => x.offsetParent !== null);
       if (lista.length === 0) return;
@@ -100,7 +107,7 @@ export const PontoDiario: React.FC<{ user: UserProfile | null }> = ({ user }) =>
       document.removeEventListener('keydown', aoTecla, true);
       try { origem?.focus?.({ preventScroll: true }); } catch {}
     };
-  }, [aberto]);
+  }, [aberto, fechar]);
 
   const resgatar = async () => {
     if (fase === 'a-resgatar') return;

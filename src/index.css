@@ -778,9 +778,8 @@ input:placeholder-shown { text-overflow: ellipsis; }
   border-radius: 9999px;
 }
 .d6-folha {
-  background: var(--d6-glass-strong) !important;
-  -webkit-backdrop-filter: blur(var(--d6-blur));
-  backdrop-filter: blur(var(--d6-blur));
+  /* Sólido: com 96% via-se o texto da página por trás do painel (captura do Dinis, 22/12/2026) */
+  background: var(--d6-surface) !important;
   border-color: var(--d6-hairline) !important;
   box-shadow: var(--d6-shadow-lg);
 }
@@ -807,7 +806,7 @@ html:not([data-tema]) .app-raiz { background-color: var(--d6-page); color: var(-
 html:not([data-tema]) header.sticky { background-color: var(--d6-header); }
 html:not([data-tema]) .leaflet-container { background-color: var(--d6-page) !important; }
 html:not([data-tema]) .parou-esqueleto {
-  background: linear-gradient(90deg, #F7F8FA 25%, #E8ECF2 40%, #F7F8FA 60%);
+  background: linear-gradient(90deg, #E3E8EF 25%, #F1F4F8 40%, #E3E8EF 60%);
   background-size: 300% 100%;
 }
 

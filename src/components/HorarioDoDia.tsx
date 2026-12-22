@@ -6,6 +6,7 @@ import { RefreshCw } from 'lucide-react';
 import { fetchHorarioDoDia, HorarioDoDia } from '../services/transitApi';
 import { destinoLegivel } from '../utils/transitFormatter';
 import { t, LOCALE } from '../i18n';
+import { ParagensDaViagem } from './ParagensDaViagem';
 import { AvisosGreve, textoGreve, type EstadoGreve } from './GreveNoHorario';
 
 export interface DiaEscolhivel { data: string; rotulo: string }
@@ -52,6 +53,9 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
   const [estado, setEstado] = useState<'a-carregar' | 'pronto' | 'erro'>('a-carregar');
   const [horario, setHorario] = useState<HorarioDoDia | null>(null);
   const [tentativa, setTentativa] = useState(0);
+  // Hora tocada: por baixo da linha dessa hora aparecem as paragens da viagem
+  const [aberta, setAberta] = useState<{ s: number; v?: string } | null>(null);
+  useEffect(() => setAberta(null), [lineId, stopId, sentido, data, viagem]);
   // Hoje: as partidas que já passaram ficam mais apagadas e o painel abre na próxima (às 20:47 não começa nas 06:00)
   const proximaRef = useRef<HTMLDivElement>(null);
   const agoraS = useMemo(() => {
@@ -80,7 +84,7 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
     for (const [d] of [...contagem.entries()].filter(([d]) => d !== principal && d)) {
       if (letra.size < LETRAS.length) letra.set(d, LETRAS[letra.size]);
     }
-    const porHora = new Map<number, Array<{ min: string; letra?: string; s: number; greve?: EstadoGreve }>>();
+    const porHora = new Map<number, Array<{ min: string; hora: string; v?: string; letra?: string; s: number; greve?: EstadoGreve }>>();
     const marcas = new Set<EstadoGreve>();
     // o dia inteiro «pode não se realizar» (greve sem o operador dizer o que funciona): o aviso por cima chega, sem marcar
     // cada minuto
@@ -91,7 +95,7 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
       const h = Math.floor(p.s / 3600);
       const lista = porHora.get(h) || [];
       const greve = todasIncertas || (comMinimos && p.greve === 'incerta') ? undefined : p.greve;
-      lista.push({ min: p.hora.slice(3), letra: letra.get(p.destino), s: p.s, greve });
+      lista.push({ min: p.hora.slice(3), hora: p.hora, v: p.v, letra: letra.get(p.destino), s: p.s, greve });
       if (greve) marcas.add(greve);
       porHora.set(h, lista);
     }
@@ -171,17 +175,23 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
           {marcas.has('reduzido') && <span>{t('Na parte que funciona, as horas são as do horário normal: conta a frequência da greve.')}</span>}
         </div>
       )}
+      <p className="text-[13px] text-[#5C5C5C]">{t('Toca numa hora para veres por onde passa.')}</p>
       <div className="space-y-1">
         {grupos.map(([h, mins]) => (
-          <div key={h} ref={mins.some((m) => m.s === proxima) ? proximaRef : undefined} className="flex items-baseline gap-3">
+          <div key={h} ref={mins.some((m) => m.s === proxima) ? proximaRef : undefined}>
+          <div className="flex items-baseline gap-3">
             <span className="font-condensada text-[15px] text-[#5C5C5C] tabular-nums w-6 shrink-0">{String(h % 24).padStart(2, '0')}</span>
-            <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-condensada text-[15px] font-semibold text-[#111111] tabular-nums">
+            <div className="flex flex-wrap gap-x-1 gap-y-0.5 font-condensada text-[15px] font-semibold text-[#111111] tabular-nums">
               {mins.map((m) => (
-                <span
+                <button
+                  type="button"
                   key={`${m.s}-${m.letra || ''}`}
+                  aria-expanded={aberta?.s === m.s && aberta.v === m.v}
+                  aria-label={t('{h}: ver as paragens', { h: m.hora })}
+                  onClick={() => setAberta((a) => (a && a.s === m.s && a.v === m.v ? null : { s: m.s, v: m.v }))}
                   data-greve={m.greve || undefined}
                   data-teste={m.s === proxima ? 'proxima-partida' : undefined}
-                  className={`${agoraS >= 0 && m.s < agoraS ? 'text-[#5C5C5C] font-medium ' : ''}${m.s === proxima ? 'rounded-[4px] bg-[#111111] text-[#FFFFFF] px-1 -mx-1 ' : ''}${m.greve === 'sem-servico'
+                  className={`min-w-[32px] min-h-[32px] rounded-[8px] cursor-pointer active:bg-[#E6E6E3] ${aberta?.s === m.s && aberta.v === m.v ? 'ring-2 ring-[#111111] ' : ''}${agoraS >= 0 && m.s < agoraS ? 'text-[#5C5C5C] font-medium ' : ''}${m.s === proxima ? 'bg-[#111111] text-[#FFFFFF] active:bg-[#111111] ' : ''}${m.greve === 'sem-servico'
                     ? 'text-[#5C5C5C] font-medium line-through decoration-[1.5px]'
                     : m.greve === 'incerta' ? 'underline decoration-dotted decoration-[1.5px] underline-offset-[3px]'
                       : m.greve === 'garantido' ? 'font-bold underline decoration-2 underline-offset-[3px]'
@@ -190,9 +200,15 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
                   {m.min}
                   {m.letra && <sup className={`ml-px text-[12px] font-semibold ${m.s === proxima ? 'text-current' : 'text-[#5C5C5C]'}`}>{m.letra}</sup>}
                   {m.greve && <span className="sr-only"> ({textoGreve(m.greve)})</span>}
-                </span>
+                </button>
               ))}
             </div>
+          </div>
+          {aberta && mins.some((m) => m.s === aberta.s && m.v === aberta.v) && (
+            <div className="my-1.5 rounded-[12px] bg-[#F4F4F2] px-2 py-1.5">
+              <ParagensDaViagem lineId={lineId} stopId={stopId} sentido={sentido} data={data} viagem={aberta.v} hora={mins.find((m) => m.s === aberta.s)!.hora} />
+            </div>
+          )}
           </div>
         ))}
       </div>

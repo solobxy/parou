@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { MessageSquare, MoreHorizontal, MapPin, Pencil, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ChevronDown, MessageSquare, MoreHorizontal, Pencil, RefreshCw, ShieldCheck } from 'lucide-react';
 import { t, LOCALE } from '../i18n';
 import { UserProfile, Occurrence } from '../types';
 import { Avatar } from './Avatar';
@@ -276,31 +276,29 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
             </button>
           </div>
 
-          {currentUser && minhasOcorrencias && onAbrirOcorrencia && onNovaOcorrencia && (
+          {/* Só aparece a quem reportou alguma coisa; reportar faz-se nos Alertas, junto do mapa */}
+          {currentUser && minhasOcorrencias && minhasOcorrencias.length > 0 && onAbrirOcorrencia && onNovaOcorrencia && (
             <MinhasOcorrencias ocorrencias={minhasOcorrencias} onAbrir={onAbrirOcorrencia} onNova={onNovaOcorrencia} />
           )}
 
           {/* Filtros */}
           <div className="space-y-2">
-            <div role="radiogroup" aria-label={t('Ordenar')} className="grid grid-cols-3 gap-1 p-1 rounded-[14px] bg-[#ECECE8]">
-              {ORDENS.map((o) => (
-                <button
-                  key={o.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={ordem === o.id}
-                  data-teste={`ordem-${o.id}`}
-                  onClick={() => setOrdem(o.id)}
-                  className={`h-11 rounded-[10px] text-[14px] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 ${ordem === o.id ? 'bg-[#FFFFFF] text-[#111111] shadow-sm' : 'text-[#4A4A4A] hover:text-[#111111]'}`}
-                >
-                  {o.id === 'perto' && <MapPin className="w-3.5 h-3.5 stroke-[2.4]" aria-hidden="true" />}
-                  {t(o.nome)}
-                </button>
-              ))}
-            </div>
-
             {/* No telemóvel numa linha só, a deslizar (antes ocupavam três linhas antes de se ver qualquer publicação) */}
             <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-3 px-3 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible" role="group" aria-label={t('Tipo de publicação')}>
+              {/* A ordem na mesma fila dos tipos (antes eram duas filas de botões antes da primeira publicação) */}
+              <label className="sr-only" htmlFor="ordem-comunidade">{t('Ordenar')}</label>
+              <span className="relative shrink-0 inline-flex items-center">
+              <select
+                id="ordem-comunidade"
+                data-teste="ordem-comunidade"
+                value={ordem}
+                onChange={(e) => setOrdem(e.target.value as typeof ordem)}
+                className="appearance-none h-11 sm:h-10 pl-3.5 pr-8 rounded-full text-[14px] font-bold border border-[#D5D5D0] bg-[#FFFFFF] text-[#111111] cursor-pointer"
+              >
+                {ORDENS.map((o) => <option key={o.id} value={o.id}>{t(o.nome)}</option>)}
+              </select>
+              <ChevronDown className="absolute right-3 w-4 h-4 stroke-[2.25] text-[#5C5C5C] pointer-events-none" aria-hidden="true" />
+              </span>
               {(['', ...TIPOS_CONVERSA] as Array<TipoConversa | ''>).map((x) => (
                 <button
                   key={x || 'todas'}

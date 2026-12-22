@@ -4,6 +4,7 @@
 //  - UNIR: não há viagens na base, só a ordem das paragens de cada linha e sentido (stop_routes);
 //    o sentido vem da AMP e, se não bater certo, escolhe-se pelo destino da partida.
 
+import { horarioUnirDoDia } from './horarioUnir';
 import { getDatabase, registerCacheClearCallback } from './db/gtfsDatabase';
 import { caminhoDaLinhaUnir, caminhoDaViagem } from './caminhos';
 import { pontuarPercurso } from '../utils/geoPercurso';
@@ -20,6 +21,8 @@ export interface ParagemDoPercurso {
 }
 
 export interface PercursoLinha {
+  /** Viagem do horário (UNIR: encontrada pela hora da partida) */
+  viagem?: string;
   fonte: 'horarios' | 'unir';
   linha: string;
   cor?: string;
@@ -125,7 +128,21 @@ export function percursoPorLinha(rotaId: string, destino: string | undefined, pa
 }
 
 /** Percurso de uma linha UNIR: o sentido da AMP, ou o que acaba no destino da partida */
-export function percursoUnir(route: string, paragemId: string, sentido?: string, destino?: string): PercursoLinha | null {
+export function percursoUnir(route: string, paragemId: string, sentido?: string, destino?: string, hora?: string): PercursoLinha | null {
+  // Com a hora da partida encontra-se a viagem no horário oficial, e o percurso vem com as horas em cada paragem
+  if (hora && /^\d{1,2}:\d{2}$/.test(hora)) {
+    const min = (h: number, m: number) => (h % 24) * 60 + m;
+    const [h, m] = hora.split(':').map(Number);
+    const linhaPedida = route.replace(/^unir:/, '');
+    const perto = horarioUnirDoDia(paragemId).horarios
+      .filter((x) => x.linha === linhaPedida)
+      .map((x) => ({ x, dif: Math.abs(min(x.hora, x.minuto) - min(h, m)) }))
+      .sort((a, b) => a.dif - b.dif)[0];
+    if (perto && perto.dif <= 2) {
+      const p = percursoDeViagem(perto.x.trip_id, paragemId.startsWith('unir:') ? paragemId : `unir:${paragemId}`);
+      if (p && p.indice >= 0) return { ...p, viagem: perto.x.trip_id };
+    }
+  }
   const db = getDatabase();
   const rotaId = route.startsWith('unir:') ? route : `unir:${route}`;
   const pId = paragemId.startsWith('unir:') ? paragemId : `unir:${paragemId}`;

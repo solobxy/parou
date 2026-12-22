@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   RefreshCw,
   ArrowRight,
+  ChevronDown,
 } from 'lucide-react';
 import {
   ApiLineDetail,
@@ -17,6 +18,7 @@ import {
   fetchStopDepartures,
 } from '../services/transitApi';
 import { LineChip } from './LineChip';
+import { ParagensDaViagem } from './ParagensDaViagem';
 import { HorarioDoDiaPainel, SeletorDias, proximosDias } from './HorarioDoDia';
 import { EtiquetaGreve, HoraDeNEmN } from './GreveNoHorario';
 import { formatTransitName, sortDepartures, parseDepartureTime, destinoLegivel } from '../utils/transitFormatter';
@@ -70,8 +72,11 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
   // Dia escolhido nas partidas de uma paragem: 0 = hoje (próximas partidas, com tempo real), 1 = amanhã, …
   const dias = useMemo(() => proximosDias(7), []);
   const [diaIdx, setDiaIdx] = useState(0);
+  // Partida tocada: por baixo aparecem as paragens dessa viagem
+  const [partidaAberta, setPartidaAberta] = useState<number | null>(null);
+  useEffect(() => setPartidaAberta(null), [lineId, selectedStopIdx, activeDirectionIdx, diaIdx]);
   // A UNIR não tem viagens na base (o horário vem da paragem): só há o dia de hoje
-  const temOutrosDias = !lineId.startsWith('unir:');
+  const temOutrosDias = true;
 
   useEffect(() => {
     let isMounted = true;
@@ -281,9 +286,7 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
                             )}
                           </div>
 
-                          <span className="text-xs text-[#5C5C5C]">
-                            {isSelected ? t('Fechar') : t('Partidas')}
-                          </span>
+                          <ChevronDown className={`w-4 h-4 shrink-0 text-[#5C5C5C] stroke-[2.25] transition-transform ${isSelected ? 'rotate-180' : ''}`} aria-hidden="true" />
                         </div>
 
                         {/* Partidas da paragem: hoje (próximas) ou o horário de outro dia */}
@@ -320,9 +323,13 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
                                       {deps.map((dep, dIdx) => {
                                         const parsed = parseDepartureTime(dep);
                                         return (
-                                          <div
-                                            key={dIdx}
-                                            className="flex items-center justify-between text-xs py-1 gap-2"
+                                          <React.Fragment key={dIdx}>
+                                          <button
+                                            type="button"
+                                            aria-expanded={partidaAberta === dIdx}
+                                            data-teste="partida-da-linha"
+                                            onClick={() => setPartidaAberta((v) => (v === dIdx ? null : dIdx))}
+                                            className="w-full text-left cursor-pointer rounded-[8px] flex items-center justify-between text-xs py-1 gap-2 active:bg-[#E6E6E3]"
                                           >
                                             <div className="flex items-center gap-2 min-w-0">
                                               <LineChip number={dep.line_code} color={dep.color} operatorId={line?.operator_id || line?.feed_id} operatorName={dep.operator || line?.operator} lineName={dep.line_name} />
@@ -359,7 +366,11 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
                                               )}
                                             </div>
                                             )}
-                                          </div>
+                                          </button>
+                                          {partidaAberta === dIdx && (
+                                            <ParagensDaViagem lineId={lineId} stopId={stop.id} sentido={activeDirection?.direction_id ?? 0} data={dias[0].data} hora={String(dep.scheduled_time || '').slice(0, 5)} atraso={Math.round(Number(dep.delay_minutes) || 0)} />
+                                          )}
+                                          </React.Fragment>
                                         );
                                       })}
                                     </>
