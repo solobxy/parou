@@ -341,7 +341,7 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
       {/* New Complaint Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-xs">
-          <div className="bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] max-w-lg w-full p-4 space-y-3 shadow-xl">
+          <div className="bg-[#FFFFFF] border border-[#E6E6E3] rounded-[8px] max-w-lg w-full max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain p-4 space-y-3 shadow-xl">
             <div className="flex items-center justify-between border-b border-[#E6E6E3] pb-2">
               <h2 className="text-base font-bold text-[#111111]">{t('Nova reclamação')}</h2>
               <button

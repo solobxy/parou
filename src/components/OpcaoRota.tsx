@@ -244,7 +244,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
                           {leg.folgaCurta !== undefined && (
                             <span className="flex items-start gap-1.5 text-[#111111]">
                               <TriangleAlert className="w-4 h-4 mt-px shrink-0 stroke-[2.25] text-[#C2410C]" aria-hidden="true" />
-                              <span>{tn(leg.folgaCurta, 'Transbordo arriscado: só {n} minuto de folga e o transporte anterior costuma atrasar mais do que isso.', 'Transbordo arriscado: só {n} minutos de folga e o transporte anterior costuma atrasar mais do que isso.')}</span>
+                              <span>{tn(leg.folgaCurta, 'Transbordo arriscado: só {n} minuto de folga e o transporte anterior atrasa muitas vezes mais do que isso.', 'Transbordo arriscado: só {n} minutos de folga e o transporte anterior atrasa muitas vezes mais do que isso.')}</span>
                             </span>
                           )}
                           {leg.fiabilidade && (

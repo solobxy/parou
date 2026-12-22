@@ -134,7 +134,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Center: Desktop Navigation */}
-        <div className="hidden md:flex items-center gap-1 flex-1 justify-center min-w-0">
+        <div className="hidden lg:flex items-center gap-1 flex-1 justify-center min-w-0">
           <nav className="flex items-center gap-1 shrink-0">
             <button
               onClick={() => onTabChange('perto')}

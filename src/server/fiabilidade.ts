@@ -1,6 +1,6 @@
 // O que acontece mesmo com cada linha a cada hora, medido pela PAROU nas últimas 4 semanas (ranking.py, no servidor), junto aos troços
-// do planeador: «em 10 passagens desta linha a esta hora, 4 atrasam mais de 5 minutos», e o aviso quando um transbordo tem menos
-// folga do que o atraso habitual. Nenhuma outra app em Portugal o diz, porque ninguém mede.
+// do planeador: «em 10 passagens desta linha a esta hora, 4 atrasam mais de 5 minutos», e o aviso quando um transbordo tem pouca
+// folga e o transporte anterior atrasa muitas vezes. Nenhuma outra app em Portugal o diz, porque ninguém mede.
 //
 // Está em ensaio: só a administração o vê, até o Dinis decidir se quer estes números à vista (PAROU_FIABILIDADE=todos no servidor).
 // Os ficheiros completos nunca saem do servidor.
@@ -48,7 +48,7 @@ export function comFiabilidade<R extends { legs?: Troco[] }>(rotas: R[], quando:
   const fds = dia === 'Sat' || dia === 'Sun';
   return rotas.map((rota) => {
     if (!Array.isArray(rota.legs)) return rota;
-    let anterior: { chega: number; p90: number } | null = null;
+    let anterior: { chega: number; atrasado: number } | null = null;
     let aPe = 0;
     const legs = rota.legs.map((leg) => {
       if (leg.mode !== 'TRANSIT') { aPe += leg.durationMinutes || 0; return leg; }
@@ -57,10 +57,10 @@ export function comFiabilidade<R extends { legs?: Troco[] }>(rotas: R[], quando:
       let folga: number | undefined;
       if (anterior && parte !== null) {
         const x = (parte - anterior.chega + 1440) % 1440 - aPe;
-        // Só avisa quando o atraso de 1 em cada 10 passagens come a folga toda
-        if (x >= 0 && x < 60 && anterior.p90 > x) folga = x;
+        // Só avisa com 5 min de folga ou menos e quando pelo menos 1 em cada 4 passagens do anterior atrasa mais de 5 min
+        if (x >= 0 && x <= 5 && anterior.atrasado >= 25) folga = x;
       }
-      anterior = f && chega !== null ? { chega, p90: f.p90 } : null;
+      anterior = f && chega !== null ? { chega, atrasado: f.atrasado } : null;
       aPe = 0;
       return f || folga !== undefined ? { ...leg, ...(f ? { fiabilidade: { atrasado: f.atrasado, p90: f.p90, n: f.n } } : {}), ...(folga !== undefined ? { folgaCurta: folga } : {}) } : leg;
     });

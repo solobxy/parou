@@ -8,7 +8,7 @@ const rota = { id: 'x', legs: [
   { mode: 'WALK', durationMinutes: 3 },
   { mode: 'TRANSIT', tripId: 'unirh:1', lineCode: '8003', departureTime: '17:40', arrivalTime: '18:00' },
   { mode: 'WALK', durationMinutes: 2 },
-  { mode: 'TRANSIT', tripId: 'stcp:9', lineCode: '801', departureTime: '18:10', arrivalTime: '18:30' },
+  { mode: 'TRANSIT', tripId: 'stcp:9', lineCode: '801', departureTime: '18:06', arrivalTime: '18:30' },
   { mode: 'TRANSIT', tripId: 'cp:1', lineCode: 'U', departureTime: '18:32', arrivalTime: '18:40' },
 ] };
 
@@ -16,8 +16,8 @@ test('junta o atraso medido e avisa do transbordo com menos folga do que o atras
   const antes = JSON.stringify(rota);
   const [r] = comFiabilidade([rota], terca) as any;
   assert.equal(r.legs[1].fiabilidade.atrasado, 57);
-  assert.equal(r.legs[3].folgaCurta, 8); // chega 18:00, 2 min a pé, parte 18:10; 1 em cada 10 atrasa mais de 14 min
-  assert.equal(r.legs[4].folgaCurta, 2); // 2 min de folga e 4 de atraso habitual
+  assert.equal(r.legs[3].folgaCurta, 4); // chega 18:00, 2 min a pé, parte 18:06; 57% atrasam mais de 5 min
+  assert.equal(r.legs[4].folgaCurta, undefined); // só 5% da 801 atrasam mais de 5 min
   assert.equal(r.legs[4].fiabilidade, undefined); // a CP não é medida
   assert.equal(JSON.stringify(rota), antes, 'não mexe no percurso guardado em memória');
 });

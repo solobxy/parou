@@ -22,7 +22,7 @@ import {
   aggregateNationalTransitServices, 
   getNationalServiceById 
 } from './src/server/transitAggregatorEngine';
-import { LinesEngine } from './src/server/linesEngine';
+import { LinesEngine, idDaLinhaCp } from './src/server/linesEngine';
 import { registarRotasDadosUtilizador } from './src/server/dadosUtilizador';
 import { registarRotasComunidade, importarOcorrenciasPublicas, resolverOcorrenciasPublicasAusentes } from './src/server/comunidade/rotas';
 import { dentroDoLimite, ipDe } from './src/server/limites';
@@ -974,7 +974,7 @@ app.get('/api/lines/:id/dia', (req: Request, res: Response) => {
     // ?viagem=<trip_id> (Perto, percurso aberto): o sentido dessa viagem e todas as linhas com o mesmo nome
     const viagem = typeof req.query.viagem === 'string' ? req.query.viagem.slice(0, 200) : undefined;
     res.setHeader('Cache-Control', 'public, max-age=300');
-    return res.json(horarioDoDia(String(req.params.id).slice(0, 200), paragem, sentido, data, viagem, grevesAgora()));
+    return res.json(horarioDoDia(idDaLinhaCp(String(req.params.id).slice(0, 200)), paragem, sentido, data, viagem, grevesAgora()));
   } catch (err: any) {
     console.error('[API /api/lines/:id/dia] Erro:', err);
     return res.status(500).json({ error: 'Erro ao obter o horário do dia.' });

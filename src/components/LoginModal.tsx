@@ -114,9 +114,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/45 sm:backdrop-blur-[8px] p-4 pt-[max(3rem,env(safe-area-inset-top))] sm:items-center sm:pt-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/45 sm:backdrop-blur-[8px] p-4 pt-[max(3rem,env(safe-area-inset-top))] sm:pt-4 overflow-y-auto">
       <div 
-        className="d6-folha relative w-full max-w-sm rounded-[24px] border p-5 text-[var(--d6-ink)]"
+        className="d6-folha relative sm:my-auto w-full max-w-sm rounded-[24px] border p-5 text-[var(--d6-ink)]"
         role="dialog"
         aria-modal="true"
       >

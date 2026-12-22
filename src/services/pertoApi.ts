@@ -1,3 +1,4 @@
+import { cabecalhosAdmin } from '../utils/admin';
 import { 
   NearbyStopItem, 
   NearbyVehicleItem, 
@@ -159,7 +160,7 @@ export async function planTransitRoute(
   if (opcoes?.semPonte) params.set('ponte', '0');
   if (opcoes?.nivel !== undefined) params.set('nv', String(opcoes.nivel));
 
-  const res = await fetch(`/api/transit/plan-route?${params.toString()}`, { signal: AbortSignal.timeout(20_000) });
+  const res = await fetch(`/api/transit/plan-route?${params.toString()}`, { signal: AbortSignal.timeout(20_000), headers: cabecalhosAdmin() });
   if (!res.ok) {
     throw new Error(`Falha ao calcular rota (${res.status})`);
   }

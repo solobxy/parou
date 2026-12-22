@@ -132,7 +132,7 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
                         <span className="absolute left-[5px] bottom-[5px] w-[40%] h-[5px] rounded-full" style={{ background: x.mini.texto, opacity: 0.8 }} />
                         <span className="absolute right-[5px] bottom-[4px] w-[10px] h-[8px] rounded-[2px]" style={{ background: x.mini.destaque }} />
                       </span>
-                      <span className="text-[13px] font-bold text-[#111111] leading-none">{(idioma !== 'pt' && x.nomes?.[idioma]) || t(x.nome)}</span>
+                      <span className="max-w-full text-[13px] max-[359px]:text-[12px] max-[359px]:tracking-[-.03em] font-bold text-[#111111] leading-none">{(idioma !== 'pt' && x.nomes?.[idioma]) || t(x.nome)}</span>
                     </button>
                   );
                 })}

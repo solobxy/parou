@@ -364,6 +364,21 @@ async function getCmVehicles(): Promise<any[]> {
   return cmVehiclesCache.data;
 }
 
+/** Ids antigos dos comboios em «Perto de ti» e nos favoritos («cp:Aveiro_Aveiro» = linha e destino) → a linha da base com mais viagens para esse destino */
+export function idDaLinhaCp(id: string): string {
+  const m = /^cp:([^:]+?)_(.+)$/.exec(id);
+  if (!m) return id;
+  try {
+    const db = getDatabase();
+    if (db.prepare('SELECT 1 FROM routes WHERE route_id = ?').get(id)) return id;
+    const linhas = db.prepare(`SELECT r.route_id, r.route_short_name, r.route_long_name, t.trip_headsign, COUNT(*) AS n
+      FROM routes r JOIN trips t ON t.route_id = r.route_id WHERE r.feed_id = 'cp' GROUP BY r.route_id, t.trip_headsign ORDER BY n DESC`).all() as Array<{ route_id: string; route_short_name: string; route_long_name: string; trip_headsign: string }>;
+    const destino = m[2].replace(/_/g, ' ');
+    const certa = linhas.find((l) => (l.trip_headsign || '').replace(/\s+/g, ' ') === destino && normalizeCpRoute({ ...l, feed_id: 'cp' }).code === m[1]);
+    return certa?.route_id || linhas.find((l) => (l.trip_headsign || '').replace(/\s+/g, ' ') === destino)?.route_id || id;
+  } catch { return id; }
+}
+
 function normalizeCpRoute(row: {
   route_id: string;
   feed_id: string;
@@ -800,11 +815,13 @@ export class LinesEngine {
         const cardKey = isCp ? `cp:${norm.name}::${dest}` : dep.route_id;
 
         if (!cardMap.has(cardKey)) {
+          const idsUsados = new Set([...cardMap.values()].map((c) => c.id));
           const color = corDaLinha({ feedId: dep.feed_id, operatorName: dep.operator_name, routeColor: dep.route_color, lineCode: dep.route_short_name, lineName: dep.route_long_name });
           const mode = modeFromRouteType(dep.route_type, dep.feed_mode, dep.route_short_name, dep.feed_id);
 
           cardMap.set(cardKey, {
-            id: isCp ? `cp:${norm.code}_${dest.replace(/\s+/g, '_')}` : dep.route_id,
+            // O id tem de ser o de uma linha da base: com um inventado («cp:Aveiro_Aveiro») tocar num comboio em «Perto de ti» dava erro
+            id: isCp && idsUsados.has(dep.route_id) ? `cp:${norm.code}_${dest.replace(/\s+/g, '_')}` : dep.route_id,
             code: isCp ? norm.code : (norm.code || dep.route_short_name || dep.route_id),
             name: isCp ? `${norm.name} → ${dest}` : (norm.name || dep.route_long_name || ''),
             color,
@@ -1164,6 +1181,9 @@ export class LinesEngine {
    */
   static async getLinesByIds(ids: string[]): Promise<LineSummary[]> {
     if (!ids || ids.length === 0) return [];
+    // Favoritos guardados com um id antigo da CP: procura-se a linha certa e devolve-se com o id que a app conhece
+    const pedido = new Map(ids.map((id) => [idDaLinhaCp(id), id]));
+    ids = [...pedido.keys()];
     const db = getDatabase();
     const feedsAviso = getFeedsAvisoHorario(db);
     const placeholders = ids.map(() => '?').join(',');
@@ -1189,7 +1209,7 @@ export class LinesEngine {
       const norm = normalizeCpRoute(r);
       const aviso = feedsAviso.has(r.feed_id) ? 'horário possivelmente desatualizado' : undefined;
       return {
-        id: r.route_id,
+        id: pedido.get(r.route_id) || r.route_id,
         code: norm.code || r.route_short_name || r.route_id,
         name: norm.name || r.route_long_name || '',
         color: corDaLinha({ feedId: r.feed_id, operatorName: r.operator_name, routeColor: r.route_color, lineCode: r.route_short_name, lineName: r.route_long_name }),
@@ -1323,8 +1343,9 @@ export class LinesEngine {
    * GET /api/lines/:id
    * Detailed line view with ordered stops by direction and real-time live vehicles
    */
-  static async getLineDetail(lineId: string): Promise<LineDetail | null> {
+  static async getLineDetail(idPedido: string): Promise<LineDetail | null> {
     const db = getDatabase();
+    const lineId = idDaLinhaCp(idPedido);
     const feedsAviso = getFeedsAvisoHorario(db);
     const route = db.prepare(`
       SELECT r.route_id, r.feed_id, r.route_short_name, r.route_long_name, r.route_type, r.route_color,
