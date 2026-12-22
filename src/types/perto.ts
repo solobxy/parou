@@ -118,6 +118,10 @@ export interface RouteLeg {
   /** Viagem e paragem de entrada (ids da base), para o aviso de saída acompanhar o transporte em direto */
   tripId?: string;
   fromStopId?: string;
+  /** Medido pela PAROU nas últimas 4 semanas, nesta linha e a esta hora: % com mais de 5 min de atraso e o atraso que 1 em cada 10 ultrapassa */
+  fiabilidade?: { atrasado: number; p90: number; n: number };
+  /** Minutos de folga do transbordo antes deste troço, quando o atraso habitual do anterior não cabe neles */
+  folgaCurta?: number;
 }
 
 /** Greve oficial que afeta um troço */

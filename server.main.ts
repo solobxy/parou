@@ -42,6 +42,7 @@ import { planearViagem } from './src/server/planeador';
 import { registarProcura } from './src/server/procuraPlaneador';
 import { registarPaginasSeo, registarPrefixosIdioma } from './src/server/seo/paginas';
 import { paginaDaApp } from './src/server/seo/spa';
+import { comFiabilidade } from './src/server/fiabilidade';
 import { registarIndexNow } from './src/server/seo/indexnow';
 import { iniciarFogos, obterIncidentes } from './src/server/fogosEngine';
 import { getAllFeeds, logFetch, reloadDatabaseConnection, getSentidoParagem } from './src/server/db/gtfsDatabase';
@@ -1823,6 +1824,8 @@ app.get('/api/transit/plan-route', async (req: Request, res: Response) => {
       registarProcura({ oLat: originLat, oLon: originLon, dLat: destLat, dLon: destLon, quando, agente: String(req.headers['user-agent'] || ''),
         rotas: routeData.routes as any, extras: (routeData.unir?.length || 0) + (routeData.hibridas?.length || 0) + (routeData.pontes?.length || 0) });
     }
+    // Atrasos medidos por linha e hora: em ensaio, só para a administração (ver fiabilidade.ts)
+    if (process.env.PAROU_FIABILIDADE === 'todos' || pedidoDeAdmin(req)) return res.json({ ...routeData, routes: comFiabilidade(routeData.routes as any, quando) });
     return res.json(routeData);
   } catch (err: any) {
     if (err instanceof FilaCheia) { res.setHeader('Retry-After', '10'); return res.status(503).json({ error: 'Muitos pedidos de percurso agora. Tenta daqui a pouco.' }); }
