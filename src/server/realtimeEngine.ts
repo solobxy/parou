@@ -1,3 +1,4 @@
+import { semVersaoCM } from './codigosCM';
 import { UnifiedStop } from './stopsEngine';
 import { DateTime } from 'luxon';
 import { getStcpLiveVehicles } from './portoOpenDataService';
@@ -406,7 +407,7 @@ export class RealtimeEngine {
       if (arr.observed_arrival || arr.observed_arrival_unix) continue;
 
       // A CM pôs à frente dos códigos a versão do horário («[YA15B]3703»): o número da linha é o que vem depois
-      const lineId = String(arr.line_id || arr.route_id || 'CM').replace(/^(\[[^\]]*\])+/, '') || 'CM';
+      const lineId = semVersaoCM(arr.line_id || arr.route_id) || 'CM';
       const headsign = arr.headsign || arr.trip_headsign || 'Destino Terminal';
 
       let depEpoch: number | null = null;

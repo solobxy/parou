@@ -1,3 +1,4 @@
+import { semVersaoCM } from './codigosCM';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pedirTraducoes, titulosTraduzidos } from './traducoesAvisos';
@@ -471,7 +472,7 @@ async function ingestCarrisMetropolitanaAlerts(): Promise<number> {
       if (Array.isArray(a.informed_entity)) {
         a.informed_entity.forEach((e: any) => {
           if (e.route_id) {
-            const clean = String(e.route_id).replace(/^\[.*?\]/, '').trim();
+            const clean = semVersaoCM(e.route_id);
             if (clean) rawLines.push(clean);
           }
           if (e.stop_id) rawStops.push(e.stop_id);

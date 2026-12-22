@@ -1,3 +1,4 @@
+import { semVersaoCM } from './codigosCM';
 import { getDatabase, getAllFeeds, getFeedCalendarBounds, registerCacheClearCallback } from './db/gtfsDatabase';
 import { getStcpLiveVehicles } from './portoOpenDataService';
 import { DateTime } from 'luxon';
@@ -1686,9 +1687,9 @@ export class LinesEngine {
               const schedSecs = a.scheduled_arrival ? timeStringToSeconds(a.scheduled_arrival) : estSecs;
               const delayMins = comGps ? Math.round((estSecs - schedSecs) / 60) : 0;
               departures.push({
-                line_id: `cm:${a.line_id}`,
-                line_code: a.line_id,
-                line_name: `Carreira ${a.line_id}`,
+                line_id: `cm:${semVersaoCM(a.line_id)}`,
+                line_code: semVersaoCM(a.line_id),
+                line_name: `Carreira ${semVersaoCM(a.line_id)}`,
                 color: '#FFCC00',
                 mode: 'Autocarro',
                 operator: 'Carris Metropolitana',

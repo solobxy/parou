@@ -1,6 +1,7 @@
 // Carris Metropolitana para as páginas públicas: os horários não estão na base GTFS da PAROU
 // (vêm da API pública do operador), por isso as páginas das linhas e paragens CM usam a API
 // com cache: percursos e horários por padrão, linhas de cada paragem e partidas do dia.
+import { semVersaoCM } from '../codigosCM';
 import { DateTime } from 'luxon';
 
 const API = 'https://api.carrismetropolitana.pt/v2';
@@ -169,7 +170,7 @@ export async function passagensHojeCMComEstado(stopId: string): Promise<{ v: Pas
     // com 2,5 s falhava em demasiadas paragens
     const j = await buscar(`${API}/arrivals/by_stop/${encodeURIComponent(stopId)}`, 3500);
     const v: PassagemCM[] = (Array.isArray(j) ? j : []).map((a: any) => ({
-      linha: String(a.line_id || ''),
+      linha: semVersaoCM(a.line_id),
       destino: String(a.headsign || ''),
       programada: segundos(a.scheduled_arrival),
       prevista: a.estimated_arrival ? segundos(a.estimated_arrival) : null,
