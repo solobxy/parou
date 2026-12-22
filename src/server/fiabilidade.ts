@@ -7,6 +7,8 @@
 // Os ficheiros completos nunca saem do servidor.
 import fs from 'node:fs';
 import path from 'node:path';
+import { DateTime } from 'luxon';
+import { feriadoNacional } from './horarioDoDia';
 
 const FICHEIRO = path.join(process.env.PAROU_INTELIGENCIA || '/var/lib/parou-inteligencia', 'ranking', 'fiabilidade.json');
 export interface Fiabilidade { /** passagens medidas */ n: number; aHoras: number; atrasado: number; /** em 1 de cada 10 passagens o atraso é maior do que isto (min) */ p90: number }
@@ -45,8 +47,8 @@ const minutos = (s?: string): number | null => { const m = /^(\d{1,2}):(\d{2})/.
 interface Troco { mode: string; tripId?: string; lineCode?: string; departureTime?: string; arrivalTime?: string; durationMinutes?: number }
 /** Junta a fiabilidade a cópias dos percursos (o resultado do planeador fica em memória e é partilhado: não se mexe nele) */
 export function comFiabilidade<R extends { legs?: Troco[] }>(rotas: R[], quando: Date): R[] {
-  const dia = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', weekday: 'short' }).format(quando);
-  const fds = dia === 'Sat' || dia === 'Sun';
+  const dia = DateTime.fromJSDate(quando, { zone: 'Europe/Lisbon' });
+  const fds = dia.weekday > 5 || feriadoNacional(dia); // nos feriados anda o horário de domingo (ranking.py separa da mesma maneira)
   return rotas.map((rota) => {
     if (!Array.isArray(rota.legs)) return rota;
     let anterior: { chega: number; atrasado: number } | null = null;

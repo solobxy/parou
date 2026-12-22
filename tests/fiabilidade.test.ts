@@ -27,3 +27,7 @@ test('sem medição para esse dia não diz nada', () => {
   assert.equal(JSON.stringify(r), JSON.stringify(rota));
   assert.equal(bandaDaHora(5), 'n'); assert.equal(bandaDaHora(6), 'm'); assert.equal(bandaDaHora(16), 't'); assert.equal(bandaDaHora(20), 'n');
 });
+test('num feriado à semana não usa a medição dos dias úteis', () => {
+  const [r] = comFiabilidade([rota], new Date('2026-12-25T17:30:00Z')) as any;
+  assert.equal(r.legs[1].fiabilidade, undefined);
+});
