@@ -2849,12 +2849,12 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
   return (
     <div
-      className="relative flex flex-col lg:flex-row w-full h-full bg-[var(--d6-page)] overflow-hidden"
+      className="relative flex flex-col lg:flex-row [@media(max-height:480px)_and_(min-width:560px)]:max-lg:flex-row w-full h-full bg-[var(--d6-page)] overflow-hidden"
       // O ecrã do Perto nunca desliza como um todo (só as listas lá dentro)
       onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } }}
     >
       {/* Painel: Transportes perto */}
-      <aside className="d6-sheet relative z-10 -mt-4 lg:mt-0 flex-1 min-h-0 lg:flex-none lg:w-[460px] lg:h-full flex flex-col lg:rounded-none lg:shadow-none lg:border-r lg:border-[var(--d6-hairline)]">
+      <aside className="d6-sheet relative z-10 -mt-4 lg:mt-0 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!mt-0 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!rounded-none [@media(max-height:480px)_and_(min-width:560px)]:max-lg:h-full [@media(max-height:480px)_and_(min-width:560px)]:max-lg:min-w-0 flex-1 min-h-0 lg:flex-none lg:w-[460px] lg:h-full flex flex-col lg:rounded-none lg:shadow-none lg:border-r lg:border-[var(--d6-hairline)]">
         <span className="d6-grabber lg:hidden" aria-hidden="true" />
         {/* Cabeçalho (telemóvel): na rota, seta para voltar aos transportes perto */}
         {emRota && (selectedDestination || emViagem) && (
@@ -2981,7 +2981,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
         {/* Avisos no topo (greves e perturbações graves à volta): até dois, cada um abre os Alertas */}
         {!emRota && avisosTopo.length > 0 && localizacaoPronta && (
-          <div className="mx-3 mb-2 lg:mx-0 lg:mb-0 bg-[#FFF7ED] border border-[#FFEDD5] lg:border-x-0 lg:border-t-0 rounded-[10px] lg:rounded-none overflow-hidden divide-y divide-[#FFEDD5]">
+          <div className="shrink-0 mx-3 mb-2 lg:mx-0 lg:mb-0 [@media(max-height:480px)_and_(min-width:560px)]:[&>button+button]:hidden bg-[#FFF7ED] border border-[#FFEDD5] lg:border-x-0 lg:border-t-0 rounded-[10px] lg:rounded-none overflow-hidden divide-y divide-[#FFEDD5]">
             {avisosTopo.map((aviso) => (
               <button
                 key={aviso.id}
@@ -3295,10 +3295,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
                               destination={destinoReal(dep, destination)}
                               subtitle={(
                                 <>
-                                  {dep.operatorName || stop.operatorName || ''}
-                                  {parsed.delayMinutes != null && (dep.operatorName || stop.operatorName) ? ' · ' : ''}
-                                  {etiquetaGreve(dep, destination)}
                                   {parsed.delayMinutes != null && <EtiquetaAtraso discreto minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} />}
+                                  {parsed.delayMinutes != null && (dep.operatorName || stop.operatorName) ? ' · ' : ''}
+                                  {dep.operatorName || stop.operatorName || ''}
+                                  {etiquetaGreve(dep, destination)}
                                   {!dep.greve && <AvisoMesmaHora linha={dep.mesmaHoraQue} />}
                                 </>
                               )}
@@ -3925,7 +3925,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
       <section
         aria-label={t('Mapa')}
         ref={mapaElRef}
-        className={`perto-mapa relative order-first lg:order-none w-full shrink-0 lg:shrink lg:flex-1 lg:h-full lg:max-h-none bg-[var(--d6-page)] overflow-hidden select-none transition-[height] duration-300 ${
+        className={`perto-mapa relative order-first lg:order-none w-full shrink-0 lg:shrink lg:flex-1 lg:h-full lg:max-h-none bg-[var(--d6-page)] overflow-hidden select-none transition-[height] duration-300 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!w-[46%] [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!h-full [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!min-h-0 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!max-h-none ${
           selectedStop || emRota
             ? 'h-[24dvh] min-h-[132px] max-h-[28dvh] [@media(max-height:700px)]:h-[15dvh] [@media(max-height:700px)]:min-h-[96px] [@media(max-height:700px)]:max-h-[17dvh]'
             : !localizacaoPronta && !(localizacaoJaDada && gpsStatus !== 'denied' && gpsStatus !== 'unavailable' && !pedidoLento)
@@ -4013,7 +4013,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
         {/* Controlos do mapa (sem localização: só o zoom, por baixo do aviso) */}
         {(localizacaoPronta || (!conviteCompleto && !pesquisarLocal && !aPedirLocalizacao)) && (
-          <div className={`absolute right-3 z-20 flex flex-col gap-2 ${localizacaoPronta ? 'top-3' : 'top-[116px] lg:top-[68px]'}`}>
+          <div className={`absolute right-3 z-20 flex flex-col gap-2 ${localizacaoPronta ? 'top-[68px] lg:top-3' : 'top-[116px] lg:top-[68px]'}`}>
             {localizacaoPronta && (
             <button
               onClick={handleRecenterClick}
@@ -4026,7 +4026,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
               <LocateFixed className="w-[18px] h-[18px] stroke-[2.25]" />
             </button>
             )}
-            <div className="hidden sm:flex flex-col bg-[#FFFFFF] rounded-[12px] shadow-[0_4px_14px_rgba(17,17,17,0.12)] overflow-hidden">
+            <div className="hidden sm:flex [@media(max-height:480px)_and_(min-width:560px)]:hidden flex-col bg-[#FFFFFF] rounded-[12px] shadow-[0_4px_14px_rgba(17,17,17,0.12)] overflow-hidden">
               <button
                 onClick={() => mapRef.current?.zoomIn()}
                 className="w-11 h-11 hover:bg-[#F4F4F2] text-[#111111] flex items-center justify-center cursor-pointer border-b border-[#E6E6E3]"
