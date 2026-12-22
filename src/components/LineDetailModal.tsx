@@ -202,7 +202,7 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
     >
         {/* Sentido: fixo por baixo do nome (a lista abre já a descer até à paragem mais perto) */}
         {!isLoading && !error && line && line.directions.length > 0 && (
-          <div className="px-4 py-3 border-b border-[#E6E6E3] bg-[#FFFFFF]" role="group" aria-label={t('Sentido')}>
+          <div className="sticky top-0 z-10 -mx-4 sm:-mx-5 px-4 sm:px-5 py-3 border-b border-[#E6E6E3] bg-[#FFFFFF]" role="group" aria-label={t('Sentido')}>
             <div className={`grid gap-1.5 ${line.directions.length === 2 ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
               {line.directions.map((dir, idx) => (
                 <button

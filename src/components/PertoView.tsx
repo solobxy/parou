@@ -3616,7 +3616,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                       aria-expanded={seletorHora}
                       aria-label={horaVer && !seletorHora ? `${t('Escolher dia e hora')}: ${rotulo}` : t('Escolher dia e hora')}
                       data-teste="botao-hora"
-                      className={`h-8 pl-3 pr-2.5 rounded-full text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer min-w-0 ${
+                      className={`h-10 pl-3 pr-2.5 rounded-full text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer min-w-0 ${
                         cheio ? 'bg-[#111111] text-[#FFFFFF]' : 'bg-[#F4F4F2] text-[#111111] active:bg-[#E6E6E3]'
                       }`}
                     >
