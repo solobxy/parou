@@ -12,7 +12,7 @@ import { RelatoriosAdmin } from './RelatoriosAdmin';
 // "Pessoas" são telemóveis/browsers diferentes que abriram a app (contagem anónima, uma por dia);
 // "contas" são as pessoas que criaram conta. Quem recusa a contagem na página de Privacidade não aparece.
 
-const num = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleString('pt-PT'));
+const num = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleString('pt-PT', { useGrouping: 'always' } as unknown as Intl.NumberFormatOptions));
 const pct = (a: number, total: number) => (total > 0 ? Math.round((a / total) * 100) : 0);
 const diaCurto = (d: string) => d.split('-').reverse().slice(0, 2).join('/');
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
@@ -45,7 +45,7 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
   return (
     <>
     <Folha aberta titulo="Estatísticas" onFechar={onFechar} largura="larga">
-      <div className="space-y-4" data-teste="painel-estatisticas">
+      <div className="space-y-4 pt-3" data-teste="painel-estatisticas">
         <div className="flex items-center justify-between gap-3">
           <p className="text-[14px] text-[#5C5C5C]" aria-live="polite">
             {dados ? `Atualizado às ${hora(dados.geradoEm)}` : aCarregar ? 'A carregar…' : ''}
@@ -139,35 +139,38 @@ const BarraH: React.FC<{ nome: string; valor: number; total: number }> = ({ nome
   </li>
 );
 
-/** Tabela única: linhas = dia, semana, mês, ano e total; colunas = o que se conta. */
+/** Tabela única: linhas = períodos; colunas = o que se conta. Todos os números com o mesmo tamanho e a mesma margem direita. */
 const Resumo: React.FC<{ d: EstatisticasAdmin }> = ({ d }) => {
-  const linhas: Array<{ nome: string; sub: string; valores: Array<number | null>; forte?: boolean }> = [
-    { nome: 'Dia', sub: 'hoje', valores: [d.hoje.pessoas, d.hoje.novas, d.hoje.aberturas, d.contas.novasHoje] },
-    { nome: 'Semana', sub: 'últimos 7 dias', valores: [d.ultimos7Dias.pessoas, d.ultimos7Dias.novas, d.ultimos7Dias.aberturas, d.contas.novasUltimos7Dias] },
-    { nome: 'Mês', sub: 'últimos 30 dias', valores: [d.ultimos30Dias.pessoas, d.ultimos30Dias.novas, d.ultimos30Dias.aberturas, d.contas.novasUltimos30Dias] },
-    { nome: 'Ano', sub: 'últimos 365 dias', valores: [d.ultimos365Dias.pessoas, d.ultimos365Dias.novas, d.ultimos365Dias.aberturas, d.contas.novasUltimos365Dias] },
-    { nome: 'Total', sub: d.desdeSempre.desde ? `desde ${diaCurto(d.desdeSempre.desde)}` : 'desde o início', forte: true, valores: [d.desdeSempre.pessoas, d.desdeSempre.pessoas, d.desdeSempre.aberturas, d.contas.total] },
+  const desde = d.desdeSempre.desde;
+  // Enquanto a contagem tiver menos de um ano, "365 dias" seria igual ao total: só aparece quando disser algo de novo
+  const maisDeUmAno = Boolean(desde && desde < d.ultimos365Dias.desde);
+  const linhas: Array<{ nome: string; valores: number[]; total?: boolean }> = [
+    { nome: 'Hoje', valores: [d.hoje.pessoas, d.hoje.novas, d.hoje.aberturas] },
+    { nome: '7 dias', valores: [d.ultimos7Dias.pessoas, d.ultimos7Dias.novas, d.ultimos7Dias.aberturas] },
+    { nome: '30 dias', valores: [d.ultimos30Dias.pessoas, d.ultimos30Dias.novas, d.ultimos30Dias.aberturas] },
+    ...(maisDeUmAno ? [{ nome: '365 dias', valores: [d.ultimos365Dias.pessoas, d.ultimos365Dias.novas, d.ultimos365Dias.aberturas] }] : []),
+    { nome: 'Total', total: true, valores: [d.desdeSempre.pessoas, d.desdeSempre.pessoas, d.desdeSempre.aberturas] },
   ];
-  const colunas = ['Pessoas', 'Novas', 'Aberturas', 'Contas novas'];
+  const colunas = ['Pessoas', 'Novas', 'Aberturas'];
   return (
-    <table className="w-full border-collapse text-left tabular-nums" data-teste="tabela-periodos">
+    <table className="w-full table-fixed border-collapse text-left tabular-nums" data-teste="tabela-periodos">
+      <colgroup>
+        <col className="w-[25%]" /><col className="w-[25%]" /><col className="w-[24%]" /><col className="w-[26%]" />
+      </colgroup>
       <thead>
         <tr>
-          <th scope="col" className="sr-only">Período</th>
+          <th scope="col"><span className="sr-only">Período</span></th>
           {colunas.map((c) => (
-            <th key={c} scope="col" className="pb-2 pl-1 text-right align-bottom text-[12px] font-bold leading-[1.1] text-[#5C5C5C]">{c}</th>
+            <th key={c} scope="col" className="pb-2 text-right text-[12px] min-[360px]:text-[13px] font-semibold text-[#5C5C5C]">{c}</th>
           ))}
         </tr>
       </thead>
       <tbody>
         {linhas.map((l) => (
-          <tr key={l.nome} className={`border-t border-[#E6E6E3] ${l.forte ? 'bg-[#F4F4F2]' : ''}`}>
-            <th scope="row" className="py-2.5 pl-2 pr-1 align-middle">
-              <span className="block text-[15px] font-bold text-[#111111] leading-tight">{l.nome}</span>
-              <span className="block text-[12px] font-normal text-[#5C5C5C] leading-tight">{l.sub}</span>
-            </th>
+          <tr key={l.nome} className={l.total ? 'border-t-2 border-[#111111]' : 'border-t border-[#E6E6E3]'}>
+            <th scope="row" className={`h-12 align-middle text-[15px] whitespace-nowrap text-[#111111] ${l.total ? 'font-bold' : 'font-medium'}`}>{l.nome}</th>
             {l.valores.map((v, i) => (
-              <td key={colunas[i]} className={`py-2.5 pl-1 pr-1 text-right align-middle font-condensada font-bold ${i === 0 ? 'text-[24px] text-[#111111]' : 'text-[19px] text-[#4A4A4A]'}`}>{num(v)}</td>
+              <td key={colunas[i]} className={`h-12 align-middle text-right text-[16px] whitespace-nowrap ${i === 0 ? 'font-bold text-[#111111]' : 'font-medium text-[#4A4A4A]'}`}>{num(v)}</td>
             ))}
           </tr>
         ))}
@@ -272,23 +275,18 @@ const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ 
   return (
     <>
       <section className="rounded-[16px] bg-[#111111] text-[#FFFFFF] p-4" aria-label="Resumo de hoje">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <div className="font-condensada text-[56px] leading-[0.9] font-bold tabular-nums">{num(d.hoje.pessoas)}</div>
-            <div className="mt-1 text-[15px] font-semibold">pessoas usaram a PAROU hoje</div>
-            <div className="text-[13px] text-[#C9C9C4]">hoje ainda a contar · ontem, dia completo: {num(d.ontem.pessoas)} · {num(d.hoje.novas)} {d.hoje.novas === 1 ? 'nova' : 'novas'} hoje</div>
-          </div>
-          <div className="text-right shrink-0">
-            <div className="inline-flex items-center gap-1.5 text-[13px] font-semibold"><span className="w-2 h-2 rounded-full bg-[#1F9D55]" aria-hidden="true" />agora</div>
-            <div className="font-condensada text-[32px] leading-none font-bold tabular-nums">{num(d.ultimosMinutos30)}</div>
-            <div className="text-[12px] text-[#C9C9C4]">abriram nos últimos 30 min</div>
-          </div>
+        <div className="grid grid-cols-[1fr_auto] items-end gap-x-4">
+          <div className="font-condensada text-[56px] leading-none font-bold tabular-nums">{num(d.hoje.pessoas)}</div>
+          <div className="font-condensada text-[32px] leading-none font-bold tabular-nums text-right pb-1.5">{num(d.ultimosMinutos30)}</div>
+          <div className="mt-1 text-[15px] font-semibold">pessoas hoje</div>
+          <div className="mt-1 text-[15px] font-semibold text-right">últimos 30 min</div>
         </div>
+        <p className="mt-3 pt-3 border-t border-[#FFFFFF]/20 text-[14px] text-[#C9C9C4]">Ontem: {num(d.ontem.pessoas)} · Novas hoje: {num(d.hoje.novas)}</p>
       </section>
 
       <Cartao
-        titulo="Dia, semana, mês, ano e total"
-        nota="Cada pessoa conta uma só vez em cada período, venha pela app ou por uma página pública do site. ‘Novas’ são as que apareceram pela primeira vez nesse período; ‘Aberturas’ são as vezes que a app (ou uma página do site) foi aberta, no máximo uma por meia hora e por pessoa; ‘Contas novas’ são as contas criadas (no Total, todas as que existem)."
+        titulo="Pessoas por período"
+        nota={`Cada pessoa conta uma vez em cada período. ‘Novas’: apareceram pela primeira vez. ‘Aberturas’: vezes que abriram a app ou uma página, no máximo uma por meia hora.${d.desdeSempre.desde ? ` A contagem começou a ${diaCurto(d.desdeSempre.desde)}.` : ''} De 16 a 21/12/2026 um robô foi contado como cerca de 7 000 pessoas.`}
       >
         <Resumo d={d} />
       </Cartao>
@@ -399,6 +397,7 @@ const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ 
       <Cartao titulo="Contas" nota={c.primeiraConta ? `A primeira conta foi criada a ${diaCurto(c.primeiraConta)}.` : undefined}>
         <div className="grid grid-cols-2 gap-2.5">
           <Valor rotulo="Contas no total" valor={num(c.total)} />
+          <Valor rotulo="Contas novas em 30 dias" valor={num(c.novasUltimos30Dias)} sub={`${num(c.novasUltimos7Dias)} em 7 dias · ${num(c.novasHoje)} hoje`} />
           <Valor rotulo="Entraram em 7 dias" valor={num(c.comSessaoNosUltimos7Dias)} sub={`${num(c.comSessaoNasUltimas24Horas)} nas últimas 24 h`} />
         </div>
         <div className="mt-4">

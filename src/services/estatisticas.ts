@@ -61,7 +61,8 @@ function repetir() {
 
 /**
  * Computador fora de Portugal: só conta depois de um gesto de verdade. De 9 a 21/12/2026 um robô (Chrome de Windows, fuso de
- * Nova Iorque) abriu ~175 000 páginas sem um único gesto e fazia parecer que a PAROU tinha 2 500 pessoas por dia.
+ * Nova Iorque) abriu ~223 000 páginas sem um único gesto. Outro, de 16 a 21/12, abria páginas públicas a qualquer hora e entrou
+ * nesta contagem como cerca de 7 000 pessoas (2 806 num só dia, quando o normal são 600 a 900).
  */
 function precisaDeGesto(): boolean {
   try {
