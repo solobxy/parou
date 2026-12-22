@@ -4,7 +4,7 @@ import { Mail, Heart, ShieldCheck, FileText, Phone, MessageCircle } from 'lucide
 import type { PaginaInfo } from './PaginaInformativa';
 import { CONTACTO, TELEFONE, TELEFONE_LINK, Secao, PreferenciaContagem, ApagarAqui } from './paginasInfoBase';
 
-const ATUALIZADO_EN = '15 October 2026';
+const ATUALIZADO_EN = '22 December 2026';
 
 export function SobreEn({ onAbrir }: { onAbrir: (p: PaginaInfo) => void }) {
   return (
@@ -132,6 +132,11 @@ export function PrivacidadeEn() {
           see the totals. If you prefer not to be counted, you can switch it off here:
         </p>
         <PreferenciaContagem />
+        <p>
+          <strong>Ratings (optional).</strong> After you use PAROU on three different days, we may ask how many stars you give it. If you answer, we store
+          the rating, the text you write, the date, the language and whether you use the app or the website, with an encrypted number so we do not count
+          you twice. We do not store your name, email or IP address, and only the PAROU administration reads them. Please do not write personal data in the text.
+        </p>
         <p>
           <strong>We do not use</strong> advertising, user profiles, advertising cookies or third-party analytics tools.
         </p>

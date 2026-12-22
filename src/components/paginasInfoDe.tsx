@@ -4,7 +4,7 @@ import { Mail, Heart, ShieldCheck, FileText, Phone, MessageCircle } from 'lucide
 import type { PaginaInfo } from './PaginaInformativa';
 import { CONTACTO, TELEFONE, TELEFONE_LINK, Secao, PreferenciaContagem, ApagarAqui } from './paginasInfoBase';
 
-const ATUALIZADO_DE = '15. Oktober 2026';
+const ATUALIZADO_DE = '22. Dezember 2026';
 
 export function SobreDe({ onAbrir }: { onAbrir: (p: PaginaInfo) => void }) {
   return (
@@ -136,6 +136,11 @@ export function PrivacidadeDe() {
           niemanden weiter. Nur wir sehen die Summen. Wenn du lieber nicht gezählt werden möchtest, kannst du das hier ausschalten:
         </p>
         <PreferenciaContagem />
+        <p>
+          <strong>Bewertungen (freiwillig).</strong> Wenn du PAROU an drei verschiedenen Tagen genutzt hast, fragen wir dich vielleicht, wie viele Sterne du
+          vergibst. Wenn du antwortest, speichern wir die Bewertung, deinen Text, das Datum, die Sprache und ob du die App oder die Website nutzt, dazu eine
+          verschlüsselte Nummer, damit du nicht doppelt zählst. Name, E-Mail und IP-Adresse speichern wir nicht, und nur die Verwaltung von PAROU liest die Bewertungen. Schreib bitte keine persönlichen Daten in den Text.
+        </p>
         <p>
           <strong>Wir verwenden keine</strong> Werbung, Nutzerprofile, Werbe-Cookies oder Analysewerkzeuge von Dritten.
         </p>

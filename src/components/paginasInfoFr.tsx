@@ -4,7 +4,7 @@ import { Mail, Heart, ShieldCheck, FileText, Phone, MessageCircle } from 'lucide
 import type { PaginaInfo } from './PaginaInformativa';
 import { CONTACTO, TELEFONE, TELEFONE_LINK, Secao, PreferenciaContagem, ApagarAqui } from './paginasInfoBase';
 
-const ATUALIZADO_FR = '15 octobre 2026';
+const ATUALIZADO_FR = '22 décembre 2026';
 
 export function SobreFr({ onAbrir }: { onAbrir: (p: PaginaInfo) => void }) {
   return (
@@ -136,6 +136,11 @@ export function PrivacidadeFr() {
           compte et ne le partageons avec personne. Nous seuls voyons les totaux. Si vous préférez ne pas être compté, vous pouvez le désactiver ici :
         </p>
         <PreferenciaContagem />
+        <p>
+          <strong>Évaluations (facultatif).</strong> Après trois jours d’utilisation différents, nous pouvons vous demander combien d’étoiles vous donnez à PAROU.
+          Si vous répondez, nous conservons la note, le texte écrit, la date, la langue et si vous utilisez l’application ou le site, avec un numéro chiffré pour
+          ne pas vous compter deux fois. Nous ne conservons ni votre nom, ni votre e-mail, ni votre adresse IP, et seule l’administration de PAROU les lit. N’écrivez pas de données personnelles dans le texte.
+        </p>
         <p>
           <strong>Nous n’utilisons pas</strong> de publicité, de profils d’utilisateurs, de cookies publicitaires ni d’outils d’analyse tiers.
         </p>
