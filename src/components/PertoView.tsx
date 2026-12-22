@@ -58,7 +58,8 @@ function destinoReal(dep: any, destino: string): string {
   return dep?.greve === 'reduzido' && dep?.greveAte ? formatTransitName(String(dep.greveAte)) : destino;
 }
 const etiquetaGreve = (dep: any, destino: string) => dep?.greve
-  ? <EtiquetaGreve estado={dep.greve} ate={dep.greveAte} destinoDeSempre={dep.greveAte ? destino : undefined} className="mt-1" />
+  // O espaço separa-a do operador e desaparece quando a etiqueta passa para a linha de baixo
+  ? <>{' '}<EtiquetaGreve estado={dep.greve} ate={dep.greveAte} destinoDeSempre={dep.greveAte ? destino : undefined} className="align-middle" /></>
   : null;
 
 /** As 3 partidas do cartão de uma paragem: primeiro as que se realizam (numa greve, as sem serviço vão para o fim) */

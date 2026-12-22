@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { t, LOCALE } from '../i18n';
 import { textoMetros } from '../utils/distancia';
+import { formatTransitName } from '../utils/transitFormatter';
 import type { DestinationSuggestion } from '../types/perto';
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -68,6 +69,8 @@ function distanciaCurta(m: number): string {
 export const ConteudoSugestao: React.FC<{ s: DestinationSuggestion; grande?: boolean; ecra?: boolean }> = ({ s, grande, ecra }) => {
   const Ic = iconeDe(s);
   const sub = subtituloSugestao(s);
+  // Paragens da STCP e outras vêm TODAS EM MAIÚSCULAS nos horários: aqui leem-se como no resto da app
+  const titulo = s.category === 'paragem' || s.category === 'estacao' ? formatTransitName(s.title) : s.title;
   const temDistancia = typeof s.distanceFromUserMeters === 'number' && Number.isFinite(s.distanceFromUserMeters);
   if (ecra) {
     return (
@@ -76,7 +79,7 @@ export const ConteudoSugestao: React.FC<{ s: DestinationSuggestion; grande?: boo
           <Ic className="w-[18px] h-[18px] text-[#111111] stroke-[2]" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[16px] leading-snug font-semibold text-[#111111] line-clamp-2 break-words">{s.title}</span>
+          <span className="block text-[16px] leading-snug font-semibold text-[#111111] line-clamp-2 break-words">{titulo}</span>
           {sub && <span className="block mt-0.5 text-[14px] leading-snug text-[#5C5C5C] line-clamp-2 break-words">{sub}</span>}
         </span>
         {temDistancia && (
@@ -91,7 +94,7 @@ export const ConteudoSugestao: React.FC<{ s: DestinationSuggestion; grande?: boo
         <Ic className="w-4 h-4 text-[#111111] stroke-[2]" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className={`block ${grande ? 'text-[14px]' : 'text-[13px]'} font-semibold text-[#111111] truncate`}>{s.title}</span>
+        <span className={`block ${grande ? 'text-[14px]' : 'text-[13px]'} font-semibold text-[#111111] truncate`}>{titulo}</span>
         {sub && <span className={`block ${grande ? 'text-[12px]' : 'text-[12px]'} text-[#5C5C5C] truncate`}>{sub}</span>}
       </span>
       {temDistancia && (
