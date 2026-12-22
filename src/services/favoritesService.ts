@@ -257,59 +257,20 @@ export async function enrichFavoritesLiveStatus(
   const statusMap = new Map<string, FavoriteLiveStatus>();
   const now = new Date();
 
-  // 1. Fetch live alerts once
-  let activeAlerts: Array<{ id: string; tipo: string; título: string; operador: string; linhas: string[] }> = [];
-  try {
-    const alertsRes = await fetch('/api/alerts?status=Ativo');
-    if (alertsRes.ok) {
-      const data = await alertsRes.json();
-      activeAlerts = data.alerts || [];
-    }
-  } catch (err) {
-    console.warn('[FavoritesService] Erro ao carregar alertas ao vivo:', err);
-  }
-
-  // 1b. Linhas guardadas: as partidas reais perto da última posição conhecida
+  // Linhas guardadas: as partidas reais perto da última posição conhecida
   const linhasPerto = await partidasDasLinhasGuardadas(items);
 
   // 2. Fetch live departures for stops or transit lines
   for (const item of items) {
     try {
-      // Find matching alerts for operator or line
-      const matchedAlerts = activeAlerts.filter((a) => {
-        const opMatch = item.operatorName && a.operador &&
-          (a.operador.toLowerCase().includes(item.operatorName.toLowerCase()) ||
-           item.operatorName.toLowerCase().includes(a.operador.toLowerCase()));
-        const lineMatch = item.lineCode && a.linhas && Array.isArray(a.linhas) &&
-          a.linhas.some((l) => l.toLowerCase() === item.lineCode?.toLowerCase());
-        const titleMatch = item.title && (a.título.toLowerCase().includes(item.title.toLowerCase()) ||
-          a.operador.toLowerCase().includes(item.title.toLowerCase()));
-        return opMatch || lineMatch || titleMatch;
-      });
-
       let statusDescription = 'Circulação normal';
-      let statusLevel: FavoriteLiveStatus['status'] = 'Normal';
+      const statusLevel: FavoriteLiveStatus['status'] = 'Normal';
       let delayMinutes = 0;
       let nextDepartureTime = '';
       let etaMinutes: number | undefined = undefined;
       let isRealtime = false;
       let nextDeparture: FavoriteLiveStatus['nextDeparture'];
       let stopName: string | undefined;
-
-      if (matchedAlerts.length > 0) {
-        const hasSevere = matchedAlerts.some((a) => 
-          a.tipo.toLowerCase().includes('greve') || 
-          a.tipo.toLowerCase().includes('interrupção') ||
-          a.tipo.toLowerCase().includes('suspensa')
-        );
-        if (hasSevere) {
-          statusLevel = 'Perturbação';
-          statusDescription = `${matchedAlerts[0].tipo.toUpperCase()}: ${matchedAlerts[0].título}`;
-        } else {
-          statusLevel = 'Atrasos';
-          statusDescription = `Alerta ativo: ${matchedAlerts[0].título}`;
-        }
-      }
 
       // If it's a stop with coordinates, fetch nearby live departure
       if ((item.type === 'paragem' || item.type === 'estacao') && item.latitude && item.longitude) {
@@ -367,8 +328,8 @@ export async function enrichFavoritesLiveStatus(
         stopName,
         delayMinutes: delayMinutes > 0 ? delayMinutes : undefined,
         statusDescription,
-        activeAlertsCount: matchedAlerts.length,
-        alertsSummary: matchedAlerts.map((a) => `${a.tipo}: ${a.título}`),
+        activeAlertsCount: 0,
+        alertsSummary: [],
         lastUpdated: now.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }),
       });
     } catch (err) {
