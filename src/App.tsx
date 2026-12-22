@@ -82,8 +82,9 @@ const CartaoAvaliacao = React.lazy(() => import('./components/CartaoAvaliacao').
 const BemVindo = React.lazy(() => import('./components/BemVindo').then((m) => ({ default: m.BemVindo })));
 const OccurrenceDetailModal = React.lazy(() => import('./components/OccurrenceDetailModal').then((m) => ({ default: m.OccurrenceDetailModal })));
 
+// min-h: o rodapé fica abaixo do ecrã enquanto a página chega (saltava em «Privacidade» e «Sobre» no computador)
 const FUNDO_PAGINA = (
-  <div className="p-4 space-y-3" aria-hidden="true">
+  <div className="p-4 space-y-3 min-h-[100dvh]" aria-hidden="true">
     <div className="parou-esqueleto h-10 w-2/3" />
     <div className="parou-esqueleto h-24" />
     <div className="parou-esqueleto h-24" />

@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { avisoGreveOficial, grevesDasNoticias } from '../src/server/grevesNoticias';
+import { grevesDosAvisos, greveDoTroco, diasDaCp } from '../src/server/grevesPlaneador';
+
+// Textos verdadeiros de dezembro de 2026 (auditoria de 22/12)
+const MTS = 'A MTS recebeu um pré-aviso de greve, convocada pelo Sindicato Nacional dos Maquinistas dos Caminhos de Ferro Portugueses, para o período compreendido entre as 04h00 do dia 22 de dezembro de 2026 e as 08h00 do dia 1 de janeiro de 2027. A greve abrange a prestação de todo e qualquer trabalho nos seguintes períodos: . Das 04h00 do dia 22 de dezembro às 04h00 do dia 24 de dezembro;. Das 19h00 do dia 24 de dezembro às 08h00 do dia 25 de dezembro;. Das 20h00 do dia 31 de dezembro às 08h00 do dia 1 de janeiro de 2027. A MTS informa que poderão ocorrer fortes perturbações na circulação, com possíveis constrangimentos e alterações ao serviço ao longo deste período. Entre as 04h00 e as 19h00 do dia 24 de dezembro e, entre as 08h00 do dia 25 de dezembro e as 20h00 do dia 31 de dezembro, a greve abrange as duas últimas horas do período de trabalho. No âmbito dos serviços mínimos decretados, nos dias 22, 23, 28, 29 e 30 de dezembro será assegurada a circulação na Linha 3 (Cacilhas/Universidade) entre as 07h00 e as 09h00 e entre as 17h00 e as 19h00.';
+const CP = 'Entre 19 e 23 de dezembro, preveem-se fortes perturbações na circulação dos Comboios Urbanos de Lisboa, com uma redução significativa do número de comboios em circulação e a possibilidade de períodos prolongados sem serviço ferroviário, sobretudo nas linhas de Sintra e do Sado. Preveem-se, ainda, impactos relevantes na circulação de comboios nos seguintes dias/serviços: Alfa Pendular e Intercidades: 19 e 31 de dezembro e 1 de janeiro; Regional e InterRegional: 19 e 31 de dezembro; Urbanos do Porto: 19 e 31 de dezembro; Urbanos de Coimbra: 19 e 31 de dezembro. Recomendamos aos Clientes que consultem a informação.';
+const agora = new Date('2026-12-22T13:00:00Z');
+const lx = (s: string) => Date.parse(`${s}:00Z`); // em dezembro Lisboa = UTC
+
+test('greve total só nos períodos anunciados; no resto pode falhar, mas não se diz que não há serviço', () => {
+  const a: any = avisoGreveOficial({ operador: 'Metro Sul do Tejo', regiao: '', municipios: [], titulo: 'Pré-Aviso de Greve de 22 de Dezembro a 1 de Janeiro', texto: MTS, publicada: '2026-12-17T14:54:31.000Z', url: 'https://www.mts.pt/', fonte: 'Operadores' }, agora);
+  assert.deepEqual(a.greve_total, [['2026-12-22T04:00:00.000Z', '2026-12-24T04:00:00.000Z'], ['2026-12-24T19:00:00.000Z', '2026-12-25T08:00:00.000Z'], ['2026-12-31T20:00:00.000Z', '2027-01-01T08:00:00.000Z']]);
+  assert.deepEqual(a.servico_na_greve.diasMinimos, ['2026-12-22', '2026-12-23', '2026-12-28', '2026-12-29', '2026-12-30']);
+  const g = grevesDosAvisos([a], agora.getTime());
+  const e = (linha: string, quando: string) => { const r = greveDoTroco('mts', lx(quando), g, { linha }); return !r ? 'normal' : r.semServico ? 'sem' : r.reduzido ? 'minimos' : 'pode falhar'; };
+  assert.equal(e('1', '2026-12-22T01:30'), 'normal', 'antes das 4h ainda não há greve');
+  assert.equal(e('1', '2026-12-22T10:00'), 'sem');
+  assert.equal(e('3', '2026-12-23T08:00'), 'minimos');
+  assert.equal(e('3', '2026-12-23T12:00'), 'sem');
+  assert.equal(e('1', '2026-12-24T12:00'), 'pode falhar');
+  assert.equal(e('3', '2026-12-24T08:00'), 'pode falhar', 'a 24 não há serviços mínimos decretados');
+  assert.equal(e('1', '2026-12-24T20:00'), 'sem');
+  assert.equal(e('1', '2026-12-26T12:00'), 'pode falhar');
+  assert.equal(e('3', '2026-12-28T08:00'), 'minimos');
+  assert.equal(e('1', '2026-12-31T21:00'), 'sem');
+  assert.equal(e('1', '2027-01-01T12:00'), 'normal', 'a greve acaba às 8h');
+});
+
+test('CP: cada serviço só nos seus dias, com a lista separada por ponto e vírgula', () => {
+  const d = diasDaCp(CP, lx('2026-12-17T00:00'))!.diasPorServico;
+  assert.deepEqual(d.longo, ['2026-12-19', '2026-12-31', '2027-01-01']);
+  assert.deepEqual(d.regional, ['2026-12-19', '2026-12-31']);
+  assert.deepEqual(d['urb-porto'], ['2026-12-19', '2026-12-31']);
+  assert.deepEqual(d['urb-coimbra'], ['2026-12-19', '2026-12-31']);
+  assert.deepEqual(d['urb-lisboa'], ['2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23']);
+  const v = diasDaCp('- Alfa Pendular e Intercidades: 17, 19, 31 de dezembro e 1 de janeiro - Urbanos de Lisboa: de 19 a 23 de dezembro', lx('2026-12-17T00:00'))!.diasPorServico;
+  assert.deepEqual(v.longo, ['2026-12-17', '2026-12-19', '2026-12-31', '2027-01-01']);
+  assert.equal(v['urb-lisboa'].length, 5);
+});
+
+test('uma greve que «iniciaram no dia 17» não é uma greve no dia 17 do mês seguinte', () => {
+  const n = { titulo: 'Greve dos maquinistas da CP cancela 56 comboios em Lisboa', resumo: 'Serviços voltaram esta terça-feira a ser afectados pelos períodos de paralisação, total ou parcial, que os maquinistas da CP iniciaram no dia 17 e que deverá durar até ao final do ano.', data: '2026-12-22T10:17:11.000Z', url: 'https://www.publico.pt/x', fonte: 'Público' } as any;
+  assert.deepEqual(grevesDasNoticias([n], agora).filter((x) => x.start_datetime.startsWith('2027-01-17')), []);
+});
+
+test('«passagem de ano» num título não junta o dia 1 a uma greve de 24 horas a 31 de dezembro', () => {
+  const sol = { titulo: 'Passagem de ano com greve no Metro de Lisboa. Trabalhadores dizem que empresa não resolveu problemas', resumo: 'Os trabalhadores anunciaram uma greve de 24 horas para 31 de dezembro.', data: '2026-12-21T14:12:00.000Z', url: 'https://sol/x', fonte: 'Jornal SOL' } as any;
+  const vaga = { titulo: 'Passagem de ano com greve no Metro de Lisboa', resumo: '', data: '2026-12-18T09:00:00.000Z', url: 'https://x/y', fonte: 'Outro' } as any;
+  const rtp = { titulo: 'Metro de Lisboa com pré-aviso de greve para 31 de dezembro', resumo: '', data: '2026-12-17T21:21:55.000Z', url: 'https://rtp/x', fonte: 'RTP Notícias' } as any;
+  for (const lista of [[sol], [rtp, sol, vaga], [vaga, rtp]]) {
+    const [a, ...mais] = grevesDasNoticias(lista, agora);
+    assert.equal(mais.length, 0);
+    assert.equal(a.end_datetime, '2026-12-31T23:59:59.999Z', lista.map((x) => x.titulo).join(' + '));
+  }
+  // com mais nada escrito, «passagem de ano» continua a ser 31 e 1
+  assert.equal(grevesDasNoticias([vaga], agora)[0].end_datetime, '2027-01-01T23:59:59.999Z');
+});

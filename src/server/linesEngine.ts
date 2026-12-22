@@ -550,6 +550,11 @@ async function aplicarTempoRealStcpNaParagem(stopId: string, departures: StopDep
   return departures.slice(0, limit);
 }
 
+// Viagem com o nome da própria paragem no destino: costuma ser uma chegada, mas nas linhas circulares é mesmo uma partida (em
+// Lamego, as linhas 1, 2, 3, 5 e 106 saem da Central de Camionagem para a Central de Camionagem e não apareciam, 22/12/2026).
+// Conta como partida se ainda faltarem pelo menos 3 paragens.
+const CIRCULAR = '(SELECT COUNT(*) FROM stop_times st3 WHERE st3.trip_id = st.trip_id AND st3.stop_sequence > st.stop_sequence) >= 3';
+
 export class LinesEngine {
   /**
    * GET /api/lines?near=lat,lon
@@ -764,7 +769,7 @@ export class LinesEngine {
         WHERE st.stop_id = ?
           AND st.departure_secs BETWEEN ? AND ?
           AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
-          AND (t.trip_headsign IS NULL OR t.trip_headsign != ?)
+          AND (t.trip_headsign IS NULL OR t.trip_headsign != ? OR ${CIRCULAR})
         ORDER BY st.departure_secs ASC
         LIMIT ? OFFSET ?
       `), [idViagens, minSecs, maxSecs, stop.stop_name], (dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeToday), 60) as Array<{
@@ -799,7 +804,7 @@ export class LinesEngine {
         WHERE st.stop_id = ?
           AND st.departure_secs BETWEEN ? AND ?
           AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
-          AND (t.trip_headsign IS NULL OR t.trip_headsign != ?)
+          AND (t.trip_headsign IS NULL OR t.trip_headsign != ? OR ${CIRCULAR})
         ORDER BY st.departure_secs ASC
         LIMIT ? OFFSET ?
       `), [idViagens, (currentSecs + 86400) - 120, 172800, stop.stop_name], (dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeYesterday), 30) as typeof departuresRaw;
@@ -1733,7 +1738,7 @@ export class LinesEngine {
           AND st.stop_id IN (SELECT ? UNION SELECT s2.stop_id FROM stops s2 WHERE s2.parent_station IN (?, ?))
           AND st.departure_secs BETWEEN ? AND ?
           AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
-          AND (t.trip_headsign IS NULL OR t.trip_headsign != ?)
+          AND (t.trip_headsign IS NULL OR t.trip_headsign != ? OR ${CIRCULAR})
         ORDER BY st.departure_secs ASC
         LIMIT ? OFFSET ?
       `), [idViagens, stopId, rawStopId, (currentSecs + 86400) - 120, 172800, stopName], (dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeYesterday), remainingLimit + 30) as Array<{
@@ -1769,7 +1774,7 @@ export class LinesEngine {
           AND st.stop_id IN (SELECT ? UNION SELECT s2.stop_id FROM stops s2 WHERE s2.parent_station IN (?, ?))
           AND st.departure_secs BETWEEN ? AND ?
           AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
-          AND (t.trip_headsign IS NULL OR t.trip_headsign != ?)
+          AND (t.trip_headsign IS NULL OR t.trip_headsign != ? OR ${CIRCULAR})
         ORDER BY st.departure_secs ASC
         LIMIT ? OFFSET ?
       `), [idViagens, stopId, rawStopId, minSecs, maxSecs, stopName], (dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeToday), remainingLimit + 30) as typeof yesterdayLateQuery;
@@ -1794,7 +1799,7 @@ export class LinesEngine {
             AND st.stop_id IN (SELECT ? UNION SELECT s2.stop_id FROM stops s2 WHERE s2.parent_station IN (?, ?))
             AND st.departure_secs BETWEEN 0 AND ${JANELA_DIA_SERVICO_SECS}
             AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
-            AND (t.trip_headsign IS NULL OR t.trip_headsign != ?)
+            AND (t.trip_headsign IS NULL OR t.trip_headsign != ? OR ${CIRCULAR})
           ORDER BY st.departure_secs ASC
           LIMIT ? OFFSET ?
         `), [idViagens, stopId, rawStopId, stopName], (dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeTomorrow), remainingLimit + 30) as typeof yesterdayLateQuery;
@@ -1807,7 +1812,7 @@ export class LinesEngine {
 
       // Deduplicate:
       // 1. By trip_id
-      // 2. If two trips have identical departure time and destination at this stop, show one.
+      // 2. If two trips of the same line have identical departure time and destination at this stop, show one.
       // Uma viagem pode passar duas vezes na mesma paragem (linhas circulares e em laço: Faro 3, Leiria 7, Tavira
       // Circular). Antes ficava só a 1.ª passagem e a da volta desaparecia (conferência das horas, 15/12/2026).
       // Passagens da mesma viagem a menos de 5 min uma da outra (autocarro parado na paragem) contam como uma.
@@ -1823,7 +1828,7 @@ export class LinesEngine {
 
         const norm = normalizeCpRoute(r);
         const dest = r.trip_headsign || norm.name || r.route_long_name || 'Destino';
-        const timeDestKey = `${r.departure_secs}:${dest.toLowerCase().trim()}`;
+        const timeDestKey = `${r.departure_secs}:${dest.toLowerCase().trim()}:${String(r.route_short_name || '').trim()}`; // com a linha: duas linhas à mesma hora para o mesmo sítio são duas partidas
         if (seenTimeAndDest.has(timeDestKey)) continue;
         seenTimeAndDest.add(timeDestKey);
 

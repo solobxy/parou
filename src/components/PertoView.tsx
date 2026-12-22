@@ -4064,7 +4064,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
         {/* Aviso de precisão da posição (só quando está fraca ou sem sinal) */}
         {localizacaoPronta && !userCoords?.isManual && (
-          <AvisoPrecisaoMapa nivel={qualidadeGps.nivel} precisao={qualidadeGps.precisao} aTentar={aAfinarGps} onTentar={tentarOutraVezGps} />
+          <AvisoPrecisaoMapa mapaBaixo={Boolean(selectedStop || emRota)} nivel={qualidadeGps.nivel} precisao={qualidadeGps.precisao} aTentar={aAfinarGps} onTentar={tentarOutraVezGps} />
         )}
 
         {/* Sem localização: só um aviso pequeno; o mapa continua nítido e para explorar, e a lista tem as favoritas */}

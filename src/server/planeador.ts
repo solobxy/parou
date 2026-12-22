@@ -583,7 +583,7 @@ export async function planearViagem(
     const modo = modoDaLinha(l, feeds.get(p.feed)?.mode);
     const de = nomeDe(p.de), para = nomeDe(p.para);
     // Chip curto: a CP usa nomes de serviço longos ("Linha de Braga")
-    const codigo = p.feed === 'cp' ? 'CP' : (l?.short || '').length > 6 ? (l?.short || '').slice(0, 5) : (l?.short || '');
+    const codigo = p.feed === 'cp' ? 'CP' : (l?.short || '').length > 8 ? (l?.short || '').slice(0, 7).trim() : (l?.short || ''); // «Fertagus» inteiro, não «Ferta»
     return {
       _perna: p,
       mode: 'TRANSIT',
