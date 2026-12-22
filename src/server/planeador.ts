@@ -717,10 +717,13 @@ export async function planearViagem(
           const incluiAmanha = dias.some((d) => d.desvio < 0);
           const soHoje = dias.length === 1 && dias[0].desvio === 0;
           const limite = soHoje ? base + janela : Math.max(base + janela, incluiAmanha ? 30 * 3600 : base + janela);
+          // Procura alargada: até às 6 h a seguir ao primeiro dia pedido, contadas no eixo de hoje. Só amanhã = até às 54:00
+          // (com 30:00 fixas perdia-se tudo o que saía amanhã depois das 6 h, e o ecrã dizia que não havia ligações)
+          const limiteAlargado = 30 * 3600 - Math.min(0, Math.max(...dias.map((d) => d.desvio)));
           const pedir = (orig: typeof origens, dest: typeof destinos, orcamentoMs: number, soModos?: number, folgaSemDireto?: number | ((feed: string) => number)) =>
             // Nos dias seguintes procura-se o dia todo (até às 6 h do outro dia): antes só ia até à hora do pedido menos 8 h e,
             // pedido às 09:15 sem nada nesse dia, não chegava às partidas da manhã seguinte (testes de rotas de 16/12/2026)
-            procurarSemPrender(ix, { origens: orig, destinos: dest, ativo: dias[0].ativo, dias, maxK: maxKAtual, limiteSaida: janela > 3 * 3600 && incluiAmanha ? 30 * 3600 : limite, orcamentoMs, soModos, folgaSemDireto, rt: dias[0].data ? camadaTempoReal(ix, dias[0].data) : undefined });
+            procurarSemPrender(ix, { origens: orig, destinos: dest, ativo: dias[0].ativo, dias, maxK: maxKAtual, limiteSaida: janela > 3 * 3600 && incluiAmanha ? limiteAlargado : limite, orcamentoMs, soModos, folgaSemDireto, rt: dias[0].data ? camadaTempoReal(ix, dias[0].data) : undefined });
           const jornadas = await pedir(origens, destinos, Math.max(janela > 3 * 3600 ? 2000 : 2500, janela > 3 * 3600 ? PRAZO_FALLBACK_MS : 0));
           juntarJornadas(jornadas, dia);
           // O castigo de andar muito (custoAPe) entra na hora a que se chega à paragem: a 12 min a pé "chegava-se" aos 16 e
@@ -1003,6 +1006,13 @@ export async function planearViagem(
       dias.push({ desvio: -86400, ativo: servicosDoDia(amanha.toFormat('yyyyMMdd'), amanha.toFormat('cccc').toLowerCase()), data: amanha.toFormat('yyyyMMdd') });
     }
     await executar();
+    // O dia de amanhã à parte: a viagem começa e acaba nesse dia, em vez de sair hoje e passar a noite numa estação
+    if (semNada()) {
+      const antes = dias.slice();
+      dias.splice(0, dias.length, ...antes.filter((d) => d.desvio === -86400));
+      await executar();
+      dias.splice(0, dias.length, ...antes);
+    }
   }
   // Nem amanhã (sábado → só há na segunda; ilhas com carreiras raras): o dia a seguir, só esse dia
   if (semNada() && indicePronto() && temTempo()) {

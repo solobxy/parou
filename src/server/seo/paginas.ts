@@ -382,8 +382,9 @@ function pagina(o: OpcoesPagina): string {
   // Noutras línguas indexa-se, salvo se a página só serve em português aos motores de pesquisa (as paragens: são dezenas de milhares)
   const ingles = emIngles() && o.outrasLinguas === false;
   const indexavel = o.indexar !== false && !ingles;
-  // O canónico é o da própria língua (/en/linhas/…); as páginas que só se indexam em português apontam para a portuguesa
-  const canonico = `${SITE}${ingles ? o.caminho : o.caminhos?.[lang()] ?? urlNoIdioma(o.caminho, lang())}`;
+  // O canónico é sempre o da própria língua (/en/linhas/…). Uma página com noindex a apontar para a portuguesa dava ao
+  // Google dois sinais contrários («não indexes» e «sou igual àquela»), com o risco de o noindex passar para a portuguesa
+  const canonico = `${SITE}${o.caminhos?.[lang()] ?? urlNoIdioma(o.caminho, lang())}`;
   const versoes: Partial<Record<Lang, string>> = o.caminhos ?? Object.fromEntries((o.caminho === '/' ? IDIOMAS : COMPLETAS).map((l) => [l, urlNoIdioma(o.caminho, l)]));
   const titulo = o.titulo;
   // Descrição inteira (até ~155 caracteres), sem reticências: frases completas, nunca cortada a meio

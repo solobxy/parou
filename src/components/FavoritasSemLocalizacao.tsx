@@ -198,9 +198,15 @@ export const ParagensRapidas: React.FC<{
               type="button"
               data-teste="paragem-rapida"
               onClick={() => aoAbrir(p)}
-              className="mt-2 w-full text-left text-[13px] text-[var(--d6-muted)] cursor-pointer"
+              className="mt-2 w-full min-h-[44px] flex items-center gap-2 text-left cursor-pointer"
             >
-              {est.estado === 'a-calcular' ? t('A carregar partidas…') : est.estado === 'erro' ? t('Não foi possível obter as partidas.') : t('Sem partidas nas próximas horas.')}
+              <span className="flex-1 min-w-0">
+                <span className="block text-[15px] font-semibold text-[var(--d6-ink)] leading-tight truncate">{formatTransitName(p.nome)}</span>
+                <span className="block text-[13px] text-[var(--d6-muted)] leading-snug">
+                  {est.estado === 'a-calcular' ? t('A carregar partidas…') : est.estado === 'erro' ? t('Não foi possível obter as partidas.') : t('Sem partidas nas próximas horas.')}
+                </span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-[var(--d6-muted)] shrink-0" aria-hidden="true" />
             </button>
           );
         }
