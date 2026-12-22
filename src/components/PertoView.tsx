@@ -50,7 +50,7 @@ const ROTULO_TIPO_AVISO: Record<string, string> = {
 function tituloDoAviso(a: any): string {
   const pt = semGritar(String(a?.título || a?.title || ''));
   if (idioma === 'pt') return pt;
-  return a?.titulos?.[idioma] || t(ROTULO_TIPO_AVISO[a?.tipo] || 'Aviso');
+  return semGritar(a?.titulos?.[idioma] || '') || t(ROTULO_TIPO_AVISO[a?.tipo] || 'Aviso');
 }
 
 /** Onde a partida acaba de facto: na greve, a última estação que funciona (ex.: Senhora da Hora em vez de Fórum Maia) */

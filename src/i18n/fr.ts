@@ -52,7 +52,7 @@ export const FR: Record<string, string> = {
   'Ou começa por uma estação': 'Ou commencez par une gare',
 
   // À proximité
-  'Transportes perto': 'Transports à proximité',
+  'Transportes perto': 'Près de vous',
   'Para onde vais?': 'Où allez-vous ?',
   'Procurar um local': 'Rechercher un lieu',
   'Rua, localidade ou paragem': 'Rue, localité ou arrêt',

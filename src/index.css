@@ -689,6 +689,10 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Com a etiqueta da greve ou do desvio ao lado do operador, a linha pode partir em duas (a 320 px a etiqueta ficava cortada) */
+.d6-partida-sub:has([data-teste="greve-partida"]) { white-space: normal !important; overflow: visible !important; }
+/* Um texto de ajuda que não cabe na caixa acaba em «…» em vez de ficar cortado a meio de uma letra */
+input:placeholder-shown { text-overflow: ellipsis; }
 .d6-partida-sub {
   margin-top: 2px;
   font-size: 13px;

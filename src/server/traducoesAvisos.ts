@@ -63,6 +63,20 @@ async function traduzirMyMemory(texto: string, lingua: LinguaAviso): Promise<str
   return t;
 }
 
+const numeros = (s: string): string[] => s.replace(/(\d)[.\u00a0\u202f](?=\d{3}\b)/g, '$1').match(/\d{3,}/g) || [];
+/**
+ * O tradutor às vezes troca números: a 22/12/2026 «Greve - Atualização - 21-12-2026» veio como «21.12.2023» em alemão e polaco.
+ * Os números com três ou mais algarismos (anos, linhas) têm de ser os do original: um só errado corrige-se; mais, fica o original.
+ */
+export function comNumerosCertos(original: string, traducao: string): string {
+  const a = numeros(original), b = numeros(traducao);
+  const faltam = [...a], sobram: string[] = [];
+  for (const n of b) { const i = faltam.indexOf(n); if (i >= 0) faltam.splice(i, 1); else sobram.push(n); }
+  if (!faltam.length && !sobram.length) return traducao;
+  if (faltam.length === 1 && sobram.length === 1) return traducao.replace(new RegExp(`(?<!\\d)${sobram[0]}(?!\\d)`), faltam[0]);
+  return original;
+}
+
 let tradutor: (texto: string, lingua: LinguaAviso) => Promise<string | null> = traduzirMyMemory;
 
 /** Para os testes: trocar o serviço de tradução */
@@ -75,7 +89,8 @@ export function titulosTraduzidos(texto: string | undefined): Partial<Record<Lin
   if (!texto) return undefined;
   carregar();
   const t = tabela[chave(texto).slice(0, MAX_TAMANHO)];
-  return t && Object.keys(t).length ? t : undefined;
+  if (!t || !Object.keys(t).length) return undefined;
+  return Object.fromEntries(Object.entries(t).map(([l, x]) => [l, comNumerosCertos(texto, x as string)]));
 }
 
 /** Põe na fila os textos ainda sem tradução (em segundo plano; não espera) */

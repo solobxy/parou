@@ -218,8 +218,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
 
         {/* Sort and Reset */}
-        <div className="flex items-center justify-between pt-1 text-xs">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 pt-1 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[#5C5C5C]">{t('Ordenar:')}</span>
             <button
               onClick={() => setSortBy('recentes')}
@@ -242,7 +242,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           {activeCount > 0 && (
             <button
               onClick={handleReset}
-              className="text-[#5C5C5C] hover:text-[#111111] underline cursor-pointer min-h-[28px] px-1"
+              className="text-[#5C5C5C] hover:text-[#111111] underline cursor-pointer min-h-[36px] px-1 whitespace-nowrap"
             >
               {t('Limpar filtros')}
             </button>

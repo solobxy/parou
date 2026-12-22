@@ -4,7 +4,8 @@
 export const CANAL_WHATSAPP = 'https://whatsapp.com/channel/0029Vb90kMgJuyA5LZnV4P3z';
 
 /** Página de apoio à PAROU (ex.: Ko-fi). O Dinis cola aqui o seu endereço Ko-fi. Vazio = ligação escondida no rodapé. */
-export const SUPPORT_URL = 'https://ko-fi.com/dinissousa';
+// «/tip» abre logo a caixa do donativo (a página normal pede mais um toque em «Donate»). Confirmado a 22/12/2026.
+export const SUPPORT_URL = 'https://ko-fi.com/dinissousa/tip';
 
 /** IBAN para donativos por transferência (separador «Transferência» da pré-visualização ?preview=donate).
  *  O Dinis cola aqui o IBAN quando o enviar por formulário seguro. Vazio = mostra «IBAN em breve». */

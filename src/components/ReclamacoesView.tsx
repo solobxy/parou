@@ -319,7 +319,7 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
                         value={commentInputs[item.id] || ''}
                         onChange={(e) => setCommentInputs({ ...commentInputs, [item.id]: e.target.value })}
                         placeholder={t('Escrever comentário...')}
-                        className="flex-1 px-3 py-1.5 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[6px] text-xs text-[#111111] min-h-[36px]"
+                        className="flex-1 min-w-0 px-3 py-1.5 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[6px] text-xs text-[#111111] min-h-[36px]"
                       />
                       <button
                         type="submit"
@@ -346,7 +346,8 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
               <h2 className="text-base font-bold text-[#111111]">{t('Nova reclamação')}</h2>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-1 text-[#5C5C5C] hover:text-[#111111]"
+                aria-label={t('Fechar')}
+                className="w-11 h-11 -my-2 -mr-2 rounded-full flex items-center justify-center cursor-pointer text-[#5C5C5C] hover:text-[#111111]"
               >
                 <X className="w-5 h-5 stroke-[2]" />
               </button>

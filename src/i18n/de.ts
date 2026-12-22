@@ -52,7 +52,7 @@ export const DE: Record<string, string> = {
   'Ou começa por uma estação': 'Oder starte an einem Bahnhof',
 
   // In der Nähe
-  'Transportes perto': 'Verkehrsmittel in der Nähe',
+  'Transportes perto': 'In deiner Nähe',
   'Para onde vais?': 'Wohin möchtest du?',
   'Procurar um local': 'Ort suchen',
   'Rua, localidade ou paragem': 'Straße, Ort oder Haltestelle',
