@@ -730,6 +730,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
     return () => el.removeAttribute('data-folha-aberta');
   }, [linhaAberta]);
   // O percurso (de uma linha aberta ou do autocarro em que vais) ocupa o mapa: as outras paragens saem
+  // Ecrã próprio da rota: com um destino escolhido a lista de paragens dá lugar às opções de viagem
+  const emRota = emViagem || (Boolean(selectedDestination) && (calculatedRoutes.length > 0 || isCalculatingRoutes || rotasCalculadas));
   const linhaNoMapa = Boolean(linhaAberta?.percurso) || aBordoNoMapa;
   const stopsMarkersRef = useRef<Map<string, { marker: L.Marker; modo: string; sel: boolean; lat: number; lon: number }>>(new Map());
   const paragensPorIdRef = useRef<Map<string, NearbyStopItem>>(new Map());
@@ -2168,6 +2170,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
     const selecionadaId = selectedStop?.id;
     const porId = new Map<string, NearbyStopItem>();
     filteredStops.forEach((stop) => {
+      // Com uma viagem aberta só fica a paragem escolhida: as outras tapavam o trajeto (22/12/2026)
+      if (emRota && stop.id !== selecionadaId) return;
       if (isValidCoordinate(Number(stop.latitude), Number(stop.longitude))) porId.set(stop.id, stop);
     });
     paragensPorIdRef.current = porId;
@@ -2209,7 +2213,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
       marcadores.set(id, { marker, modo, sel, lat, lon });
     });
     aplicarDesvioRef.current();
-  }, [filteredStops, selectedStop?.id, linhaNoMapa]);
+  }, [filteredStops, selectedStop?.id, linhaNoMapa, emRota]);
 
   // Ajusta o mapa quando muda de altura
   useEffect(() => {
@@ -2283,8 +2287,6 @@ export const PertoView: React.FC<PertoViewProps> = ({
     return Bus;
   };
 
-  // Ecrã próprio da rota: com um destino escolhido a lista de paragens dá lugar às opções de viagem
-  const emRota = emViagem || (Boolean(selectedDestination) && (calculatedRoutes.length > 0 || isCalculatingRoutes || rotasCalculadas));
 
   // ── Paragens por onde se arrasta o mapa ──
   // Ao mexer no mapa carregam-se as paragens das zonas por onde se passa (células de ≈1 km, guardadas

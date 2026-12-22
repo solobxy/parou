@@ -10,7 +10,7 @@ interface Props {
   precisao: number;
   aTentar: boolean;
   onTentar: () => void;
-  /** Paragem ou trajeto aberto: em telemóveis baixos o mapa fica com ~96 px e o aviso tapava a pesquisa */
+  /** Paragem ou trajeto aberto: no telemóvel o mapa fica baixo e o aviso tapava a pesquisa e o trajeto */
   mapaBaixo?: boolean;
 }
 
@@ -30,7 +30,7 @@ export const AvisoPrecisaoMapa: React.FC<Props> = ({ nivel, precisao, aTentar, o
   const rotulo = semSinal ? t('Sem sinal de GPS') : t('Posição aproximada (cerca de {d})', { d: distancia });
 
   return (
-    <div className={`absolute left-3 bottom-3 z-20 flex flex-col items-start gap-2 max-w-[calc(100%-1.5rem)] ${mapaBaixo ? '[@media(max-height:700px)]:max-lg:hidden' : ''}`} data-teste="aviso-precisao-mapa" role="status">
+    <div className={`absolute left-3 bottom-3 z-20 flex flex-col items-start gap-2 max-w-[calc(100%-1.5rem)] ${mapaBaixo ? 'max-lg:hidden' : ''}`} data-teste="aviso-precisao-mapa" role="status">
       {aberto && (
         <div className="w-[min(21rem,calc(100vw-1.5rem))] rounded-[14px] bg-[#FFFFFF] border border-[#E6E6E3] shadow-[0_4px_14px_rgba(17,17,17,0.12)] p-3.5" data-teste="aviso-precisao-detalhe">
           <p className="text-[14px] text-[#111111] leading-snug">
