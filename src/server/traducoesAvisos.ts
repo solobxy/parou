@@ -93,6 +93,28 @@ export function titulosTraduzidos(texto: string | undefined): Partial<Record<Lin
   return Object.fromEntries(Object.entries(t).map(([l, x]) => [l, comNumerosCertos(texto, x as string)]));
 }
 
+/** A tradução guardada de um texto, se já existir */
+export function traducaoGuardada(texto: string, lingua: LinguaAviso): string | undefined {
+  carregar();
+  const t = tabela[chave(texto).slice(0, MAX_TAMANHO)]?.[lingua];
+  return t ? comNumerosCertos(texto, t) : undefined;
+}
+
+/** Alguém está a ver isto agora, nesta língua: passa à frente da fila (em segundo plano; não espera) */
+export function pedirTraducoesJa(textos: string[], lingua: LinguaAviso): void {
+  carregar();
+  for (const bruto of [...textos].reverse()) {
+    const texto = chave(bruto).slice(0, MAX_TAMANHO);
+    if (!texto || tabela[texto]?.[lingua]) continue;
+    const k = `${lingua}|${texto}`;
+    if (naFila.has(k)) { const i = fila.findIndex((f) => f.lingua === lingua && f.texto === texto); if (i > 0) fila.unshift(...fila.splice(i, 1)); continue; }
+    if (fila.length > 5000) continue;
+    naFila.add(k);
+    fila.unshift({ texto, lingua });
+  }
+  void trabalhar(400).catch(() => {});
+}
+
 /** Põe na fila os textos ainda sem tradução (em segundo plano; não espera) */
 export function pedirTraducoes(textos: Array<string | undefined>, esperaMs = 1200): Promise<void> {
   carregar();

@@ -1598,4 +1598,13 @@ export const FR: Record<string, string> = {
   "Horas do horário. Este vem com {n} min de atraso.": "Heures de la fiche horaire. Celui-ci a {n} min de retard.",
   "Nenhuma das tuas paragens guardadas é deste tipo.": "Aucun de vos arrêts enregistrés n'est de ce type.",
   "depois às {h}": "puis à {h}",
+  "Boa viagem!": "Bon voyage !",
+  "Receber +{n} pontos": "Recevoir +{n} points",
+  "+{n} pontos. Boa viagem!": "+{n} points. Bon voyage !",
+  "Entra na tua conta e recebe {n} pontos": "Connectez-vous et recevez {n} points",
+  "Esta prenda já acabou.": "Ce cadeau est terminé.",
+  "Tradução automática": "Traduction automatique",
+  "Ver original": "Voir l’original",
+  "Ver tradução": "Voir la traduction",
+  "Feliz {ano}": "Bonne année {ano}",
 };

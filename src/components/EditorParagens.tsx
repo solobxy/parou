@@ -4,6 +4,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { GripVertical, Plus, RefreshCw, X } from 'lucide-react';
+import { BotaoFechar } from './BotaoFechar';
 import { t } from '../i18n';
 import { searchDestinations } from '../services/pertoApi';
 import { ConteudoSugestao } from './SugestaoDestino';
@@ -232,14 +233,7 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
       >
         <header className="shrink-0 flex items-center justify-between gap-3 pl-4 sm:pl-5 pr-2 sm:pr-3 pt-2 pb-1">
           <h2 id="editor-paragens-titulo" className="text-[18px] font-bold text-[#111111] leading-tight">{t('Adicionar paragens')}</h2>
-          <button
-            type="button"
-            onClick={onFechar}
-            aria-label={t('Fechar')}
-            className="w-11 h-11 rounded-full flex items-center justify-center text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2] cursor-pointer"
-          >
-            <X className="w-5 h-5 stroke-[2]" />
-          </button>
+          <BotaoFechar onClick={onFechar} />
         </header>
 
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-5 pt-2 pb-4">

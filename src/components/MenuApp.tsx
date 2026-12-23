@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronRight, Database, Menu, MessageSquare, Radio, X } from 'lucide-react';
+import { BotaoFechar } from './BotaoFechar';
+import { ChevronRight, Database, Menu, MessageSquare, Radio } from 'lucide-react';
 import { IDIOMAS, idioma, mudarIdioma, t } from '../i18n';
 import { EVENTO_TEMA, TemaId, mudarTema, temaAtual, temasDisponiveis } from '../utils/tema';
 import { Bandeira } from './Bandeira';
@@ -78,9 +79,7 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
           >
             <header className="sticky top-0 z-10 -mx-4 px-4 pb-2 bg-[#FFFFFF] flex items-center justify-between">
               <h2 className="font-condensada text-[22px] leading-none font-bold text-[#111111]">{t('Menu')}</h2>
-              <button type="button" onClick={() => fechar()} aria-label={t('Fechar')} className="-mr-2 w-11 h-11 flex items-center justify-center rounded-full text-[#111111] hover:bg-[#F4F4F2] cursor-pointer">
-                <X className="w-5 h-5 stroke-[2.25]" aria-hidden="true" />
-              </button>
+              <BotaoFechar onClick={() => fechar()} className="-mr-2" />
             </header>
 
             <div className="mt-2 [&_[data-teste=instalar-pagina-botao]]:w-full">

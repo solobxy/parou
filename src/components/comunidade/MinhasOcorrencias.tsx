@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronRight, ListChecks, MapPin, Plus, ThumbsUp, X } from 'lucide-react';
+import { ChevronRight, ListChecks, MapPin, Plus, ThumbsUp } from 'lucide-react';
+import { BotaoFechar } from '../BotaoFechar';
 import type { Occurrence } from '../../types';
 import { quandoAconteceu } from '../../utils/quando';
 import { useVoltarFecha } from '../../utils/janelas';
@@ -88,9 +89,7 @@ export const MinhasOcorrencias: React.FC<Props> = ({ ocorrencias, onAbrir, onNov
           >
             <div className="flex items-center gap-2 pl-4 pr-1.5 py-1.5 border-b border-[#E6E6E3] shrink-0">
               <h2 className="flex-1 min-w-0 text-[16px] font-bold text-[#111111] leading-tight">{titulo}</h2>
-              <button type="button" onClick={fechar} aria-label={t('Fechar')} className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-[#4A4A4A] hover:text-[#111111] hover:bg-[#F4F4F2] cursor-pointer">
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
+              <BotaoFechar onClick={fechar} />
             </div>
             <div className="overflow-y-auto min-h-0 divide-y divide-[#E6E6E3]">
               {ocorrencias.length === 0 ? (

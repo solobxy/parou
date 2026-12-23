@@ -1,3 +1,4 @@
+import { semGritar } from '../utils/semGritar';
 import { pedirTraducoes, titulosTraduzidos } from './traducoesAvisos';
 // =====================================================================================
 // PAROU.PT — Alertas
@@ -1118,6 +1119,8 @@ export interface CandidatoPush {
   categoria?: string;
   /** Imagem própria do aviso (zona, transporte, tipo, datas) para as publicações automáticas da Comunidade */
   cartaz?: DadosCartaz;
+  /** Greves: primeiro dia (aaaa-mm-dd, Lisboa), para a mesma greve não sair outra vez quando muda de fonte */
+  dia?: string;
   /** Avisos por linha: só vão a quem guardou uma destas linhas (chaves de chaveLinha), seja qual for o distrito */
   linhas?: string[];
   /** Nome do operador, para o título personalizado com a linha de cada pessoa */
@@ -1354,7 +1357,7 @@ export async function candidatosPush(opcoes: { canal?: boolean } = {}): Promise<
     // Greves: anunciadas para as próximas 36 h ou a decorrer (desde há menos de 12 h)
     // Perturbações graves: a decorrer há menos de 3 h ou a começar nas próximas 12 h
     if (Number.isFinite(inicioMs)) {
-      if (inicioMs - agora > (greve ? (canal ? 168 : 36) : (canal ? 24 : 12)) * 3600_000) continue;
+      if (inicioMs - agora > (greve ? (canal ? 336 : 36) : (canal ? 24 : 12)) * 3600_000) continue;
       if (agora - inicioMs > (greve ? (canal ? 24 : 12) : (canal ? 6 : 3)) * 3600_000) continue;
     }
     const op = operadorPush(`${a.operador || ''} ${a.título || ''}`);
@@ -1372,6 +1375,7 @@ export async function candidatosPush(opcoes: { canal?: boolean } = {}): Promise<
       id: `oficial:${a.id}`,
       grupo: greve ? `greve:${op?.chave || semAcentos(nomeOp)}` : `grave:${op?.chave || semAcentos(nomeOp)}`,
       pausaHoras: greve ? 36 : 4,
+      ...(greve && Number.isFinite(inicioMs) ? { dia: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon' }).format(new Date(inicioMs)) } : {}),
       titulo: greve ? `Greve · ${nomeOp}` : nomeOp,
       corpo: `${titulo.slice(0, 140)}${quando}`,
       distritos: distritosAviso,
@@ -1535,4 +1539,32 @@ export async function obterGreves(): Promise<{ atualizado: string; greves: Greve
     String(x.inicio || '').localeCompare(String(y.inicio || '')) ||
     String(y.publicada || '').localeCompare(String(x.publicada || '')));
   return { atualizado: new Date().toISOString(), greves: greves.slice(0, 40), completo };
+}
+
+// ---------------------------------------------------------------------------------
+// Mudanças de horários e percursos anunciadas pelos operadores, para o resumo do dia na Comunidade
+// ---------------------------------------------------------------------------------
+export interface MudancaServico { id: string; operador: string; titulo: string; peso: number; natal: boolean; inicioMs: number }
+const PESO_MUDANCA: Record<string, number> = {
+  'novo horário': 5, 'alteração de horário': 5, 'cancelamento': 5, 'linha suspensa': 5, 'reforço de serviço': 4, 'paragem encerrada': 3, 'alteração de percurso': 3, 'interrupção': 4, 'desvio': 2, 'obras': 2,
+};
+const RE_NATAL = /\bnatal\b|fim de ano|final de ano|ano novo|passagem de ano|\b(24|25|31) (de )?dez/;
+export async function mudancasDeServico(): Promise<MudancaServico[]> {
+  const lista = await Promise.race([getCentralAlerts().catch(() => []), new Promise<any[]>((r) => setTimeout(() => r([]), 5000))]);
+  const saida: MudancaServico[] = [];
+  for (const a of lista as any[]) {
+    if (a.status !== 'Ativo' && a.status !== 'Futuro') continue;
+    const bruto = String(a['título'] || '');
+    const natal = RE_NATAL.test(semAcentos(bruto)) && !/preco|condicionamento/.test(semAcentos(bruto));
+    const peso = (PESO_MUDANCA[a.tipo] || 0) + (natal ? 6 : 0);
+    if (!peso || /reposto a normalidade|retoma de percurso|restabelecido/.test(semAcentos(bruto))) continue;
+    const inicioMs = Date.parse(String(a.start_datetime || ''));
+    if (!Number.isFinite(inicioMs)) continue;
+    // «Almada | 3008, 3012…: Desvio de percurso» -> «Almada, 3008, 3012…: Desvio de percurso»; os que gritam ficam em letra normal
+    const titulo = semGritar(bruto.replace(/\s+/g, ' ').trim()).replace(/\s+[|–-]\s+/g, ', ').replace(/\s+:/g, ':').slice(0, 110);
+    // «Carreira nº: 040» não diz o que muda
+    if (titulo.length < 18 || /^carreiras? n/i.test(titulo)) continue;
+    saida.push({ id: String(a.id), operador: String(a.operador || ''), titulo, peso: peso + Math.min(3, (a.linhas?.length || 0) / 5), natal, inicioMs });
+  }
+  return saida.sort((x, y) => y.peso - x.peso || y.inicioMs - x.inicioMs);
 }

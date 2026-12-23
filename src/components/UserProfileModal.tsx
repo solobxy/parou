@@ -1,7 +1,6 @@
 import React from 'react';
 import { useVoltarFecha } from '../utils/janelas';
 import { 
-  X, 
   LogOut, 
   ChevronRight,
   Pencil,
@@ -15,6 +14,7 @@ import {
 import { UserProfile, Occurrence } from '../types';
 import { logout, apagarConta } from '../services/conta';
 import { eAdmin } from '../utils/admin';
+import { BotaoFechar } from './BotaoFechar';
 import { t } from '../i18n';
 import { MedalhaPioneiro } from './MedalhaPioneiro';
 import { SeloCriador } from './SeloCriador';
@@ -112,13 +112,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         {/* Cabeçalho: título e fechar (o "Sair" fica em baixo, longe do X) */}
         <div className="flex items-center justify-between gap-3 -mt-1 mb-3">
           <h2 className="text-lg font-bold text-[#111111]">{t('A tua conta')}</h2>
-          <button
-            onClick={onClose}
-            className="-mr-2 w-11 h-11 rounded-full text-[#5C5C5C] hover:text-[#111111] hover:bg-[#F4F4F2] cursor-pointer flex items-center justify-center"
-            aria-label={t('Fechar')}
-          >
-            <X className="w-5 h-5 stroke-[2]" />
-          </button>
+          <BotaoFechar onClick={onClose} className="-mr-2" />
         </div>
 
         {/* Profile Header */}

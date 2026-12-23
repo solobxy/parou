@@ -6,7 +6,8 @@ import { Avatar } from '../Avatar';
 import {
   lerConversa, responder as enviarResposta, votar, Publicacao, Resposta,
 } from '../../services/comunidade';
-import { AutorLinha, EtiquetaTipo, Etiqueta, VotoPilula, textoDeErro } from './pecas';
+import { AutorLinha, EtiquetaTipo, Etiqueta, NotaTraducao, VotoPilula, textoDeErro } from './pecas';
+import { postNaMinhaLingua, type Feitas } from '../../utils/postNaMinhaLingua';
 import { AcoesConteudo, AlvoAcoes } from './AcoesConteudo';
 import { ImagensPost } from './ImagensPost';
 
@@ -134,6 +135,8 @@ interface ContextoResposta {
   abrirAcoes: (alvo: AlvoAcoes) => void;
   recolhidas: Set<string>;
   alternarRecolha: (id: string) => void;
+  feitas: Feitas;
+  original: boolean;
 }
 
 const MAX_NIVEIS_VISUAIS = 3; // a partir daqui não se recua mais (o texto não fica espremido no telemóvel)
@@ -160,7 +163,7 @@ const NoResposta: React.FC<{ no: No; nivel: number; ctx: ContextoResposta }> = (
         ) : (
           <>
             <AutorLinha autor={r.autor} momento={r.criado} oficial={r.oficial} tamanho={32} />
-            <p className="mt-2 text-[16px] leading-[1.5] text-[#111111] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{r.texto}</p>
+            <p className="mt-2 text-[16px] leading-[1.5] text-[#111111] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{postNaMinhaLingua({ titulo: '', texto: r.texto }, ctx.feitas, ctx.original).texto}</p>
             <div className="mt-1.5 flex items-center flex-wrap gap-x-1 gap-y-0.5 -ml-1">
               <VotoPilula pontos={r.pontos} meuVoto={r.meuVoto} desativado={r.meu} aoVotar={(v) => ctx.aoVotar(r.id, v)} />
               <button
@@ -224,6 +227,8 @@ const NoResposta: React.FC<{ no: No; nivel: number; ctx: ContextoResposta }> = (
 export const Discussao: React.FC<DiscussaoProps> = ({ id, utilizador, onEntrar, onVoltar, onDesapareceu, onAlterada }) => {
   const [dados, setDados] = useState<{ publicacao: Publicacao; respostas: Resposta[] } | null>(null);
   const [estado, setEstado] = useState<'a-carregar' | 'ok' | 'nao-existe' | 'rede'>('a-carregar');
+  const [feitas, setFeitas] = useState<Feitas>({});
+  const [original, setOriginal] = useState(false);
   const [ordem, setOrdem] = useState<Ordem>('melhores');
   const [aResponderA, setAResponderA] = useState<string | null>(null);
   const [recolhidas, setRecolhidas] = useState<Set<string>>(new Set());
@@ -242,12 +247,17 @@ export const Discussao: React.FC<DiscussaoProps> = ({ id, utilizador, onEntrar, 
   }, []);
   useEffect(() => () => clearTimeout(avisoTimer.current), []);
 
+  const idAtual = useRef('');
+  useEffect(() => () => { idAtual.current = ''; }, []);
+  const carregarRef = useRef<((silencioso?: boolean) => Promise<void>) | null>(null);
   const carregar = useCallback(async (silencioso = false) => {
     try {
       const d = await lerConversa(id);
       if (silencioso && votosEmCurso.current > 0) return;
       setDados(d);
+      setFeitas(d.traducoes);
       setEstado('ok');
+      if (d.porTraduzir && !silencioso) setTimeout(() => { if (idAtual.current === id) void carregarRef.current?.(true); }, 5000);
       aoAlterarRef.current?.(d.publicacao);
     } catch (err: any) {
       if (err?.estado === 404) { setEstado('nao-existe'); setDados(null); return; }
@@ -255,7 +265,10 @@ export const Discussao: React.FC<DiscussaoProps> = ({ id, utilizador, onEntrar, 
     }
   }, [id]);
 
+  carregarRef.current = carregar;
   useEffect(() => {
+    idAtual.current = id;
+    setOriginal(false);
     setDados(null);
     setEstado('a-carregar');
     setAResponderA(null);
@@ -324,7 +337,7 @@ export const Discussao: React.FC<DiscussaoProps> = ({ id, utilizador, onEntrar, 
     enviar,
     aoVotar,
     abrirAcoes: setAcoes,
-    recolhidas,
+    recolhidas, feitas, original,
     alternarRecolha: (rid) => setRecolhidas((s) => { const n = new Set(s); if (n.has(rid)) n.delete(rid); else n.add(rid); return n; }),
   };
 
@@ -375,6 +388,7 @@ export const Discussao: React.FC<DiscussaoProps> = ({ id, utilizador, onEntrar, 
   }
 
   const p = dados.publicacao;
+  const v = postNaMinhaLingua(p, feitas, original);
   const apagada = p.estado === 'apagada';
   const oculta = p.estado === 'oculta';
   const aceitaRespostas = p.estado === 'visivel';
@@ -415,12 +429,13 @@ export const Discussao: React.FC<DiscussaoProps> = ({ id, utilizador, onEntrar, 
         </div>
 
         <h1 id="titulo-conversa" className="mt-2.5 text-[22px] sm:text-[26px] leading-[1.2] font-bold text-[#111111] break-words [overflow-wrap:anywhere]">
-          {apagada ? t('Publicação apagada') : p.titulo}
+          {apagada ? t('Publicação apagada') : v.titulo}
         </h1>
-        {!apagada && p.texto && (
-          <p className="mt-2.5 text-[16px] leading-[1.55] text-[#1F1F1F] whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-w-[68ch]">{p.texto}</p>
+        {!apagada && v.texto && (
+          <p className="mt-2.5 text-[16px] leading-[1.55] text-[#1F1F1F] whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-w-[68ch]">{v.texto}</p>
         )}
-        {!apagada && <ImagensPost imagens={p.imagens} alt={p.titulo} grande cartaz={p.cartaz} />}
+        {!apagada && v.automatica && <NotaTraducao original={original} aoMudar={() => setOriginal((o) => !o)} />}
+        {!apagada && <ImagensPost imagens={p.imagens} alt={v.titulo} grande cartaz={p.cartaz} textos={v.imagem} />}
 
         {!apagada && (
           <div className="mt-3 flex items-center gap-3">

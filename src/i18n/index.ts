@@ -75,6 +75,20 @@ export function t(pt: string, vars?: Record<string, string | number>): string {
   return s;
 }
 
+/** Frases da Comunidade e das festas: um dicionário à parte, que só se descarrega onde é preciso (o português não precisa) */
+let comunidade: Promise<void> | null = null;
+export function carregarComunidade(): Promise<void> {
+  if (idioma === 'pt') return Promise.resolve();
+  const ficheiros: Record<Exclude<Idioma, 'pt'>, () => Promise<{ COMUNIDADE: Dicionario }>> = {
+    en: () => import('./comunidade/en'), es: () => import('./comunidade/es'), fr: () => import('./comunidade/fr'), de: () => import('./comunidade/de'),
+    it: () => import('./comunidade/it'), nl: () => import('./comunidade/nl'), pl: () => import('./comunidade/pl'),
+  };
+  comunidade ||= ficheiros[idioma]().then((m) => { DIC = { ...m.COMUNIDADE, ...DIC }; }).catch(() => { comunidade = null; });
+  return comunidade;
+}
+/** Há tradução feita à mão para este texto? */
+export const temTraducao = (pt: string): boolean => idioma === 'pt' || pt in DIC;
+
 /** Texto que vem de fora em português (títulos dos avisos, notícias) na língua da app, se o servidor já o traduziu */
 export function naLingua(pt: string, traducoes?: Partial<Record<string, string>> | null): string {
   return (idioma !== 'pt' && traducoes?.[idioma]) || pt;

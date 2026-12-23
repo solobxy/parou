@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useVoltarFecha } from '../utils/janelas';
 import { 
-  X, 
   Bell, 
   MapPin, 
   Trash2, 
@@ -20,6 +19,7 @@ import {
   testarPush
 } from '../services/notifications';
 import { CIDADES_OPTIONS } from '../data/mockData';
+import { BotaoFechar } from './BotaoFechar';
 import { t, LOCALE } from '../i18n';
 
 interface NotificationModalProps {
@@ -147,13 +147,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
             </p>
           </div>
 
-          <button
-            onClick={onClose}
-            aria-label={t('Fechar')}
-            className="p-1 text-[#5C5C5C] hover:text-[#111111] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
-          >
-            <X className="w-5 h-5 stroke-[2]" />
-          </button>
+          <BotaoFechar onClick={onClose} />
         </div>
 
         {/* Tab Switcher */}

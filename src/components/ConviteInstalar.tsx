@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, Share, X } from 'lucide-react';
+import { Download, Share } from 'lucide-react';
+import { BotaoFechar } from './BotaoFechar';
 import { t } from '../i18n';
 import { useInstalarApp, PassosIphone, PassosAndroid, enderecoChrome } from './InstalarApp';
 import { EVENTO_VALOR, marcarEvento, type MomentoDeValor } from '../services/momentoDeValor';
@@ -147,15 +148,7 @@ export const ConviteInstalar: React.FC = () => {
               {umToque ? t('Instalar') : t('Como instalar')}
             </button>
           </div>
-          <button
-            type="button"
-            onClick={fechar}
-            aria-label={t('Agora não')}
-            data-teste="convite-instalar-fechar"
-            className="shrink-0 w-10 h-10 -mr-1.5 -mt-1.5 rounded-full text-[#5C5C5C] flex items-center justify-center cursor-pointer"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <BotaoFechar onClick={fechar} className="-mr-1.5 -mt-1.5" teste="convite-instalar-fechar" rotulo={t('Agora não')} />
         </div>
         {verPassos && (
           <div className="mt-3 border-t border-[#E6E6E3] pt-3" data-teste="convite-instalar-passos">

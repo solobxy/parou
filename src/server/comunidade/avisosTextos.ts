@@ -1,7 +1,7 @@
 // Textos das publicações automáticas da Comunidade (avisos importantes). Sem base de dados nem datas aqui,
 // para poderem ser testados à parte. Escrevem-se na voz do Criador: diretos, em português de Portugal, sem alarmismo
 // e sem inventar nada — só o que a fonte oficial (Proteção Civil, IPMA, operadores) diz, mais dicas de segurança conhecidas.
-import { TIPOS_COMUNIDADE, diaCurto, zonaDosLugares, type DadosCartaz } from '../../utils/cartazAviso';
+import { TIPOS_COMUNIDADE, cenaDoTempo, diaCurto, zonaDosLugares, type DadosCartaz } from '../../utils/cartazAviso';
 import type { Festa } from '../../utils/festas';
 
 export const MAX_TITULO = 90;
@@ -63,7 +63,7 @@ export function postIncendios(lista: IncendioGrave[]): PostAviso {
       ? { nome: top.concelho.toUpperCase().slice(0, 30), silhueta: zonaDosLugares([top.distrito || top.concelho]).silhueta }
       : zonaDosLugares(ordenados.map((i) => i.distrito || i.concelho).filter(Boolean)),
     modo: null, tipo: TIPOS_COMUNIDADE.incendio,
-    operador: 'PROTEÇÃO CIVIL', quando: 'EM CURSO', titulo: cortar(titulo, MAX_TITULO).replace(' · ', ' em '),
+    operador: 'PROTEÇÃO CIVIL', quando: 'EM CURSO', titulo: cortar(titulo, MAX_TITULO).replace(' · ', ' em '), cena: 'incendio', grande: 'Incêndio', linha: ordenados.map((i) => i.concelho).filter(Boolean).join(', ').slice(0, 110),
     destaque: top ? { etiqueta: 'MEIOS NO TERRENO', texto: `${top.humanos} operacionais${top.aereos ? ` · ${top.aereos} meios aéreos` : ''}` } : null,
   };
   return { titulo: cortar(titulo, MAX_TITULO), texto: cortar(texto, MAX_TEXTO), imagem: '/avisos/incendio.jpg', cartaz };
@@ -160,8 +160,9 @@ export function postAvisosTempo(o: AvisosTempoPost): PostAviso {
     tipo: nivelMax === 'red' ? TIPOS_COMUNIDADE.avisoVermelho : TIPOS_COMUNIDADE.avisoLaranja,
     operador: 'IPMA',
     quando: (o.quando || '').toUpperCase().slice(0, 40),
-    titulo: nivelMax === 'red' ? 'O nível mais grave de aviso do IPMA' : 'Aviso laranja do IPMA',
-    destaque: tipos.length ? { etiqueta: 'AVISO PARA', texto: tipos.slice(0, 3).map((t) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase()).join(' · ') } : null,
+    titulo: tituloZonas(zonasTitulo),
+    destaque: null, cena: cenaDoTempo(tipos.join(' ')), grande: nivelMax === 'red' ? 'Aviso vermelho' : 'Aviso laranja',
+    linha: [tipos.slice(0, 2).map((t) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase()).join(' · '), tituloZonas(zonasTitulo)].filter(Boolean).join('. ').slice(0, 118),
   };
   return { titulo: cortar(`${prefixo}${tituloBase}`, MAX_TITULO), texto: cortar(texto, MAX_TEXTO), imagem: '/avisos/tempo.jpg', cartaz };
 }
@@ -173,12 +174,60 @@ export function postGreve(o: { titulo: string; corpo: string; cartaz?: DadosCart
   return { titulo: cortar(o.titulo, MAX_TITULO), texto: cortar(texto, MAX_TEXTO), imagem: '/avisos/greve.jpg', ...(o.cartaz ? { cartaz: o.cartaz } : {}) };
 }
 
+const PORTUGAL = { nome: 'PORTUGAL', silhueta: 'portugal' as const };
+
+/** Na véspera de uma greve já anunciada há dias: volta a lembrar */
+export function postLembreteGreve(o: { operador: string; corpo: string; cartaz?: DadosCartaz }): PostAviso {
+  const p = postGreve({ titulo: `Amanhã há greve · ${o.operador}`, corpo: o.corpo, cartaz: o.cartaz });
+  return { ...p, ...(p.cartaz ? { cartaz: { ...p.cartaz, grande: 'Amanhã há greve', linha: o.operador, destaque: p.cartaz.destaque } } : {}) };
+}
+
+/** Interrupção ou avaria grave de um operador grande, agora ou nas próximas horas */
+export function postPerturbacao(o: { titulo: string; corpo: string; cartaz?: DadosCartaz }): PostAviso {
+  const corpo = o.corpo.replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '').replace(/\s·\s([^·]+)$/, ' ($1)');
+  return {
+    titulo: cortar(`Serviço com problemas · ${o.titulo}`, MAX_TITULO),
+    texto: cortar(`${corpo}.\n\nConfirma a tua linha na PAROU antes de saíres. Vê os pormenores nos Alertas.`, MAX_TEXTO),
+    imagem: '/avisos/interrupcao.jpg', ...(o.cartaz ? { cartaz: o.cartaz } : {}),
+  };
+}
+
+// ------------------------------------------------------------------ mudanças de horários e percursos (resumo do dia)
+export function postMudancas(lista: Array<{ operador: string; titulo: string }>, natal: boolean): PostAviso {
+  const linhas: string[] = [];
+  let usados = 0;
+  for (const m of lista) {
+    const l = `• ${m.operador}: ${m.titulo}`;
+    if (usados + l.length > 430 || linhas.length === 6) break;
+    linhas.push(l); usados += l.length + 1;
+  }
+  const ops = Array.from(new Set(lista.slice(0, linhas.length).map((m) => m.operador)));
+  const titulo = natal ? 'Natal e Ano Novo: o que muda nos transportes' : 'O que muda nos transportes';
+  return {
+    titulo, texto: cortar(`${linhas.join('\n')}\n\nConfirma a tua linha na PAROU antes de saíres. Vê os pormenores nos Alertas.`, MAX_TEXTO), imagem: '/avisos/horario.jpg',
+    cartaz: { zona: PORTUGAL, modo: null, tipo: { rotulo: 'HORÁRIOS', cor: '#4DA3FF', icone: 'calendario' }, operador: '', quando: '', titulo, destaque: null, cena: natal ? 'vespera' : 'horario', grande: 'O que muda', linha: ops.slice(0, 5).join(', ').slice(0, 110) },
+  };
+}
+
+// ------------------------------------------------------------------ linhas e operadores novos (comparados com os horários de ontem)
+export function postLinhasNovas(o: { operador: string; linhas: Array<{ numero: string; nome: string }>; operadorNovo: boolean }): PostAviso {
+  const n = o.linhas.length;
+  const mostrar = o.linhas.slice(0, 6).map((l) => `• ${[l.numero, l.nome].filter(Boolean).join(': ')}`.slice(0, 90));
+  const titulo = o.operadorNovo ? `Operador novo na PAROU · ${o.operador}` : n === 1 ? `Linha nova · ${o.operador}` : `Linhas novas · ${o.operador}`;
+  return {
+    titulo: cortar(titulo, MAX_TITULO),
+    texto: cortar(`${mostrar.join('\n')}${n > 6 ? `\ne mais ${n - 6}` : ''}\n\nJá podes ver o percurso, as paragens e os horários na PAROU.`, MAX_TEXTO), imagem: '/avisos/info.jpg',
+    cartaz: { zona: PORTUGAL, modo: null, tipo: { rotulo: 'LINHA NOVA', cor: '#FF6B1A', icone: 'mais' }, operador: '', quando: '', titulo, destaque: null, cena: 'linha-nova',
+      grande: o.operadorNovo ? 'Operador novo' : n === 1 ? 'Linha nova' : 'Linhas novas', linha: `${o.operador}${o.operadorNovo ? '' : `: ${o.linhas.slice(0, 8).map((l) => l.numero || l.nome).join(', ')}`}`.slice(0, 110) },
+  };
+}
+
 // ------------------------------------------------------------------ feriados
 export function postFeriado(o: { nome: string; diaSemana: string; data?: string }): PostAviso {
   const texto = `Amanhã, ${o.diaSemana}, é feriado nacional (${o.nome}).\n\nOs transportes costumam seguir o horário de domingos e feriados, por isso confirma a tua linha na PAROU antes de saíres: os horários seguem os dados oficiais de cada operador. Se houver greves ou alterações, vão aparecer nos Alertas.\n\nBom feriado!`;
   const cartaz: DadosCartaz = {
     zona: { nome: 'PORTUGAL', silhueta: 'portugal' }, modo: null, tipo: TIPOS_COMUNIDADE.feriado, operador: 'FERIADO NACIONAL',
-    quando: o.data ? diaCurto(o.data) : '', titulo: o.nome, destaque: { etiqueta: 'TRANSPORTES', texto: 'Horário de domingos e feriados' },
+    quando: o.data ? diaCurto(o.data) : '', titulo: o.nome, destaque: null, cena: 'feriado', grande: 'Amanhã é feriado', linha: `${o.nome}. Horário de domingos e feriados.`,
   };
   return { titulo: cortar(`Amanhã é feriado · ${o.nome}`, MAX_TITULO), texto: cortar(texto, MAX_TEXTO), imagem: '/avisos/horario.jpg', cartaz };
 }

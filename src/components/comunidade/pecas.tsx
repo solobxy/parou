@@ -117,3 +117,13 @@ export const OPERADORES_COMUNIDADE = [
 
 /** Texto de erro do servidor: traduz se for uma frase que conhecemos, senão mostra tal como veio */
 export const textoDeErro = (err: any, padrao = 'Não foi possível concluir. Tenta outra vez.') => t(String(err?.message || padrao));
+
+/** «Tradução automática  Ver original» (só quando o texto vem da tradução automática) */
+export const NotaTraducao: React.FC<{ original: boolean; aoMudar: () => void }> = ({ original, aoMudar }) => (
+  <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 text-[13px] text-[#5C5C5C]" data-teste="nota-traducao">
+    {!original && <span>{t('Tradução automática')}</span>}
+    <button type="button" onClick={(e) => { e.stopPropagation(); aoMudar(); }} className="min-h-[32px] font-semibold text-[#111111] underline underline-offset-2 cursor-pointer">
+      {original ? t('Ver tradução') : t('Ver original')}
+    </button>
+  </p>
+);

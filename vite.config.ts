@@ -180,7 +180,7 @@ export default defineConfig(async ({ command }) => {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           // Guardar logo só o que serve a quem anda de transportes. Ecrãs de administração, editor de avatar, cartazes e as outras
           // línguas (~900 KB com dados móveis, na 1.ª visita) vêm da rede quando se abrem e ficam na cache normal do browser.
-          globIgnores: ['**/Painel*.js', '**/Admin*.js', '**/cartazAviso*.js', '**/AvatarEditor*.js', '**/Coverage*.js', '**/PublicSources*.js', '**/{en,de,fr}-*.js', '**/paginasInfo{En,De,Fr}-*.js'],
+          globIgnores: ['**/Painel*.js', '**/Admin*.js', '**/cartazAviso*.js', '**/AvatarEditor*.js', '**/Coverage*.js', '**/PublicSources*.js', '**/{en,de,fr,es,it,nl,pl}-*.js', '**/Celebracao*.js', '**/paginasInfo{En,De,Fr}-*.js'],
           runtimeCaching: [{
             urlPattern: ({ url, sameOrigin }: any) => sameOrigin && /^\/assets\/.+\.js$/.test(url.pathname),
             handler: 'CacheFirst',
@@ -193,7 +193,7 @@ export default defineConfig(async ({ command }) => {
           cleanupOutdatedCaches: true,
           // Páginas feitas no servidor (linhas, paragens, greves, sitemaps) e ficheiros (imagens, ícones, letras) nunca vêm da cópia da app:
           // abrir o endereço de uma imagem tem de mostrar a imagem, não arrancar a app nesse endereço («Página não encontrada»)
-          navigateFallbackDenylist: [/^\/api\//, /^\/_estado/, /^\/health/, /^\/linhas/, /^\/paragens/, /^\/linha\//, /^\/paragem\//, /^\/greves/, /^\/incendios/, /^\/fogos/, /^\/pesquisa/, /^\/diagnostico/, /^\/sitemap/, /^\/robots/, /^\/llms/, /^\/\.well-known/, /^\/novidades\//, /^\/comprovativo\//, /^\/avisos\//, /^\/fontes\//, /^\/aeroporto/, /^\/hospita/, /^\/universidade/, /^\/cidade/, /^\/cidades/, /^\/(en|de|fr)(\/|$)/, /\/[^/?]+\.[^/]+$/],
+          navigateFallbackDenylist: [/^\/api\//, /^\/_estado/, /^\/health/, /^\/linhas/, /^\/paragens/, /^\/linha\//, /^\/paragem\//, /^\/greves/, /^\/incendios/, /^\/fogos/, /^\/pesquisa/, /^\/diagnostico/, /^\/sitemap/, /^\/robots/, /^\/llms/, /^\/\.well-known/, /^\/novidades\//, /^\/comprovativo\//, /^\/avisos\//, /^\/fontes\//, /^\/aeroporto/, /^\/hospita/, /^\/universidade/, /^\/cidade/, /^\/cidades/, /^\/(en|de|fr|es|it|nl|pl)(\/|$)/, /\/[^/?]+\.[^/]+$/],
         },
         manifest: {
           id: '/',

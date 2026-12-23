@@ -5,6 +5,7 @@ import { ligarDiagnosticoGps } from './utils/diagGps';
 import './index.css';
 import { iniciarTema } from './utils/tema';
 import { iniciarSegurancaZoom } from './utils/zoomIos';
+import { haJanelasAbertas } from './utils/janelas';
 import { iniciarGuardarSemRede } from './services/guardarSemRede';
 
 iniciarTema();
@@ -144,7 +145,8 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     tocouDesdeQueVoltou = false;
     procurarVersao();
   });
-  window.addEventListener('pointerdown', () => { tocouDesdeQueVoltou = true; }, true);
+  let ultimoGesto = Date.now();
+  for (const g of ['pointerdown', 'wheel', 'keydown', 'touchmove']) window.addEventListener(g, () => { tocouDesdeQueVoltou = true; ultimoGesto = Date.now(); }, { capture: true, passive: true });
   setInterval(() => { if (document.visibilityState === 'visible') procurarVersao(); }, 15 * 60_000);
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!tinhaControlador) return; // primeira instalação: a página já é a versão atual
@@ -161,5 +163,15 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       }
     };
     document.addEventListener('visibilitychange', quandoSair);
+    // Quem deixa a app aberta à frente (tablet, paragem) também recebe a versão nova: ao fim de um minuto sem tocar em nada,
+    // sem janelas abertas, sem texto a meio e sem uma viagem ou rota no ecrã.
+    const parado = setInterval(() => {
+      if (document.visibilityState !== 'visible' || Date.now() - ultimoGesto < 60_000 || haJanelasAbertas()) return;
+      if (document.querySelector('[role="dialog"], [data-teste="opcao-rota"], [data-teste="painel-a-bordo"], [data-teste="pergunta-a-bordo"]')) return;
+      const a = document.activeElement as HTMLElement | null;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+      clearInterval(parado);
+      recarregar();
+    }, 10_000);
   });
 }

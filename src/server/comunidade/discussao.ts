@@ -5,6 +5,7 @@
 //  - sem links, emails nem telefones nos textos (spam e dados pessoais);
 //  - 3 denúncias de contas diferentes escondem o conteúdo até a administração o rever;
 //  - quem apaga a conta fica como "Utilizador PAROU" e o texto mantém-se (como nas ocorrências).
+import { cartazDaNovidade } from '../../config/novidadesCenas';
 import { cartazValido, type DadosCartaz } from '../../utils/cartazAviso';
 import crypto from 'crypto';
 import { base, emTransacao } from './baseDados';
@@ -166,13 +167,16 @@ function cartazDe(bruto: unknown): DadosCartaz | null {
 
 function paraPublicacao(l: any, viewer: Conta | null, votos: Map<string, number>, denuncias: Set<string>, origem?: { lat: number; lon: number }): PublicacaoSaida {
   const tem = l.lat !== null && l.lat !== undefined && l.lon !== null && l.lon !== undefined;
+  // os avisos trazem os dados da imagem; as novidades da app reconhecem-se pelo título
+  const cartaz = l.estado === 'apagada' ? null : cartazDe(l.imagens) || (l.tipo === 'novidade' ? cartazDaNovidade(String(l.titulo)) : null);
   return {
     id: l.id,
     titulo: l.estado === 'apagada' ? '' : String(l.titulo),
     texto: l.estado === 'apagada' ? '' : String(l.texto || ''),
     tipo: String(l.tipo),
-    ...(l.estado !== 'apagada' && imagensDe(l.imagens).length ? { imagens: imagensDe(l.imagens) } : {}),
-    ...(l.estado !== 'apagada' && cartazDe(l.imagens) ? { cartaz: cartazDe(l.imagens) as DadosCartaz } : {}),
+    // com imagem própria, a fixa fica só de reserva (uma)
+    ...(l.estado !== 'apagada' && imagensDe(l.imagens).length ? { imagens: cartaz ? imagensDe(l.imagens).slice(0, 1) : imagensDe(l.imagens) } : {}),
+    ...(cartaz ? { cartaz } : {}),
     ...(l.operador ? { operador: String(l.operador) } : {}),
     ...(l.linha ? { linha: String(l.linha) } : {}),
     ...(l.concelho ? { concelho: String(l.concelho) } : {}),

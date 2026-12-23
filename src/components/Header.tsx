@@ -3,6 +3,9 @@ import { Logo } from './Logo';
 import { MenuApp } from './MenuApp';
 import { Avatar } from './Avatar';
 import { usePontoDiario } from '../hooks/usePontoDiario';
+import type { Celebracao } from '../utils/festas';
+
+const BotaoFesta = React.lazy(() => Promise.all([import('./Celebracao'), carregarComunidade()]).then(([m]) => ({ default: m.BotaoFesta })));
 import { 
   Search, 
   AlertTriangle, 
@@ -24,7 +27,7 @@ import {
 } from 'lucide-react';
 import { UserProfile } from '../types';
 import { eAdmin } from '../utils/admin';
-import { t } from '../i18n';
+import { carregarComunidade, t } from '../i18n';
 
 interface HeaderProps {
   activeTab: 'mapa' | 'reports' | 'perto' | 'horarios' | 'favoritos' | 'catalogo' | 'reclamacoes' | 'comunidade' | 'alertas' | 'coverage';
@@ -49,6 +52,9 @@ interface HeaderProps {
   onOpenFiltersModal?: () => void;
   activeFiltersCount?: number;
   favoritesCount?: number;
+  /** Festa de hoje (Natal, Ano Novo…): ícone pequeno no topo que volta a abrir a janela */
+  festa?: Celebracao | null;
+  onAbrirFesta?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -71,6 +77,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenPublicSourcesModal,
   publicReportsCount,
   favoritesCount = 0,
+  festa,
+  onAbrirFesta,
 }) => {
   const admin = eAdmin();
   // O painel do WhatsApp também abre com a conta de administração (sem precisar da chave neste telemóvel)
@@ -426,6 +434,9 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right: Actions */}
         <div className="flex items-center gap-0.5 min-[420px]:gap-1.5 shrink-0">
+          {festa && (
+            <React.Suspense fallback={<span className="w-11 h-11 max-[349px]:hidden" />}><BotaoFesta festa={festa} onAbrir={onAbrirFesta} /></React.Suspense>
+          )}
           {/* Mobile search toggle — apenas no Mapa */}
           {activeTab === 'mapa' && (
             <button

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
+import { BotaoFechar } from './BotaoFechar';
 import { nomeDeLocal, separarTitulo } from '../utils/textoOcorrencia';
 import { t } from '../i18n';
 import { useVoltarFecha } from '../utils/janelas';
-import { 
-  X, 
+import {  
   MapPin, 
   AlertTriangle, 
   ChevronRight
@@ -62,12 +62,7 @@ export const ClusterDetailModal: React.FC<ClusterDetailModalProps> = ({
             </h3>
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-1 rounded-[6px] text-[#5C5C5C] hover:text-[#111111] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
-          >
-            <X className="w-5 h-5 stroke-[2]" />
-          </button>
+          <BotaoFechar onClick={onClose} />
         </div>
 
         {/* Severity Filter Tabs */}

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Star, X } from 'lucide-react';
+import { Star } from 'lucide-react';
+import { BotaoFechar } from './BotaoFechar';
 import { idioma, t } from '../i18n';
 import { SUPPORT_URL } from '../config/ligacoes';
 import { haJanelasAbertas } from '../utils/janelas';
@@ -106,9 +107,7 @@ export const CartaoAvaliacao: React.FC<{ pausado: boolean }> = ({ pausado }) => 
       >
         <div className="flex items-center justify-between gap-2">
           <p className="text-[15px] font-semibold text-[#111111] leading-snug min-w-0">{t('A PAROU está a ajudar-te?')}</p>
-          <button type="button" onClick={fechar} aria-label={t('Fechar')} data-teste="avaliacao-fechar" className="shrink-0 w-11 h-11 flex items-center justify-center text-[#5C5C5C] cursor-pointer">
-            <X className="w-5 h-5 stroke-[2]" aria-hidden="true" />
-          </button>
+          <BotaoFechar onClick={fechar} teste="avaliacao-fechar" />
         </div>
         <div className="-ml-2"><Estrelas valor={0} onEscolher={escolher} tamanho="w-12 h-12" /></div>
       </div>

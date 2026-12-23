@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { } from 'lucide-react';
+import { BotaoFechar } from './BotaoFechar';
 import { t } from '../i18n';
 import { useVoltarFecha } from '../utils/janelas';
 import { folhaDesmontaJa, folhaDeveFechar, velocidadeDoArrasto } from '../utils/folhaGesto';
@@ -188,14 +189,7 @@ export const Folha: React.FC<FolhaProps> = ({
           <div className="min-w-0 flex-1">
             {cabecalho || <h2 className="text-[18px] font-bold text-[var(--d6-ink)] leading-tight">{titulo}</h2>}
           </div>
-          <button
-            type="button"
-            onClick={onFechar}
-            aria-label={t('Fechar')}
-            className="d6-icon-btn -mr-2 cursor-pointer text-[var(--d6-ink-soft)]"
-          >
-            <X className="w-5 h-5 stroke-[2]" />
-          </button>
+          <BotaoFechar onClick={onFechar} className="-mr-2" />
         </header>
         <div
           ref={corpo}

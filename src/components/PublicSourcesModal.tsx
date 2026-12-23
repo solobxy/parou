@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { BotaoFechar } from './BotaoFechar';
 import { useVoltarFecha } from '../utils/janelas';
-import { 
-  X, 
+import {  
   RefreshCw, 
   ExternalLink, 
   CheckCircle2, 
@@ -90,12 +90,7 @@ export const PublicSourcesModal: React.FC<PublicSourcesModalProps> = ({
               <span>{isSyncing ? 'A sincronizar...' : 'Atualizar fontes'}</span>
             </button>}
 
-            <button
-              onClick={onClose}
-              className="p-1 text-[#5C5C5C] hover:text-[#111111] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
-            >
-              <X className="w-5 h-5 stroke-[2]" />
-            </button>
+            <BotaoFechar onClick={onClose} />
           </div>
         </div>
 

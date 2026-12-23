@@ -2,11 +2,13 @@
 // Fica à parte de avisos.ts para se poder testar com dados inventados. Regras (pedidas pelo Criador):
 //   • incêndios gravíssimos e avisos laranja/vermelhos do IPMA: a qualquer hora, com dicas de segurança;
 //   • avisos do IPMA: um único post consolidado por episódio; agravamentos atualizam esse post;
-//   • greves e feriados nacionais: só de dia, com intervalo entre posts e um máximo por dia;
+//   • greves (com um lembrete na véspera), interrupções graves, resumo diário das mudanças de horário e percurso, linhas e
+//     operadores novos e feriados nacionais: só de dia, com intervalo entre posts e um máximo por dia;
 //   • festas e épocas do ano (Natal, Páscoa, 25 de Abril, Santos Populares…, ver src/utils/festas.ts): uma vez por ano,
 //     na janela de horas de cada uma, com imagem própria; depois das greves e antes do «Amanhã é feriado».
 import type { PostAviso, IncendioGrave } from './avisosTextos';
-import { postIncendios, postAvisosTempo, postGreve, postFeriado, postFesta, zonasDoAvisoTempo } from './avisosTextos';
+import { postIncendios, postAvisosTempo, postGreve, postFeriado, postFesta, postLembreteGreve, postLinhasNovas, postMudancas, postPerturbacao, zonasDoAvisoTempo } from './avisosTextos';
+import type { LinhasNovas } from './linhasNovas';
 import type { Festa } from '../../utils/festas';
 import { chaveIpmaEstavel, type EstadoTempoEvento, type NivelTempo } from './avisosTempoEstado';
 
@@ -19,6 +21,8 @@ export interface CandidatoLike {
   distritos: string[];
   urgente: boolean;
   categoria?: string;
+  /** Primeiro dia da greve (aaaa-mm-dd) */
+  dia?: string;
   /** Imagem própria do aviso (dados para desenhar) */
   cartaz?: import('../../utils/cartazAviso').DadosCartaz;
 }
@@ -41,8 +45,13 @@ export interface FeriadoLike {
   emDias: number;
 }
 
+/** Mudança anunciada por um operador (horário, percurso, paragem fechada…) */
+export interface MudancaLike { id: string; operador: string; titulo: string; natal: boolean; inicioMs: number }
+
 export interface EstadoAvisos {
   agoraMs: number;
+  /** Dia de amanhã em Lisboa (aaaa-mm-dd), para o lembrete da véspera das greves */
+  amanha?: string;
   /** Hora em Lisboa (0–23) */
   hora: number;
   jaPublicados: Set<string>;
@@ -58,7 +67,7 @@ export interface EstadoAvisos {
   publicacaoTempoId?: string | null;
 }
 
-export type TipoProposta = 'fogo' | 'tempo' | 'greve' | 'feriado' | 'festa';
+export type TipoProposta = 'fogo' | 'tempo' | 'greve' | 'lembrete' | 'perturbacao' | 'mudancas' | 'linhas' | 'feriado' | 'festa';
 
 export interface SnapshotTempo {
   nivelMax: NivelTempo;
@@ -91,6 +100,10 @@ export const LIMITES = {
   NAO_URGENTE_MAX_24H: 6,
   DIA_INICIO: 8,
   DIA_FIM: 23,
+  /** Resumo das mudanças de horário e percurso: uma vez por dia, ao fim da tarde */
+  MUDANCAS_DE: 17,
+  MUDANCAS_ATE: 22,
+  MUDANCAS_INTERVALO_MS: 20 * 3600_000,
   FERIADO_DE: 16,
   FERIADO_ATE: 22,
   /** Sem avisos laranja/vermelhos durante este tempo, o episódio dá-se por terminado */
@@ -245,7 +258,7 @@ function propostaTempo(
 }
 
 export function decidirAvisos(
-  e: { candidatos: CandidatoLike[]; incidentes: IncidenteLike[]; feriados: FeriadoLike[]; festas?: Festa[] },
+  e: { candidatos: CandidatoLike[]; incidentes: IncidenteLike[]; feriados: FeriadoLike[]; festas?: Festa[]; mudancas?: MudancaLike[]; linhasNovas?: LinhasNovas[] },
   s: EstadoAvisos,
 ): Proposta[] {
   const propostas: Proposta[] = [];
@@ -292,16 +305,40 @@ export function decidirAvisos(
   const podeNaoUrgente = s.naoUrgentes24h < LIMITES.NAO_URGENTE_MAX_24H && s.agoraMs - s.ultimoNaoUrgenteMs >= LIMITES.NAO_URGENTE_INTERVALO_MS;
   if (podeNaoUrgente) {
     const dia = s.hora >= LIMITES.DIA_INICIO && s.hora < LIMITES.DIA_FIM;
-    const greve = dia ? e.candidatos.find((c) => c.id.startsWith('oficial:') && c.categoria === 'greve' && novo(c)) : undefined;
-    const festa = greve ? undefined : (e.festas || []).find((f) => s.hora >= f.janela[0] && s.hora < f.janela[1] && !s.jaPublicados.has(`festa:${f.id}`));
+    // a mesma greve chega primeiro pelas notícias e depois pelo operador, com outro id: vale o operador e o dia em que começa
+    const chaveGreve = (c: CandidatoLike) => (c.dia ? `greve-dia:${grupoDe(c)}:${c.dia}` : '');
+    const greves = e.candidatos.filter((c) => c.id.startsWith('oficial:') && c.categoria === 'greve');
+    const greve = dia ? greves.find((c) => novo(c) && !(chaveGreve(c) && s.jaPublicados.has(chaveGreve(c)))) : undefined;
+    // lembrete na véspera, se a publicação da greve já tem mais de um dia e meio
+    const lembrete = !greve && s.amanha && s.hora >= 17 && s.hora < 22
+      ? greves.find((c) => c.dia === s.amanha && !s.jaPublicados.has(`lembrete:${chaveGreve(c)}`) && s.agoraMs - (s.ultimoPorGrupo.get(grupoDe(c)) || s.agoraMs) > 36 * HORA) : undefined;
+    const problema = !greve && dia ? e.candidatos.find((c) => c.id.startsWith('oficial:') && c.categoria !== 'greve' && novo(c)) : undefined;
+    const festa = greve || problema ? undefined : (e.festas || []).find((f) => s.hora >= f.janela[0] && s.hora < f.janela[1] && !s.jaPublicados.has(`festa:${f.id}`));
+    const mudancasNovas = (e.mudancas || []).filter((m) => !s.jaPublicados.has(`mud:${m.id}`));
+    const paraMostrar = mudancasNovas.filter((m) => m.inicioMs - s.agoraMs < 14 * 24 * HORA && s.agoraMs - m.inicioMs < 4 * 24 * HORA);
+    const natal = paraMostrar.some((m) => m.natal);
+    const haMudancas = s.hora >= LIMITES.MUDANCAS_DE && s.hora < LIMITES.MUDANCAS_ATE && (paraMostrar.length >= 2 || natal)
+      && s.agoraMs - (s.ultimoPorGrupo.get('mudancas') || 0) >= LIMITES.MUDANCAS_INTERVALO_MS;
+    const linhas = dia && s.hora >= 10 ? (e.linhasNovas || []).find((l) => !s.jaPublicados.has(`linhas:${l.id}`)) : undefined;
+    const base = (c: CandidatoLike) => ({ titulo: c.titulo, corpo: c.corpo, cartaz: c.cartaz });
     if (greve) {
-      propostas.push({ tipo: 'greve', urgente: false, ids: [{ id: greve.id, grupo: grupoDe(greve) }], post: postGreve({ titulo: greve.titulo, corpo: greve.corpo, cartaz: greve.cartaz }) });
+      propostas.push({ tipo: 'greve', urgente: false, ids: [{ id: greve.id, grupo: grupoDe(greve) }, ...(chaveGreve(greve) ? [{ id: chaveGreve(greve), grupo: grupoDe(greve) }] : [])], post: postGreve(base(greve)) });
+    } else if (problema) {
+      propostas.push({ tipo: 'perturbacao', urgente: false, ids: [{ id: problema.id, grupo: grupoDe(problema) }], post: postPerturbacao(base(problema)) });
     } else if (festa) {
       propostas.push({
         tipo: 'festa', urgente: false,
         ids: [{ id: `festa:${festa.id}`, grupo: 'festa' }, ...(festa.cobreFeriado ? [{ id: `feriado:${festa.cobreFeriado}`, grupo: 'feriado' }] : [])],
         post: postFesta(festa),
       });
+    } else if (lembrete) {
+      propostas.push({ tipo: 'lembrete', urgente: false, ids: [{ id: `lembrete:${chaveGreve(lembrete)}`, grupo: 'lembrete' }], post: postLembreteGreve({ operador: lembrete.titulo.replace(/^Greve · /, ''), corpo: lembrete.corpo, cartaz: lembrete.cartaz }) });
+    } else if (haMudancas) {
+      // as de Natal e Ano Novo primeiro; todas as que já se conhecem ficam marcadas (não voltam em lista nenhuma)
+      const ordem = [...paraMostrar].sort((x, y) => Number(y.natal) - Number(x.natal));
+      propostas.push({ tipo: 'mudancas', urgente: false, ids: mudancasNovas.map((m) => ({ id: `mud:${m.id}`, grupo: 'mudancas' })), post: postMudancas(ordem, natal) });
+    } else if (linhas) {
+      propostas.push({ tipo: 'linhas', urgente: false, ids: [{ id: `linhas:${linhas.id}`, grupo: 'linhas' }], post: postLinhasNovas(linhas) });
     } else if (s.hora >= LIMITES.FERIADO_DE && s.hora < LIMITES.FERIADO_ATE) {
       const f = e.feriados.find((x) => x.emDias === 1 && x.diaSemana !== 'sábado' && x.diaSemana !== 'domingo' && !s.jaPublicados.has(`feriado:${x.data}`));
       if (f) propostas.push({ tipo: 'feriado', urgente: false, ids: [{ id: `feriado:${f.data}`, grupo: 'feriado' }], post: postFeriado({ nome: f.nome, diaSemana: f.diaSemana, data: f.data }) });

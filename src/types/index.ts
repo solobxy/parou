@@ -85,6 +85,8 @@ export interface UserProfile {
   distincao?: string; // conta com medalha exclusiva e todas as peças do avatar abertas (código da peça exclusiva)
   /** Ponto diário: `disponivelEm` = hora (ms) a partir da qual se resgata o próximo; `agora` = hora do servidor (ms) */
   resgate?: { disponivelEm: number; agora: number };
+  /** Só nos dias de festa (Natal, Ano Novo…): a prenda de pontos de hoje já foi recebida? */
+  festa?: { id: string; recebida: boolean };
 }
 
 export interface DistrictData {

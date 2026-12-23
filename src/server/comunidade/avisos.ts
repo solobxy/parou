@@ -4,7 +4,9 @@
 import crypto from 'crypto';
 import { base, emTransacao } from './baseDados';
 import { contaDoCriador, horaEmLisboa } from './novidades';
-import { candidatosPush, feriadosNacionaisProximos } from '../alertasEngine';
+import { candidatosPush, feriadosNacionaisProximos, mudancasDeServico } from '../alertasEngine';
+import { aprenderLinhas, type LinhaDaBase, type LinhasNovas } from './linhasNovas';
+import { getDatabase } from '../db/gtfsDatabase';
 import { obterIncidentes } from '../fogosEngine';
 import { decidirAvisos, EstadoAvisos, Proposta, avisoTempoDeCandidato, snapshotDosAvisos, estadoTempoAposDecisao } from './avisosDecisao';
 import { festasDoDia } from '../../utils/festas';
@@ -13,6 +15,22 @@ import { garantirTabelaTempo, gravarEstadoTempo, lerEstadoTempo, reconstruirTemp
 /** Dia de hoje em Lisboa (aaaa-mm-dd) */
 export function diaEmLisboa(agoraMs = Date.now()): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(agoraMs));
+}
+
+// Linhas novas: compara-se uma vez por dia; o que for novo fica à espera da hora certa para sair
+let linhasDe = '';
+let linhasPorPublicar: LinhasNovas[] = [];
+function linhasNovasDeHoje(hoje: string, hora: number): LinhasNovas[] {
+  // depois das 9h: a base da noite já entrou
+  if (linhasDe === hoje || hora < 9) return linhasPorPublicar;
+  try {
+    const linhas = getDatabase().prepare(`SELECT r.feed_id AS feed, f.operator_name AS operador, COALESCE(r.route_short_name, '') AS numero, COALESCE(r.route_long_name, '') AS nome
+      FROM routes r JOIN feeds f ON f.id = r.feed_id`).all() as unknown as LinhaDaBase[];
+    if (linhas.length < 500) return linhasPorPublicar; // base a meio de uma troca
+    linhasPorPublicar = [...linhasPorPublicar, ...aprenderLinhas(base(), hoje, linhas)].slice(-10);
+    linhasDe = hoje;
+  } catch (e: any) { console.warn('[Comunidade] Linhas novas:', e?.message || e); }
+  return linhasPorPublicar;
 }
 
 let tabelaPronta = false;
@@ -51,6 +69,7 @@ function lerEstado(agoraMs: number): EstadoAvisos {
   const tempo = lerEstadoTempo(b) || reconstruirTempoDePublicados(jaPublicados, ultimoTempo.ms, ultimoTempo.publicacaoId, agoraMs);
   return {
     agoraMs,
+    amanha: diaEmLisboa(Date.parse(`${diaEmLisboa(agoraMs)}T12:00:00Z`) + 24 * 3600_000),
     hora: horaEmLisboa(new Date(agoraMs)),
     jaPublicados,
     ultimoPorGrupo,
@@ -111,9 +130,11 @@ export async function publicarAvisosDaComunidade(agoraMs = Date.now()): Promise<
     const criador = contaDoCriador();
     if (!criador) return 0;
     const candidatos = await candidatosPush({ canal: true }).catch(() => []);
+    const mudancas = await mudancasDeServico().catch(() => []);
     const estado = lerEstado(agoraMs);
+    const hoje = diaEmLisboa(agoraMs);
     const propostas = decidirAvisos(
-      { candidatos, incidentes: obterIncidentes().incidentes, feriados: feriadosNacionaisProximos(2), festas: festasDoDia(diaEmLisboa(agoraMs)) },
+      { candidatos, incidentes: obterIncidentes().incidentes, feriados: feriadosNacionaisProximos(2), festas: festasDoDia(hoje), mudancas, linhasNovas: linhasNovasDeHoje(hoje, estado.hora) },
       estado,
     );
     let criadas = 0;

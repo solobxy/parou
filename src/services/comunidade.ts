@@ -2,6 +2,7 @@
 // Tudo fala com o servidor da PAROU; ler é público, o resto exige conta.
 import { pedido, atualizarSessao, ErroServidor } from './conta';
 import { ConfigAvatar } from '../utils/avatarCatalogo';
+import { carregarComunidade, idioma } from '../i18n';
 
 export { ErroServidor };
 
@@ -77,6 +78,7 @@ export interface FiltrosFeed {
   raioKm?: number;
   pagina?: number;
   soMinhas?: boolean;
+  lang?: string;
 }
 
 function consulta(f: FiltrosFeed): string {
@@ -94,16 +96,21 @@ function respostaInvalida(): Error {
   return new Error('Não foi possível carregar a comunidade.');
 }
 
-export async function listarConversas(f: FiltrosFeed = {}): Promise<{ itens: Publicacao[]; proxima: number | null }> {
-  const r: any = await pedido('GET', `/api/comunidade/conversas${consulta(f)}`);
+/** Traduções automáticas (frase em português → na língua da app) e quantas o servidor ainda está a fazer */
+export interface TraducoesFeed { traducoes: Record<string, string>; porTraduzir: number }
+const lerTraducoes = (r: any): TraducoesFeed => ({ traducoes: r.traducoes && typeof r.traducoes === 'object' ? r.traducoes : {}, porTraduzir: Number(r.porTraduzir) || 0 });
+const LANG = idioma === 'pt' ? undefined : idioma;
+
+export async function listarConversas(f: FiltrosFeed = {}): Promise<{ itens: Publicacao[]; proxima: number | null } & TraducoesFeed> {
+  const [r]: any[] = await Promise.all([pedido('GET', `/api/comunidade/conversas${consulta({ ...f, lang: LANG })}`), carregarComunidade()]);
   if (!r || !Array.isArray(r.itens)) throw respostaInvalida();
-  return { itens: r.itens, proxima: typeof r.proxima === 'number' ? r.proxima : null };
+  return { itens: r.itens, proxima: typeof r.proxima === 'number' ? r.proxima : null, ...lerTraducoes(r) };
 }
 
-export async function lerConversa(id: string): Promise<{ publicacao: Publicacao; respostas: Resposta[] }> {
-  const r: any = await pedido('GET', `/api/comunidade/conversas/${encodeURIComponent(id)}`);
+export async function lerConversa(id: string): Promise<{ publicacao: Publicacao; respostas: Resposta[] } & TraducoesFeed> {
+  const [r]: any[] = await Promise.all([pedido('GET', `/api/comunidade/conversas/${encodeURIComponent(id)}${LANG ? `?lang=${LANG}` : ''}`), carregarComunidade()]);
   if (!r || typeof r.publicacao !== 'object' || !r.publicacao || !Array.isArray(r.respostas)) throw respostaInvalida();
-  return { publicacao: r.publicacao, respostas: r.respostas };
+  return { publicacao: r.publicacao, respostas: r.respostas, ...lerTraducoes(r) };
 }
 
 export interface NovaPublicacao {

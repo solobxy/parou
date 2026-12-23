@@ -1482,4 +1482,13 @@ export const NL: Record<string, string> = {
   "Horas do horário. Este vem com {n} min de atraso.": "Tijden volgens de dienstregeling. Deze is {n} min te laat.",
   "Nenhuma das tuas paragens guardadas é deste tipo.": "Geen van je bewaarde haltes is van dit type.",
   "depois às {h}": "daarna {h}",
+  "Boa viagem!": "Goede reis!",
+  "Receber +{n} pontos": "Ontvang +{n} punten",
+  "+{n} pontos. Boa viagem!": "+{n} punten. Goede reis!",
+  "Entra na tua conta e recebe {n} pontos": "Log in en ontvang {n} punten",
+  "Esta prenda já acabou.": "Dit cadeau is verlopen.",
+  "Tradução automática": "Automatisch vertaald",
+  "Ver original": "Origineel bekijken",
+  "Ver tradução": "Vertaling bekijken",
+  "Feliz {ano}": "Gelukkig {ano}",
 };

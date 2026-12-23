@@ -1482,4 +1482,13 @@ export const IT: Record<string, string> = {
   "Horas do horário. Este vem com {n} min de atraso.": "Orari da tabella. Questo ha {n} min di ritardo.",
   "Nenhuma das tuas paragens guardadas é deste tipo.": "Nessuna delle tue fermate salvate è di questo tipo.",
   "depois às {h}": "poi alle {h}",
+  "Boa viagem!": "Buon viaggio!",
+  "Receber +{n} pontos": "Ricevi +{n} punti",
+  "+{n} pontos. Boa viagem!": "+{n} punti. Buon viaggio!",
+  "Entra na tua conta e recebe {n} pontos": "Accedi e ricevi {n} punti",
+  "Esta prenda já acabou.": "Questo regalo è scaduto.",
+  "Tradução automática": "Traduzione automatica",
+  "Ver original": "Vedi originale",
+  "Ver tradução": "Vedi traduzione",
+  "Feliz {ano}": "Buon {ano}",
 };

@@ -4,6 +4,7 @@
 import { IDIOMAS } from '../../i18n/linguas';
 import crypto from 'crypto';
 import { base, emTransacao } from './baseDados';
+import { celebracaoDoDia, diaLisboa } from '../../utils/festas';
 import { avatarOuPadrao, validarAvatar, ConfigAvatar, proximaPeca, CATEGORIAS_AVATAR, exclusivasDe } from '../../utils/avatarCatalogo';
 
 export const VALIDADE_SESSAO_MS = 30 * 24 * 3600_000;
@@ -58,6 +59,7 @@ export interface PerfilApp {
   admin?: boolean;
   distincao?: string; // conta com uma medalha exclusiva e todas as peças abertas (código da peça exclusiva)
   resgate: EstadoPontoDiario; // ponto diário: quando se pode resgatar o próximo
+  festa?: { id: string; recebida: boolean }; // só nos dias de festa: a prenda de pontos já foi recebida?
 }
 
 /** Medalha "Pioneiro": todas as contas criadas até ao fim de 2026 (31/12 às 23:59, hora de Lisboa; em dezembro Lisboa = UTC). */
@@ -124,6 +126,7 @@ export function perfilDaConta(c: Conta): PerfilApp {
     ...(distincao ? { distincao } : {}),
     proximaPeca: contaEAdmin(c) || distincao ? null : proximaPeca(c.pontos),
     resgate: estadoPontoDiario(c),
+    ...festaDaConta(c.id),
   };
 }
 
@@ -333,6 +336,28 @@ export function resgatarPontoDiario(id: string, agora = Date.now()): { conta: Co
   const conta = contaPorId(id);
   if (!conta) throw new ErroConta('sem_sessao', 'Entra na tua conta.', 401);
   return { conta, resgatado: Number(r.changes) > 0 };
+}
+
+// Prenda das festas (Natal, Ano Novo, Páscoa…, ver src/utils/festas.ts): uma vez por conta e por festa. Fica em ganhos_pontos com
+// o dia «festa» (a chave é conta + dia + motivo), por isso a véspera e o próprio dia contam como a mesma prenda.
+const motivoFesta = (id: string) => `festa:${id}`;
+function festaDaConta(id: string, agora = Date.now()): { festa?: { id: string; recebida: boolean } } {
+  const f = celebracaoDoDia(diaLisboa(new Date(agora)));
+  if (!f) return {};
+  const l = base().prepare("SELECT 1 AS n FROM ganhos_pontos WHERE utilizador_id = ? AND dia = 'festa' AND motivo = ?").get(id, motivoFesta(f.id));
+  return { festa: { id: f.id, recebida: Boolean(l) } };
+}
+/** Dá a prenda de hoje (a data decide-a o servidor) e, se estiver por resgatar, também o ponto do dia. */
+export function resgatarFesta(id: string, agora = Date.now()): { conta: Conta; dados: number } {
+  const f = celebracaoDoDia(diaLisboa(new Date(agora)));
+  if (!f) throw new ErroConta('sem_festa', 'Esta prenda já acabou.', 409);
+  let dados = 0;
+  emTransacao(() => {
+    const r = base().prepare("INSERT OR IGNORE INTO ganhos_pontos (utilizador_id, dia, motivo, pontos) VALUES (?, 'festa', ?, ?)").run(id, motivoFesta(f.id), f.pontos);
+    if (Number(r.changes) > 0) { base().prepare('UPDATE utilizadores SET pontos = pontos + ? WHERE id = ?').run(f.pontos, id); dados = f.pontos; }
+  });
+  const dia = resgatarPontoDiario(id, agora);
+  return { conta: dia.conta, dados: dados + (dia.resgatado ? 1 : 0) };
 }
 
 /** Administração: marca uma conta como oficial de um operador (ou tira a marca). */

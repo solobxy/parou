@@ -139,6 +139,14 @@ export async function resgatarPontoDiario(): Promise<{ resgatado: boolean; utili
   return r;
 }
 
+/** Prenda da festa de hoje (Natal, Ano Novo…): pontos extra, uma vez */
+export async function resgatarPrendaDaFesta(): Promise<{ dados: number; utilizador: Utilizador }> {
+  const r = await pedido<{ dados: number; utilizador: Utilizador }>('POST', '/api/conta/festa', {});
+  definirUtilizador(r.utilizador);
+  perfilOuvintes.forEach((f) => { try { f(r.utilizador); } catch {} });
+  return r;
+}
+
 function depoisDeAgir() {
   window.dispatchEvent(new CustomEvent('parou_comunidade_mudou'));
   if (utilizadorAtual) setTimeout(() => { void lerSessao().catch(() => {}); }, 400);

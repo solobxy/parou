@@ -42,6 +42,9 @@
     --d6-live-bg: #1A7F43;
     --d6-previsto: #4B5A70;
     --d6-mode-icon: #2563EB;
+    --d6-fechar-fundo: #FFE1DA;
+    --d6-fechar-forte: #FFCBBF;
+    --d6-fechar-tinta: #B4351B;
     --d6-tint: 12%;
     --d6-tint-border: 22%;
     --d6-radius-card: 20px;
@@ -487,21 +490,44 @@ html[data-tema="escuro"] .bus-pin--meu .bus-pin__num { box-shadow: 0 0 0 3px #F2
   .parou-live-dot::after { animation: none; }
 }
 
-/* Ponto diário: o selo do avatar salta quando o ponto é resgatado */
-@keyframes ponto-mais {
-  0% { transform: scale(0.4); opacity: 0; }
-  60% { transform: scale(1.25); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
-}
-.ponto-mais { animation: ponto-mais 450ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+/* Janelas curtas ao centro (ponto do dia, festas): o fundo escurece e desfoca para se ver que é uma janela por cima da app */
+.janela-fundo { background-color: rgba(5, 9, 18, 0.66); -webkit-backdrop-filter: blur(7px) saturate(0.8); backdrop-filter: blur(7px) saturate(0.8); animation: folha-fundo 180ms ease-out both; }
+.janela-fundo-sai { animation: folha-fundo-sai 190ms ease-in both; }
+@keyframes janela-entra { from { opacity: 0; transform: translateY(28px) scale(0.92); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes janela-sai { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px) scale(0.96); } }
+.janela-entra { animation: janela-entra 380ms cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.janela-sai { animation: janela-sai 180ms ease-in both; }
+.d6-janela { background: var(--d6-surface); color: var(--d6-ink); border: 1px solid var(--d6-hairline-strong); box-shadow: 0 24px 70px rgba(5, 9, 18, 0.45); }
 
-/* Ponto diário: o aviso aparece no meio do ecrã (sobe um pouco e aparece) */
-@keyframes ponto-entra {
-  from { opacity: 0; transform: translateY(12px) scale(0.97); }
-  to { opacity: 1; transform: none; }
+/* O X das janelas (BotaoFechar.tsx) e o botão «Fechar»: coral, para se ver logo onde se fecha, sem parecer perigo */
+.d6-fechar { width: 44px; height: 44px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 9999px; }
+.d6-fechar > span { width: 34px; height: 34px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: var(--d6-fechar-fundo); color: var(--d6-fechar-tinta); transition: transform 140ms var(--ease-out-expo), background-color 140ms ease; }
+.d6-fechar:hover > span { background: var(--d6-fechar-forte); }
+.d6-fechar:active > span { transform: scale(0.88); background: var(--d6-fechar-forte); }
+.d6-botao-fechar { min-height: 50px; padding: 0 20px; border-radius: 9999px; font-size: 15px; font-weight: 700; cursor: pointer; background: var(--d6-fechar-fundo); color: var(--d6-fechar-tinta); transition: transform 140ms var(--ease-out-expo), background-color 140ms ease; }
+.d6-botao-fechar:hover { background: var(--d6-fechar-forte); }
+.d6-botao-fechar:active { transform: scale(0.96); }
+.d6-botao-ponto { width: 100%; min-height: 50px; padding: 0 16px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 800; cursor: pointer; background: #FF6B1A; color: #111111; transition: transform 140ms var(--ease-out-expo), opacity 140ms ease; }
+.d6-botao-ponto:active { transform: scale(0.97); }
+.d6-botao-ponto:disabled { opacity: 0.75; cursor: wait; }
+
+/* A moeda dos pontos: cai e assenta; ao resgatar dá uma volta. O número do contador salta quando muda. */
+@keyframes moeda-chega { 0% { transform: translateY(-46px) scale(0.5) rotateY(-200deg); opacity: 0; } 55% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes moeda-roda { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
+.moeda-chega { animation: moeda-chega 620ms cubic-bezier(0.2, 1.2, 0.4, 1) 90ms both; }
+.moeda-roda { animation: moeda-roda 700ms cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+@keyframes ponto-mais { 0% { transform: scale(0.6); } 55% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.ponto-mais { animation: ponto-mais 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* Motivo das festas: as linhas desenham-se como um percurso e as paragens aparecem a seguir */
+@keyframes linha-desenha { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes paragem-salta { 0% { transform: scale(0); } 65% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.motivo-desenha .linha { stroke-dasharray: 1 1; animation: linha-desenha 1100ms cubic-bezier(0.5, 0, 0.2, 1) 160ms both; }
+.motivo-desenha .paragem, .motivo-desenha .ponto { transform-box: fill-box; transform-origin: center; animation: paragem-salta 460ms cubic-bezier(0.2, 1.2, 0.4, 1) 900ms both; }
+.motivo-desenha .ponto { animation-delay: 1150ms; }
+@media (prefers-reduced-motion: reduce) {
+  .janela-fundo, .janela-fundo-sai, .janela-entra, .janela-sai, .moeda-chega, .moeda-roda, .ponto-mais, .motivo-desenha .linha, .motivo-desenha .paragem, .motivo-desenha .ponto { animation: none; }
 }
-.ponto-entra { animation: ponto-entra 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-@media (prefers-reduced-motion: reduce) { .ponto-entra { animation: none; } }
 
 /* Campos de texto com 16 px nos telemóveis e tablets: abaixo disso o Safari do iPhone faz zoom ao tocar no campo
    e a página fica ampliada ("grande demais"). Vale para todos os campos, mesmo os que usam letras mais pequenas. */

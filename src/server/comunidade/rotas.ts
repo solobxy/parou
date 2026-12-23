@@ -1,4 +1,5 @@
 // Rotas da comunidade: contas, favoritos na conta, ocorrências e reclamações.
+import { linguaPedida, traducoesDe } from './traducoes';
 import { resumoEstatisticas, resumoDeContas } from '../estatisticas';
 import { resumoAvaliacoes } from '../avaliacoes';
 import { resumoFiltrosVisita } from '../robos';
@@ -6,7 +7,7 @@ import type { Express, Request, Response, NextFunction } from 'express';
 import {
   Conta, ErroConta, perfilDaConta, registar, entrar, contaDaSessao, marcarAcesso, listarContasParaAdmin, terminarSessao, apagarConta, confirmarPalavra,
   mudarNome, mudarPalavra, criarPedidoRecuperacao, redefinirPalavra, listarFavoritos, guardarFavoritos, apagarFavorito,
-  limparSessoesExpiradas, VALIDADE_SESSAO_MS, mudarAvatar, definirOperador, suspenderConta, contaEAdmin, resgatarPontoDiario,
+  limparSessoesExpiradas, VALIDADE_SESSAO_MS, mudarAvatar, definirOperador, suspenderConta, contaEAdmin, resgatarPontoDiario, resgatarFesta,
 } from './contas';
 import {
   listarConversas, obterConversa, criarConversa, responder, votar, denunciar, bloquearAutor, listarBloqueados, desbloquear,
@@ -182,6 +183,17 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
       if (!dentroDoLimite(`ponto-diario:${conta.id}`, 30, 3600_000)) return semLimite(res);
       const r = resgatarPontoDiario(conta.id);
       res.json({ resgatado: r.resgatado, utilizador: perfilDaConta(r.conta) });
+    } catch (err) { erro(res, err); }
+  });
+
+  // Prenda das festas: pontos extra, uma vez por festa (a data decide-a o servidor)
+  app.post('/api/conta/festa', (req, res) => {
+    try {
+      const conta = contaDoPedido(req, res);
+      if (!conta) return res.status(401).json({ erro: 'Entra na tua conta.', codigo: 'sem_sessao' });
+      if (!dentroDoLimite(`festa:${conta.id}`, 30, 3600_000)) return semLimite(res);
+      const r = resgatarFesta(conta.id);
+      res.json({ dados: r.dados, utilizador: perfilDaConta(r.conta) });
     } catch (err) { erro(res, err); }
   });
 
@@ -404,7 +416,8 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
   app.get('/api/comunidade/conversas', (req, res) => {
     try {
       if (!dentroDoLimite(`ler-conversas:${ipDe(req)}`, 240, 60_000)) return semLimite(res);
-      res.json(listarConversas(contaDoPedido(req, res), eAdmin(req, res), (req.query || {}) as any));
+      const lista = listarConversas(contaDoPedido(req, res), eAdmin(req, res), (req.query || {}) as any);
+      res.json({ ...lista, ...traducoesDe(linguaPedida(req.query?.lang), lista.itens) });
     } catch (err) { erro(res, err); }
   });
 
@@ -413,7 +426,7 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
       if (!dentroDoLimite(`ler-conversas:${ipDe(req)}`, 240, 60_000)) return semLimite(res);
       const c = obterConversa(contaDoPedido(req, res), eAdmin(req, res), req.params.id);
       if (!c) return res.status(404).json({ erro: 'Publicação não encontrada.', codigo: 'nao_existe' });
-      res.json(c);
+      res.json({ ...c, ...traducoesDe(linguaPedida(req.query?.lang), [c.publicacao], c.respostas) });
     } catch (err) { erro(res, err); }
   });
 

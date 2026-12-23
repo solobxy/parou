@@ -389,3 +389,9 @@ html[data-tema="natal"] {
   --d6-previsto: #5C5148;
   --d6-mode-icon: #B3122E;
 }
+
+/* X e botão «Fechar» das janelas (o coral adapta-se a cada tema; o claro está em index.css) */
+html[data-tema="escuro"] { --d6-fechar-fundo: #57291F; --d6-fechar-forte: #6E3427; --d6-fechar-tinta: #FFBFAE; }
+html[data-tema="ambar"] { --d6-fechar-fundo: #FFCDBB; --d6-fechar-forte: #FFB79F; --d6-fechar-tinta: #8F2411; }
+html[data-tema="xp"] { --d6-fechar-fundo: #E2583B; --d6-fechar-forte: #C8432A; --d6-fechar-tinta: #FFFFFF; }
+html[data-tema="vermelho"], html[data-tema="natal"] { --d6-fechar-fundo: #FFD6CB; --d6-fechar-forte: #FFC1B2; --d6-fechar-tinta: #A02A14; }

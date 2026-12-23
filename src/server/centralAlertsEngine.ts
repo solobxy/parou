@@ -833,6 +833,9 @@ export function avisoDaCp(item: any, agoraIso = new Date().toISOString()): Centr
   let tipo = classifyAlertType(titulo, `${lead} ${corpo}`);
   // Greve só de serviços a bordo (cafetaria e bar do concessionário, 25/11/2026): os comboios circulam, não é uma greve da CP
   if (tipo === 'greve' && greveSoDeServicosABordo(`${titulo} ${lead} ${corpo}`)) tipo = 'outros alertas oficiais';
+  // A palavra «greve» só no meio do texto não faz uma greve: a 18/12/2026 o aviso do mau tempo na Linha de Cascais saiu na
+  // Comunidade como «Greve · CP». Tem de estar no título ou no resumo; senão classifica-se pelo título.
+  else if (tipo === 'greve' && !/greve|paralisa[cç]/i.test(`${titulo} ${lead}`)) tipo = classifyAlertType(titulo, lead);
   const start = inicio.toUTC().toISO()!;
   const end = fim ? fim.toUTC().toISO()! : null;
   const { regiao, municipios } = extractGeoEntities(`${titulo} ${lead} ${corpo}`, 'CP');

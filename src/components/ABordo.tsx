@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { Bus, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { BotaoFechar } from './BotaoFechar';
 import type { UserCoords } from '../hooks/useUserLocation';
 import { DetetorABordo, type Candidato } from '../utils/aBordo';
 import { abordoLigado, definirAbordo, EVENTO_ABORDO } from '../utils/abordoPref';
@@ -328,15 +329,7 @@ export const CartaoAutocarro: React.FC<{ veiculo: VeiculoLeve; agoraS: number; a
       >
         {t('Estou a bordo')}
       </button>
-      <button
-        type="button"
-        onClick={aoFechar}
-        data-teste="cartao-autocarro-fechar"
-        aria-label={t('Fechar')}
-        className="shrink-0 w-11 h-11 rounded-full flex items-center justify-center text-[#5C5C5C] cursor-pointer active:bg-[#F4F4F2]"
-      >
-        <X className="w-5 h-5 stroke-[2.25]" aria-hidden="true" />
-      </button>
+      <BotaoFechar onClick={aoFechar} teste="cartao-autocarro-fechar" />
     </div>
   );
 };

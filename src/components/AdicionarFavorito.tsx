@@ -1,10 +1,11 @@
 // Procurar uma linha ou uma paragem e guardá-la. Antes este botão só encontrava operadores e cidades, que não dão partidas.
 import React, { useEffect, useRef, useState } from 'react';
-import { MapPin, RefreshCw, Star, X } from 'lucide-react';
+import { MapPin, RefreshCw, Star } from 'lucide-react';
 import { searchAllLines, type ApiLineItem } from '../services/transitApi';
 import { getFavoriteLineIds, getFavoriteStopIds, toggleFavoriteLineId, toggleFavoriteStopId } from '../services/pertoApi';
 import { formatTransitName } from '../utils/transitFormatter';
 import { LineChip } from './LineChip';
+import { BotaoFechar } from './BotaoFechar';
 import { t } from '../i18n';
 
 interface Paragem { id: string; name: string; lat: number; lon: number; operators?: string[]; modes?: string[] }
@@ -58,9 +59,7 @@ export const AdicionarFavorito: React.FC<{ onFechar: () => void }> = ({ onFechar
           aria-label={t('Linha ou paragem')}
           className="flex-1 min-w-0 h-11 px-3.5 rounded-full bg-[#F4F4F2] border border-[#E6E6E3] text-[16px] text-[#111111] placeholder-[#5C5C5C]"
         />
-        <button type="button" onClick={onFechar} aria-label={t('Fechar')} className="shrink-0 w-11 h-11 rounded-full flex items-center justify-center text-[#111111] cursor-pointer active:bg-[#F4F4F2]">
-          <X className="w-5 h-5 stroke-[2.25]" aria-hidden="true" />
-        </button>
+        <BotaoFechar onClick={onFechar} />
       </div>
       {estado === 'a-procurar' && !linhas.length && !paragens.length && <p className="px-4 pb-3 text-[14px] text-[#5C5C5C] flex items-center gap-2"><RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />{t('A procurar…')}</p>}
       {estado === 'erro' && <p className="px-4 pb-3 text-[14px] text-[#5C5C5C]" role="alert">{t('Não deu para procurar. Verifica a ligação e tenta outra vez.')}</p>}

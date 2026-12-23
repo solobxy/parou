@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { SUPPORT_URL, DONATION_IBAN, DONATION_TITULAR } from '../config/ligacoes';
+import { BotaoFechar } from './BotaoFechar';
 import { t } from '../i18n';
 
 /** Janela de apoio (café no Ko-fi ou transferência). SÓ aparece em modo de pré-visualização: ?preview=donate.
@@ -43,8 +44,7 @@ export const ApoioPrevia: React.FC = () => {
         className="w-[calc(100%-24px)] max-w-[420px] max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain rounded-[20px] bg-[#FFFFFF] text-[#111111] shadow-xl p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[17px] font-semibold truncate">{t('Apoiar a Parou')}</h2>
-          <button type="button" onClick={() => setAberta(false)} aria-label={t('Fechar')}
-            className="shrink-0 w-11 h-11 -mr-2 rounded-full bg-[#F4F4F2] active:bg-[#E6E6E3] flex items-center justify-center text-[18px] cursor-pointer">✕</button>
+          <BotaoFechar onClick={() => setAberta(false)} className="-mr-2" />
         </div>
         <div role="tablist" className="mt-3 flex gap-1 p-1 rounded-full bg-[#F4F4F2]">
           <button type="button" role="tab" aria-selected={aba === 'cafe'} onClick={() => setAba('cafe')} className={abaCls(aba === 'cafe')}>{t('Café')}</button>

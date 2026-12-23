@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Loader2 } from 'lucide-react';
 import { useVoltarFecha } from '../utils/janelas';
 import { empilharJanela, janelaNoTopo } from './Folha';
 import { loginWithEmail, registerWithEmail, pedirRecuperacao, redefinirPalavraPasse } from '../services/conta';
+import { BotaoFechar } from './BotaoFechar';
 import { t } from '../i18n';
 import { CampoIsco } from './CampoIsco';
 
@@ -120,13 +121,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
         role="dialog"
         aria-modal="true"
       >
-        <button
-          onClick={onClose}
-          className="absolute right-2 top-2 w-11 h-11 text-[#5C5C5C] hover:text-[#111111] cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
-          aria-label={t('Fechar')}
-        >
-          <X className="w-5 h-5 stroke-[2]" />
-        </button>
+        <BotaoFechar onClick={onClose} className="absolute right-2 top-2" />
 
         <div className="pb-3 pr-10 border-b border-[#E6E6E3]">
           <h3 className="text-lg font-bold text-[#111111]">

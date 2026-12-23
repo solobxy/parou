@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { t } from '../../i18n';
 import { useVoltarFecha } from '../../utils/janelas';
-import { gerarCartazDeDados, type DadosCartaz } from '../../utils/cartazAviso';
+import { cenaDoCartaz, gerarCartazDeDados, type DadosCartaz, type TextosCartaz } from '../../utils/cartazAviso';
+import { paletaDaCena } from '../../utils/cenas/cenas';
 
 /**
  * Imagem inteira por cima da Comunidade: fica DENTRO da app (nunca abre o ficheiro da imagem como se fosse uma página,
@@ -104,27 +105,46 @@ const Visualizador: React.FC<{ imagens: string[]; inicio: number; alt: string; a
   );
 };
 
-/** Imagens de uma novidade da PAROU: quadradas, com cantos redondos; tocar abre a imagem inteira, dentro da app. */
-/** Imagem própria do aviso desenhada no telemóvel; enquanto não está pronta (ou se falhar) fica a imagem fixa. */
-function useImagemDoCartaz(cartaz: DadosCartaz | undefined): string {
-  const [url, setUrl] = useState('');
-  const chave = cartaz ? JSON.stringify(cartaz) : '';
+/** Imagem própria da publicação, desenhada no telemóvel (na língua da app) quando está quase a aparecer no ecrã. */
+function useImagemDoCartaz(cartaz: DadosCartaz | undefined, textos: TextosCartaz | undefined, perto: boolean): { url: string; falhou: boolean } {
+  const [estado, setEstado] = useState({ url: '', falhou: false });
+  const chave = cartaz ? JSON.stringify([cartaz, textos]) : '';
   useEffect(() => {
-    if (!cartaz) { setUrl(''); return; }
+    if (!cartaz) { setEstado({ url: '', falhou: false }); return; }
+    if (!perto) return;
     let vivo = true;
     let feito = '';
-    gerarCartazDeDados(cartaz)
-      .then((b) => { if (vivo) { feito = URL.createObjectURL(b); setUrl(feito); } })
-      .catch(() => { if (vivo) setUrl(''); });
-    return () => { vivo = false; if (feito) URL.revokeObjectURL(feito); };
+    gerarCartazDeDados(cartaz, textos)
+      .then((b) => { if (vivo) { feito = URL.createObjectURL(b); setEstado({ url: feito, falhou: false }); } })
+      .catch(() => { if (vivo) setEstado({ url: '', falhou: true }); });
+    return () => { vivo = false; if (feito) setTimeout(() => URL.revokeObjectURL(feito), 1000); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chave]);
-  return url;
+  }, [chave, perto]);
+  return estado;
 }
 
-export const ImagensPost: React.FC<{ imagens?: string[]; alt: string; grande?: boolean; cartaz?: DadosCartaz }> = ({ imagens: fixas, alt, grande, cartaz }) => {
-  const urlCartaz = useImagemDoCartaz(cartaz);
-  const imagens = urlCartaz ? [urlCartaz, ...(fixas || []).slice(1)] : fixas;
+/** Fica verdadeiro (e assim fica) quando o elemento está a menos de um ecrã de aparecer */
+function usePerto(ref: React.RefObject<HTMLElement | null>, preciso: boolean): boolean {
+  const [perto, setPerto] = useState(false);
+  useEffect(() => {
+    if (!preciso || perto) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') { setPerto(true); return; }
+    const o = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setPerto(true); }, { rootMargin: '700px 0px' });
+    o.observe(el);
+    return () => o.disconnect();
+  }, [preciso, perto, ref]);
+  return perto;
+}
+
+/** Imagens de uma publicação: quadradas, com cantos redondos; tocar abre a imagem inteira, dentro da app. */
+export const ImagensPost: React.FC<{ imagens?: string[]; alt: string; grande?: boolean; cartaz?: DadosCartaz; textos?: TextosCartaz }> = ({ imagens: fixas, alt, grande, cartaz, textos }) => {
+  const caixa = useRef<HTMLDivElement>(null);
+  const perto = usePerto(caixa, Boolean(cartaz));
+  const { url, falhou } = useImagemDoCartaz(cartaz, textos, perto);
+  // Enquanto se desenha fica a cor da imagem (nunca a imagem fixa a piscar por outra); a fixa é só para quando falha
+  const imagens = cartaz && !falhou ? [url, ...(fixas || []).slice(1)] : fixas;
+  const cor = cartaz ? paletaDaCena(cenaDoCartaz(cartaz)).fundo : undefined;
   const [aberta, setAberta] = useState<number | null>(null);
   const origem = useRef<HTMLElement | null>(null);
   const fechar = useCallback(() => {
@@ -136,18 +156,21 @@ export const ImagensPost: React.FC<{ imagens?: string[]; alt: string; grande?: b
   const varias = imagens.length > 1;
   return (
     <div
+      ref={caixa}
       className={`mt-3 grid gap-2 ${varias ? 'grid-cols-2' : 'grid-cols-1'} ${varias ? (grande ? 'max-w-[640px]' : 'max-w-[520px]') : (grande ? 'max-w-[480px]' : 'max-w-[360px]')}`}
       data-teste="imagens-post"
     >
       {imagens.map((src, i) => (
         <button
-          key={src}
+          key={src || 'a-desenhar'}
           type="button"
+          disabled={!src}
           onClick={(e) => { e.stopPropagation(); origem.current = e.currentTarget; setAberta(i); }}
           aria-label={t('Abrir imagem {n}', { n: i + 1 })}
-          className="block w-full overflow-hidden rounded-[14px] border border-[#E6E6E3] bg-[#F4F4F2] aspect-square p-0 cursor-zoom-in"
+          className="block w-full overflow-hidden rounded-[14px] border border-[#E6E6E3] bg-[#F4F4F2] aspect-square p-0 cursor-zoom-in disabled:cursor-default"
+          style={i === 0 && cor ? { backgroundColor: cor, borderColor: 'transparent' } : undefined}
         >
-          <img
+          {src && <img
             src={src}
             alt={`${alt}${varias ? ` (${i + 1}/${imagens.length})` : ''}`}
             width={1080}
@@ -155,7 +178,7 @@ export const ImagensPost: React.FC<{ imagens?: string[]; alt: string; grande?: b
             loading="lazy"
             decoding="async"
             className="w-full h-full object-cover"
-          />
+          />}
         </button>
       ))}
       {aberta !== null && <Visualizador imagens={imagens} inicio={aberta} alt={alt} aoFechar={fechar} />}

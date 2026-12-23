@@ -1,7 +1,7 @@
 import React from 'react';
+import { BotaoFechar } from './BotaoFechar';
 import { useVoltarFecha } from '../utils/janelas';
-import { 
-  X, 
+import {  
   Compass, 
   MapPin, 
   Layers, 
@@ -76,12 +76,7 @@ export const MobileFilterModal: React.FC<MobileFilterModalProps> = ({
             )}
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-[8px] text-[#5C5C5C] hover:text-[#111111] min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
-          >
-            <X className="w-5 h-5 stroke-[2]" />
-          </button>
+          <BotaoFechar onClick={onClose} />
         </div>
 
         {/* Modal Scrollable Content */}

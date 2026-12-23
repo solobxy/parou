@@ -11,8 +11,9 @@ import { MinhasOcorrencias } from './comunidade/MinhasOcorrencias';
 import { Discussao } from './comunidade/Discussao';
 import { AcoesConteudo, AlvoAcoes } from './comunidade/AcoesConteudo';
 import { ImagensPost } from './comunidade/ImagensPost';
-import { AutorLinha, EtiquetaTipo, Etiqueta, VotoPilula, OPERADORES_COMUNIDADE, textoDeErro } from './comunidade/pecas';
+import { AutorLinha, EtiquetaTipo, Etiqueta, NotaTraducao, VotoPilula, OPERADORES_COMUNIDADE, textoDeErro } from './comunidade/pecas';
 import { listarConversas, votar, Publicacao, TipoConversa, TIPOS_CONVERSA } from '../services/comunidade';
+import { postNaMinhaLingua, type Feitas } from '../utils/postNaMinhaLingua';
 import { posicaoAtual } from '../utils/posicao';
 import { aplicarMetaRota } from '../seo/rotasApp';
 
@@ -63,6 +64,11 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
   const [tipo, setTipo] = useState<TipoConversa | ''>('');
   const [operador, setOperador] = useState('');
   const [itens, setItens] = useState<Publicacao[]>([]);
+  // Noutra língua: traduções automáticas que o servidor já tem e as publicações em que a pessoa pediu o original
+  const [feitas, setFeitas] = useState<Feitas>({});
+  const [originais, setOriginais] = useState<Set<string>>(new Set());
+  const novaTentativa = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(novaTentativa.current), []);
   const [proxima, setProxima] = useState<number | null>(null);
   const [estado, setEstado] = useState<'a-carregar' | 'ok' | 'erro' | 'sem-posicao'>('a-carregar');
   const [aCarregarMais, setACarregarMais] = useState(false);
@@ -117,6 +123,7 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
   // ---------- lista ----------
   const carregar = useCallback(async (pagina: number, acrescentar: boolean) => {
     const meu = ++pedidoAtual.current;
+    clearTimeout(novaTentativa.current);
     if (!acrescentar) setEstado('a-carregar');
     let pos = posicao;
     if (ordem === 'perto' && !pos) {
@@ -124,17 +131,32 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
       catch { if (meu === pedidoAtual.current) { setItens([]); setProxima(null); setEstado('sem-posicao'); } return; }
     }
     try {
-      const r = await listarConversas({
-        ordem: ordem === 'em-alta' ? 'em-alta' : 'novas',
+      const filtros = {
+        ordem: ordem === 'em-alta' ? 'em-alta' as const : 'novas' as const,
         tipo,
         operador,
         pagina,
         ...(ordem === 'perto' && pos ? { lat: pos.lat, lon: pos.lon, raioKm: 15 } : {}),
-      });
+      };
+      const r = await listarConversas(filtros);
       if (meu !== pedidoAtual.current) return;
       setItens((antes) => (acrescentar ? [...antes, ...r.itens.filter((n) => !antes.some((a) => a.id === n.id))] : r.itens));
       setProxima(r.proxima);
       setEstado('ok');
+      setFeitas((f) => ({ ...f, ...r.traducoes }));
+      // O servidor ainda está a traduzir: volta a perguntar daqui a pouco (no máximo 3 vezes), sem mexer na lista
+      const buscarTraducoes = (vezes: number) => {
+        novaTentativa.current = setTimeout(async () => {
+          if (meu !== pedidoAtual.current) return;
+          try {
+            const n = await listarConversas(filtros);
+            if (meu !== pedidoAtual.current) return;
+            setFeitas((f) => ({ ...f, ...n.traducoes }));
+            if (n.porTraduzir && vezes > 1) buscarTraducoes(vezes - 1);
+          } catch { /* ficam em português */ }
+        }, 5000);
+      };
+      if (r.porTraduzir) buscarTraducoes(3);
     } catch {
       if (meu !== pedidoAtual.current) return;
       setEstado('erro');
@@ -369,7 +391,10 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
 
             {estado === 'ok' && itens.length > 0 && (
               <ul className="space-y-3">
-                {itens.map((p) => (
+                {itens.map((p) => {
+                  const original = originais.has(p.id);
+                  const v = postNaMinhaLingua(p, feitas, original);
+                  return (
                   <li key={p.id}>
                     <article
                       data-teste="cartao-publicacao"
@@ -402,18 +427,19 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
                           onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); abrir(p.id); }}
                           className="hover:underline"
                         >
-                          {p.titulo}
+                          {v.titulo}
                         </a>
                       </h2>
-                      {p.texto && <p className="mt-1.5 text-[15px] leading-[1.5] text-[#2B2B2B] line-clamp-3 break-words [overflow-wrap:anywhere]">{p.texto}</p>}
-                      <ImagensPost imagens={p.imagens} alt={p.titulo} cartaz={p.cartaz} />
+                      {v.texto && <p className="mt-1.5 text-[15px] leading-[1.5] text-[#2B2B2B] line-clamp-3 whitespace-pre-line break-words [overflow-wrap:anywhere]">{v.texto.replace(/\n+/g, '\n')}</p>}
+                      {v.automatica && <NotaTraducao original={original} aoMudar={() => setOriginais((s) => { const n = new Set(s); if (!n.delete(p.id)) n.add(p.id); return n; })} />}
+                      <ImagensPost imagens={p.imagens} alt={v.titulo} cartaz={p.cartaz} textos={v.imagem} />
 
                       <div className="mt-3 flex items-center gap-3">
-                        <VotoPilula pontos={p.pontos} meuVoto={p.meuVoto} desativado={p.meu} aoVotar={(v) => aoVotar(p, v)} />
+                        <VotoPilula pontos={p.pontos} meuVoto={p.meuVoto} desativado={p.meu} aoVotar={(valor) => aoVotar(p, valor)} />
                         <button
                           type="button"
                           onClick={() => abrir(p.id)}
-                          className="h-11 px-3 -ml-1 rounded-full inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#4A4A4A] hover:bg-[#F4F4F2] cursor-pointer"
+                          className="h-11 px-3 -ml-1 whitespace-nowrap rounded-full inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#4A4A4A] hover:bg-[#F4F4F2] cursor-pointer"
                         >
                           <MessageSquare className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
                           {p.respostas === 1 ? t('1 resposta') : t('{n} respostas', { n: p.respostas })}
@@ -421,7 +447,8 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
                       </div>
                     </article>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
 

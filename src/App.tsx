@@ -24,6 +24,7 @@ import { AbasAlertas } from './components/AbasAlertas';
 import { ConviteInstalar } from './components/ConviteInstalar';
 import { ConviteAvisosLinha } from './components/ConviteAvisosLinha';
 import { PontoDiario } from './components/PontoDiario';
+import { useFesta } from './hooks/useFesta';
 import { aplicarMetaRota } from './seo/rotasApp';
 import { fecharJanelas, navegarHistorico } from './utils/janelas';
 import { ProtecaoErros } from './components/ProtecaoErros';
@@ -63,7 +64,7 @@ import { iniciarContagem } from './services/estatisticas';
 import { usePontosMapa } from './hooks/usePontosMapa';
 import { eOcorrenciaAtual } from './utils/quando';
 import type { PaginaInfo } from './components/PaginaInformativa';
-import { t } from './i18n';
+import { carregarComunidade, t } from './i18n';
 
 // Ecrãs pesados ou pouco usados carregam só quando se abrem (a app abre mais depressa)
 const UserProfileModal = React.lazy(() => import('./components/UserProfileModal').then((m) => ({ default: m.UserProfileModal })));
@@ -79,6 +80,7 @@ const ComunidadeView = React.lazy(() => import('./components/ComunidadeView').th
 const AdminModerationModal = React.lazy(() => import('./components/AdminModerationModal').then((m) => ({ default: m.AdminModerationModal })));
 const PainelWhatsApp = React.lazy(() => import('./components/PainelWhatsApp').then((m) => ({ default: m.PainelWhatsApp })));
 const PainelEstatisticas = React.lazy(() => import('./components/PainelEstatisticas').then((m) => ({ default: m.PainelEstatisticas })));
+const Celebracao = React.lazy(() => Promise.all([import('./components/Celebracao'), carregarComunidade()]).then(([m]) => ({ default: m.Celebracao })));
 const CartaoAvaliacao = React.lazy(() => import('./components/CartaoAvaliacao').then((m) => ({ default: m.CartaoAvaliacao })));
 const BemVindo = React.lazy(() => import('./components/BemVindo').then((m) => ({ default: m.BemVindo })));
 const OccurrenceDetailModal = React.lazy(() => import('./components/OccurrenceDetailModal').then((m) => ({ default: m.OccurrenceDetailModal })));
@@ -277,6 +279,7 @@ export default function App() {
   const [isEstatisticasOpen, setIsEstatisticasOpen] = useState(false);
   // Boas-vindas em carrossel: só a quem abre a PAROU pela primeira vez (ver utils/bemVindo.ts); o administrador vê-as quando quiser
   const [bemVindo, setBemVindo] = useState<{ demo: boolean; passo: number } | null>(null);
+  const [festaDepoisDasBoasVindas, setFestaDepoisDasBoasVindas] = useState(false);
   useEffect(() => {
     // Demonstração de administração a meio de uma mudança de idioma: continua onde estava
     const passoDemo = BEM_VINDO_DEMO_AO_ABRIR;
@@ -290,6 +293,8 @@ export default function App() {
     const id = setTimeout(() => setBemVindo({ demo: false, passo }), passo > 0 ? 250 : 900);
     return () => clearTimeout(id);
   }, []);
+  // Natal, Ano Novo, Páscoa…: janela, ícone no topo e pontos de prenda, ligados e desligados pela data (utils/festas.ts)
+  const festa = useFesta(Boolean(bemVindo) || (BEM_VINDO_AO_ABRIR.mostrar && !festaDepoisDasBoasVindas));
   const [conversasPorRever, setConversasPorRever] = useState(0);
   const [isPublicSourcesModalOpen, setIsPublicSourcesModalOpen] = useState(false);
   const [complaintsList, setComplaintsList] = useState<Complaint[]>([]);
@@ -891,6 +896,8 @@ export default function App() {
         onSearchChange={(q) => handleFilterChange('searchQuery', q)}
         onOpenReportModal={() => setIsReportModalOpen(true)}
         onOpenLoginModal={() => setIsLoginModalOpen(true)}
+        festa={festa.festa}
+        onAbrirFesta={festa.abrir}
         currentUser={currentUserProfile}
         onOpenUserProfileModal={() => setIsUserProfileModalOpen(true)}
         onOpenAdminModal={() => setIsAdminModalOpen(true)}
@@ -1398,7 +1405,15 @@ export default function App() {
       {/* Apoio: só em pré-visualização (?preview=donate), ver ApoioPrevia.tsx */}
       <ApoioPrevia />
       {/* Ponto diário: o primeiro aviso quando se abre a app com sessão iniciada */}
-      <PontoDiario user={currentUserProfile} />
+      <PontoDiario user={currentUserProfile} pausado={festa.ocupa} />
+      {festa.festa && <ProtecaoErros><React.Suspense fallback={null}><Celebracao
+        festa={festa.festa}
+        aberta={festa.aberta}
+        demo={festa.demo}
+        user={currentUserProfile}
+        onFechar={festa.fechar}
+        onCriarConta={() => { festa.fechar(); setIsLoginModalOpen(true); }}
+      /></React.Suspense></ProtecaoErros>}
 
       <ProtecaoErros><React.Suspense fallback={null}><ReportModal
         isOpen={isReportModalOpen}
@@ -1436,7 +1451,7 @@ export default function App() {
         demo={bemVindo.demo}
         passoInicial={bemVindo.passo}
         temConta={Boolean(currentUserProfile)}
-        onFechar={() => setBemVindo(null)}
+        onFechar={() => { setBemVindo(null); setFestaDepoisDasBoasVindas(true); }}
         onCriarConta={() => setIsLoginModalOpen(true)}
       /></React.Suspense></ProtecaoErros>}
 
