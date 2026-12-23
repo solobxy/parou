@@ -463,6 +463,31 @@ export async function construirIndice(dbAny: any): Promise<Indice> {
   return construir(dbAny);
 }
 
+/**
+ * Minutos a pé pelas ruas entre duas paragens, já medidos num percurso mostrado (planeador.ts). A pesquisa conta os transbordos em
+ * linha reta × 1,3; quando as ruas dão mais, o percurso «ganhava», escondia os outros e no fim era deitado fora por não caber entre
+ * os dois transportes. Aprende-se o tempo a sério e a pesquisa seguinte já o usa.
+ */
+const minutosPelasRuas = new Map<string, number>();
+const MAX_MEDIDOS = 100_000;
+/** Guarda o tempo medido entre duas paragens (nos dois sentidos). Devolve true se mudou o que a pesquisa usava. */
+export function aprenderTransbordo(ix: Indice, de: string, para: string, minutos: number): boolean {
+  const a = ix.stopIdx.get(de), b = ix.stopIdx.get(para);
+  if (a === undefined || b === undefined || a === b || !Number.isFinite(minutos)) return false;
+  const min = Math.max(1, Math.min(255, Math.round(minutos)));
+  if (minutosPelasRuas.size > MAX_MEDIDOS) minutosPelasRuas.clear();
+  let mudou = false;
+  for (const [x, y] of [[a, b], [b, a]]) {
+    minutosPelasRuas.set(`${ix.stopId[x]}|${ix.stopId[y]}`, min);
+    for (const cache of [ix.viz, ix.vizS]) {
+      const v = cache.get(x);
+      const i = v ? v.ids.indexOf(y) : -1;
+      if (v && i >= 0 && v.min[i] !== min) { v.min[i] = min; mudou = true; }
+    }
+  }
+  return mudou;
+}
+
 function vizinhos(ix: Indice, s: number, sint = false): { ids: Int32Array; min: Uint8Array } {
   const cache = sint ? ix.vizS : ix.viz;
   const grade = sint ? ix.grelhaS : ix.grelha;
@@ -477,7 +502,7 @@ function vizinhos(ix: Indice, s: number, sint = false): { ids: Int32Array; min: 
         if (o === s) continue;
         const m = distM(ix.lat[s], ix.lon[s], ix.lat[o], ix.lon[o]);
         const raio = ix.estacao && (ix.estacao[s] || ix.estacao[o]) ? RAIO_VIZ_ESTACAO : RAIO_VIZ;
-        if (m <= raio) { ids.push(o); mins.push(Math.min(255, minAPe(m))); }
+        if (m <= raio) { ids.push(o); mins.push(minutosPelasRuas.get(`${ix.stopId[s]}|${ix.stopId[o]}`) ?? Math.min(255, minAPe(m))); }
       }
     }
   }
@@ -657,7 +682,7 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
     if (!rt) return false;
     let x = s;
     if (kind[k][x] === 2) x = pFrom[k][x];
-    if (kind[k][x] !== 1) return false;
+    else if (kind[k][x] !== 1) return false;
     return !!rt.get(pPat[k][x])?.viagens.has(pT[k][x]);
   };
 
@@ -668,10 +693,9 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
       if (guarda++ > 40) return null;
       while (kk > 0 && kind[kk][cur] === 0) kk--;
       if (kk === 0) break;
-      let ki = kind[kk][cur];
-      let passos = 0;
-      while (ki === 2) { cur = pFrom[kk][cur]; ki = kind[kk][cur]; if (++passos > 5) return null; }
-      if (ki !== 1) return null;
+      // a pé vem-se sempre de uma paragem onde se saiu de um transporte nesta mesma ronda (mesmo que lá se chegasse antes a pé)
+      if (kind[kk][cur] === 2) cur = pFrom[kk][cur];
+      else if (kind[kk][cur] !== 1) return null;
       const pat = pPat[kk][cur], t = pT[kk][cur], b = pB[kk][cur], a = pA[kk][cur], desvio = pDesvio[kk][cur];
       rides.push({ pat, t, b, a, ...(desvio ? { desvio } : {}) });
       cur = ix.padroes[pat].stops[b];
@@ -728,8 +752,8 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
               const a = t0 + pos * PASSO_SINT;
               if (a < bestTransit[s] && a < alvo) {
                 bestTransit[s] = a; transitoNesta[s] = 1;
-                pPat[k][s] = p; pT[k][s] = t0; pB[k][s] = emb0; pA[k][s] = pos; rk[k][s] = pd.routeIdx; pDesvio[k][s] = 0;
-                if (a < best[s]) { tau[k][s] = a; best[s] = a; kind[k][s] = 1; }
+                pPat[k][s] = p; pT[k][s] = t0; pB[k][s] = emb0; pA[k][s] = pos; pDesvio[k][s] = 0;
+                if (a < best[s]) { tau[k][s] = a; best[s] = a; kind[k][s] = 1; rk[k][s] = pd.routeIdx; }
                 if (marca[s] !== carimbo) { marca[s] = carimbo; novos.push(s); }
               }
             }
@@ -751,8 +775,8 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
               const a = horaRt(pd, rp, t, pos, true);
               if (a >= 0 && a < bestTransit[s] && a < alvo) {
                 bestTransit[s] = a; transitoNesta[s] = 1;
-                pPat[k][s] = p; pT[k][s] = t; pB[k][s] = emb; pA[k][s] = pos; rk[k][s] = pd.routeIdx; pDesvio[k][s] = 0;
-                if (a < best[s]) { tau[k][s] = a; best[s] = a; kind[k][s] = 1; }
+                pPat[k][s] = p; pT[k][s] = t; pB[k][s] = emb; pA[k][s] = pos; pDesvio[k][s] = 0;
+                if (a < best[s]) { tau[k][s] = a; best[s] = a; kind[k][s] = 1; rk[k][s] = pd.routeIdx; }
                 if (marca[s] !== carimbo) { marca[s] = carimbo; novos.push(s); }
               }
             }
@@ -783,8 +807,8 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
             const a = pd.arr[t * nS + pos] - desvio;
             if (a >= 0 && a < bestTransit[s] && a < alvo) {
               bestTransit[s] = a; transitoNesta[s] = 1;
-              pPat[k][s] = p; pT[k][s] = t; pB[k][s] = emb; pA[k][s] = pos; rk[k][s] = pd.routeIdx; pDesvio[k][s] = desvio;
-              if (a < best[s]) { tau[k][s] = a; best[s] = a; kind[k][s] = 1; }
+              pPat[k][s] = p; pT[k][s] = t; pB[k][s] = emb; pA[k][s] = pos; pDesvio[k][s] = desvio;
+              if (a < best[s]) { tau[k][s] = a; best[s] = a; kind[k][s] = 1; rk[k][s] = pd.routeIdx; }
               if (marca[s] !== carimbo) { marca[s] = carimbo; novos.push(s); }
             }
           }
@@ -807,14 +831,17 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
       // transbordos a pé entre paragens próximas
       const aPe: number[] = [];
       for (const s of novos) {
-        if (bestTransit[s] >= INF && kind[k][s] !== 1) continue;
+        // Anda-se a pé a partir da hora a que o transporte CHEGA a `s` nesta ronda. A melhor hora em `s` (tau) pode ser de quem lá
+        // foi a pé: usá-la juntava dois troços a pé seguidos, dava horas impossíveis às paragens à volta (que tapavam os percursos
+        // bons) e no fim o percurso não se conseguia reconstruir e era deitado fora. A 23/12/2026 no Porto perdiam-se 35 min.
+        if (!transitoNesta[s]) continue;
         const v = vizinhos(ix, s, sint);
-        const saidaAPe = tau[k][s] < INF ? tau[k][s] : bestTransit[s];
+        const saidaAPe = bestTransit[s], rota = ix.padroes[pPat[k][s]].routeIdx;
         for (let j = 0; j < v.ids.length; j++) {
           const o = v.ids[j];
           const c = saidaAPe + v.min[j] * 60;
           if (c < best[o] && c < alvo) {
-            tau[k][o] = c; best[o] = c; kind[k][o] = 2; pFrom[k][o] = s; rk[k][o] = rk[k][s];
+            tau[k][o] = c; best[o] = c; kind[k][o] = 2; pFrom[k][o] = s; rk[k][o] = rota;
             aPe.push(o);
           }
         }

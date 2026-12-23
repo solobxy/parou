@@ -25,13 +25,18 @@ import { grevesParaPlaneador, greveDoTroco } from './grevesPlaneador';
 import { mesmaEstacao, chaveEstacao, viagemNomes, estacoesEntre } from './grevesEstacoes';
 import type { TransitRouteOption, RouteLeg, CandidatoUnir, HibridaUnir, PonteUnir, DuplaUnir, CadeiaUnir, LigacaoUnir } from '../types/perto';
 import { autocarrosDe, ordemDasOpcoes, maisRapidaDe, greveNaOpcao } from '../utils/escolhaOpcoes';
-import { indicePronto, esperarIndice, procurar, procurarSemPrender, procurarComUnir, paragensProximas, classeDeTransporte, MODO_RODOVIARIO, MODO_METRO, MODO_COMBOIO, MODO_BARCO, BIT_METRO, BIT_COMBOIO, BIT_BARCO, type Indice, type Jornada } from './planeadorIndice';
+import { indicePronto, esperarIndice, procurar, procurarSemPrender, procurarComUnir, aprenderTransbordo, paragensProximas, classeDeTransporte, MODO_RODOVIARIO, MODO_METRO, MODO_COMBOIO, MODO_BARCO, BIT_METRO, BIT_COMBOIO, BIT_BARCO, type Indice, type Jornada } from './planeadorIndice';
 
 export type { CandidatoUnir };
 
 const ZONA = 'Europe/Lisbon';
 const RAIO_A_PE = 900; // metros até às paragens de partida e chegada
 const MAX_PARAGENS = 30;
+/**
+ * Até onde vai a escolha das paragens de partida e de chegada com o motor em memória: todas as que estão ao alcance a pé. Com as 30 mais
+ * perto e uma por linha, a paragem certa da linha certa podia ficar de fora (Matosinhos → Valongo, 23/12/2026: +14 min).
+ */
+const MAX_PARAGENS_MOTOR = 400;
 const JANELA_DIRETA = 2 * 3600; // procura partidas nas próximas 2 h
 const JANELA_PERNA1 = 75 * 60;
 const JANELA_PERNA2 = 3 * 3600;
@@ -310,7 +315,7 @@ function depoisDaRecomendada<T extends { _talvez?: boolean }>(lista: T[]): void 
   lista.splice(1, 0, t);
 }
 
-export function trocosPelasRuas<T extends OpcaoInterna>(opcoes: T[], agoraSegs: number): T[] {
+export function trocosPelasRuas<T extends OpcaoInterna>(opcoes: T[], agoraSegs: number, aoMedir?: (de: RouteLeg, para: RouteLeg, minutos: number, cabe: boolean) => void): T[] {
   const memo = new Map<string, CaminhoAPe | null>();
   const ruas = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
     const k = `${a.lat.toFixed(5)},${a.lon.toFixed(5)}|${b.lat.toFixed(5)},${b.lon.toFixed(5)}`;
@@ -336,6 +341,7 @@ export function trocosPelasRuas<T extends OpcaoInterna>(opcoes: T[], agoraSegs: 
       if (!delta) return;
       const antes = legs.slice(0, i).some((x) => x.mode === 'TRANSIT');
       const depois = legs.slice(i + 1).some((x) => x.mode === 'TRANSIT');
+      if (antes && depois && delta < 0) aoMedir?.(legs[i - 1], legs[i + 1], min, true);
       if (!antes && !depois) {
         // só a pé
         o._chegada = agoraSegs + min * 60;
@@ -363,7 +369,9 @@ export function trocosPelasRuas<T extends OpcaoInterna>(opcoes: T[], agoraSegs: 
         const ant = legs.slice(0, i).reverse().find((x) => x.mode === 'TRANSIT');
         const prox = legs.slice(i + 1).find((x) => x.mode === 'TRANSIT');
         const a = minutosDoDia(ant?.arrivalTime), b = minutosDoDia(prox?.departureTime);
-        if (a !== null && b !== null && ((b - a + 1440) % 1440) < min) impossiveis.add(o);
+        const cabe = !(a !== null && b !== null && ((b - a + 1440) % 1440) < min);
+        if (!cabe) impossiveis.add(o);
+        if (ant && prox) aoMedir?.(ant, prox, min, cabe);
       }
     });
     const aPe = legs.filter((l) => l.mode === 'WALK');
@@ -475,7 +483,7 @@ function assinaturaDe(pernas: Perna[]): string {
 
 export async function planearViagem(
   oLat: number, oLon: number, dLat: number, dLon: number, destNome: string, agora: Date = new Date(),
-  extras: { ponte?: boolean; /** 0, 1 ou 2: profundidade de uma viagem que continua depois de uma linha da UNIR (modo geral) */ nivel?: number } = {},
+  extras: { ponte?: boolean; /** quantas vezes já se recomeçou por um transbordo não caber pelas ruas */ repetida?: number; /** 0, 1 ou 2: profundidade de uma viagem que continua depois de uma linha da UNIR (modo geral) */ nivel?: number } = {},
 ): Promise<RespostaPlano> {
   // Acabado de arrancar: espera pelo motor em memória em vez de responder com o SQL (pior e mais lento)
   if (!indicePronto()) await esperarIndice();
@@ -524,8 +532,8 @@ export async function planearViagem(
     for (let j = ixP.psStart[i]; j < ixP.psStart[i + 1]; j++) out.push(ixP.psPat[j]);
     return out;
   } : undefined;
-  let O = paragensPelaRede(oLat, oLon, paragensPerto(oLat, oLon, RAIO_A_PE, MAX_PARAGENS, semViagens, classeDoFeed, padroesDe));
-  let D = paragensPelaRede(dLat, dLon, paragensPerto(dLat, dLon, RAIO_A_PE, MAX_PARAGENS, semViagens, classeDoFeed, padroesDe));
+  let O = paragensPelaRede(oLat, oLon, paragensPerto(oLat, oLon, RAIO_A_PE, ixP ? MAX_PARAGENS_MOTOR : MAX_PARAGENS, semViagens, classeDoFeed, padroesDe));
+  let D = paragensPelaRede(dLat, dLon, paragensPerto(dLat, dLon, RAIO_A_PE, ixP ? MAX_PARAGENS_MOTOR : MAX_PARAGENS, semViagens, classeDoFeed, padroesDe));
   const porId = new Map<string, Paragem>();
   let minO = new Map(O.map((p) => [p.id, p.minutos]));
   let minD = new Map(D.map((p) => [p.id, p.minutos]));
@@ -1143,6 +1151,18 @@ export async function planearViagem(
         garantidas.add(poucoAPe.id);
       }
     }
+    // A que chega mesmo mais cedo está sempre lá, se ganhar 5+ min às outras: pedir mais a pé ou mais um transbordo pesa na ordem,
+    // mas não a pode esconder (e «Mais rápido» tem de ser verdade). Amadora → Loures, 23/12/2026: 09:29 em vez de 09:39.
+    {
+      const maisCedoEscolhida = Math.min(...escolhidas.filter((e) => e.id !== 'a-pe').map((e) => e._chegada));
+      const maisCedo = comparaveis.filter((x) => x._chegada <= maisCedoEscolhida - 5 * 60)
+        .sort((a, b) => a._chegada - b._chegada || esforco(a) - esforco(b))[0];
+      if (maisCedo) {
+        vistas.add(chave(maisCedo));
+        escolhidas.push(maisCedo);
+        garantidas.add(maisCedo.id);
+      }
+    }
     // Poucas opções (uma ou duas): junta as que saem mais tarde, para quem perde a primeira
     const emTr = () => escolhidas.filter((e) => e.id !== 'a-pe').length;
     if (emTr() && emTr() < 3) {
@@ -1190,12 +1210,14 @@ export async function planearViagem(
   const qParagem = db.prepare('SELECT stop_lat AS lat, stop_lon AS lon, stop_name AS nome FROM stops WHERE stop_id = ?');
   const idDaParagem = (id: string) => (id.startsWith('cmh:') ? `cm:${id.slice(4)}` : id.startsWith('unirh:') ? `unir:${id.slice(6)}` : id);
   const paragem = (id: string) => qParagem.get(idDaParagem(id)) as { lat: number; lon: number; nome: string } | undefined;
+  const pernaDaLeg = new WeakMap<object, Perna>();
   for (const o of escolhidas) {
     const pernasDaOpcao: Perna[] = [];
     let todasComPerna = true;
     for (const l of o.legs as any[]) {
       const p: Perna | undefined = l._perna;
       delete l._perna;
+      if (p) pernaDaLeg.set(l, p);
       if (l.mode === 'TRANSIT') { if (p) pernasDaOpcao.push(p); else todasComPerna = false; }
       if (l.mode === 'TRANSIT' && p) {
         try {
@@ -1225,7 +1247,17 @@ export async function planearViagem(
     }
   }
   // Troços a pé pelas ruas: desenho, metros e minutos do caminho a sério (e fora as opções que deixam de dar)
-  const pelasRuas = trocosPelasRuas(escolhidas, agoraSegs);
+  const ixRuas = indicePronto();
+  let recomecar = false;
+  const pelasRuas = trocosPelasRuas(escolhidas, agoraSegs, (de, para, min, cabe) => {
+    const a = pernaDaLeg.get(de), b = pernaDaLeg.get(para);
+    if (ixRuas && a && b && aprenderTransbordo(ixRuas, a.para, b.de, min) && !cabe) recomecar = true;
+  });
+  // Um dos percursos escolhidos não dá (pelas ruas o transbordo demora mais do que o tempo que há): em vez de mostrar só os que
+  // sobram, procura-se outra vez já com o tempo certo. Só acontece na primeira vez que se usa esse transbordo.
+  if (recomecar && (extras.repetida || 0) < 3 && Date.now() - inicioPlano < 2500) {
+    return planearViagem(oLat, oLon, dLat, dLon, destNome, agora, { ...extras, repetida: (extras.repetida || 0) + 1 });
+  }
   if (pelasRuas.length !== escolhidas.length) escolhidas.splice(0, escolhidas.length, ...pelasRuas);
   escolhidas.sort(ordemDasOpcoes);
   depoisDaRecomendada(escolhidas);
