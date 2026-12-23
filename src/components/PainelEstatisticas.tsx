@@ -262,7 +262,7 @@ const CartaoSeguranca: React.FC = () => {
   );
 };
 
-interface ResumoAvaliacoes { total: number; media: number | null; ultimos30Dias: { total: number; media: number | null }; porEstrela: Record<string, number>; comTexto: number; opinioes: Array<{ id: string; criado: number; estrelas: number; texto: string; lingua: string; origem: string }> }
+interface ResumoAvaliacoes { funil?: { viram: number; fecharam: number; apoioViram: number; apoioTocaram: number }; total: number; media: number | null; ultimos30Dias: { total: number; media: number | null }; porEstrela: Record<string, number>; comTexto: number; opinioes: Array<{ id: string; criado: number; estrelas: number; texto: string; lingua: string; origem: string }> }
 const ORIGEM_AVALIACAO: Record<string, string> = { android: 'app Android', instalada: 'app instalada', site: 'site' };
 
 /** Estrelas e opiniões dadas no cartão que aparece a quem usa a PAROU em 3 dias diferentes */
@@ -280,6 +280,12 @@ const Avaliacoes: React.FC = () => {
     <Cartao titulo="Avaliações" nota="1 a 5 estrelas, pedidas a quem abriu a PAROU em 3 dias diferentes. Cada pessoa conta uma vez de 20 em 20 dias. São anónimas.">
       {erro && <p className="text-[14px] text-[#5C5C5C]">Não deu para carregar.</p>}
       {!r && !erro && <p className="text-[14px] text-[#5C5C5C]">A carregar…</p>}
+      {r?.funil && (
+        <div className="grid grid-cols-2 gap-2.5 mb-3" data-teste="painel-funil">
+          <Valor rotulo="Viram o pedido" valor={num(r.funil.viram)} sub={`${num(r.funil.fecharam)} ${r.funil.fecharam === 1 ? 'fechou' : 'fecharam'} sem responder`} />
+          <Valor rotulo="Viram «Apoiar»" valor={num(r.funil.apoioViram)} sub={`${num(r.funil.apoioTocaram)} ${r.funil.apoioTocaram === 1 ? 'tocou' : 'tocaram'} na ligação`} />
+        </div>
+      )}
       {r && (r.total === 0 ? <p className="text-[14px] text-[#111111]">Ainda ninguém respondeu.</p> : (
         <div data-teste="painel-avaliacoes">
           <div className="grid grid-cols-2 gap-2.5">

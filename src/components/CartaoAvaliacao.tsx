@@ -5,13 +5,13 @@ import { idioma, t } from '../i18n';
 import { SUPPORT_URL } from '../config/ligacoes';
 import { haJanelasAbertas } from '../utils/janelas';
 import { Folha } from './Folha';
-import { depoisDePedir, devePedir, guardarEstado, hojeLisboa, juntarDia, lerEstado } from '../utils/pedidoAvaliacao';
-import { origemDaVisita } from '../services/estatisticas';
+import { depoisDePedir, DIAS_DE_USO, devePedir, guardarEstado, hojeLisboa, juntarDia, juntarDiasAntigos, lerEstado } from '../utils/pedidoAvaliacao';
+import { contarAvaliacao, origemDaVisita } from '../services/estatisticas';
 
 /** A pessoa já teve tempo de ver o que queria … */
-const ESPERA_ABERTA_MS = 40_000;
+const ESPERA_ABERTA_MS = 25_000;
 /** … e está parada (sem tocar nem deslizar) */
-const ESPERA_PARADA_MS = 6_000;
+const ESPERA_PARADA_MS = 4_000;
 
 const NOMES = ['', 'Muito má', 'Má', 'Razoável', 'Boa', 'Muito boa'];
 
@@ -58,8 +58,11 @@ export const CartaoAvaliacao: React.FC<{ pausado: boolean }> = ({ pausado }) => 
     const hoje = hojeLisboa();
     const e = juntarDia(lerEstado(), hoje);
     guardarEstado(e);
-    if (!devePedir(e, hoje)) return;
+    let pronto = devePedir(e, hoje);
+    // Nem com os dias do servidor daria (fechou duas vezes, ou respondeu há pouco): não se pergunta nada
+    if (!pronto && !devePedir({ ...e, dias: Array(DIAS_DE_USO).fill(hoje) }, hoje)) return;
     const inicio = Date.now();
+    let perguntou = pronto;
     let toque = Date.now();
     const mexeu = () => { toque = Date.now(); };
     const eventos = ['pointerdown', 'keydown', 'touchmove', 'wheel'] as const;
@@ -68,19 +71,37 @@ export const CartaoAvaliacao: React.FC<{ pausado: boolean }> = ({ pausado }) => 
     const id = setInterval(() => {
       const agora = Date.now();
       if (document.hidden || agora - inicio < ESPERA_ABERTA_MS || agora - toque < ESPERA_PARADA_MS) return;
+      if (!perguntou) {
+        if (!navigator.onLine) return;
+        perguntou = true;
+        fetch('/api/avaliacao/dias', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+          if (!j) return;
+          const n = juntarDiasAntigos(lerEstado(), j.dias);
+          guardarEstado(n);
+          pronto = devePedir(n, hoje);
+          if (!pronto) parar();
+        }).catch(() => undefined);
+        return;
+      }
+      if (!pronto) return;
       if (pausadoRef.current || !navigator.onLine || haJanelasAbertas() || document.documentElement.hasAttribute('data-folha-aberta') || document.querySelector('[role="dialog"]')) return;
       // Só quando há horários à vista: perguntar «está a ajudar-te?» num ecrã com erro ou a carregar não faz sentido
       if (!document.querySelector('.d6-partida, .d6-cartao-linha')) return;
       parar();
+      contarAvaliacao('pedido_visto');
       setFase('cartao');
     }, 1000);
     return parar;
   }, []);
 
+  const boa = estrelas >= 4;
+  const pedeApoio = boa && Boolean(SUPPORT_URL) && origemDaVisita() !== 'android';
+  useEffect(() => { if (fase === 'fim' && pedeApoio) contarAvaliacao('apoio_visto_avaliacao'); }, [fase, pedeApoio]);
+
   if (fase === 'nada') return null;
 
   const fechar = () => {
-    if (fase === 'cartao') guardarEstado(depoisDePedir(lerEstado(), hojeLisboa(), false));
+    if (fase === 'cartao') { guardarEstado(depoisDePedir(lerEstado(), hojeLisboa(), false)); contarAvaliacao('pedido_fechado'); }
     setFase('nada');
   };
   const escolher = (n: number) => {
@@ -114,7 +135,6 @@ export const CartaoAvaliacao: React.FC<{ pausado: boolean }> = ({ pausado }) => 
     );
   }
 
-  const boa = estrelas >= 4;
   return (
     <Folha
       aberta
@@ -150,10 +170,10 @@ export const CartaoAvaliacao: React.FC<{ pausado: boolean }> = ({ pausado }) => 
       ) : (
         <div className="space-y-4 pb-2" data-teste="avaliacao-fim">
           <p className="text-[15px] leading-relaxed text-[#111111]">{t('A tua opinião ajuda a decidir o que se melhora a seguir.')}</p>
-          {boa && SUPPORT_URL && origemDaVisita() !== 'android' && (
+          {pedeApoio && (
             <div className="space-y-2.5">
               <p className="text-[15px] leading-relaxed text-[#111111]">{t('A PAROU é feita por uma pessoa, sem anúncios. Se quiseres, podes ajudar a pagar os servidores.')}</p>
-              <a href={SUPPORT_URL} target="_blank" rel="noopener" data-teste="avaliacao-apoiar" className="h-12 px-5 rounded-full border border-[#111111] text-[#111111] text-[15px] font-bold inline-flex items-center">{t('☕ Apoiar a Parou')}</a>
+              <a href={SUPPORT_URL} target="_blank" rel="noopener" onClick={() => contarAvaliacao('apoio_toque_avaliacao')} data-teste="avaliacao-apoiar" className="h-12 px-5 rounded-full border border-[#111111] text-[#111111] text-[15px] font-bold inline-flex items-center">{t('☕ Apoiar a Parou')}</a>
             </div>
           )}
           <button type="button" onClick={() => setFase('nada')} className="w-full h-12 rounded-full bg-[#111111] text-[#FFFFFF] text-[15px] font-bold cursor-pointer" data-teste="avaliacao-concluir">{t('Fechar')}</button>

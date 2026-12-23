@@ -135,6 +135,12 @@ function visitanteExiste(idBruto: string): boolean {
   return Boolean(bd().prepare('SELECT 1 AS x FROM visitantes WHERE id = ?').get(resumirId(idBruto)));
 }
 
+/** Os últimos dias (AAAA-MM-DD, do mais antigo para o mais recente) em que este número de visita abriu a app */
+export function diasDeUso(idBruto: string, quantos: number): string[] {
+  if (!ID_VALIDO.test(idBruto)) return [];
+  return (bd().prepare("SELECT dia FROM visitas_dia WHERE visitante = ? AND entrada = 'app' ORDER BY dia DESC LIMIT ?").all(resumirId(idBruto), quantos) as Array<{ dia: string }>).map((r) => r.dia).reverse();
+}
+
 /** Regista uma abertura da app ou de uma página pública (uma pessoa por dia, mesmo que abra muitas vezes). */
 export function registarVisita(idBruto: string, origem: string, idioma: string, agora = Date.now(), entrada: Entrada = 'app'): void {
   const b = bd();

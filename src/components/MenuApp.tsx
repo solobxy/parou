@@ -7,6 +7,7 @@ import { EVENTO_TEMA, TemaId, mudarTema, temaAtual, temasDisponiveis } from '../
 import { Bandeira } from './Bandeira';
 import { NOME_IDIOMA } from './SeletorIdioma';
 import { BotaoInstalarPagina } from './InstalarApp';
+import { contarAvaliacao } from '../services/estatisticas';
 import { SUPPORT_URL } from '../config/ligacoes';
 
 type Separador = 'reclamacoes' | 'catalogo';
@@ -41,6 +42,7 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
 
   useEffect(() => {
     if (!aberto) return;
+    if (SUPPORT_URL) contarAvaliacao('apoio_visto_menu');
     const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar(); };
     document.addEventListener('keydown', tecla);
     // O foco vai para dentro do menu (quem usa teclado ou leitor de ecrã continua a partir dali)
@@ -175,6 +177,7 @@ export const MenuApp: React.FC<Props> = ({ onAbrir, onAbrirFontes }) => {
                 href={SUPPORT_URL}
                 target="_blank"
                 rel="noopener"
+                onClick={() => contarAvaliacao('apoio_toque_menu')}
                 data-teste="menu-apoiar"
                 className="mt-1 min-h-[44px] inline-flex items-center text-[14px] font-semibold text-[#5C5C5C] underline-offset-4 hover:underline"
               >

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { juntarDia, devePedir, depoisDePedir, type EstadoAvaliacao } from '../src/utils/pedidoAvaliacao';
+import { juntarDia, juntarDiasAntigos, devePedir, depoisDePedir, type EstadoAvaliacao } from '../src/utils/pedidoAvaliacao';
 
 const novo: EstadoAvaliacao = { dias: [], fechos: 0 };
 const usar = (e: EstadoAvaliacao, ...dias: string[]) => dias.reduce(juntarDia, e);
@@ -45,4 +45,29 @@ test('servidor: uma resposta por pessoa, o texto não se perde e corta-se nos 80
   assert.equal((r.opinioes[0] as any).texto.length <= 800, true);
   guardarAvaliacao({ pessoa: 'a', estrelas: 3 }, t0 + 25 * 24 * 3600_000);
   assert.equal(resumoAvaliacoes(t0 + 26 * 24 * 3600_000).total, 3);
+});
+
+test('quem já usava a PAROU antes de isto existir pode avaliar logo; depois de um pedido só contam os dias seguintes', () => {
+  const e = juntarDiasAntigos(usar(novo, '2026-12-23'), ['2026-11-30', '2026-12-10', '2026-12-23']);
+  assert.deepEqual(e.dias, ['2026-11-30', '2026-12-10', '2026-12-23']);
+  assert.equal(devePedir(e, '2026-12-23'), true);
+  assert.equal(devePedir(juntarDiasAntigos(usar(novo, '2026-12-23'), ['2026-12-23']), '2026-12-23'), false);
+  const fechou = depoisDePedir(e, '2026-12-23', false);
+  assert.deepEqual(juntarDiasAntigos(fechou, ['2026-12-10', '2026-12-23', '2026-12-24']).dias, ['2026-12-24']);
+  assert.deepEqual(juntarDiasAntigos(novo, { x: 1 }).dias, []);
+  assert.deepEqual(juntarDiasAntigos(novo, ['<b>', 5]).dias, []);
+});
+test('contagens: uma pessoa conta uma vez, e os dias vêm só do próprio número de visita', async () => {
+  const { guardarEvento, resumoAvaliacoes } = await import('../src/server/avaliacoes');
+  const { registarVisita, diasDeUso } = await import('../src/server/estatisticas');
+  guardarEvento('pedido_visto', 'a', '2026-12-23'); guardarEvento('pedido_visto', 'a', '2026-12-23'); guardarEvento('pedido_visto', 'a', '2027-02-23');
+  guardarEvento('pedido_visto', 'b', '2026-12-23'); guardarEvento('pedido_fechado', 'b', '2026-12-23');
+  guardarEvento('apoio_visto_menu', 'a', '2026-12-23'); guardarEvento('apoio_visto_avaliacao', 'a', '2026-12-23'); guardarEvento('apoio_toque_rodape', 'c', '2026-12-23');
+  assert.deepEqual(resumoAvaliacoes().funil, { viram: 2, fecharam: 1, apoioViram: 1, apoioTocaram: 1 });
+  const eu = '11111111-1111-4111-8111-111111111111', outro = '22222222-2222-4222-8222-222222222222';
+  for (const d of ['2026-12-01', '2026-12-05', '2026-12-06', '2026-12-09']) registarVisita(eu, 'site', 'pt', Date.parse(`${d}T12:00:00Z`));
+  registarVisita(eu, 'site', 'pt', Date.parse('2026-12-20T12:00:00Z'), 'pagina');
+  assert.deepEqual(diasDeUso(eu, 3), ['2026-12-05', '2026-12-06', '2026-12-09']);
+  assert.deepEqual(diasDeUso(outro, 3), []);
+  assert.deepEqual(diasDeUso("' OR 1=1 --", 3), []);
 });

@@ -16,6 +16,12 @@ function detetarOrigem(): Origem {
 }
 
 /** De onde esta pessoa abriu a PAROU (serve também à avaliação) */
+/** Conta (uma vez por pessoa e por dia, no servidor) quem viu ou fechou o pedido de avaliação e quem viu ou tocou em «Apoiar» */
+export function contarAvaliacao(evento: string): void {
+  if ((navigator as any).webdriver) return;
+  void fetch('/api/avaliacao/evento', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', keepalive: true, body: JSON.stringify({ evento }) }).catch(() => undefined);
+}
+
 export function origemDaVisita(): Origem { return iniciado ? origem : detetarOrigem(); }
 
 const MEIA_HORA = 30 * 60_000;

@@ -5,6 +5,7 @@ import type { Express, Request, Response } from 'express';
 import crypto from 'crypto';
 import { base } from './comunidade/baseDados';
 import { dentroDoLimite, ipDe } from './limites';
+import { diasDeUso } from './estatisticas';
 
 const ORIGENS = new Set(['android', 'instalada', 'site']);
 const LINGUAS = /^[a-z]{2}$/;
@@ -20,7 +21,9 @@ function bd() {
       id TEXT PRIMARY KEY, pessoa TEXT NOT NULL, criado INTEGER NOT NULL, estrelas INTEGER NOT NULL,
       texto TEXT NOT NULL DEFAULT '', lingua TEXT NOT NULL DEFAULT 'pt', origem TEXT NOT NULL DEFAULT 'site');
       CREATE INDEX IF NOT EXISTS avaliacoes_criado ON avaliacoes(criado);
-      CREATE INDEX IF NOT EXISTS avaliacoes_pessoa ON avaliacoes(pessoa, criado);`);
+      CREATE INDEX IF NOT EXISTS avaliacoes_pessoa ON avaliacoes(pessoa, criado);
+      CREATE TABLE IF NOT EXISTS avaliacao_eventos (
+        evento TEXT NOT NULL, pessoa TEXT NOT NULL, dia TEXT NOT NULL, PRIMARY KEY (evento, pessoa, dia)) WITHOUT ROWID;`);
     pronta = b;
   }
   return b;
@@ -42,6 +45,25 @@ export function guardarAvaliacao(a: { pessoa: string; estrelas: number; texto?: 
   return id;
 }
 
+/**
+ * Quantas pessoas viram e fecharam o pedido, e quantas viram e tocaram em «Apoiar». Só a versão cifrada do número de visita e o
+ * dia: uma pessoa conta uma vez, por mais vezes que abra.
+ */
+export const EVENTOS = ['pedido_visto', 'pedido_fechado', 'apoio_visto_avaliacao', 'apoio_visto_menu', 'apoio_toque_avaliacao', 'apoio_toque_menu', 'apoio_toque_rodape'] as const;
+export type EventoAvaliacao = typeof EVENTOS[number];
+export function guardarEvento(evento: EventoAvaliacao, pessoa: string, dia: string): void {
+  bd().prepare('INSERT OR IGNORE INTO avaliacao_eventos (evento, pessoa, dia) VALUES (?,?,?)').run(evento, pessoa, dia);
+}
+function funil() {
+  const b = bd();
+  const pessoas = (...e: EventoAvaliacao[]) => Number((b.prepare(`SELECT COUNT(DISTINCT pessoa) AS n FROM avaliacao_eventos WHERE evento IN (${e.map(() => '?').join(',')})`).get(...e) as { n: number }).n);
+  return {
+    viram: pessoas('pedido_visto'), fecharam: pessoas('pedido_fechado'),
+    apoioViram: pessoas('apoio_visto_avaliacao', 'apoio_visto_menu'),
+    apoioTocaram: pessoas('apoio_toque_avaliacao', 'apoio_toque_menu', 'apoio_toque_rodape'),
+  };
+}
+
 export function resumoAvaliacoes(agora = Date.now()) {
   const b = bd();
   const conta = (desde: number) => {
@@ -51,7 +73,7 @@ export function resumoAvaliacoes(agora = Date.now()) {
   const porEstrela: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   for (const r of b.prepare('SELECT estrelas AS e, COUNT(*) AS n FROM avaliacoes GROUP BY estrelas').all() as Array<{ e: number; n: number }>) porEstrela[r.e] = Number(r.n);
   return {
-    ...conta(0), ultimos30Dias: conta(agora - 30 * 24 * 3600_000), porEstrela,
+    ...conta(0), funil: funil(), ultimos30Dias: conta(agora - 30 * 24 * 3600_000), porEstrela,
     comTexto: Number((b.prepare("SELECT COUNT(*) AS n FROM avaliacoes WHERE texto <> ''").get() as { n: number }).n),
     opinioes: b.prepare("SELECT id, criado, estrelas, texto, lingua, origem FROM avaliacoes WHERE texto <> '' ORDER BY criado DESC LIMIT 100").all(),
   };
@@ -62,7 +84,28 @@ function lerCookieVisita(req: Request): string {
   return m ? m[1] : '';
 }
 
+const resumirPessoa = (req: Request, ip: string): string => {
+  // Sem cookie, a pessoa é o endereço e o browser nesse dia, cifrados (não se guarda nenhum dos dois)
+  const quem = lerCookieVisita(req) || `${ip}|${req.headers['user-agent'] || ''}|${new Date().toISOString().slice(0, 10)}`;
+  return crypto.createHash('sha256').update('avaliacao\0').update(quem).digest('hex').slice(0, 32);
+};
+
 export function registarRotasAvaliacoes(app: Express, opcoes: { eAdmin: (req: Request) => boolean }) {
+  // Os últimos dias em que este aparelho abriu a app (até 3), pelo cookie de visita dele. Sem cookie, lista vazia.
+  app.get('/api/avaliacao/dias', (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!dentroDoLimite(`avaliacao-dias:${ipDe(req)}`, 120, 3600_000)) return res.status(429).json({ dias: [] });
+    try { return res.json({ dias: diasDeUso(lerCookieVisita(req), 3) }); } catch (e: any) { console.error('[Avaliações]', e?.message || e); return res.status(500).json({ dias: [] }); }
+  });
+  app.post('/api/avaliacao/evento', (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const sitio = String(req.headers['sec-fetch-site'] || '');
+    const ip = ipDe(req);
+    if ((!sitio || sitio === 'same-origin') && EVENTOS.includes(req.body?.evento) && dentroDoLimite(`avaliacao-evento:${ip}`, 60, 3600_000)) {
+      try { guardarEvento(req.body.evento, resumirPessoa(req, ip), new Date().toISOString().slice(0, 10)); } catch (e: any) { console.error('[Avaliações]', e?.message || e); }
+    }
+    return res.status(204).end();
+  });
   app.post('/api/avaliacao', (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const sitio = String(req.headers['sec-fetch-site'] || '');
@@ -73,10 +116,7 @@ export function registarRotasAvaliacoes(app: Express, opcoes: { eAdmin: (req: Re
     // Uma casa ou uma escola partilham o endereço: 12 por hora chega, e trava quem quiser encher a tabela
     if (!dentroDoLimite(`avaliacao:${ip}`, 12, 3600_000) || !dentroDoLimite('avaliacao:todas', 2000, 3600_000)) return res.status(429).json({ erro: 'Demasiados pedidos.' });
     try {
-      // Sem cookie, a pessoa é o endereço e o browser nesse dia, cifrados (não se guarda nenhum dos dois)
-      const quem = lerCookieVisita(req) || `${ip}|${req.headers['user-agent'] || ''}|${new Date().toISOString().slice(0, 10)}`;
-      const pessoa = crypto.createHash('sha256').update('avaliacao\0').update(quem).digest('hex').slice(0, 32);
-      guardarAvaliacao({ pessoa, estrelas, texto: typeof req.body?.texto === 'string' ? req.body.texto : '', lingua: req.body?.lingua, origem: req.body?.origem });
+      guardarAvaliacao({ pessoa: resumirPessoa(req, ip), estrelas, texto: typeof req.body?.texto === 'string' ? req.body.texto : '', lingua: req.body?.lingua, origem: req.body?.origem });
       return res.json({ ok: true });
     } catch (e: any) {
       console.error('[Avaliações]', e?.message || e);

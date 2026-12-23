@@ -60,7 +60,7 @@ import {
 import { eAdmin } from './utils/admin';
 import { filaDeModeracao } from './services/comunidade';
 import { iniciarCopiaDados } from './services/copiaDados';
-import { iniciarContagem } from './services/estatisticas';
+import { contarAvaliacao, iniciarContagem } from './services/estatisticas';
 import { usePontosMapa } from './hooks/usePontosMapa';
 import { eOcorrenciaAtual } from './utils/quando';
 import type { PaginaInfo } from './components/PaginaInformativa';
@@ -1397,7 +1397,7 @@ export default function App() {
           {t('Gratuita e sem fins lucrativos · Dados dos operadores, IPMA, Fogos.pt/ANEPC · Mapas © OpenStreetMap')}
           {' · '}
           <a href="https://dinissousa.pt" target="_blank" rel="noopener" className="hover:text-[#111111] transition-colors">{t('Feito por dinissousa.pt')}</a>
-          {SUPPORT_URL && (<>{' · '}<a href={SUPPORT_URL} target="_blank" rel="noopener" className="hover:text-[#111111] transition-colors">{t('☕ Apoiar a Parou')}</a></>)}
+          {SUPPORT_URL && (<>{' · '}<a href={SUPPORT_URL} target="_blank" rel="noopener" onClick={() => contarAvaliacao('apoio_toque_rodape')} className="hover:text-[#111111] transition-colors">{t('☕ Apoiar a Parou')}</a></>)}
         </div>
       </footer>
 
