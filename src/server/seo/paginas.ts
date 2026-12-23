@@ -904,10 +904,14 @@ function perguntasOperador(op: Operador, tr: boolean, cidades: Array<(typeof CID
   const de = greve ? greve.de : `de ${op.nome}`;
   const o = greve ? comArtigo(greve.de) : op.nome;
   const O = o.charAt(0).toUpperCase() + o.slice(1);
+  // Têm tempo real, mas só na app deles e no Google Maps: dizer «não publica» estava errado (os SMTUC pediram a correção a 23/12/2026)
+  const soNoGoogle = op.slug === 'smtuc';
   const palavra = (MODO_PLURAL[op.modo] || 'transportes').replace(/s$/, '');
   const lista: Array<{ q: string; r: string; rHtml: string }> = [];
   lista.push(tr
     ? { q: `Como ver os horários ${de} em tempo real?`, r: `Na PAROU vês, em cada paragem, quando passa o próximo ${palavra} ${de}, com o tempo real publicado pelo operador e o horário oficial quando não há tempo real. É grátis e não precisas de conta.`, rHtml: `Na <a href="/">PAROU</a> vês, em cada paragem, quando passa o próximo ${html(palavra)} ${html(de)}, com o tempo real publicado pelo operador e o horário oficial quando não há tempo real. É grátis e não precisas de conta.` }
+    : soNoGoogle
+    ? { q: 'Os SMTUC têm tempo real?', r: 'Sim, na aplicação dos SMTUC e, desde agosto de 2026, no Google Maps. Os SMTUC ainda não abriram esses dados a outras apps, por isso a PAROU mostra a hora do horário oficial em cada paragem e diz sempre que é horário previsto.', rHtml: 'Sim, na aplicação dos SMTUC e, desde agosto de 2026, no Google Maps. Os SMTUC ainda não abriram esses dados a outras apps, por isso a <a href="/">PAROU</a> mostra a hora do horário oficial em cada paragem e diz sempre que é horário previsto.' }
     : { q: `${O} tem tempo real?`, r: `${O} não publica a posição dos veículos em tempo real. A PAROU mostra a hora do horário oficial em cada paragem e diz sempre que é horário previsto.`, rHtml: `${html(O)} não publica a posição dos veículos em tempo real. A <a href="/">PAROU</a> mostra a hora do horário oficial em cada paragem e diz sempre que é horário previsto.` });
   const ondeTxt = cidades.length ? `, em ${juntarComE(cidades.slice(0, 6).map((c) => c.nome))}${cidades.length > 6 ? ' e noutras localidades' : ''}` : '';
   const ondeHtml = cidades.length ? `, em ${juntarComE(cidades.slice(0, 6).map((c) => `<a href="/cidade/${c.slug}">${html(c.nome)}</a>`))}${cidades.length > 6 ? ' e noutras localidades' : ''}` : '';

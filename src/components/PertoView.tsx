@@ -3000,8 +3000,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
         {/* Avisos no topo (greves e perturbações graves à volta): até dois, cada um abre os Alertas */}
         {!emRota && avisosTopo.length > 0 && localizacaoPronta && (
-          <div className="shrink-0 mx-3 mb-1.5 lg:mx-0 lg:mb-0 [@media(max-height:480px)_and_(min-width:560px)]:[&>button+button]:hidden [@media(max-height:800px)]:max-lg:[&>button+button]:hidden bg-[#FFF7ED] border border-[#FFEDD5] lg:border-x-0 lg:border-t-0 rounded-[10px] lg:rounded-none overflow-hidden divide-y divide-[#FFEDD5]">
-            {avisosTopo.map((aviso, iAviso) => (
+          <div className="shrink-0 mx-3 mb-1.5 lg:mx-0 lg:mb-0 [@media(max-height:480px)_and_(min-width:560px)]:[&>button+button]:hidden bg-[#FFF7ED] border border-[#FFEDD5] lg:border-x-0 lg:border-t-0 rounded-[10px] lg:rounded-none overflow-hidden divide-y divide-[#FFEDD5]">
+            {avisosTopo.map((aviso) => (
               <button
                 key={aviso.id}
                 type="button"
@@ -3021,10 +3021,6 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 </span>
                 <span data-teste="aviso-perto-quando" className="font-condensada text-[13px] font-bold text-[#C2410C] uppercase tracking-wide shrink-0 ml-2">
                   {quandoAviso(aviso)}
-                  {/* em ecrãs baixos só se vê o primeiro aviso: o «+1» diz que há outro nos Alertas */}
-                  {iAviso === 0 && avisosTopo.length > 1 && (
-                    <span className="hidden [@media(max-height:800px)]:max-lg:inline"> +{avisosTopo.length - 1}</span>
-                  )}
                 </span>
               </button>
             ))}
