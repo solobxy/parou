@@ -12,6 +12,8 @@ import { fetchStopDepartures, type ApiStopDeparture } from '../services/transitA
 interface Partida extends ApiStopDeparture { paragem: string; em: number }
 const params = () => new URLSearchParams(window.location.search);
 const MAX_PARAGENS = 6;
+/** Altura de cada partida, em em: destino e paragem por baixo, com folga (em pé, 6% do ecrã não chegava e as linhas tocavam-se) */
+const ALTURA_LINHA = 3.8;
 const idsDoEndereco = () => (params().get('p') || '').split(',').map((x) => x.trim()).filter((x) => /^[\w.:|-]{2,80}$/.test(x)).slice(0, MAX_PARAGENS);
 const horaLisboa = (ms: number) => new Intl.DateTimeFormat(LOCALE, { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' }).format(ms);
 
@@ -70,10 +72,12 @@ function Quadro({ ids }: { ids: string[] }) {
 
   // Quantas linhas cabem, em pé ou deitado
   useEffect(() => {
-    const medir = () => { const c = corpo.current; if (c) setLinhas(Math.max(3, Math.floor(c.clientHeight / (window.innerHeight * (window.innerWidth > window.innerHeight ? 0.092 : 0.062))))); };
+    const medir = () => { const c = corpo.current; if (c) setLinhas(Math.max(3, Math.floor(c.clientHeight / (ALTURA_LINHA * parseFloat(getComputedStyle(c).fontSize))))); };
     medir();
-    window.addEventListener('resize', medir);
-    return () => window.removeEventListener('resize', medir);
+    // também muda quando o cabeçalho cresce (os nomes das paragens só aparecem depois da primeira leitura)
+    const o = new ResizeObserver(medir);
+    if (corpo.current) o.observe(corpo.current);
+    return () => o.disconnect();
   }, []);
 
   const dados = Object.values(porParagem);
@@ -102,10 +106,10 @@ function Quadro({ ids }: { ids: string[] }) {
           const min = Math.max(0, Math.floor((d.em - agora) / 60_000));
           const vivo = d.state === 'Tempo Real';
           return (
-            <div key={`${d.line_id}|${d.destination}|${d.scheduled_time}|${d.paragem}`} className="flex items-center gap-[1em] border-t h-[9.2vh] portrait:h-[6.2vh]" style={{ borderColor: cor.risco }} data-teste="ecra-partida">
-              <span className="shrink-0 origin-left" style={{ width: '4.6em', fontSize: '1em' }}><LineChip number={d.line_code} color={d.color} operatorName={d.operator} lineName={d.line_name} className="ecra-linha" /></span>
+            <div key={`${d.line_id}|${d.destination}|${d.scheduled_time}|${d.paragem}`} className="flex items-center gap-[1em] portrait:gap-[.7em] border-t" style={{ borderColor: cor.risco, height: `${ALTURA_LINHA}em` }} data-teste="ecra-partida">
+              <span className="shrink-0 origin-left" style={{ width: '4.2em', fontSize: '1em' }}><LineChip number={d.line_code} color={d.color} operatorName={d.operator} lineName={d.line_name} className="ecra-linha" /></span>
               <span className="flex-1 min-w-0">
-                <span className="block truncate font-bold leading-tight" style={{ fontSize: '1.45em' }}>{d.destination}</span>
+                <span className="block truncate font-bold leading-tight text-[1.45em] portrait:text-[1.25em]">{d.destination}</span>
                 {varias && <span className="block truncate leading-tight" style={{ color: cor.suave, fontSize: '.85em' }}>{d.paragem}</span>}
               </span>
               <span className="shrink-0 text-right leading-none">
