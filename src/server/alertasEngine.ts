@@ -1147,6 +1147,14 @@ function operadorPush(texto: string) {
   return OPERADORES_PUSH.find((o) => o.re.test(t));
 }
 
+/**
+ * De quem é o aviso. Numa greve manda o operador que o título diz: a Carris Metropolitana também avisa das greves do Metro Sul
+ * do Tejo, e a 22/12/2026 essa saiu na Comunidade como «Greve · Carris Metropolitana».
+ */
+export function operadorDoAviso(a: { operador?: string; título?: string }, greve: boolean) {
+  return (greve ? operadorPush(String(a.título || '')) : undefined) || operadorPush(`${a.operador || ''} ${a.título || ''}`);
+}
+
 /** Operadores escritos como na lista de linhas da app (feed: "cm", "metro_lisboa"…), quando a linha não traz o nome */
 const OPERADOR_DO_FEED: Record<string, string> = {
   'cm': 'carris-metropolitana', 'carris metropolitana': 'carris-metropolitana', 'metro lisboa': 'metro-lisboa', 'ml': 'metro-lisboa',
@@ -1360,7 +1368,8 @@ export async function candidatosPush(opcoes: { canal?: boolean } = {}): Promise<
       if (inicioMs - agora > (greve ? (canal ? 336 : 36) : (canal ? 24 : 12)) * 3600_000) continue;
       if (agora - inicioMs > (greve ? (canal ? 24 : 12) : (canal ? 6 : 3)) * 3600_000) continue;
     }
-    const op = operadorPush(`${a.operador || ''} ${a.título || ''}`);
+    const doTitulo = greve ? operadorPush(String(a.título || '')) : undefined;
+    const op = operadorDoAviso(a, greve);
     if (op?.chave === 'aviacao') continue; // aviões não são o foco da PAROU (aparecem nos Alertas)
     // No canal, uma linha de bairro com problemas não chega: só operadores grandes ou várias linhas
     if (canal && !greve && (!op || op.chave === 'carris-metropolitana') && (a.linhas?.length || 0) < 3) continue;
@@ -1382,7 +1391,7 @@ export async function candidatosPush(opcoes: { canal?: boolean } = {}): Promise<
       urgente: false,
       url: '/alertas',
       categoria: greve ? 'greve' : categoriaDoAviso(a),
-      cartaz: dadosDoCartaz(a),
+      cartaz: dadosDoCartaz(doTitulo ? { ...a, operador: doTitulo.nome } : a),
     });
   }
 

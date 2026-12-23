@@ -102,7 +102,7 @@ const IlustPerto: React.FC = () => (
           <LineChip number={l.n} color={l.cor} textColor={l.texto} />
           <span className="flex-1 min-w-0 text-[13px] text-[#111111] truncate">{l.destino}</span>
           {l.direto && <PontoDireto />}
-          <span className="font-condensada text-[17px] font-bold text-[#111111] tabular-nums w-[52px] text-right">{t('{n} min', { n: l.min })}</span>
+          <span className="font-condensada text-[17px] font-bold text-[#111111] tabular-nums min-w-[52px] whitespace-nowrap text-right">{t('{n} min', { n: l.min })}</span>
         </div>
       ))}
     </div>

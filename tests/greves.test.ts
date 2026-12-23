@@ -57,3 +57,10 @@ test('«passagem de ano» num título não junta o dia 1 a uma greve de 24 horas
   // com mais nada escrito, «passagem de ano» continua a ser 31 e 1
   assert.equal(grevesDasNoticias([vaga], agora)[0].end_datetime, '2027-01-01T23:59:59.999Z');
 });
+
+test('greve anunciada por outro operador: fica com o nome de quem faz greve', async () => {
+  const { operadorDoAviso } = await import('../src/server/alertasEngine');
+  assert.equal(operadorDoAviso({ operador: 'Carris Metropolitana', título: 'Aviso Geral: Greve Metro Transportes do Sul' }, true)?.nome, 'Metro Sul do Tejo');
+  assert.equal(operadorDoAviso({ operador: 'Carris Metropolitana', título: 'Aviso Geral: Greve de 24 horas' }, true)?.nome, 'Carris Metropolitana');
+  assert.equal(operadorDoAviso({ operador: 'CP', título: 'Perturbações na ligação ao Metro do Porto' }, false)?.nome, 'Metro do Porto');
+});

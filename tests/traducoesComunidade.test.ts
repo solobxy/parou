@@ -41,7 +41,8 @@ describe('publicações automáticas noutras línguas', () => {
         traduzirTexto(p.texto, i, falta);
         if (p.cartaz) traduzirCartaz(textosDoCartaz(p.cartaz), i, falta, linhaDeNomes(p.cartaz));
       }
-      for (const n of NOVIDADES) traduzirCartaz(textosDoCartaz(cartazDaNovidade(n.titulo)!), i, falta);
+      // o texto das novidades também: a 23/12/2026 só o título estava traduzido, e a tradução automática tinha acabado por esse dia
+      for (const n of NOVIDADES) { traduzirCartaz(textosDoCartaz(cartazDaNovidade(n.titulo)!), i, falta); if (n.comunidade) traduzirTexto(n.comunidade, i, falta); }
       for (const m of MODELOS) if (!i.tem(m)) faltam.add(m);
       assert.deepEqual([...faltam], []);
     });
@@ -57,11 +58,20 @@ describe('publicações automáticas noutras línguas', () => {
     assert.match(traduzirTexto('Atualização dos avisos do IPMA. O IPMA emitiu aviso laranja para Porto e Braga: vento, precipitação.', en), /orange warning for Porto and Braga: wind, /);
     assert.equal(traduzirQuando('a partir de quinta-feira, 31 de dezembro às 21:00', en), 'from Thursday, 31 December at 21:00'.replace('Thursday, 31', traduzirQuando('quinta-feira, 31 de dezembro', en).replace(/ December$/, '')));
   });
+  it('duas frases seguidas não se misturam e o dia entre parênteses traduz-se', async () => {
+    const en = await idioma('en');
+    const x = traduzirTexto('O IPMA emitiu aviso vermelho, o nível mais grave, para Porto, Beja e mais 1: agitação marítima. Até domingo, 20 de dezembro às 15:00.', en);
+    assert.match(x, /for Porto, Beja and 1 more: rough sea\. Until Sunday,? 20 December at 15:00\.$/);
+    const falta: string[] = [];
+    assert.match(traduzirTexto('Greve dos XPTO (terça, 22 de dezembro às 00:00).', en, (s) => falta.push(s)), /^Greve dos XPTO \(Tuesday,? 22 December at 00:00\)\.$/);
+    assert.deepEqual(falta, ['Greve dos XPTO']);
+    assert.equal(traduzirTexto('Greve dos XPTO.', { ...en, feitas: { 'Greve dos XPTO': 'XPTO strike' } }), 'XPTO strike.');
+  });
   it('o que as pessoas escrevem usa a tradução automática e o resto fica como está', async () => {
     const en = await idioma('en');
     const faltam: string[] = [];
     assert.equal(traduzirTexto('O 801 não passou hoje.', { ...en, feitas: { 'O 801 não passou hoje.': 'The 801 did not come today.' } }), 'The 801 did not come today.');
     assert.equal(traduzirTexto('O 801 não passou hoje.', en, (s) => faltam.push(s)), 'O 801 não passou hoje.');
-    assert.deepEqual(faltam, ['O 801 não passou hoje.']);
+    assert.deepEqual(faltam, ['O 801 não passou hoje']);
   });
 });

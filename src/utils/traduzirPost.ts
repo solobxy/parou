@@ -27,6 +27,8 @@ const CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const PARTES: Record<string, string> = {
   ano: '\\d{4}', n: '\\d+', dia: '(?:domingo|sábado|(?:segunda|terça|quarta|quinta|sexta)(?:-feira)?)', meios: '\\d+ operacionais[^(]*',
+  // nunca passam de uma frase para a seguinte («…: agitação marítima. Até domingo…» são duas)
+  tempo: '[^.]+?', lista: '[^.]+?', lista2: '[^.]+?',
 };
 const COMPILADOS = MODELOS.map((m) => {
   const nomes: string[] = [];
@@ -51,7 +53,7 @@ export function traduzirQuando(x: string, i: Idioma2): string {
   return s.replace(/^em curso$/, i.t('em curso'));
 }
 function traduzirParte(nome: string, valor: string, i: Idioma2): string {
-  if (nome.startsWith('lista')) return valor.replace(/ e mais (\d+) distritos$/, (_, n) => ` ${i.t('e mais {n}', { n })}`).replace(/ e (?=[^,]+$)/, ` ${i.t('e')} `);
+  if (nome.startsWith('lista')) return valor.replace(/ e mais (\d+)(?: distritos)?$/, (_, n) => ` ${i.t('e mais {n}', { n })}`).replace(/ e (?=[^,]+$)/, ` ${i.t('e')} `);
   if (nome === 'tempo') return valor.split(/, /).map((x) => { const k = x.charAt(0).toUpperCase() + x.slice(1).toLowerCase(); const r = i.tem(k) ? i.t(k) : x; return i.locale.startsWith('de') ? r : r.toLowerCase(); }).join(', ');
   if (nome === 'feriado') return i.tem(valor) ? i.t(valor) : valor;
   if (nome === 'dia') return traduzirQuando(valor, i);
@@ -74,13 +76,22 @@ function frase(x: string, i: Idioma2): string | null {
   if (meios) return `• ${meios[1]}: ${traduzirMeios(meios[2], i)}`;
   return null;
 }
+/** «Título do operador (sábado, 19 de dezembro às 00:00).»: o título e o dia traduzem-se à parte */
+const COM_DIA = new RegExp(`^(.+) \\(((?:${DIAS.join('|')})(?:-feira)?, \\d{1,2} de (?:${MESES.join('|')})[^()]*)\\)\\.$`, 'i');
 /** Parte um texto em frases e pontuação entre elas; `falta` recebe as que não são nossas nem têm tradução feita */
 export function traduzirTexto(texto: string, i: Idioma2, falta?: (seg: string) => void): string {
   const um = (seg: string): string => {
     const nossa = frase(seg, i);
     if (nossa !== null) return nossa;
+    const dia = COM_DIA.exec(seg);
+    if (dia) return `${um(dia[1])} (${traduzirQuando(dia[2], i)}).`;
     const feita = i.feitas?.[seg];
     if (feita) return feita;
+    // «Título.» no texto e «Título» na imagem são a mesma tradução: pede-se uma vez, sem o ponto
+    if (/[^.]\.$/.test(seg)) {
+      const semPonto = um(seg.slice(0, -1));
+      return `${semPonto.replace(/\.$/, '')}.`;
+    }
     if (/[A-Za-zÀ-ÿ]{3}/.test(seg)) falta?.(seg);
     return seg;
   };
