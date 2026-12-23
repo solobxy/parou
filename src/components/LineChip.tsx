@@ -46,7 +46,7 @@ export const LineChip: React.FC<LineChipProps> = ({
       }}
       title={`Linha ${number}`}
     >
-      <span className="truncate">{curto || number}</span>
+      <span className="truncate leading-[1.3]">{curto || number}</span>
     </span>
   );
 };

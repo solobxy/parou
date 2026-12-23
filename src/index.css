@@ -858,3 +858,6 @@ html:not([data-tema]) .parou-esqueleto {
 
 /* Ecrã de partidas (parou.pt/ecra): o número da linha cresce com a televisão */
 .ecra-linha { font-size: 1.25em !important; min-width: 3.1em !important; width: auto !important; max-width: 3.6em !important; height: 2em !important; border-radius: .4em !important; }
+/* Nomes compridos da CP («Marco de Canaveses»): letra mais pequena em duas linhas, em vez de cortados */
+.ecra-linha-longa { font-size: .68em !important; max-width: 6.2em !important; min-width: 5.7em !important; height: 3.68em !important; border-radius: .74em !important; padding: 0 .3em !important; line-height: 1.12 !important; }
+.ecra-linha-longa > span { white-space: normal; overflow: visible; text-align: center; }

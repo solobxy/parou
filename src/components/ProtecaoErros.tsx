@@ -46,11 +46,13 @@ export class ProtecaoErros extends React.Component<{ children: React.ReactNode }
   }
 
   componentDidCatch(erro: Error, info: React.ErrorInfo) {
+    if ((window as any).__parouARecarregar) return; // versão nova: a página já está a recarregar (main.tsx)
     reportarErro('react', erro?.message, `${erro?.stack || ''}\n${info?.componentStack || ''}`);
   }
 
   render() {
     if (!this.state.erro) return this.props.children;
+    if ((window as any).__parouARecarregar) return null;
     return (
       <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: '#FFFFFF', fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif' }}>
         <div style={{ maxWidth: 340, textAlign: 'center' }}>

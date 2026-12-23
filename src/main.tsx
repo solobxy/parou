@@ -62,7 +62,7 @@ if (typeof window !== 'undefined') {
       if (Date.now() - ultima < 60_000) return; // nunca em ciclo
       sessionStorage.setItem('parou_recarregou_pedaco', String(Date.now()));
     } catch { return; }
-    e.preventDefault();
+    (window as any).__parouARecarregar = true; // ProtecaoErros: não mostra «Algo correu mal» no instante antes de recarregar
     window.location.reload();
   });
 }

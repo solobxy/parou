@@ -114,7 +114,7 @@ function Quadro({ ids }: { ids: string[] }) {
           const greve = !!d.greve && ['sem-servico', 'incerta', 'reduzido'].includes(d.greve.estado);
           return (
             <div key={`${d.line_id}|${d.destination}|${d.scheduled_time}|${d.paragem}`} className="flex items-center gap-[1em] portrait:gap-[.7em] border-t" style={{ borderColor: cor.risco, height: `${ALTURA_LINHA}em` }} data-teste="ecra-partida">
-              <span className="shrink-0 origin-left" style={{ width: '4.2em', fontSize: '1em' }}><LineChip number={d.line_code} color={d.color} operatorName={d.operator} lineName={d.line_name} className="ecra-linha" /></span>
+              <span className="shrink-0 origin-left" style={{ width: '4.2em', fontSize: '1em' }}><LineChip number={d.line_code} color={d.color} operatorName={d.operator} lineName={d.line_name} className={`ecra-linha${String(d.line_code || '').replace(/^linha (de |do |da |dos |das )?/i, '').length > 6 ? ' ecra-linha-longa' : ''}`} /></span>
               <span className="flex-1 min-w-0">
                 <span className="block truncate font-bold leading-tight text-[1.45em] portrait:text-[1.25em]">{d.destination}{/aeroporto/i.test(d.destination) && <Plane className="inline-block ml-[.4em] align-[-.08em]" style={{ width: '.85em', height: '.85em' }} aria-hidden="true" />}</span>
                 {varias && <span className="block truncate leading-tight" style={{ color: cor.suave, fontSize: '.85em' }}>{localDe(d)}</span>}

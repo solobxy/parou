@@ -25,7 +25,7 @@ import { grevesParaPlaneador, greveDoTroco } from './grevesPlaneador';
 import { mesmaEstacao, chaveEstacao, viagemNomes, estacoesEntre } from './grevesEstacoes';
 import type { TransitRouteOption, RouteLeg, CandidatoUnir, HibridaUnir, PonteUnir, DuplaUnir, CadeiaUnir, LigacaoUnir } from '../types/perto';
 import { autocarrosDe, ordemDasOpcoes, maisRapidaDe, greveNaOpcao } from '../utils/escolhaOpcoes';
-import { indicePronto, esperarIndice, procurar, procurarSemPrender, procurarComUnir, aprenderTransbordo, paragensProximas, classeDeTransporte, MODO_RODOVIARIO, MODO_METRO, MODO_COMBOIO, MODO_BARCO, BIT_METRO, BIT_COMBOIO, BIT_BARCO, type Indice, type Jornada } from './planeadorIndice';
+import { indicePronto, esperarIndice, indiceAPreparar, procurar, procurarSemPrender, procurarComUnir, aprenderTransbordo, paragensProximas, classeDeTransporte, MODO_RODOVIARIO, MODO_METRO, MODO_COMBOIO, MODO_BARCO, BIT_METRO, BIT_COMBOIO, BIT_BARCO, type Indice, type Jornada } from './planeadorIndice';
 
 export type { CandidatoUnir };
 
@@ -481,12 +481,17 @@ function assinaturaDe(pernas: Perna[]): string {
   return `M:${pernas.slice(1).map((x) => `${linhaVisivel(x)}@${x.de}`).join('>')}`;
 }
 
+/** O planeador acabou de arrancar e ainda está a carregar os horários (a app volta a pedir sozinha) */
+export class PlaneadorAPreparar extends Error { constructor() { super('planeador a preparar'); } }
+
 export async function planearViagem(
   oLat: number, oLon: number, dLat: number, dLon: number, destNome: string, agora: Date = new Date(),
   extras: { ponte?: boolean; /** quantas vezes já se recomeçou por um transbordo não caber pelas ruas */ repetida?: number; /** 0, 1 ou 2: profundidade de uma viagem que continua depois de uma linha da UNIR (modo geral) */ nivel?: number } = {},
 ): Promise<RespostaPlano> {
   // Acabado de arrancar: espera pelo motor em memória em vez de responder com o SQL (pior e mais lento)
-  if (!indicePronto()) await esperarIndice();
+  if (!indicePronto()) await esperarIndice(12_000);
+  // Ainda a preparar: pede-se à app que tente daqui a pouco. O motor SQL demorava 20 s e podia dizer "sem percursos" quando os há
+  if (indiceAPreparar()) throw new PlaneadorAPreparar();
   // Previsões em direto dos operadores (no máximo 0,8 s; sem elas fica o horário) e greves oficiais (no máximo 1,5 s)
   const [, greves] = await Promise.all([atualizarTempoReal(800), grevesParaPlaneador()]);
   const db = getDatabase();

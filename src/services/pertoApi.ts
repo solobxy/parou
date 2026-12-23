@@ -160,7 +160,13 @@ export async function planTransitRoute(
   if (opcoes?.semPonte) params.set('ponte', '0');
   if (opcoes?.nivel !== undefined) params.set('nv', String(opcoes.nivel));
 
-  const res = await fetch(`/api/transit/plan-route?${params.toString()}`, { signal: AbortSignal.timeout(20_000), headers: cabecalhosAdmin() });
+  const pedir = () => fetch(`/api/transit/plan-route?${params.toString()}`, { signal: AbortSignal.timeout(20_000), headers: cabecalhosAdmin() });
+  let res = await pedir();
+  // 503 = o servidor acabou de arrancar ou tem fila: espera o que ele pede e tenta outra vez, sem mostrar erro
+  for (let i = 0; i < 3 && res.status === 503; i++) {
+    await new Promise((r) => setTimeout(r, Math.min(10, Number(res.headers.get('Retry-After')) || 3) * 1000));
+    res = await pedir();
+  }
   if (!res.ok) {
     throw new Error(`Falha ao calcular rota (${res.status})`);
   }

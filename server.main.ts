@@ -38,7 +38,7 @@ import { registarRotasPush } from './src/server/avisosPush';
 import { registarRotasPartilha } from './src/server/partilhaViagem';
 import { registarRotasAutocarroEmFalta } from './src/server/autocarroEmFalta';
 import { registarRotasComprovativo, registarPaginaComprovativo } from './src/server/comprovativoAtraso';
-import { planearViagem } from './src/server/planeador';
+import { planearViagem, PlaneadorAPreparar } from './src/server/planeador';
 import { registarProcura } from './src/server/procuraPlaneador';
 import { registarPaginasSeo, registarPrefixosIdioma } from './src/server/seo/paginas';
 import { paginaDaApp } from './src/server/seo/spa';
@@ -1830,6 +1830,7 @@ app.get('/api/transit/plan-route', async (req: Request, res: Response) => {
     return res.json(routeData);
   } catch (err: any) {
     if (err instanceof FilaCheia) { res.setHeader('Retry-After', '10'); return res.status(503).json({ error: 'Muitos pedidos de percurso agora. Tenta daqui a pouco.' }); }
+    if (err instanceof PlaneadorAPreparar) { res.setHeader('Retry-After', '3'); return res.status(503).json({ error: 'A preparar os percursos. Tenta daqui a uns segundos.' }); }
     console.error('[Plan Route API] Erro:', err);
     return res.status(500).json({ error: 'Erro ao planear rota de transporte público.', details: err.message });
   }

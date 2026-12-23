@@ -8,9 +8,12 @@
 // próximas). A base muda quando os dados diários são trocados: o índice é reconstruído em
 // segundo plano, aos poucos, sem bloquear o servidor.
 // =====================================================================================
-import { getDatabase } from './db/gtfsDatabase';
+import path from 'node:path';
+import { getDatabase, getAppState, DB_FILE } from './db/gtfsDatabase';
+import { chaveDoIndice, guardarIndice, lerIndice } from './planeadorIndiceDisco';
 import { NAO, type CamadaTempoReal, type RtPadrao } from './tempoRealPlaneador';
 
+const FICHEIRO_INDICE = path.join(path.dirname(DB_FILE), 'planeador.indice');
 const MARGEM = 120; // segundos entre sair de uma viagem e entrar noutra
 /**
  * Margem quando as duas viagens do transbordo têm previsões em direto do operador (a que se deixa e a que se apanha): as horas já
@@ -128,7 +131,7 @@ export function indicePronto(): Indice | null {
   if (atual && atual.db === db) return atual;
   if (!aConstruir && Date.now() - ultimaFalha > 60 * 1000) {
     aConstruir = true;
-    construir(db)
+    lerOuConstruir(db)
       .then((ix) => { atual = ix; estadoIndice = `pronto (${ix.padroes.length} padrões, ${ix.stopId.length} paragens, ${ix.construidoEm} ms)`; console.log(`[Planeador] índice ${estadoIndice}`); })
       .catch((e) => { ultimaFalha = Date.now(); estadoIndice = `falhou: ${e?.message || e}`; console.warn('[Planeador] índice:', e?.message || e); })
       .finally(() => { aConstruir = false; });
@@ -151,6 +154,25 @@ export async function esperarIndice(maxMs = 20_000): Promise<Indice | null> {
   }
   return ix;
 }
+
+/** O índice guardado em disco para esta base e este código; se não houver, constrói-se e guarda-se para o próximo arranque */
+async function lerOuConstruir(db: unknown): Promise<Indice> {
+  const t0 = Date.now();
+  estadoIndice = 'a construir…';
+  const chave = chaveDoIndice(db, getAppState<string>('dataset_built_at'));
+  if (chave) {
+    try {
+      const guardado = await lerIndice(FICHEIRO_INDICE, chave, db);
+      if (guardado) { guardado.construidoEm = Date.now() - t0; console.log('[Planeador] índice lido do disco'); return guardado; }
+    } catch (e: any) { console.warn('[Planeador] índice guardado:', e?.message || e); }
+  }
+  const ix = await construir(db);
+  if (chave) guardarIndice(FICHEIRO_INDICE, chave, ix).catch((e) => console.warn('[Planeador] guardar o índice:', e?.message || e));
+  return ix;
+}
+
+/** Está a ser preparado (arranque ou base nova sem índice anterior)? */
+export const indiceAPreparar = () => !atual && aConstruir;
 
 async function construir(dbAny: any): Promise<Indice> {
   const t0 = Date.now();
