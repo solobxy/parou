@@ -134,7 +134,7 @@ export function PrivacidadeEn() {
         <PreferenciaContagem />
         <p>
           <strong>Ratings (optional).</strong> After you use PAROU on three different days, we may ask how many stars you give it. If you answer, we store
-          the rating, the text you write, the date, the language and whether you use the app or the website, with an encrypted number so we do not count
+          the rating, what you tell us went wrong, the text you write, the date, the language and whether you use the app or the website, with an encrypted number so we do not count
           you twice. We do not store your name, email or IP address, and only the PAROU administration reads them. Please do not write personal data in the text.
         </p>
         <p>

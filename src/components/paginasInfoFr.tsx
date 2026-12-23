@@ -138,7 +138,7 @@ export function PrivacidadeFr() {
         <PreferenciaContagem />
         <p>
           <strong>Évaluations (facultatif).</strong> Après trois jours d’utilisation différents, nous pouvons vous demander combien d’étoiles vous donnez à PAROU.
-          Si vous répondez, nous conservons la note, le texte écrit, la date, la langue et si vous utilisez l’application ou le site, avec un numéro chiffré pour
+          Si vous répondez, nous conservons la note, ce qui n’a pas marché selon vous, le texte écrit, la date, la langue et si vous utilisez l’application ou le site, avec un numéro chiffré pour
           ne pas vous compter deux fois. Nous ne conservons ni votre nom, ni votre e-mail, ni votre adresse IP, et seule l’administration de PAROU les lit. N’écrivez pas de données personnelles dans le texte.
         </p>
         <p>

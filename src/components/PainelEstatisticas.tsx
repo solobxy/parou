@@ -262,7 +262,8 @@ const CartaoSeguranca: React.FC = () => {
   );
 };
 
-interface ResumoAvaliacoes { funil?: { viram: number; fecharam: number; apoioViram: number; apoioTocaram: number }; total: number; media: number | null; ultimos30Dias: { total: number; media: number | null }; porEstrela: Record<string, number>; comTexto: number; opinioes: Array<{ id: string; criado: number; estrelas: number; texto: string; lingua: string; origem: string }> }
+interface ResumoAvaliacoes { funil?: { viram: number; fecharam: number; apoioViram: number; apoioTocaram: number }; total: number; media: number | null; ultimos30Dias: { total: number; media: number | null }; porEstrela: Record<string, number>; porMotivo?: Record<string, number>; comTexto: number; opinioes: Array<{ id: string; criado: number; estrelas: number; texto: string; motivos?: string; lingua: string; origem: string }> }
+const NOME_MOTIVO: Record<string, string> = { horarios: 'Horários', percursos: 'Percursos', localizacao: 'Localização', lenta: 'Está lenta', outro: 'Outro' };
 const ORIGEM_AVALIACAO: Record<string, string> = { android: 'app Android', instalada: 'app instalada', site: 'site' };
 
 /** Estrelas e opiniões dadas no cartão que aparece a quem usa a PAROU em 3 dias diferentes */
@@ -293,14 +294,21 @@ const Avaliacoes: React.FC = () => {
             <Valor rotulo="Últimos 30 dias" valor={media(r.ultimos30Dias.media)} sub={`${num(r.ultimos30Dias.total)} ${r.ultimos30Dias.total === 1 ? 'resposta' : 'respostas'}`} />
           </div>
           <ul className="mt-4 space-y-2.5">{[5, 4, 3, 2, 1].map((n) => <BarraH key={n} nome={n === 1 ? '1 estrela' : `${n} estrelas`} valor={r.porEstrela[n] || 0} total={r.total} />)}</ul>
+          {r.porMotivo && Object.keys(r.porMotivo).length > 0 && (
+            <div className="mt-4 pt-4 border-t border-[#E6E6E3]" data-teste="painel-motivos">
+              <h4 className="text-[13px] font-bold uppercase tracking-[0.1em] text-[#5C5C5C]">O que falhou (3 estrelas ou menos)</h4>
+              <ul className="mt-2.5 space-y-2.5">{Object.entries(r.porMotivo).sort((a, b) => b[1] - a[1]).map(([m, n]) => <BarraH key={m} nome={NOME_MOTIVO[m] || m} valor={n} total={(r.porEstrela[1] || 0) + (r.porEstrela[2] || 0) + (r.porEstrela[3] || 0)} />)}</ul>
+            </div>
+          )}
           {r.opinioes.length > 0 && (
             <div className="mt-4 pt-4 border-t border-[#E6E6E3]">
-              <h4 className="text-[13px] font-bold uppercase tracking-[0.1em] text-[#5C5C5C]">Opiniões ({num(r.comTexto)})</h4>
+              <h4 className="text-[13px] font-bold uppercase tracking-[0.1em] text-[#5C5C5C]">Opiniões ({num(r.opinioes.length)})</h4>
               <ul className="mt-2 divide-y divide-[#E6E6E3]">
                 {(todas ? r.opinioes : r.opinioes.slice(0, 5)).map((o) => (
                   <li key={o.id} className="py-2.5">
                     <p className="text-[13px] text-[#5C5C5C]"><b className="text-[#111111]">{o.estrelas}/5</b> · {new Date(o.criado).toLocaleDateString('pt-PT')} · {ORIGEM_AVALIACAO[o.origem] || o.origem}{o.lingua !== 'pt' ? ` · ${NOME_IDIOMA[o.lingua] || o.lingua}` : ''}</p>
-                    <p className="mt-0.5 text-[15px] leading-snug text-[#111111] whitespace-pre-line break-words">{o.texto}</p>
+                    {o.motivos && <p className="mt-0.5 text-[14px] font-semibold text-[#111111]">{o.motivos.split(',').map((m) => NOME_MOTIVO[m] || m).join(' · ')}</p>}
+                    {o.texto && <p className="mt-0.5 text-[15px] leading-snug text-[#111111] whitespace-pre-line break-words">{o.texto}</p>}
                   </li>
                 ))}
               </ul>

@@ -71,3 +71,22 @@ test('contagens: uma pessoa conta uma vez, e os dias vêm só do próprio númer
   assert.deepEqual(diasDeUso(outro, 3), []);
   assert.deepEqual(diasDeUso("' OR 1=1 --", 3), []);
 });
+test('o que falhou: só motivos conhecidos, não se perde com o texto e desaparece com 4 ou 5 estrelas', async () => {
+  const { guardarAvaliacao, resumoAvaliacoes } = await import('../src/server/avaliacoes');
+  const { base } = await import('../src/server/comunidade/baseDados');
+  const t0 = Date.parse('2027-06-01T12:00:00Z');
+  const de = (id: string) => (base().prepare('SELECT motivos FROM avaliacoes WHERE id = ?').get(id) as any).motivos;
+  const id = guardarAvaliacao({ pessoa: 'm', estrelas: 3 }, t0);
+  assert.equal(de(id), '');
+  guardarAvaliacao({ pessoa: 'm', estrelas: 3, motivos: ['lenta', 'horarios', 'lenta', "x'; DROP TABLE avaliacoes; --", 7] }, t0 + 1);
+  assert.equal(de(id), 'horarios,lenta');
+  guardarAvaliacao({ pessoa: 'm', estrelas: 2, texto: 'a 8003' }, t0 + 2); // versão antiga da app: sem lista
+  assert.equal(de(id), 'horarios,lenta');
+  assert.deepEqual(resumoAvaliacoes(t0 + 3).porMotivo, { horarios: 1, lenta: 1 });
+  assert.equal((resumoAvaliacoes(t0 + 3).opinioes[0] as any).motivos, 'horarios,lenta');
+  guardarAvaliacao({ pessoa: 'm', estrelas: 3, motivos: [] }, t0 + 4);
+  assert.equal(de(id), '');
+  guardarAvaliacao({ pessoa: 'm', estrelas: 3, motivos: ['outro'] }, t0 + 5);
+  guardarAvaliacao({ pessoa: 'm', estrelas: 5, motivos: ['outro'] }, t0 + 6);
+  assert.equal(de(id), '');
+});

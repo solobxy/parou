@@ -145,7 +145,7 @@ function Privacidade() {
         <PreferenciaContagem />
         <p>
           <strong>Avaliações (opcional).</strong> Depois de usares a PAROU em três dias diferentes, podemos perguntar-te quantas estrelas lhe dás. Se
-          responderes, guardamos a nota, o texto que escreveres, a data, o idioma e se usas a app ou o site, com um número cifrado para não te contarmos
+          responderes, guardamos a nota, o que nos disseres que falhou, o texto que escreveres, a data, o idioma e se usas a app ou o site, com um número cifrado para não te contarmos
           duas vezes. Não guardamos o teu nome, o email nem o IP, e só a administração as lê. Não escrevas dados pessoais no texto.
         </p>
         <p>

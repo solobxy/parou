@@ -138,7 +138,7 @@ export function PrivacidadeDe() {
         <PreferenciaContagem />
         <p>
           <strong>Bewertungen (freiwillig).</strong> Wenn du PAROU an drei verschiedenen Tagen genutzt hast, fragen wir dich vielleicht, wie viele Sterne du
-          vergibst. Wenn du antwortest, speichern wir die Bewertung, deinen Text, das Datum, die Sprache und ob du die App oder die Website nutzt, dazu eine
+          vergibst. Wenn du antwortest, speichern wir die Bewertung, was laut dir nicht funktioniert hat, deinen Text, das Datum, die Sprache und ob du die App oder die Website nutzt, dazu eine
           verschlüsselte Nummer, damit du nicht doppelt zählst. Name, E-Mail und IP-Adresse speichern wir nicht, und nur die Verwaltung von PAROU liest die Bewertungen. Schreib bitte keine persönlichen Daten in den Text.
         </p>
         <p>

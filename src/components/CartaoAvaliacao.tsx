@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Star } from 'lucide-react';
+import { Check, Star } from 'lucide-react';
 import { BotaoFechar } from './BotaoFechar';
 import { idioma, t } from '../i18n';
 import { SUPPORT_URL } from '../config/ligacoes';
@@ -14,6 +14,11 @@ const ESPERA_ABERTA_MS = 25_000;
 const ESPERA_PARADA_MS = 4_000;
 
 const NOMES = ['', 'Muito má', 'Má', 'Razoável', 'Boa', 'Muito boa'];
+
+/** O que falhou, para quem dá 3 estrelas ou menos (as chaves são as do servidor: MOTIVOS em avaliacoes.ts) */
+const MOTIVOS = [['horarios', 'Horários'], ['percursos', 'Percursos'], ['localizacao', 'Localização'], ['lenta', 'Está lenta'], ['outro', 'Outro']] as const;
+/** Várias escolhas seguidas vão num só pedido */
+const ESPERA_MOTIVOS_MS = 700;
 
 const Estrelas: React.FC<{ valor: number; onEscolher: (n: number) => void; tamanho: string }> = ({ valor, onEscolher, tamanho }) => (
   <div className="flex items-center" role="group" aria-label={t('De 1 a 5 estrelas')}>
@@ -33,10 +38,10 @@ const Estrelas: React.FC<{ valor: number; onEscolher: (n: number) => void; taman
   </div>
 );
 
-function enviar(estrelas: number, texto: string): Promise<boolean> {
+function enviar(estrelas: number, texto: string, motivos?: string[]): Promise<boolean> {
   return fetch('/api/avaliacao', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', keepalive: true,
-    body: JSON.stringify({ estrelas, texto, lingua: idioma, origem: origemDaVisita() }),
+    body: JSON.stringify({ estrelas, texto, motivos, lingua: idioma, origem: origemDaVisita() }),
   }).then((r) => r.ok).catch(() => false);
 }
 
@@ -49,6 +54,8 @@ export const CartaoAvaliacao: React.FC<{ pausado: boolean }> = ({ pausado }) => 
   const [fase, setFase] = useState<'nada' | 'cartao' | 'texto' | 'fim'>('nada');
   const [estrelas, setEstrelas] = useState(0);
   const [texto, setTexto] = useState('');
+  const [motivos, setMotivos] = useState<string[]>([]);
+  const porGuardar = useRef<{ id: ReturnType<typeof setTimeout>; mandar: () => void } | null>(null);
   const [aEnviar, setAEnviar] = useState(false);
   const [falhou, setFalhou] = useState(false);
   const pausadoRef = useRef(pausado);
@@ -100,6 +107,14 @@ export const CartaoAvaliacao: React.FC<{ pausado: boolean }> = ({ pausado }) => 
 
   if (fase === 'nada') return null;
 
+  // As escolhas guardam-se sozinhas, como as estrelas: quem fecha sem carregar em «Enviar» também conta
+  const guardarJa = () => { const g = porGuardar.current; if (!g) return; clearTimeout(g.id); porGuardar.current = null; g.mandar(); };
+  const trocarMotivo = (m: string) => {
+    const novos = motivos.includes(m) ? motivos.filter((x) => x !== m) : [...motivos, m];
+    setMotivos(novos);
+    if (porGuardar.current) clearTimeout(porGuardar.current.id);
+    porGuardar.current = { id: setTimeout(guardarJa, ESPERA_MOTIVOS_MS), mandar: () => { void enviar(estrelas, '', novos); } };
+  };
   const fechar = () => {
     if (fase === 'cartao') { guardarEstado(depoisDePedir(lerEstado(), hojeLisboa(), false)); contarAvaliacao('pedido_fechado'); }
     setFase('nada');
@@ -108,12 +123,15 @@ export const CartaoAvaliacao: React.FC<{ pausado: boolean }> = ({ pausado }) => 
     setEstrelas(n);
     if (fase === 'cartao') guardarEstado(depoisDePedir(lerEstado(), hojeLisboa(), true));
     setFase('texto');
-    void enviar(n, '');
+    if (porGuardar.current) { clearTimeout(porGuardar.current.id); porGuardar.current = null; }
+    if (n > 3) setMotivos([]);
+    void enviar(n, '', n > 3 ? [] : motivos);
   };
   const mandarTexto = async () => {
     setAEnviar(true);
     setFalhou(false);
-    const ok = await enviar(estrelas, texto);
+    if (porGuardar.current) { clearTimeout(porGuardar.current.id); porGuardar.current = null; }
+    const ok = await enviar(estrelas, texto, motivos);
     setAEnviar(false);
     if (ok) setFase('fim'); else setFalhou(true);
   };
@@ -139,11 +157,11 @@ export const CartaoAvaliacao: React.FC<{ pausado: boolean }> = ({ pausado }) => 
     <Folha
       aberta
       titulo={fase === 'fim' ? t('Obrigado!') : t('A tua opinião')}
-      onFechar={() => setFase('nada')}
+      onFechar={() => { guardarJa(); setFase('nada'); }}
       rodape={fase === 'texto' ? (
         <div className="flex items-center gap-3">
-          <button type="button" onClick={() => setFase('fim')} className="h-12 px-4 text-[15px] font-semibold text-[#111111] cursor-pointer" data-teste="avaliacao-sem-texto">{t('Não, obrigado')}</button>
-          <button type="button" onClick={mandarTexto} disabled={aEnviar || !texto.trim()} data-teste="avaliacao-enviar" className="flex-1 h-12 rounded-full bg-[#FF6B1A] text-[#111111] text-[15px] font-bold cursor-pointer disabled:opacity-50">{aEnviar ? t('A enviar…') : t('Enviar')}</button>
+          <button type="button" onClick={() => { guardarJa(); setFase('fim'); }} className="h-12 px-4 text-[15px] font-semibold text-[#111111] cursor-pointer" data-teste="avaliacao-sem-texto">{t('Não, obrigado')}</button>
+          <button type="button" onClick={mandarTexto} disabled={aEnviar || (!texto.trim() && !motivos.length)} data-teste="avaliacao-enviar" className="flex-1 h-12 rounded-full bg-[#FF6B1A] text-[#111111] text-[15px] font-bold cursor-pointer disabled:opacity-50">{aEnviar ? t('A enviar…') : t('Enviar')}</button>
         </div>
       ) : undefined}
     >
@@ -153,14 +171,29 @@ export const CartaoAvaliacao: React.FC<{ pausado: boolean }> = ({ pausado }) => 
             <Estrelas valor={estrelas} onEscolher={escolher} tamanho="w-11 h-11" />
             <span className="text-[14px] font-semibold text-[#5C5C5C]">{t(NOMES[estrelas])}</span>
           </div>
+          {!boa && (
+            <div role="group" aria-labelledby="avaliacao-motivos-titulo" data-teste="avaliacao-motivos">
+              <p id="avaliacao-motivos-titulo" className="text-[15px] font-semibold text-[#111111]">{t('O que falhou?')} <span className="font-normal text-[#5C5C5C]">{t('Podes escolher vários')}</span></p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {MOTIVOS.map(([m, nome]) => {
+                  const sim = motivos.includes(m);
+                  return (
+                    <button key={m} type="button" aria-pressed={sim} onClick={() => trocarMotivo(m)} data-teste={`motivo-${m}`} className={`h-11 px-4 rounded-full border text-[15px] font-semibold cursor-pointer inline-flex items-center gap-1.5 active:scale-95 transition-transform ${sim ? 'bg-[#111111] border-[#111111] text-[#FFFFFF]' : 'bg-[#FFFFFF] border-[#5C5C5C] text-[#111111]'}`}>
+                      {sim && <Check className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />}{t(nome)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <label className="block">
-            <span className="block text-[15px] font-semibold text-[#111111]">{boa ? t('O que falta ou o que mudavas?') : t('O que correu mal?')} <span className="font-normal text-[#5C5C5C]">{t('(opcional)')}</span></span>
+            <span className="block text-[15px] font-semibold text-[#111111]">{boa ? t('O que falta ou o que mudavas?') : t('Queres contar mais?')} <span className="font-normal text-[#5C5C5C]">{t('(opcional)')}</span></span>
             <textarea
               value={texto}
               onChange={(e) => setTexto(e.target.value.slice(0, 800))}
-              rows={4}
+              rows={boa ? 4 : 3}
               data-teste="avaliacao-caixa"
-              placeholder={t('Ex.: a linha que usas, um ecrã confuso, algo que gostavas de ter')}
+              placeholder={boa ? t('Ex.: a linha que usas, um ecrã confuso, algo que gostavas de ter') : t('Ex.: a linha e a paragem onde a hora estava errada')}
               className="mt-1.5 w-full rounded-[12px] border border-[#D5D5D0] bg-[#FFFFFF] px-3 py-2.5 text-[16px] leading-snug text-[#111111] placeholder-[#5C5C5C] resize-none"
             />
           </label>

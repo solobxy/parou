@@ -1,5 +1,5 @@
 // Avaliações da app (1 a 5 estrelas e uma opinião livre), pedidas pelo cartão src/components/CartaoAvaliacao.tsx.
-// São anónimas: guarda-se a nota, o texto, a língua, de onde veio (site, app instalada, Android) e a versão cifrada do número
+// São anónimas: guarda-se a nota, o texto, o que falhou, a língua, de onde veio (site, app instalada, Android) e a versão cifrada do número
 // de visita, só para a mesma pessoa não contar duas vezes. Não se guarda o IP nem a conta. Só a administração as lê.
 import type { Express, Request, Response } from 'express';
 import crypto from 'crypto';
@@ -8,6 +8,8 @@ import { dentroDoLimite, ipDe } from './limites';
 import { diasDeUso } from './estatisticas';
 
 const ORIGENS = new Set(['android', 'instalada', 'site']);
+/** Botões de «O que falhou?», para quem dá 3 estrelas ou menos */
+export const MOTIVOS = ['horarios', 'percursos', 'localizacao', 'lenta', 'outro'] as const;
 const LINGUAS = /^[a-z]{2}$/;
 const MAX_TEXTO = 800;
 /** Uma resposta nova da mesma pessoa em menos de 20 dias corrige a anterior em vez de contar outra vez */
@@ -24,24 +26,28 @@ function bd() {
       CREATE INDEX IF NOT EXISTS avaliacoes_pessoa ON avaliacoes(pessoa, criado);
       CREATE TABLE IF NOT EXISTS avaliacao_eventos (
         evento TEXT NOT NULL, pessoa TEXT NOT NULL, dia TEXT NOT NULL, PRIMARY KEY (evento, pessoa, dia)) WITHOUT ROWID;`);
+    // coluna de 23/12/2026: as bases antigas não a têm
+    if (!(b.prepare('PRAGMA table_info(avaliacoes)').all() as Array<{ name: string }>).some((c) => c.name === 'motivos')) b.exec("ALTER TABLE avaliacoes ADD COLUMN motivos TEXT NOT NULL DEFAULT ''");
     pronta = b;
   }
   return b;
 }
 
-export function guardarAvaliacao(a: { pessoa: string; estrelas: number; texto?: string; lingua?: string; origem?: string }, agora = Date.now()): string {
+export function guardarAvaliacao(a: { pessoa: string; estrelas: number; texto?: string; motivos?: unknown; lingua?: string; origem?: string }, agora = Date.now()): string {
   const b = bd();
   const texto = String(a.texto || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, MAX_TEXTO);
+  // Sem lista de motivos fica a que já lá estava; quem sobe para 4 ou 5 estrelas deixa de ter motivos
+  const motivos = a.estrelas > 3 ? '' : Array.isArray(a.motivos) ? MOTIVOS.filter((m) => (a.motivos as unknown[]).includes(m)).join(',') : null;
   const lingua = LINGUAS.test(String(a.lingua)) ? String(a.lingua) : 'pt';
   const origem = ORIGENS.has(String(a.origem)) ? String(a.origem) : 'site';
   const ant = b.prepare('SELECT id FROM avaliacoes WHERE pessoa = ? AND criado > ? ORDER BY criado DESC LIMIT 1').get(a.pessoa, agora - JANELA_MS) as { id: string } | undefined;
   if (ant) {
     // O 1.º pedido leva só as estrelas; o 2.º junta o texto. Um pedido sem texto não apaga o que já lá está.
-    b.prepare("UPDATE avaliacoes SET estrelas = ?, texto = CASE WHEN ? = '' THEN texto ELSE ? END WHERE id = ?").run(a.estrelas, texto, texto, ant.id);
+    b.prepare("UPDATE avaliacoes SET estrelas = ?, texto = CASE WHEN ? = '' THEN texto ELSE ? END, motivos = COALESCE(?, motivos) WHERE id = ?").run(a.estrelas, texto, texto, motivos, ant.id);
     return ant.id;
   }
   const id = crypto.randomUUID();
-  b.prepare('INSERT INTO avaliacoes (id, pessoa, criado, estrelas, texto, lingua, origem) VALUES (?,?,?,?,?,?,?)').run(id, a.pessoa, agora, a.estrelas, texto, lingua, origem);
+  b.prepare('INSERT INTO avaliacoes (id, pessoa, criado, estrelas, texto, lingua, origem, motivos) VALUES (?,?,?,?,?,?,?,?)').run(id, a.pessoa, agora, a.estrelas, texto, lingua, origem, motivos || '');
   return id;
 }
 
@@ -72,10 +78,12 @@ export function resumoAvaliacoes(agora = Date.now()) {
   };
   const porEstrela: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   for (const r of b.prepare('SELECT estrelas AS e, COUNT(*) AS n FROM avaliacoes GROUP BY estrelas').all() as Array<{ e: number; n: number }>) porEstrela[r.e] = Number(r.n);
+  const porMotivo: Record<string, number> = {};
+  for (const r of b.prepare("SELECT motivos FROM avaliacoes WHERE motivos <> ''").all() as Array<{ motivos: string }>) for (const m of r.motivos.split(',')) porMotivo[m] = (porMotivo[m] || 0) + 1;
   return {
-    ...conta(0), funil: funil(), ultimos30Dias: conta(agora - 30 * 24 * 3600_000), porEstrela,
+    ...conta(0), porMotivo, funil: funil(), ultimos30Dias: conta(agora - 30 * 24 * 3600_000), porEstrela,
     comTexto: Number((b.prepare("SELECT COUNT(*) AS n FROM avaliacoes WHERE texto <> ''").get() as { n: number }).n),
-    opinioes: b.prepare("SELECT id, criado, estrelas, texto, lingua, origem FROM avaliacoes WHERE texto <> '' ORDER BY criado DESC LIMIT 100").all(),
+    opinioes: b.prepare("SELECT id, criado, estrelas, texto, motivos, lingua, origem FROM avaliacoes WHERE texto <> '' OR motivos <> '' ORDER BY criado DESC LIMIT 100").all(),
   };
 }
 
@@ -113,10 +121,10 @@ export function registarRotasAvaliacoes(app: Express, opcoes: { eAdmin: (req: Re
     const estrelas = Number(req.body?.estrelas);
     if (!Number.isInteger(estrelas) || estrelas < 1 || estrelas > 5) return res.status(400).json({ erro: 'Escolhe de 1 a 5 estrelas.' });
     const ip = ipDe(req);
-    // Uma casa ou uma escola partilham o endereço: 12 por hora chega, e trava quem quiser encher a tabela
-    if (!dentroDoLimite(`avaliacao:${ip}`, 12, 3600_000) || !dentroDoLimite('avaliacao:todas', 2000, 3600_000)) return res.status(429).json({ erro: 'Demasiados pedidos.' });
+    // Uma casa ou uma escola partilham o endereço: 30 por hora chega (cada resposta leva até 3 ou 4 pedidos), e trava quem quiser encher a tabela
+    if (!dentroDoLimite(`avaliacao:${ip}`, 30, 3600_000) || !dentroDoLimite('avaliacao:todas', 2000, 3600_000)) return res.status(429).json({ erro: 'Demasiados pedidos.' });
     try {
-      guardarAvaliacao({ pessoa: resumirPessoa(req, ip), estrelas, texto: typeof req.body?.texto === 'string' ? req.body.texto : '', lingua: req.body?.lingua, origem: req.body?.origem });
+      guardarAvaliacao({ pessoa: resumirPessoa(req, ip), estrelas, texto: typeof req.body?.texto === 'string' ? req.body.texto : '', motivos: req.body?.motivos, lingua: req.body?.lingua, origem: req.body?.origem });
       return res.json({ ok: true });
     } catch (e: any) {
       console.error('[Avaliações]', e?.message || e);
