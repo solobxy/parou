@@ -90,6 +90,7 @@ export const ES: Record<string, string> = {
   'Percurso indisponível para esta linha.': 'Recorrido no disponible para esta línea.',
   'Mostra as paragens por ordem; as horas de passagem não estão disponíveis para esta linha.': 'Muestra las paradas en orden; las horas de paso no están disponibles para esta línea.',
   'Horário previsto': 'Horario previsto',
+  'Greve: confirma': 'Huelga: confírmalo',
   'Tempo real': 'Tiempo real',
   'Mais tarde': 'Más tarde',
   'Perto de ti': 'Cerca de ti',

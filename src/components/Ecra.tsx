@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Logo } from './Logo';
 import { LineChip } from './LineChip';
 import { t, LOCALE } from '../i18n';
+import { Plane } from 'lucide-react';
+import { formatTransitName } from '../utils/transitFormatter';
 import { fetchStopDepartures, type ApiStopDeparture } from '../services/transitApi';
 
 // Ecrã de partidas (parou.pt/ecra): as próximas partidas das paragens à volta de um sítio, para uma televisão na receção de um
@@ -12,6 +14,8 @@ import { fetchStopDepartures, type ApiStopDeparture } from '../services/transitA
 interface Partida extends ApiStopDeparture { paragem: string; em: number }
 const params = () => new URLSearchParams(window.location.search);
 const MAX_PARAGENS = 6;
+/** Quem está num hotel não sabe o que é «Campanhã»: diz-se primeiro se é metro, comboio ou autocarro */
+const localDe = (d: { mode?: string; paragem: string }) => [d.mode ? t(d.mode) : '', formatTransitName(d.paragem)].filter(Boolean).join(' · ');
 /** Altura de cada partida, em em: destino e paragem por baixo, com folga (em pé, 6% do ecrã não chegava e as linhas tocavam-se) */
 const ALTURA_LINHA = 3.8;
 const idsDoEndereco = () => (params().get('p') || '').split(',').map((x) => x.trim()).filter((x) => /^[\w.:|-]{2,80}$/.test(x)).slice(0, MAX_PARAGENS);
@@ -90,14 +94,15 @@ function Quadro({ ids }: { ids: string[] }) {
   const semRede = dados.length > 0 && agora - maisAntiga > 4 * 60_000;
   const nomes = Array.from(new Set(dados.filter((x) => x.lista.length).map((x) => x.nome)));
   const varias = nomes.length > 1;
-  const cor = claro ? { fundo: '#FFFFFF', texto: '#111111', suave: '#4A4A4A', risco: '#E2E2DE' } : { fundo: '#0E0E0F', texto: '#FFFFFF', suave: '#C9C9C6', risco: '#2B2B2E' };
+  const modos = Array.from(new Set(dados.flatMap((x) => x.lista.map((d) => d.mode)).filter(Boolean)));
+  const cor = claro ? { fundo: '#FFFFFF', texto: '#111111', suave: '#4A4A4A', risco: '#E2E2DE', aviso: '#B45309' } : { fundo: '#0E0E0F', texto: '#FFFFFF', suave: '#C9C9C6', risco: '#2B2B2E', aviso: '#FFB020' };
 
   return (
     <main className="fixed inset-0 flex flex-col overflow-hidden cursor-none" style={{ backgroundColor: cor.fundo, color: cor.texto, fontSize: 'clamp(12px, min(2.5vh, 3.6vw), 44px)' }} data-teste="ecra">
       <header className="shrink-0 flex items-center justify-between gap-[1em] px-[1.6em] pt-[1.1em] pb-[.8em]">
         <div className="min-w-0">
           <h1 className="font-extrabold tracking-[-0.03em] leading-tight truncate" style={{ fontSize: '2em' }}>{nome || dados[0]?.nome || t('Partidas')}</h1>
-          {varias && <p className="truncate" style={{ color: cor.suave }}>{nomes.join(' · ')}</p>}
+          {varias && <p className="truncate" style={{ color: cor.suave }}>{(modos.length > 1 ? modos.map((m) => t(m)) : nomes.map((n) => formatTransitName(n))).join(' · ')}</p>}
         </div>
         <time className="font-extrabold tabular-nums leading-none tracking-[-0.03em]" style={{ fontSize: '2.8em' }}>{horaLisboa(agora)}</time>
       </header>
@@ -105,17 +110,19 @@ function Quadro({ ids }: { ids: string[] }) {
         {partidas.map((d) => {
           const min = Math.max(0, Math.floor((d.em - agora) / 60_000));
           const vivo = d.state === 'Tempo Real';
+          // «garantido» circula; nos outros casos o comboio pode não aparecer e quem está à espera tem de o saber
+          const greve = !!d.greve && ['sem-servico', 'incerta', 'reduzido'].includes(d.greve.estado);
           return (
             <div key={`${d.line_id}|${d.destination}|${d.scheduled_time}|${d.paragem}`} className="flex items-center gap-[1em] portrait:gap-[.7em] border-t" style={{ borderColor: cor.risco, height: `${ALTURA_LINHA}em` }} data-teste="ecra-partida">
               <span className="shrink-0 origin-left" style={{ width: '4.2em', fontSize: '1em' }}><LineChip number={d.line_code} color={d.color} operatorName={d.operator} lineName={d.line_name} className="ecra-linha" /></span>
               <span className="flex-1 min-w-0">
-                <span className="block truncate font-bold leading-tight text-[1.45em] portrait:text-[1.25em]">{d.destination}</span>
-                {varias && <span className="block truncate leading-tight" style={{ color: cor.suave, fontSize: '.85em' }}>{d.paragem}</span>}
+                <span className="block truncate font-bold leading-tight text-[1.45em] portrait:text-[1.25em]">{d.destination}{/aeroporto/i.test(d.destination) && <Plane className="inline-block ml-[.4em] align-[-.08em]" style={{ width: '.85em', height: '.85em' }} aria-hidden="true" />}</span>
+                {varias && <span className="block truncate leading-tight" style={{ color: cor.suave, fontSize: '.85em' }}>{localDe(d)}</span>}
               </span>
               <span className="shrink-0 text-right leading-none">
                 <span className="block font-extrabold tabular-nums tracking-[-0.03em]" style={{ fontSize: '1.7em' }}>{min < 1 ? t('agora') : min < 60 ? `${min} min` : horaLisboa(d.em)}</span>
-                <span className="inline-flex items-center gap-[.4em] mt-[.35em]" style={{ color: cor.suave, fontSize: '.8em' }}>
-                  {vivo && <span className="inline-block rounded-full bg-[#22C55E]" style={{ width: '.6em', height: '.6em' }} aria-hidden="true" />}{vivo ? t('Tempo real') : t('Horário')}
+                <span className="inline-flex items-center gap-[.4em] mt-[.35em]" style={{ color: greve ? cor.aviso : cor.suave, fontWeight: greve ? 700 : undefined, fontSize: '.8em' }}>
+                  {vivo && !greve && <span className="inline-block rounded-full bg-[#22C55E]" style={{ width: '.6em', height: '.6em' }} aria-hidden="true" />}{greve ? t('Greve: confirma') : vivo ? t('Tempo real') : t('Horário')}
                 </span>
               </span>
             </div>

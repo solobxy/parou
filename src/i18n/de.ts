@@ -104,6 +104,7 @@ export const DE: Record<string, string> = {
   'Mostra as paragens por ordem; as horas de passagem não estão disponíveis para esta linha.': 'Die Haltestellen werden der Reihe nach angezeigt; Durchfahrtszeiten sind für diese Linie nicht verfügbar.',
   'Encolher a lista e ver o mapa ': 'Liste verkleinern und Karte anzeigen',
   'Horário previsto': 'Planmäßig',
+  'Greve: confirma': 'Streik: bitte prüfen',
   'Tempo real': 'Echtzeit',
   'Mais tarde': 'Später',
   'Perto de ti': 'In deiner Nähe',

@@ -90,6 +90,7 @@ export const NL: Record<string, string> = {
   'Percurso indisponível para esta linha.': 'Route niet beschikbaar voor deze lijn.',
   'Mostra as paragens por ordem; as horas de passagem não estão disponíveis para esta linha.': 'Toont de haltes op volgorde; tijden per halte zijn voor deze lijn niet beschikbaar.',
   'Horário previsto': 'Geplande tijd',
+  'Greve: confirma': 'Staking: controleer',
   'Tempo real': 'Realtime',
   'Mais tarde': 'Later',
   'Perto de ti': 'Dicht bij jou',
