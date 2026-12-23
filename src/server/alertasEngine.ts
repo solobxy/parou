@@ -1265,7 +1265,7 @@ export function quandoFixo(iso: string | null | undefined): string {
   if (!iso) return '';
   const dt = DateTime.fromISO(String(iso), { zone: ZONA });
   if (!dt.isValid) return '';
-  return dt.setLocale('pt-PT').toFormat("cccc, d 'de' LLLL 'às' HH:mm").replace(/-feira/, '');
+  return dt.setLocale('pt-PT').toFormat(dt.hour || dt.minute ? "cccc, d 'de' LLLL 'às' HH:mm" : "cccc, d 'de' LLLL").replace(/-feira/, '');
 }
 
 /** Hora relativa ("amanhã às 07:00"), só para notificações push, que se leem no momento */
@@ -1279,7 +1279,7 @@ function quandoCurto(iso: string | null | undefined): string {
   if (dias === 0) return `hoje às ${hora}`;
   if (dias === 1) return `amanhã às ${hora}`;
   if (dias === -1) return `desde ontem às ${hora}`;
-  return dt.setLocale('pt-PT').toFormat("cccc, d 'de' LLLL 'às' HH:mm");
+  return dt.setLocale('pt-PT').toFormat(dt.hour || dt.minute ? "cccc, d 'de' LLLL 'às' HH:mm" : "cccc, d 'de' LLLL");
 }
 
 /**
@@ -1377,7 +1377,7 @@ export async function candidatosPush(opcoes: { canal?: boolean } = {}): Promise<
       pausaHoras: greve ? 36 : 4,
       ...(greve && Number.isFinite(inicioMs) ? { dia: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon' }).format(new Date(inicioMs)) } : {}),
       titulo: greve ? `Greve · ${nomeOp}` : nomeOp,
-      corpo: `${titulo.slice(0, 140)}${quando}`,
+      corpo: `${cortarNaPalavra(titulo, canal ? 170 : 140)}${canal && RE_DIA_ESCRITO.test(semAcentos(titulo)) ? '' : quando}`,
       distritos: distritosAviso,
       urgente: false,
       url: '/alertas',
@@ -1545,6 +1545,14 @@ export async function obterGreves(): Promise<{ atualizado: string; greves: Greve
 // Mudanças de horários e percursos anunciadas pelos operadores, para o resumo do dia na Comunidade
 // ---------------------------------------------------------------------------------
 export interface MudancaServico { id: string; operador: string; titulo: string; peso: number; natal: boolean; inicioMs: number }
+/** Corta um título comprido no fim de uma palavra, com reticências (nunca «no regresso às au») */
+export function cortarNaPalavra(x: string, max: number): string {
+  if (x.length <= max) return x;
+  const c = x.slice(0, max - 1);
+  return `${c.slice(0, Math.max(c.lastIndexOf(' '), Math.floor(max * 0.6))).replace(/[\s,;:.–-]+$/, '').replace(/\s+(e|a|o|as|os|de|da|do|das|dos|no|na|nos|nas|em|ao|aos|à|às|para|por|com)$/i, '')}…`;
+}
+/** O título já diz o dia («de 31 de dezembro») */
+const RE_DIA_ESCRITO = /\b\d{1,2} (de )?(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b/;
 const PESO_MUDANCA: Record<string, number> = {
   'novo horário': 5, 'alteração de horário': 5, 'cancelamento': 5, 'linha suspensa': 5, 'reforço de serviço': 4, 'paragem encerrada': 3, 'alteração de percurso': 3, 'interrupção': 4, 'desvio': 2, 'obras': 2,
 };
@@ -1555,13 +1563,17 @@ export async function mudancasDeServico(): Promise<MudancaServico[]> {
   for (const a of lista as any[]) {
     if (a.status !== 'Ativo' && a.status !== 'Futuro') continue;
     const bruto = String(a['título'] || '');
+    if (a.tipo === 'greve' || /\bgreve\b/.test(semAcentos(bruto))) continue; // as greves têm publicação própria
     const natal = RE_NATAL.test(semAcentos(bruto)) && !/preco|condicionamento/.test(semAcentos(bruto));
     const peso = (PESO_MUDANCA[a.tipo] || 0) + (natal ? 6 : 0);
     if (!peso || /reposto a normalidade|retoma de percurso|restabelecido/.test(semAcentos(bruto))) continue;
     const inicioMs = Date.parse(String(a.start_datetime || ''));
     if (!Number.isFinite(inicioMs)) continue;
     // «Almada | 3008, 3012…: Desvio de percurso» -> «Almada, 3008, 3012…: Desvio de percurso»; os que gritam ficam em letra normal
-    const titulo = semGritar(bruto.replace(/\s+/g, ' ').trim()).replace(/\s+[|–-]\s+/g, ', ').replace(/\s+:/g, ':').slice(0, 110);
+    const op = String(a.operador || '');
+    let titulo = cortarNaPalavra(semGritar(bruto.replace(/\s+/g, ' ').trim()).replace(/\s+[|–-]\s+/g, ', ').replace(/\s+:/g, ':'), 110);
+    // «CP: CP, alterações…» -> «CP: Alterações…»
+    if (op && semAcentos(titulo).startsWith(`${semAcentos(op)}, `)) titulo = titulo.slice(op.length + 2).replace(/^./, (x) => x.toUpperCase());
     // «Carreira nº: 040» não diz o que muda
     if (titulo.length < 18 || /^carreiras? n/i.test(titulo)) continue;
     saida.push({ id: String(a.id), operador: String(a.operador || ''), titulo, peso: peso + Math.min(3, (a.linhas?.length || 0) / 5), natal, inicioMs });

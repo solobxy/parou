@@ -7,7 +7,7 @@
 //   • festas e épocas do ano (Natal, Páscoa, 25 de Abril, Santos Populares…, ver src/utils/festas.ts): uma vez por ano,
 //     na janela de horas de cada uma, com imagem própria; depois das greves e antes do «Amanhã é feriado».
 import type { PostAviso, IncendioGrave } from './avisosTextos';
-import { postIncendios, postAvisosTempo, postGreve, postFeriado, postFesta, postLembreteGreve, postLinhasNovas, postMudancas, postPerturbacao, zonasDoAvisoTempo } from './avisosTextos';
+import { escolherMudancas, postIncendios, postAvisosTempo, postGreve, postFeriado, postFesta, postLembreteGreve, postLinhasNovas, postMudancas, postPerturbacao, zonasDoAvisoTempo } from './avisosTextos';
 import type { LinhasNovas } from './linhasNovas';
 import type { Festa } from '../../utils/festas';
 import { chaveIpmaEstavel, type EstadoTempoEvento, type NivelTempo } from './avisosTempoEstado';
@@ -46,7 +46,7 @@ export interface FeriadoLike {
 }
 
 /** Mudança anunciada por um operador (horário, percurso, paragem fechada…) */
-export interface MudancaLike { id: string; operador: string; titulo: string; natal: boolean; inicioMs: number }
+export interface MudancaLike { id: string; operador: string; titulo: string; natal: boolean; inicioMs: number; peso?: number }
 
 export interface EstadoAvisos {
   agoraMs: number;
@@ -317,7 +317,7 @@ export function decidirAvisos(
     const mudancasNovas = (e.mudancas || []).filter((m) => !s.jaPublicados.has(`mud:${m.id}`));
     const paraMostrar = mudancasNovas.filter((m) => m.inicioMs - s.agoraMs < 14 * 24 * HORA && s.agoraMs - m.inicioMs < 4 * 24 * HORA);
     const natal = paraMostrar.some((m) => m.natal);
-    const haMudancas = s.hora >= LIMITES.MUDANCAS_DE && s.hora < LIMITES.MUDANCAS_ATE && (paraMostrar.length >= 2 || natal)
+    const haMudancas = s.hora >= LIMITES.MUDANCAS_DE && s.hora < LIMITES.MUDANCAS_ATE && paraMostrar.length >= 2 && (natal || paraMostrar.length >= 4 || paraMostrar.some((m) => (m.peso ?? 5) >= 5))
       && s.agoraMs - (s.ultimoPorGrupo.get('mudancas') || 0) >= LIMITES.MUDANCAS_INTERVALO_MS;
     const linhas = dia && s.hora >= 10 ? (e.linhasNovas || []).find((l) => !s.jaPublicados.has(`linhas:${l.id}`)) : undefined;
     const base = (c: CandidatoLike) => ({ titulo: c.titulo, corpo: c.corpo, cartaz: c.cartaz });
@@ -334,9 +334,11 @@ export function decidirAvisos(
     } else if (lembrete) {
       propostas.push({ tipo: 'lembrete', urgente: false, ids: [{ id: `lembrete:${chaveGreve(lembrete)}`, grupo: 'lembrete' }], post: postLembreteGreve({ operador: lembrete.titulo.replace(/^Greve · /, ''), corpo: lembrete.corpo, cartaz: lembrete.cartaz }) });
     } else if (haMudancas) {
-      // as de Natal e Ano Novo primeiro; todas as que já se conhecem ficam marcadas (não voltam em lista nenhuma)
+      // as de Natal e Ano Novo primeiro. Ficam marcadas as que saíram, as antigas e as pequenas; as importantes que não couberam
+      // saem no dia seguinte e as que só começam daqui a mais de 14 dias esperam pela sua vez
       const ordem = [...paraMostrar].sort((x, y) => Number(y.natal) - Number(x.natal));
-      propostas.push({ tipo: 'mudancas', urgente: false, ids: mudancasNovas.map((m) => ({ id: `mud:${m.id}`, grupo: 'mudancas' })), post: postMudancas(ordem, natal) });
+      const saem = new Set(escolherMudancas(ordem).map((m) => m.id));
+      propostas.push({ tipo: 'mudancas', urgente: false, ids: mudancasNovas.filter((m) => saem.has(m.id) || (paraMostrar.includes(m) ? !m.natal && (m.peso ?? 5) < 5 : m.inicioMs < s.agoraMs)).map((m) => ({ id: `mud:${m.id}`, grupo: 'mudancas' })), post: postMudancas(ordem, natal) });
     } else if (linhas) {
       propostas.push({ tipo: 'linhas', urgente: false, ids: [{ id: `linhas:${linhas.id}`, grupo: 'linhas' }], post: postLinhasNovas(linhas) });
     } else if (s.hora >= LIMITES.FERIADO_DE && s.hora < LIMITES.FERIADO_ATE) {

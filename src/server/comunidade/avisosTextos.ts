@@ -193,15 +193,25 @@ export function postPerturbacao(o: { titulo: string; corpo: string; cartaz?: Dad
 }
 
 // ------------------------------------------------------------------ mudanças de horários e percursos (resumo do dia)
-export function postMudancas(lista: Array<{ operador: string; titulo: string }>, natal: boolean): PostAviso {
-  const linhas: string[] = [];
+export interface Mudanca { operador: string; titulo: string }
+/** As que cabem na publicação (até 6): primeiro uma de cada operador, depois as que faltarem */
+export function escolherMudancas<T extends Mudanca>(lista: T[]): T[] {
+  const vistos = new Set<string>();
+  const primeiras = lista.filter((m) => !vistos.has(m.operador) && vistos.add(m.operador));
+  const escolhidas: T[] = [];
   let usados = 0;
-  for (const m of lista) {
-    const l = `• ${m.operador}: ${m.titulo}`;
-    if (usados + l.length > 430 || linhas.length === 6) break;
-    linhas.push(l); usados += l.length + 1;
+  for (const m of [...primeiras, ...lista.filter((x) => !primeiras.includes(x))]) {
+    const n = m.operador.length + m.titulo.length + 5;
+    if (escolhidas.length === 6) break;
+    if (usados + n > 440) continue;
+    escolhidas.push(m); usados += n;
   }
-  const ops = Array.from(new Set(lista.slice(0, linhas.length).map((m) => m.operador)));
+  return escolhidas;
+}
+export function postMudancas(todas: Mudanca[], natal: boolean): PostAviso {
+  const lista = escolherMudancas(todas);
+  const linhas = lista.map((m) => `• ${m.operador}: ${m.titulo}`);
+  const ops = Array.from(new Set(lista.map((m) => m.operador)));
   const titulo = natal ? 'Natal e Ano Novo: o que muda nos transportes' : 'O que muda nos transportes';
   return {
     titulo, texto: cortar(`${linhas.join('\n')}\n\nConfirma a tua linha na PAROU antes de saíres. Vê os pormenores nos Alertas.`, MAX_TEXTO), imagem: '/avisos/horario.jpg',
