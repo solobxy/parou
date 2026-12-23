@@ -2919,7 +2919,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
           </div>
         )}
         {/* Cabeçalho (telemóvel) */}
-        <div className={`${emRota ? 'hidden ' : ''}lg:hidden shrink-0 px-4 pt-3.5 pb-2`}>
+        <div className={`${emRota ? 'hidden ' : ''}lg:hidden shrink-0 px-4 pt-2.5 pb-1.5`}>
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="d6-titulo d6-titulo-linha !text-[18px]">
@@ -3000,8 +3000,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
         {/* Avisos no topo (greves e perturbações graves à volta): até dois, cada um abre os Alertas */}
         {!emRota && avisosTopo.length > 0 && localizacaoPronta && (
-          <div className="shrink-0 mx-3 mb-2 lg:mx-0 lg:mb-0 [@media(max-height:480px)_and_(min-width:560px)]:[&>button+button]:hidden bg-[#FFF7ED] border border-[#FFEDD5] lg:border-x-0 lg:border-t-0 rounded-[10px] lg:rounded-none overflow-hidden divide-y divide-[#FFEDD5]">
-            {avisosTopo.map((aviso) => (
+          <div className="shrink-0 mx-3 mb-1.5 lg:mx-0 lg:mb-0 [@media(max-height:480px)_and_(min-width:560px)]:[&>button+button]:hidden [@media(max-height:800px)]:max-lg:[&>button+button]:hidden bg-[#FFF7ED] border border-[#FFEDD5] lg:border-x-0 lg:border-t-0 rounded-[10px] lg:rounded-none overflow-hidden divide-y divide-[#FFEDD5]">
+            {avisosTopo.map((aviso, iAviso) => (
               <button
                 key={aviso.id}
                 type="button"
@@ -3021,6 +3021,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 </span>
                 <span data-teste="aviso-perto-quando" className="font-condensada text-[13px] font-bold text-[#C2410C] uppercase tracking-wide shrink-0 ml-2">
                   {quandoAviso(aviso)}
+                  {/* em ecrãs baixos só se vê o primeiro aviso: o «+1» diz que há outro nos Alertas */}
+                  {iAviso === 0 && avisosTopo.length > 1 && (
+                    <span className="hidden [@media(max-height:800px)]:max-lg:inline"> +{avisosTopo.length - 1}</span>
+                  )}
                 </span>
               </button>
             ))}
@@ -3029,7 +3033,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
         {/* Filtros por modo */}
         {!emRota && (
-        <div className="flex items-center px-3 lg:px-4 pb-2.5 lg:py-2 lg:border-b lg:border-[#E6E6E3] gap-1.5 overflow-x-auto shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex items-center px-3 lg:px-4 pb-1.5 lg:py-2 lg:border-b lg:border-[#E6E6E3] gap-1.5 overflow-x-auto shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(['todos', 'autocarro', 'metro', 'comboio', 'barco', 'favoritos'] as const).map((tab) => (
             <button
               key={tab}
@@ -3153,7 +3157,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
         {/* Lista de paragens */}
         {!emRota && (
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pt-1 pb-4 lg:px-3 lg:pt-3 space-y-2">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pt-0 pb-4 lg:px-3 lg:pt-3 space-y-1 lg:space-y-2">
           {/* Com localização as guardadas vêm depois das paragens mais perto (em cima do metro, o primeiro é o metro) */}
           {!localizacaoPronta && !(gpsStatus === 'requesting' && localizacaoJaDada) && asTuasParagens(favoritasSemLoc)}
           {localizacaoPronta && filteredStops.length === 0 && asTuasParagens(favoritasSemLoc)}
@@ -3279,7 +3283,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
                   {/* Partidas */}
                   {stopDeps.length > 0 ? (
-                    <div className="mt-2">
+                    <div className="mt-0.5 lg:mt-2">
                       {outdatedNotice && (
                         <div className="py-1 px-1 mb-1 bg-[#F4F4F2] rounded-[6px] text-[12px] text-[#5C5C5C] flex items-center gap-1.5">
                           <AlertTriangle className="w-3 h-3 text-[#5C5C5C] stroke-[2] shrink-0" />
@@ -3962,7 +3966,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             ? 'h-[52%] min-h-[320px] max-h-[460px]'
             // O mesmo tamanho com e sem localização: o que se vem ver são as partidas (22/12/2026: sem localização o mapa ocupava
             // mais de metade do ecrã e só cabia uma)
-            : 'h-[35%] min-h-[200px] max-h-[320px] sm:max-h-[420px] [@media(max-height:780px)]:max-lg:h-[32%] [@media(max-height:780px)]:max-lg:min-h-[160px]'
+            : 'h-[33%] min-h-[200px] max-h-[320px] sm:max-h-[420px] [@media(max-height:780px)]:max-lg:h-[29%] [@media(max-height:780px)]:max-lg:min-h-[160px]'
         }`}
       >
         {/* Linha aberta sem nenhum autocarro a enviar a posição (por cima do mapa: não empurra nada) */}

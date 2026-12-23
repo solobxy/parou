@@ -699,6 +699,11 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
 [data-teste="folha-paragem-scroll"] .d6-partida-estado { flex-direction: column; align-items: flex-end; gap: 4px; }
 /* Uma paragem e as suas partidas: sem caixa à volta (era uma caixa dentro de outra e roubava espaço dos dois lados) */
 .d6-grupo { padding: 4px 2px 6px; border-radius: 16px; }
+/* No telemóvel cada ponto conta: com 3 partidas inteiras no primeiro ecrã percebe-se logo o que passa a seguir (23/12/2026) */
+@media (max-width: 1023px) {
+  .d6-grupo { padding: 2px 2px 4px; }
+  .d6-grupo .d6-partida { padding: 7px 12px; }
+}
 .folha-paragem-scroll .d6-partida,
 [data-teste="folha-paragem-scroll"] .d6-partida {
   padding: 10px 12px;
