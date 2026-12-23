@@ -4,6 +4,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'fs';
 import path from 'path';
+import { Worker } from 'node:worker_threads';
 
 const PASTA = process.env.PAROU_DATA_DIR || '/tmp/parou-dados';
 export const FICHEIRO_COMUNIDADE = path.join(PASTA, 'comunidade.db');
@@ -226,46 +227,55 @@ export function emTransacao<T>(f: () => T): T {
 // ---------------------------------------------------------------------------------------------
 // Cópias de segurança: de 6 em 6 horas, uma cópia completa e consistente de cada base de dados
 // de pessoas (contas e comunidade, cópia dos favoritos de cada telemóvel, subscrições de avisos).
-// Guardam-se todas as dos últimos 2 dias e, para trás, a última de cada dia até 30 dias.
+// Guardam-se todas as dos últimos 2 dias e, para trás, a última de cada dia até ao número de dias de cada base.
 // A pasta copias/ultima tem sempre o conjunto mais recente, já verificado: é essa que o GitHub
 // vai buscar todas as noites (cifrada) para existir também fora do servidor.
 // ---------------------------------------------------------------------------------------------
 const BASES_A_COPIAR = [
-  { nome: 'comunidade', ficheiro: FICHEIRO_COMUNIDADE },
-  { nome: 'utilizadores', ficheiro: path.join(PASTA, 'utilizadores.db') },
-  { nome: 'push', ficheiro: path.join(PASTA, 'push.db') },
-  // arquivo de avisos, greves e notícias e atrasos medidos: não se recuperam de outra forma
-  { nome: 'historico', ficheiro: path.join(PASTA, 'historico.db') },
-  { nome: 'atrasos', ficheiro: path.join(PASTA, 'atrasos.db') },
+  { nome: 'comunidade', dias: 30, ficheiro: FICHEIRO_COMUNIDADE },
+  { nome: 'utilizadores', dias: 30, ficheiro: path.join(PASTA, 'utilizadores.db') },
+  { nome: 'push', dias: 30, ficheiro: path.join(PASTA, 'push.db') },
+  // arquivo de avisos, greves e notícias e atrasos medidos: não se recuperam de outra forma.
+  { nome: 'historico', dias: 30, ficheiro: path.join(PASTA, 'historico.db') },
+  { nome: 'atrasos', dias: 30, ficheiro: path.join(PASTA, 'atrasos.db') },
 ];
-const DIAS_DE_COPIAS = 30;
 
-function copiarBase(origem: DatabaseSync | null, ficheiro: string, destino: string): boolean {
-  const temporario = `${destino}.novo`;
-  try { fs.rmSync(temporario, { force: true }); } catch {}
-  let propria: DatabaseSync | null = null;
-  try {
-    const bd = origem || (fs.existsSync(ficheiro) ? (propria = new DatabaseSync(ficheiro)) : null);
-    if (!bd) return false;
-    bd.exec('PRAGMA busy_timeout = 5000;');
-    bd.exec(`VACUUM INTO '${temporario.replace(/'/g, "''")}'`);
-  } finally { try { propria?.close(); } catch {} }
-  // Confirma que a cópia abre e está íntegra antes de a aceitar
-  const teste = new DatabaseSync(temporario);
-  try {
-    const r = (teste.prepare('PRAGMA integrity_check').get() as any)?.integrity_check;
-    if (r !== 'ok') throw new Error(`cópia com problemas: ${r}`);
-  } finally { teste.close(); }
-  fs.renameSync(temporario, destino);
+// A cópia corre numa linha à parte (worker): com as bases a crescer durante anos, copiar e conferir demora segundos e não pode
+// parar a app enquanto isso.
+const COPIAR = `
+const { workerData, parentPort } = require('node:worker_threads');
+const { DatabaseSync } = require('node:sqlite');
+const fs = require('node:fs');
+const { ficheiro, destino } = workerData;
+const temporario = destino + '.novo';
+try { fs.rmSync(temporario, { force: true }); } catch {}
+const b = new DatabaseSync(ficheiro);
+try { b.exec('PRAGMA busy_timeout = 5000;'); b.exec("VACUUM INTO '" + temporario.replace(/'/g, "''") + "'"); } finally { try { b.close(); } catch {} }
+// Confirma que a cópia abre e está íntegra antes de a aceitar
+const t = new DatabaseSync(temporario);
+let r; try { r = t.prepare('PRAGMA integrity_check').get().integrity_check; } finally { t.close(); }
+if (r !== 'ok') throw new Error('cópia com problemas: ' + r);
+fs.renameSync(temporario, destino);
+parentPort.postMessage('ok');
+`;
+async function copiarBase(ficheiro: string, destino: string): Promise<boolean> {
+  if (!fs.existsSync(ficheiro)) return false;
+  await new Promise<void>((ok, falha) => {
+    const w = new Worker(COPIAR, { eval: true, execArgv: ['--no-warnings'], workerData: { ficheiro, destino } });
+    const limite = setTimeout(() => { void w.terminate(); falha(new Error('a cópia demorou mais de 10 minutos')); }, 10 * 60_000);
+    w.once('message', () => { clearTimeout(limite); ok(); });
+    w.once('error', (e) => { clearTimeout(limite); falha(e); });
+    w.once('exit', (c) => { clearTimeout(limite); falha(new Error(`a cópia acabou sem responder (${c})`)); });
+  });
   return true;
 }
 
-function limparCopiasAntigas(nome: string) {
+function limparCopiasAntigas(nome: string, diasDeCopias: number) {
   const re = new RegExp(`^${nome}-(\\d{4}-\\d{2}-\\d{2})(?:T\\d{2})?\\.db$`);
   const todas = fs.readdirSync(PASTA_COPIAS).filter((f) => re.test(f)).sort();
   const dias = [...new Set(todas.map((f) => f.match(re)![1]))].sort();
   const recentes = new Set(dias.slice(-2));
-  const limite = new Date(Date.now() - DIAS_DE_COPIAS * 86400_000).toISOString().slice(0, 10);
+  const limite = new Date(Date.now() - diasDeCopias * 86400_000).toISOString().slice(0, 10);
   const ultimaDoDia = new Map<string, string>();
   for (const f of todas) ultimaDoDia.set(f.match(re)![1], f);
   for (const f of todas) {
@@ -275,7 +285,10 @@ function limparCopiasAntigas(nome: string) {
   }
 }
 
-export function fazerCopia() {
+let aCopiar = false;
+export async function fazerCopia(): Promise<void> {
+  if (aCopiar) return;
+  aCopiar = true;
   try {
     fs.mkdirSync(path.join(PASTA_COPIAS, 'ultima'), { recursive: true });
     const agora = new Date();
@@ -284,11 +297,11 @@ export function fazerCopia() {
     for (const b of BASES_A_COPIAR) {
       try {
         const destino = path.join(PASTA_COPIAS, `${b.nome}-${carimbo}.db`);
-        if (!copiarBase(b.nome === 'comunidade' ? base() : null, b.ficheiro, destino)) { resumo.push(`${b.nome}=sem_ficheiro`); continue; }
+        if (!(await copiarBase(b.ficheiro, destino))) { resumo.push(`${b.nome}=sem_ficheiro`); continue; }
         fs.copyFileSync(destino, path.join(PASTA_COPIAS, 'ultima', `${b.nome}.db.novo`));
         fs.renameSync(path.join(PASTA_COPIAS, 'ultima', `${b.nome}.db.novo`), path.join(PASTA_COPIAS, 'ultima', `${b.nome}.db`));
         resumo.push(`${b.nome}=ok(${fs.statSync(destino).size}b)`);
-        limparCopiasAntigas(b.nome);
+        limparCopiasAntigas(b.nome, b.dias);
       } catch (err: any) {
         resumo.push(`${b.nome}=ERRO`);
         console.warn(`[Cópias] Erro na cópia de ${b.nome}:`, err?.message || err);
@@ -298,10 +311,10 @@ export function fazerCopia() {
     console.log(`[Cópias] ${resumo.join(' ')}`);
   } catch (err: any) {
     console.warn('[Cópias] Erro ao fazer a cópia de segurança:', err?.message || err);
-  }
+  } finally { aCopiar = false; }
 }
 
 export function iniciarCopiasDeSeguranca() {
-  setTimeout(fazerCopia, 2 * 60_000);
-  setInterval(fazerCopia, 6 * 3600_000);
+  setTimeout(() => void fazerCopia(), 2 * 60_000);
+  setInterval(() => void fazerCopia(), 6 * 3600_000);
 }
