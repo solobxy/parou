@@ -235,9 +235,10 @@ const BASES_A_COPIAR = [
   { nome: 'comunidade', dias: 30, ficheiro: FICHEIRO_COMUNIDADE },
   { nome: 'utilizadores', dias: 30, ficheiro: path.join(PASTA, 'utilizadores.db') },
   { nome: 'push', dias: 30, ficheiro: path.join(PASTA, 'push.db') },
-  // arquivo de avisos, greves e notícias e atrasos medidos: não se recuperam de outra forma.
-  { nome: 'historico', dias: 30, ficheiro: path.join(PASTA, 'historico.db') },
-  { nome: 'atrasos', dias: 30, ficheiro: path.join(PASTA, 'atrasos.db') },
+  // arquivo de avisos, greves e notícias e atrasos medidos: só crescem (cada cópia tem tudo o que as anteriores tinham), por
+  // isso bastam 3 dias aqui; o GitHub guarda as dos últimos 14 dias (copia-privada.yml em parou-dados)
+  { nome: 'historico', dias: 3, ficheiro: path.join(PASTA, 'historico.db') },
+  { nome: 'atrasos', dias: 3, ficheiro: path.join(PASTA, 'atrasos.db') },
 ];
 
 // A cópia corre numa linha à parte (worker): com as bases a crescer durante anos, copiar e conferir demora segundos e não pode
