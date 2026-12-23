@@ -3100,6 +3100,8 @@ export function registarPaginasSeo(app: Express) {
   app.get(['/fogos', '/fogos-ativos', '/incendios-ativos'], (_req, res) => res.redirect(301, '/incendios'));
   // o separador chama-se «Notícias» e o endereço é /alertas: quem escreve ou adivinha /noticias não fica numa página de erro
   app.get(['/noticias', '/news'], (_req, res) => res.redirect(301, '/alertas'));
+  // Endereços curtos dos ecrãs de partidas: fáceis de escrever numa televisão ou de imprimir num cartão. Sem língua: abre na de cada pessoa
+  app.get('/poveira', (_req, res) => res.redirect(302, '/ecra?p=metro_porto:5703,cp:94_2006,stcp:CMP1&nome=Hotel%20Poveira'));
 
   app.get('/pesquisa', comIdioma, pronto, (req, res) => {
     if (!dentroDoLimite(`pesquisa-pagina:${ipDe(req)}`, 120, 60_000)) return void res.status(429).set('Retry-After', '60').type('text/plain; charset=utf-8').send('Demasiadas pesquisas seguidas. Tenta outra vez daqui a um minuto.');
