@@ -3966,7 +3966,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             ? 'h-[52%] min-h-[320px] max-h-[460px]'
             // O mesmo tamanho com e sem localização: o que se vem ver são as partidas (22/12/2026: sem localização o mapa ocupava
             // mais de metade do ecrã e só cabia uma)
-            : 'h-[33%] min-h-[200px] max-h-[320px] sm:max-h-[420px] [@media(max-height:780px)]:max-lg:h-[29%] [@media(max-height:780px)]:max-lg:min-h-[160px]'
+            : 'h-[33%] min-h-[200px] max-h-[320px] sm:max-h-[420px] [@media(max-height:780px)]:max-lg:h-[27%] [@media(max-height:780px)]:max-lg:min-h-[160px]'
         }`}
       >
         {/* Linha aberta sem nenhum autocarro a enviar a posição (por cima do mapa: não empurra nada) */}
