@@ -850,3 +850,6 @@ html:not([data-tema]) .parou-esqueleto {
   border-radius: var(--d6-radius-card);
 }
 
+
+/* Ecrã de partidas (parou.pt/ecra): o número da linha cresce com a televisão */
+.ecra-linha { font-size: 1.25em !important; min-width: 3.1em !important; width: auto !important; max-width: 3.6em !important; height: 2em !important; border-radius: .4em !important; }

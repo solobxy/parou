@@ -67,7 +67,7 @@ export function urlNoIdioma(caminho: string, l: Lang): string {
 /** Caminhos das páginas feitas aqui (têm versão em cada língua) */
 const ROTA_SEO = /^\/(linhas|linha|paragens|paragem|cidades|cidade|aeroportos|aeroporto|hospitais|hospital|universidades|universidade|greves|incendios|pesquisa)(?=[/?#]|$)/;
 /** Páginas da app (React): noutra língua abrem a app nessa língua (?lang=) */
-const ROTA_APP = /^\/(mapa|alertas|sobre|privacidade|termos|apagar-conta|contactar|comunidade|transportes|ocorrencias|favoritos|reclamacoes|cobertura|catalogo)(?=[?#]|$)/;
+const ROTA_APP = /^\/(mapa|alertas|sobre|privacidade|termos|apagar-conta|contactar|comunidade|transportes|ocorrencias|favoritos|reclamacoes|cobertura|catalogo|ecra)(?=[?#]|$)/;
 /**
  * Numa página noutra língua, as ligações para outras páginas do servidor ficam na mesma língua (/en/linhas/…) e as da app
  * abrem a app nessa língua. Os ficheiros (/fontes, /_e.js, imagens) não mudam.

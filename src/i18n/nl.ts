@@ -1491,4 +1491,13 @@ export const NL: Record<string, string> = {
   "Ver original": "Origineel bekijken",
   "Ver tradução": "Vertaling bekijken",
   "Feliz {ano}": "Gelukkig {ano}",
+  "Ecrã de partidas": "Vertrekscherm",
+  "Escolhe as paragens perto do teu espaço e abre o endereço numa televisão ou tablet.": "Kies de haltes bij jouw locatie en open het adres op een tv of tablet.",
+  "Paragens (até {n})": "Haltes (max. {n})",
+  "Título (o nome do teu espaço)": "Titel (naam van je locatie)",
+  "Abrir o ecrã": "Scherm openen",
+  "Copiar o endereço": "Adres kopiëren",
+  "Greves, horários e percursos em parou.pt": "Stakingen, dienstregelingen en routes op parou.pt",
+  "Sem ligação: última atualização às {h}": "Geen verbinding: laatst bijgewerkt om {h}",
+  "Remover {nome}": "{nome} verwijderen",
 };

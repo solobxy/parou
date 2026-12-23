@@ -96,13 +96,17 @@ function cssPronto(): Promise<void> {
 // Viagem partilhada (parou.pt/v/<id>): página própria, leve, sem o resto da app
 const viagemPartilhada = typeof window !== 'undefined' ? /^\/v\/([a-z0-9]{12})\/?$/.exec(window.location.pathname) : null;
 const ViagemPartilhada = React.lazy(() => import('./components/ViagemPartilhada').then((m) => ({ default: m.ViagemPartilhada })));
+const Ecra = React.lazy(() => import('./components/Ecra').then((m) => ({ default: m.Ecra })));
 const App = React.lazy(() => import('./App.tsx'));
+const ecra = typeof window !== 'undefined' && /^\/ecra\/?$/.test(window.location.pathname);
 
 void cssPronto().then(() => {
   createRoot(document.getElementById('root')!).render(
     <ProtecaoErros>
       {viagemPartilhada ? (
         <ProtecaoErros><React.Suspense fallback={null}><ViagemPartilhada id={viagemPartilhada[1]} /></React.Suspense></ProtecaoErros>
+      ) : ecra ? (
+        <ProtecaoErros><React.Suspense fallback={null}><Ecra /></React.Suspense></ProtecaoErros>
       ) : (
         <React.Suspense fallback={null}><App /></React.Suspense>
       )}
@@ -113,7 +117,7 @@ void cssPronto().then(() => {
 // O service worker (app instalável e rápida a abrir) é gerado e registado pelo vite-plugin-pwa
 
 // Sem rede: as próximas partidas das paragens favoritas ficam guardadas no telemóvel (ver services/guardarSemRede.ts)
-if (!viagemPartilhada) iniciarGuardarSemRede();
+if (!viagemPartilhada && !ecra) iniciarGuardarSemRede();
 
 // Versão nova: quando o service worker novo toma conta da página, recarrega para mostrar logo
 // a versão nova (sem isto, a primeira visita depois de uma atualização ainda mostrava a antiga).

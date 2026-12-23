@@ -1491,4 +1491,13 @@ export const IT: Record<string, string> = {
   "Ver original": "Vedi originale",
   "Ver tradução": "Vedi traduzione",
   "Feliz {ano}": "Buon {ano}",
+  "Ecrã de partidas": "Schermo delle partenze",
+  "Escolhe as paragens perto do teu espaço e abre o endereço numa televisão ou tablet.": "Scegli le fermate vicino al tuo locale e apri l’indirizzo su una TV o un tablet.",
+  "Paragens (até {n})": "Fermate (fino a {n})",
+  "Título (o nome do teu espaço)": "Titolo (il nome del tuo locale)",
+  "Abrir o ecrã": "Apri lo schermo",
+  "Copiar o endereço": "Copia l’indirizzo",
+  "Greves, horários e percursos em parou.pt": "Scioperi, orari e percorsi su parou.pt",
+  "Sem ligação: última atualização às {h}": "Nessuna connessione: ultimo aggiornamento alle {h}",
+  "Remover {nome}": "Rimuovi {nome}",
 };
