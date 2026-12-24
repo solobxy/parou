@@ -276,7 +276,8 @@ export default function App() {
   }, []);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isWhatsAppOpen, setIsWhatsAppOpen] = useState(false);
-  const [isEstatisticasOpen, setIsEstatisticasOpen] = useState(false);
+  // parou.pt/?documento=… abre o painel no documento pedido (o painel só aparece à administração)
+  const [isEstatisticasOpen, setIsEstatisticasOpen] = useState(() => new URLSearchParams(window.location.search).has('documento'));
   // Boas-vindas em carrossel: só a quem abre a PAROU pela primeira vez (ver utils/bemVindo.ts); o administrador vê-as quando quiser
   const [bemVindo, setBemVindo] = useState<{ demo: boolean; passo: number } | null>(null);
   const [festaDepoisDasBoasVindas, setFestaDepoisDasBoasVindas] = useState(false);

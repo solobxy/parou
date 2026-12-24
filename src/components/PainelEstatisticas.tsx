@@ -8,6 +8,7 @@ import { utilizadorAutenticado } from '../services/conta';
 import { fetchEstatisticasAdmin, type EstatisticasAdmin } from '../services/estatisticasAdmin';
 import { fetchSegurancaAdmin, type ResumoSeguranca } from '../services/segurancaAdmin';
 import { RelatoriosAdmin } from './RelatoriosAdmin';
+import { DocumentosPrivados } from './DocumentosPrivados';
 
 // Painel só para a administração (conta do Criador ou chave de administração).
 // "Pessoas" são telemóveis/browsers diferentes que abriram a app (contagem anónima, uma por dia);
@@ -67,6 +68,7 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
           <p role="alert" className="rounded-[12px] border border-[#F2B8B2] bg-[#FDECEA] px-3 py-2.5 text-[14px] text-[#9F1D14]">{erro}</p>
         )}
 
+        <DocumentosPrivados />
         {dados && <Numeros d={dados} aoVerContas={() => setVerContas(true)} />}
         <RelatoriosAdmin />
       </div>

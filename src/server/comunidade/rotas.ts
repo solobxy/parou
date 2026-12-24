@@ -1,4 +1,5 @@
 // Rotas da comunidade: contas, favoritos na conta, ocorrências e reclamações.
+import { lerDocumento, listarDocumentos } from '../documentosPrivados';
 import { linguaPedida, traducoesDe } from './traducoes';
 import { resumoEstatisticas, resumoDeContas } from '../estatisticas';
 import { resumoAvaliacoes } from '../avaliacoes';
@@ -531,6 +532,18 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
       res.setHeader('Cache-Control', 'no-store');
       res.json(await relatorioAParte(periodo as Periodo));
     } catch { res.status(500).json({ erro: 'Não foi possível fazer o relatório.', codigo: 'interno' }); }
+  });
+
+  // Documentos privados (estudos por publicar): só existem no servidor, ver src/server/documentosPrivados.ts
+  app.get(['/api/comunidade/admin/documentos', '/api/comunidade/admin/documentos/:id'], (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Robots-Tag', 'noindex');
+    if (!eAdmin(req, res)) { registarEvento('admin_negado', 403); return void res.status(403).json({ erro: 'Só para administração.', codigo: 'proibido' }); }
+    const { id } = req.params as { id?: string };
+    if (!id) return void res.json({ documentos: listarDocumentos() });
+    const d = lerDocumento(id);
+    if (!d) return void res.status(404).json({ erro: 'Documento não encontrado.', codigo: 'nao_encontrado' });
+    res.json(d);
   });
 
   app.get('/api/comunidade/admin/seguranca', (req, res) => {
