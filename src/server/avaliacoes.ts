@@ -64,7 +64,11 @@ function funil() {
   const b = bd();
   const pessoas = (...e: EventoAvaliacao[]) => Number((b.prepare(`SELECT COUNT(DISTINCT pessoa) AS n FROM avaliacao_eventos WHERE evento IN (${e.map(() => '?').join(',')})`).get(...e) as { n: number }).n);
   return {
-    viram: pessoas('pedido_visto'), fecharam: pessoas('pedido_fechado'),
+    viram: pessoas('pedido_visto'), // (quem fechou uma vez e respondeu noutra conta como resposta: assim viram = responderam + fecharam + saíram)
+    fecharam: Number((b.prepare("SELECT COUNT(DISTINCT pessoa) AS n FROM avaliacao_eventos WHERE evento = 'pedido_visto' AND pessoa IN (SELECT pessoa FROM avaliacao_eventos WHERE evento = 'pedido_fechado') AND pessoa NOT IN (SELECT pessoa FROM avaliacoes)").get() as { n: number }).n),
+    // Quem viu e respondeu; os que não aparecem em nenhum dos dois saíram da app sem tocar no cartão
+    responderam: Number((b.prepare("SELECT COUNT(DISTINCT e.pessoa) AS n FROM avaliacao_eventos e JOIN avaliacoes a ON a.pessoa = e.pessoa WHERE e.evento = 'pedido_visto'").get() as { n: number }).n),
+    semTocar: Number((b.prepare("SELECT COUNT(DISTINCT pessoa) AS n FROM avaliacao_eventos WHERE evento = 'pedido_visto' AND pessoa NOT IN (SELECT pessoa FROM avaliacao_eventos WHERE evento = 'pedido_fechado') AND pessoa NOT IN (SELECT pessoa FROM avaliacoes)").get() as { n: number }).n),
     apoioViram: pessoas('apoio_visto_avaliacao', 'apoio_visto_menu'),
     apoioTocaram: pessoas('apoio_toque_avaliacao', 'apoio_toque_menu', 'apoio_toque_rodape'),
   };

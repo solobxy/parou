@@ -254,6 +254,8 @@ export interface DestinationSuggestion {
   category?: string;
   /** Onde fica (localidade e concelho) ou, nas paragens, os operadores */
   place?: string;
+  /** O número da porta não vem nas listas oficiais nem há vizinhos ao pé: a posição na rua é aproximada */
+  approx?: boolean;
 }
 
 /**

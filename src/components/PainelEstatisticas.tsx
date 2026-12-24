@@ -262,7 +262,7 @@ const CartaoSeguranca: React.FC = () => {
   );
 };
 
-interface ResumoAvaliacoes { funil?: { viram: number; fecharam: number; apoioViram: number; apoioTocaram: number }; total: number; media: number | null; ultimos30Dias: { total: number; media: number | null }; porEstrela: Record<string, number>; porMotivo?: Record<string, number>; comTexto: number; opinioes: Array<{ id: string; criado: number; estrelas: number; texto: string; motivos?: string; lingua: string; origem: string }> }
+interface ResumoAvaliacoes { funil?: { viram: number; fecharam: number; responderam?: number; semTocar?: number; apoioViram: number; apoioTocaram: number }; total: number; media: number | null; ultimos30Dias: { total: number; media: number | null }; porEstrela: Record<string, number>; porMotivo?: Record<string, number>; comTexto: number; opinioes: Array<{ id: string; criado: number; estrelas: number; texto: string; motivos?: string; lingua: string; origem: string }> }
 const NOME_MOTIVO: Record<string, string> = { horarios: 'Horários', percursos: 'Percursos', localizacao: 'Localização', lenta: 'Está lenta', outro: 'Outro' };
 const ORIGEM_AVALIACAO: Record<string, string> = { android: 'app Android', instalada: 'app instalada', site: 'site' };
 
@@ -283,7 +283,8 @@ const Avaliacoes: React.FC = () => {
       {!r && !erro && <p className="text-[14px] text-[#5C5C5C]">A carregar…</p>}
       {r?.funil && (
         <div className="grid grid-cols-2 gap-2.5 mb-3" data-teste="painel-funil">
-          <Valor rotulo="Viram o pedido" valor={num(r.funil.viram)} sub={`${num(r.funil.fecharam)} ${r.funil.fecharam === 1 ? 'fechou' : 'fecharam'} sem responder`} />
+          <Valor rotulo="Viram o pedido" valor={num(r.funil.viram)} sub={r.funil.semTocar === undefined ? `${num(r.funil.fecharam)} ${r.funil.fecharam === 1 ? 'fechou' : 'fecharam'} sem responder`
+            : `${num(r.funil.responderam || 0)} ${r.funil.responderam === 1 ? 'respondeu' : 'responderam'}, ${num(r.funil.fecharam)} ${r.funil.fecharam === 1 ? 'fechou' : 'fecharam'} no X e ${num(r.funil.semTocar)} ${r.funil.semTocar === 1 ? 'saiu' : 'saíram'} da app sem tocar`} />
           <Valor rotulo="Viram «Apoiar»" valor={num(r.funil.apoioViram)} sub={`${num(r.funil.apoioTocaram)} ${r.funil.apoioTocaram === 1 ? 'tocou' : 'tocaram'} na ligação`} />
         </div>
       )}

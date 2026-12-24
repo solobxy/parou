@@ -167,8 +167,8 @@ function Privacidade() {
           Usamos estes prestadores, só para o funcionamento da PAROU: Hetzner (alojamento do servidor,
           na Alemanha, onde ficam também as contas, as ocorrências e a cópia dos favoritos), os serviços de
           notificações da Google, Apple e Mozilla (entregam as notificações, se as ligares) e OpenStreetMap (o teu browser descarrega
-          os mapas diretamente dos servidores do OpenStreetMap, que veem o teu endereço IP) e Photon, da Komoot (quando procuras uma
-          morada, o nosso servidor envia-lhe só o texto escrito e a zona aproximada, nunca o teu IP). Os serviços de notificações podem tratar dados fora da União
+          os mapas diretamente dos servidores do OpenStreetMap, que veem o teu endereço IP) e Photon, da Komoot (só quando
+          uma morada não está na nossa base: o nosso servidor envia-lhe só o texto escrito e a zona aproximada, nunca o teu IP). Os serviços de notificações podem tratar dados fora da União
           Europeia, com as garantias previstas no RGPD (cláusulas contratuais-tipo).
         </p>
       </Secao>
@@ -250,7 +250,7 @@ function Termos() {
       <Secao titulo="Fontes e direitos">
         <p>
           Os dados pertencem às respetivas fontes, que são indicadas na app: operadores de transportes (GTFS), IMT, IPMA, Open-Meteo,
-          Fogos.pt e ANEPC, OpenStreetMap e os órgãos de comunicação social (as notícias abrem no site de origem). A marca e o
+          Fogos.pt e ANEPC, OpenStreetMap, as moradas do INE (Base Nacional de Moradas, pela OpenAddresses) e do GeoNames (ambas CC BY 4.0) e os órgãos de comunicação social (as notícias abrem no site de origem). A marca e o
           design da PAROU pertencem ao projeto PAROU.PT.
         </p>
         {todasAsAtribuicoes().map((a) => (

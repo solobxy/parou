@@ -157,7 +157,7 @@ export function PrivacidadeEn() {
           We use these providers, only to run PAROU: Hetzner (server hosting, in Germany, where
           accounts, incidents and the favourites copy are also stored), the Google, Apple and Mozilla notification services (they
           deliver notifications, if you turn them on), OpenStreetMap (your browser downloads maps directly from OpenStreetMap
-          servers, which can see your IP address) and Photon, by Komoot (when you search for an address, our server sends it only
+          servers, which can see your IP address) and Photon, by Komoot (only when an address is not in our own database: our server sends it only
           the text you typed and the approximate area, never your IP). The notification services may process data outside the
           European Union, with the safeguards provided for in the GDPR (standard contractual clauses).
         </p>
@@ -241,7 +241,7 @@ export function TermosEn() {
       <Secao titulo="Sources and rights">
         <p>
           The data belongs to its respective sources, which are indicated in the app: transport operators (GTFS), IMT, IPMA,
-          Open-Meteo, Fogos.pt and ANEPC, OpenStreetMap and the media (news opens on the original site). The PAROU brand and design
+          Open-Meteo, Fogos.pt and ANEPC, OpenStreetMap, addresses from INE (National Address Base, via OpenAddresses) and GeoNames (both CC BY 4.0) and the media (news opens on the original site). The PAROU brand and design
           belong to the PAROU.PT project.
         </p>
       </Secao>

@@ -52,8 +52,12 @@ function iconeDe(s: DestinationSuggestion): Icone {
 }
 
 /** Segunda linha: tipo traduzido e onde fica (ou os operadores); as versões antigas do servidor só mandam o subtítulo */
+/** Ruas e moradas: o ícone já diz o que é; a linha fica toda para dizer onde (há centenas de «Rua da Igreja») */
+const MORADA = new Set(['morada', 'rua', 'praca']);
+
 export function subtituloSugestao(s: DestinationSuggestion): string {
   if (!s.category) return s.subtitle || '';
+  if (MORADA.has(s.category) && s.place) return s.approx ? `${s.place} · ${t('número aproximado')}` : s.place;
   const tipo = NOME_TIPO_LOCAL[s.category] ? t(NOME_TIPO_LOCAL[s.category]) : '';
   return [tipo, s.place].filter(Boolean).join(' · ') || s.subtitle || '';
 }
@@ -71,6 +75,7 @@ export const ConteudoSugestao: React.FC<{ s: DestinationSuggestion; grande?: boo
   const sub = subtituloSugestao(s);
   // Paragens da STCP e outras vêm TODAS EM MAIÚSCULAS nos horários: aqui leem-se como no resto da app
   const titulo = s.category === 'paragem' || s.category === 'estacao' ? formatTransitName(s.title) : s.title;
+  const morada = MORADA.has(s.category || '');
   const temDistancia = typeof s.distanceFromUserMeters === 'number' && Number.isFinite(s.distanceFromUserMeters);
   if (ecra) {
     return (
@@ -94,8 +99,8 @@ export const ConteudoSugestao: React.FC<{ s: DestinationSuggestion; grande?: boo
         <Ic className="w-4 h-4 text-[#111111] stroke-[2]" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className={`block ${grande ? 'text-[14px]' : 'text-[13px]'} font-semibold text-[#111111] truncate`}>{titulo}</span>
-        {sub && <span className={`block ${grande ? 'text-[12px]' : 'text-[12px]'} text-[#5C5C5C] truncate`}>{sub}</span>}
+        <span className={`block ${grande ? 'text-[14px]' : 'text-[13px]'} font-semibold text-[#111111] ${morada ? 'leading-snug line-clamp-2 break-words' : 'truncate'}`}>{titulo}</span>
+        {sub && <span className={`block ${grande ? 'text-[12px]' : 'text-[12px]'} text-[#5C5C5C] ${morada ? 'leading-snug line-clamp-2 break-words' : 'truncate'}`}>{sub}</span>}
       </span>
       {temDistancia && (
         <span className="shrink-0 text-[12px] font-medium text-[#5C5C5C] tabular-nums pl-1">{distanciaCurta(s.distanceFromUserMeters as number)}</span>

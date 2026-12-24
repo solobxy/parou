@@ -21,7 +21,8 @@ import {
 import { CentralAlert } from '../types/alerts';
 import { getDatabase, getAllFeeds } from './db/gtfsDatabase';
 import { procurarParagens, normalizarParaPesquisa } from './pesquisaParagens';
-import { procurarLocais, palavrasDaPesquisa, correspondencia, pontuar } from './pesquisaLocais';
+import { procurarLocais, palavrasDaPesquisa, correspondencia, pontuar, CATEGORIA_DA_PALAVRA } from './pesquisaLocais';
+import { procurarMoradas, chaveRua, haMoradas } from './moradas';
 import { analisarMoradaPT, geocodificarMoradaPT, procurarCodigoPostalPT } from './moradasPortugal';
 import { formatTransitName } from '../utils/transitFormatter';
 
@@ -345,8 +346,8 @@ function tituloTemNumero(titulo: string, numero: string): boolean {
 }
 
 /**
- * Sugestões de destino: locais e paragens na base, código postal oficial, e geocodificação
- * (Photon + Nominatim) quando há número de porta. Se a rede falhar, ficam os resultados locais.
+ * Sugestões de destino: moradas, locais e paragens, tudo das nossas bases e sem esperar por ninguém. Só se não houver nada (ou
+ * se a base de moradas ainda não estiver no servidor) se pergunta à GeoAPI.pt, ao Photon e ao Nominatim.
  */
 export async function sugestoesLocais(query: string, userLat?: number, userLon?: number, max = 8): Promise<DestinationSuggestion[]> {
   const q = String(query || '').trim();
@@ -382,8 +383,46 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
     });
   };
 
-  // 1. Locais e paragens na base SQLite
-  for (const l of procurarLocais(q, userLat, userLon, 14)) juntarLocal(l);
+  // 1. Moradas: ruas, números de porta e códigos postais de todo o país, na nossa base
+  const moradas = procurarMoradas(q, userLat, userLon, max);
+  const lida = moradas.lida;
+  const temPorta = Boolean(lida?.leituras.some((l) => l.porta > 0));
+  const temVia = Boolean(lida && moradas.intencao && lida.tipo);
+  // «terminal 2», «escola 2,3», «linha 205»: o número não é uma porta
+  const primeiraPalavra = normalizarParaPesquisa(q).split(' ')[0];
+  const soTipoDeLocal = !temVia && (Boolean(CATEGORIA_DA_PALAVRA[primeiraPalavra]) || /^(terminal|linha|metro|loja|cais|porta|gare|estacao|comboio|autocarro|bus)$/.test(primeiraPalavra));
+  const deMoradas: Array<{ c: Cand; rua: string }> = [];
+  for (const m of moradas.itens) {
+    // Quem escreve «rua… 12» ou um código postal quer essa morada; com uma palavra solta, os locais conhecidos vêm antes
+    const quer = lida?.cp7 || lida?.soCodigo || (temVia && temPorta) ? 3
+      : temVia ? (m.mesmoTipo && m.texto >= 0.75 ? 0.55 : -0.3)
+      : temPorta && !soTipoDeLocal && m.portaCerta && m.texto >= 0.9 ? 0.7
+      : m.texto < 0.9 || soTipoDeLocal ? -0.9 // só parecido com o que se escreveu
+      : -0.3;
+    const c: Cand = {
+      id: m.id, title: m.titulo, subtitle: [NOME_CATEGORIA[m.tipo === 'codigo' ? 'morada' : m.tipo], m.sitio].filter(Boolean).join(' · '),
+      latitude: m.lat, longitude: m.lon, type: m.tipo === 'localidade' ? 'CITY' : 'PLACE',
+      category: m.tipo === 'codigo' ? 'morada' : m.tipo, place: m.sitio || undefined,
+      ...(m.aproximada && m.tipo === 'morada' ? { approx: true } : {}),
+      distanceFromUserMeters: m.distancia !== undefined ? Math.round(m.distancia) : undefined,
+      _pontos: m.pontos + quer, _texto: m.texto, _norm: normalizarParaPesquisa(m.titulo), _porta: m.tipo === 'morada', _local: true,
+    };
+    cands.push(c);
+    if (m.rua) deMoradas.push({ c, rua: chaveRua(m.rua) });
+  }
+
+  // 2. Locais e paragens na base de horários
+  for (const l of procurarLocais(q, userLat, userLon, 14)) {
+    if (deMoradas.length && (l.cat === 'rua' || l.cat === 'praca')) {
+      // A mesma rua nas duas listas: fica a das moradas (com a zona e a porta certas) e herda a importância
+      const k = chaveRua(l.nome);
+      const igual = deMoradas.find((x) => x.rua === k && Math.abs(x.c.latitude - l.lat) < 0.012 && Math.abs(x.c.longitude - l.lon) < 0.016);
+      if (igual) { igual.c._pontos = Math.max(igual.c._pontos, l.pontos + (temPorta ? 0.35 : 0)); continue; }
+      // Com número pedido, uma rua sem essa informação só atrapalha
+      if (temPorta && temVia) continue;
+    }
+    juntarLocal(l);
+  }
 
   const feeds = feedsDaPesquisa();
   const grupos: Array<{ c: Cand; lat: number; lon: number; ops: string[]; classe: string }> = [];
@@ -426,8 +465,9 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
     cands.push(g.c);
   }
 
-  // 2. Código postal oficial (GeoAPI.pt), isolado ou dentro da morada
-  if (morada.codigoPostal) {
+  // 3. Sem a nossa base de moradas (ou sem nada nela), pergunta-se aos serviços públicos, que demoram 1 a 3 segundos
+  const perguntarFora = !haMoradas() || cands.length === 0;
+  if (morada.codigoPostal && perguntarFora) {
     try {
       const cp = await procurarCodigoPostalPT(morada.codigoPostal, userLat, userLon, 2000);
       if (cp) {
@@ -443,10 +483,10 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
     } catch { /* a GeoAPI em baixo não apaga os resultados locais */ }
   }
 
-  // 3. Geocodificação externa quando há número de porta ou a rua local é fraca
+  // Geocodificação externa quando há número de porta ou a rua local é fraca
   const ruasExactas = cands.filter((c) => c._local && c._texto >= 0.76 && (c.category === 'morada' || c.category === 'rua' || c.category === 'praca')).length;
   const locaisFracos = ruasExactas === 0;
-  if (morada.comNumero || (morada.pareceMorada && locaisFracos) || (!morada.pareceMorada && cands.filter((c) => c._texto >= 0.68).length < 3)) {
+  if (perguntarFora && (morada.comNumero || (morada.pareceMorada && locaisFracos) || (!morada.pareceMorada && cands.filter((c) => c._texto >= 0.68).length < 3))) {
     try {
       const externos = await geocodificarMoradaPT(morada, userLat, userLon, morada.comNumero ? 2800 : 1500);
       for (const [ordem, m] of externos.entries()) {
@@ -495,7 +535,12 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
 
   cands.sort((a, b) => b._pontos - a._pontos);
   const finais: Cand[] = [];
+  // Com uma palavra solta («oriente») as ruas não enchem a lista: 3 no máximo, e as outras só se sobrar lugar
+  const soltas = new Set(moradas.intencao ? [] : deMoradas.map((x) => x.c));
+  const guardadas: Cand[] = [];
+  let ruasSoltas = 0;
   for (const c of cands) {
+    if (soltas.has(c) && ++ruasSoltas > 3) { guardadas.push(c); continue; }
     if (finais.some((f) => f._norm === c._norm && Math.abs(f.latitude - c.latitude) < 0.004 && Math.abs(f.longitude - c.longitude) < 0.005)) continue;
     // A mesma rua com e sem número: fica a que tem o número pedido
     if (morada.numero && finais.some((f) => f._porta && normalizarParaPesquisa(f.title).includes(normalizarParaPesquisa(morada.ruaSemTipo || morada.rua)))) {
@@ -504,6 +549,7 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
     finais.push(c);
     if (finais.length >= max) break;
   }
+  if (finais.length < max && guardadas.length) finais.push(...guardadas.slice(0, max - finais.length));
   return finais.map(({ _pontos, _texto, _norm, _porta, _local, ...resto }) => resto);
 }
 

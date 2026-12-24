@@ -1328,6 +1328,7 @@ export const FR: Record<string, string> = {
   'Rua': 'Rue',
   'Estação': 'Gare',
   'Morada': 'Adresse',
+  'número aproximado': 'numéro approximatif',
   'Greves e alertas oficiais': 'Grèves et alertes officielles',
   'Transportes perto de mim': 'Transports près de moi',
   'Saltar': 'Passer',

@@ -163,7 +163,7 @@ export function PrivacidadeFr() {
           (hébergement du serveur, en Allemagne, où sont aussi conservés les comptes, les incidents et la copie des favoris), les services
           de notifications de Google, d’Apple et de Mozilla (ils acheminent les notifications, si vous les activez), OpenStreetMap (votre
           navigateur télécharge les cartes directement depuis les serveurs d’OpenStreetMap, qui peuvent voir votre adresse IP) et Photon, de
-          Komoot (quand vous cherchez une adresse, notre serveur ne lui envoie que le texte saisi et la zone approximative, jamais votre IP).
+          Komoot (seulement quand une adresse n’est pas dans notre propre base : notre serveur ne lui envoie que le texte saisi et la zone approximative, jamais votre IP).
           Les services de notifications peuvent traiter des données hors de l’Union européenne, avec les garanties prévues par le RGPD
           (clauses contractuelles types).
         </p>
@@ -252,7 +252,7 @@ export function TermosFr() {
       <Secao titulo="Sources et droits">
         <p>
           Les données appartiennent à leurs sources respectives, indiquées dans l’application : opérateurs de transport (GTFS), IMT, IPMA,
-          Open-Meteo, Fogos.pt et ANEPC, OpenStreetMap et les médias (les articles s’ouvrent sur le site d’origine). La marque et le
+          Open-Meteo, Fogos.pt et ANEPC, OpenStreetMap, les adresses de l’INE (base nationale des adresses, via OpenAddresses) et de GeoNames (toutes deux CC BY 4.0) et les médias (les articles s’ouvrent sur le site d’origine). La marque et le
           design de PAROU appartiennent au projet PAROU.PT.
         </p>
       </Secao>

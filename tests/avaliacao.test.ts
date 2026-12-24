@@ -60,10 +60,15 @@ test('quem já usava a PAROU antes de isto existir pode avaliar logo; depois de 
 test('contagens: uma pessoa conta uma vez, e os dias vêm só do próprio número de visita', async () => {
   const { guardarEvento, resumoAvaliacoes } = await import('../src/server/avaliacoes');
   const { registarVisita, diasDeUso } = await import('../src/server/estatisticas');
-  guardarEvento('pedido_visto', 'a', '2026-12-23'); guardarEvento('pedido_visto', 'a', '2026-12-23'); guardarEvento('pedido_visto', 'a', '2027-02-23');
-  guardarEvento('pedido_visto', 'b', '2026-12-23'); guardarEvento('pedido_fechado', 'b', '2026-12-23');
-  guardarEvento('apoio_visto_menu', 'a', '2026-12-23'); guardarEvento('apoio_visto_avaliacao', 'a', '2026-12-23'); guardarEvento('apoio_toque_rodape', 'c', '2026-12-23');
-  assert.deepEqual(resumoAvaliacoes().funil, { viram: 2, fecharam: 1, apoioViram: 1, apoioTocaram: 1 });
+  guardarEvento('pedido_visto', 'ev-a', '2026-12-23'); guardarEvento('pedido_visto', 'ev-a', '2026-12-23'); guardarEvento('pedido_visto', 'ev-a', '2027-02-23');
+  guardarEvento('pedido_visto', 'ev-b', '2026-12-23'); guardarEvento('pedido_fechado', 'ev-b', '2026-12-23');
+  guardarEvento('apoio_visto_menu', 'ev-a', '2026-12-23'); guardarEvento('apoio_visto_avaliacao', 'ev-a', '2026-12-23'); guardarEvento('apoio_toque_rodape', 'ev-c', '2026-12-23');
+  guardarEvento('pedido_visto', 'ev-d', '2026-12-23'); guardarEvento('pedido_fechado', 'ev-d', '2026-12-23');
+  const { guardarAvaliacao } = await import('../src/server/avaliacoes');
+  guardarAvaliacao({ pessoa: 'ev-d', estrelas: 5 }, Date.parse('2026-12-24T12:00:00Z')); // fechou e respondeu noutro dia: conta só como resposta
+  const f = resumoAvaliacoes().funil;
+  assert.deepEqual(f, { viram: 3, fecharam: 1, responderam: 1, semTocar: 1, apoioViram: 1, apoioTocaram: 1 });
+  assert.equal(f.viram, f.fecharam + f.responderam + f.semTocar);
   const eu = '11111111-1111-4111-8111-111111111111', outro = '22222222-2222-4222-8222-222222222222';
   for (const d of ['2026-12-01', '2026-12-05', '2026-12-06', '2026-12-09']) registarVisita(eu, 'site', 'pt', Date.parse(`${d}T12:00:00Z`));
   registarVisita(eu, 'site', 'pt', Date.parse('2026-12-20T12:00:00Z'), 'pagina');

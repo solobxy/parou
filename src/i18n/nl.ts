@@ -1221,6 +1221,7 @@ export const NL: Record<string, string> = {
   'Rua': 'Straat',
   'Estação': 'Station',
   'Morada': 'Adres',
+  'número aproximado': 'huisnummer bij benadering',
   'Greves e alertas oficiais': 'Stakingen en officiële meldingen',
   'Transportes perto de mim': 'Vervoer dicht bij mij',
   'Saltar': 'Overslaan',

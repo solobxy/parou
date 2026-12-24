@@ -988,7 +988,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
     // Só conta a resposta da última pesquisa (as antigas são canceladas e não baralham a lista)
     const controlo = new AbortController();
-    // InputPesquisa já espera 180 ms depois da última letra; aqui pede-se logo, para a lista não atrasar outra vez
+    // InputPesquisa já espera 90 ms depois da última letra; aqui pede-se logo, para a lista não atrasar outra vez
     (async () => {
       // Só se envia a localização quando a pessoa a tem (ou a escolheu): com ela, os locais vêm por ordem de distância;
       // sem ela, vêm os que melhor correspondem ao que escreveu (e não os "mais perto de Lisboa", que ninguém pediu)
@@ -2584,7 +2584,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
   // Lista de sugestões (pesquisa de destino ou de local)
   const listaSugestoes = (compacta: boolean) => (
-    <div className={`bg-[#FFFFFF] border border-[#E6E6E3] rounded-[12px] shadow-lg divide-y divide-[#E6E6E3] overflow-y-auto ${compacta ? 'max-h-48' : 'max-h-56'}`}>
+    <div className={`bg-[#FFFFFF] border border-[#E6E6E3] rounded-[12px] shadow-lg divide-y divide-[#E6E6E3] overflow-y-auto ${compacta ? 'max-h-48' : 'max-h-80'}`}>
       {suggestions.map((sug, sIdx) => (
         <button
           key={`sug-${sug.id}-${sIdx}`}

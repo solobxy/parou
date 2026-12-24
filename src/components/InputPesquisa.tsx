@@ -46,7 +46,7 @@ export const InputPesquisa = React.memo(function InputPesquisa({
       timer.current = null;
       ultimo.current = v;
       onTexto(v);
-    }, 180);
+    }, 90);
   };
 
   const limpar = () => {
