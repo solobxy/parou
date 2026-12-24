@@ -277,7 +277,8 @@ function importanciaParagem(classe: string, estacao: boolean): number {
   if (classe === 'barco') return 0.52;
   return estacao ? 0.3 : 0.14;
 }
-function classeDoFeed(modo: string): string {
+function classeDoFeed(modo: string, id = ''): string {
+  if (id === 'metro_mondego') return 'metro'; // autocarros, mas em canal próprio e com estações
   const m = String(modo || '').toLowerCase();
   if (/autocarro|trólecar/.test(m)) return 'autocarro';
   if (m.includes('metro')) return 'metro';
@@ -290,7 +291,7 @@ function feedsDaPesquisa() {
   if (feedsCache && Date.now() - feedsCache.t < 10 * 60_000) return feedsCache.m;
   const m = new Map<string, { nome: string; classe: string }>();
   try {
-    for (const f of getAllFeeds() as any[]) m.set(String(f.id), { nome: String(f.operator_name || f.id), classe: classeDoFeed(f.mode) });
+    for (const f of getAllFeeds() as any[]) m.set(String(f.id), { nome: String(f.operator_name || f.id), classe: classeDoFeed(f.mode, String(f.id)) });
   } catch { /* base a carregar */ }
   if (m.size) feedsCache = { t: Date.now(), m };
   return m;
@@ -332,7 +333,12 @@ const tudoMaiusculas = (nome: string): boolean => {
   return letras.length >= 12 && /\s/.test(nome.trim()) && letras === letras.toUpperCase();
 };
 
-const nomeOperadorCurto = (nome: string) => nome.replace(/\s*\(.*?\)\s*/g, ' ').replace(/^Comboios de Portugal$/i, 'CP').trim();
+/** A CP escreve a cidade antes do nome («Porto Campanhã», «Lisboa Oriente»); o metro da mesma estação não */
+const semCidade = (norm: string) => norm.replace(/^(?:porto|lisboa) (?=\S)/, '');
+const metrosEntre = (a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) =>
+  Math.hypot((a.latitude - b.latitude) * 111_195, (a.longitude - b.longitude) * 111_195 * Math.cos((a.latitude * Math.PI) / 180));
+
+const nomeOperadorCurto = (nome: string) => nome.replace(/\s*\(.*?\)\s*/g, ' ').replace(/^(?:CP\s*[–-]\s*)?Comboios de Portugal$/i, 'CP').trim();
 
 /** Cache-Control das sugestões: o browser só guarda respostas com resultados. */
 export function cacheControlDestinos(total: number): string {
@@ -343,6 +349,36 @@ function tituloTemNumero(titulo: string, numero: string): boolean {
   if (!numero) return false;
   const n = numero.replace(/[^0-9a-z]/gi, '');
   return new RegExp(`(?:^|\\s)${n}(?:\\s|$)`, 'i').test(titulo);
+}
+
+const TERRA_PEQUENA = new Set(['bairro', 'aldeia', 'localidade']);
+/**
+ * Numa app de transportes, quem escreve «Campanhã» quer a estação e não o meio do bairro. Quando uma estação (comboio, metro ou
+ * barco) tem o mesmo nome de uma terra, de um bairro ou de uma praça, fica logo acima; quando tem o nome de um local (Casa da Música), logo abaixo,
+ * porque aí a pessoa pode querer a porta do local. A exceção é uma terra com o mesmo nome noutro sítio do país, quando fica ao lado da pessoa e a estação não
+ * (quem está em Gaia e escreve «Canelas» quer a vila; mas «Sintra» é a de Sintra, não um bairro Sintra do Porto).
+ */
+function estacaoPrimeiro(cands: Array<DestinationSuggestion & { _pontos: number; _texto: number; _norm: string; _estacao?: boolean }>, comLocal: boolean) {
+  for (const e of cands) {
+    if (!e._estacao) continue;
+    const nome = semCidade(e._norm);
+    const serveTerraGrande = cands.some((c) => (c.category === 'cidade' || c.category === 'vila') && c._norm === nome && metrosEntre(e, c) < 10_000);
+    for (const c of cands) {
+      if (c._estacao || c.category === 'paragem') continue;
+      const igual = c._norm === e._norm || c._norm === nome;
+      const terra = LOCALIDADE.has(String(c.category));
+      // «Régua» é a estação do Peso da Régua e «Alverca» a de Alverca do Ribatejo: escrito o nome certo da estação, é ela
+      const terraDela = !igual && terra && e._texto === 1 && ` ${c._norm} `.includes(` ${nome} `);
+      if (!igual && !terraDela) continue;
+      const d = metrosEntre(e, c);
+      if (terraDela && d >= 10_000) continue;
+      if (terra || ((c.category === 'praca' || c.category === 'rua') && d < 1500)) {
+        const pequena = TERRA_PEQUENA.has(String(c.category));
+        const terraAoLado = comLocal && !(pequena && serveTerraGrande) && (c.distanceFromUserMeters ?? Infinity) < (pequena ? 5_000 : 20_000) && (e.distanceFromUserMeters ?? Infinity) > (c.distanceFromUserMeters ?? 0);
+        if (d < 10_000 || !terraAoLado) e._pontos = Math.max(e._pontos, c._pontos + 0.001);
+      } else if (d < 1500) e._pontos = Math.max(e._pontos, c._pontos - 0.001);
+    }
+  }
 }
 
 /**
@@ -361,7 +397,7 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
   const palavras = palavrasDaPesquisa(morada.pareceMorada && morada.rua ? morada.rua : q);
   const codigoPostal = morada.codigoPostal;
 
-  type Cand = DestinationSuggestion & { _pontos: number; _texto: number; _norm: string; _porta?: boolean; _local?: boolean };
+  type Cand = DestinationSuggestion & { _pontos: number; _texto: number; _norm: string; _porta?: boolean; _local?: boolean; _estacao?: boolean };
   const cands: Cand[] = [];
 
   const juntarLocal = (l: ReturnType<typeof procurarLocais>[number]) => {
@@ -427,8 +463,13 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
   }
 
   const feeds = feedsDaPesquisa();
+  const ferroviaria = (classe: string) => classe === 'metro' || classe === 'comboio' || classe === 'barco';
+  const redesDeEstacoes = new Set([...feeds].filter(([, f]) => ferroviaria(f.classe)).map(([id]) => id));
   const grupos: Array<{ c: Cand; lat: number; lon: number; ops: string[]; classe: string }> = [];
-  for (const s of moradaCerta ? [] : procurarParagens(consultaParagens, userLat, userLon, 400)) {
+  // As estações vão à frente: num nome comum («Aveiro») as 400 paragens mais perto não chegavam lá, e o grupo ficava com o nome de uma paragem
+  const estacoes = moradaCerta ? [] : procurarParagens(consultaParagens, userLat, userLon, 80, redesDeEstacoes);
+  const vistas = new Set(estacoes.map((s) => s.stop_id));
+  for (const s of moradaCerta ? [] : [...estacoes, ...procurarParagens(consultaParagens, userLat, userLon, 400).filter((x) => !vistas.has(x.stop_id))]) {
     const norm = normalizarParaPesquisa(s.stop_name);
     const f = feeds.get(String(s.feed_id));
     const classe = f?.classe || 'autocarro';
@@ -438,14 +479,18 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
     const imp = importanciaParagem(classe, estacao);
     const pontos = pontuar(texto, imp, s.distancia) + (norm === qNorm ? 0.25 : 0);
     const op = nomeOperadorCurto(f?.nome || String(s.feed_id).replace(/_/g, ' ').toUpperCase());
-    const g = grupos.find((x) => x.c._norm === norm && Math.abs(x.lat - s.stop_lat) < 0.004 && Math.abs(x.lon - s.stop_lon) < 0.005);
+    const g = grupos.find((x) => (x.c._norm === norm || (ferroviaria(x.classe) && ferroviaria(classe) && semCidade(x.c._norm) === semCidade(norm)))
+      && Math.abs(x.lat - s.stop_lat) < 0.004 && Math.abs(x.lon - s.stop_lon) < 0.005);
     if (g) {
       if (!g.ops.includes(op)) g.ops.push(op);
-      if (pontos > g.c._pontos) { g.c._pontos = pontos; g.classe = classe; }
+      if (pontos > g.c._pontos) {
+        g.c._pontos = pontos; g.classe = classe;
+        // «Porto Campanhã» e «Campanhã» são a mesma estação: fica o nome mais parecido com o que se escreveu
+        if (g.c._norm !== norm) Object.assign(g.c, { id: `stop-${s.stop_id}`, title: s.stop_name, latitude: s.stop_lat, longitude: s.stop_lon, _norm: norm, _texto: texto });
+      }
       continue;
     }
     if (grupos.length >= 120) continue;
-    const ferroviaria = classe === 'metro' || classe === 'comboio' || classe === 'barco';
     grupos.push({
       lat: s.stop_lat, lon: s.stop_lon, ops: [op], classe,
       c: {
@@ -453,19 +498,20 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
         title: s.stop_name,
         subtitle: '',
         latitude: s.stop_lat, longitude: s.stop_lon,
-        type: estacao || ferroviaria ? 'STATION' : 'PLACE',
-        category: estacao || ferroviaria ? 'estacao' : 'paragem',
+        type: estacao || ferroviaria(classe) ? 'STATION' : 'PLACE',
+        category: estacao || ferroviaria(classe) ? 'estacao' : 'paragem',
         distanceFromUserMeters: comLocal && s.distancia !== undefined ? Math.round(s.distancia) : undefined,
-        _pontos: pontos, _texto: texto, _norm: norm, _local: true,
+        _pontos: pontos, _texto: texto, _norm: norm, _local: true, _estacao: ferroviaria(classe),
       },
     });
   }
   for (const g of grupos) {
-    if (g.ops.length >= 2 && (g.classe === 'metro' || g.classe === 'comboio' || g.classe === 'barco')) g.c._pontos += 0.12;
+    if (g.ops.length >= 2 && ferroviaria(g.classe)) g.c._pontos += 0.12;
     g.c.place = g.ops.slice(0, 3).join(' · ');
     g.c.subtitle = `${NOME_CATEGORIA[g.c.category as string]} · ${g.c.place}`;
     cands.push(g.c);
   }
+  estacaoPrimeiro(cands, comLocal);
 
   // 3. Sem a nossa base de moradas (ou sem nada nela), pergunta-se aos serviços públicos, que demoram 1 a 3 segundos
   const perguntarFora = !haMoradas() || (cands.length === 0 && /\p{L}{3}/u.test(q));
@@ -543,7 +589,9 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
   let ruasSoltas = 0;
   for (const c of cands) {
     if (soltas.has(c) && ++ruasSoltas > 3) { guardadas.push(c); continue; }
-    if (finais.some((f) => f._norm === c._norm && Math.abs(f.latitude - c.latitude) < 0.004 && Math.abs(f.longitude - c.longitude) < 0.005)) continue;
+    // A estação e o sítio com o mesmo nome (a Casa da Música, a cidade de Espinho) são dois destinos; o bairro colado à estação não
+    if (finais.some((f) => f._norm === c._norm && Math.abs(f.latitude - c.latitude) < 0.004 && Math.abs(f.longitude - c.longitude) < 0.005
+      && (Boolean(f._estacao) === Boolean(c._estacao) || TERRA_PEQUENA.has(String(c.category)) || /^(?:paragem|terminal_)/.test(String(c.category))))) continue;
     // No ecrã seriam duas linhas iguais: a pessoa não teria como escolher
     if (c.place && (c.category === 'rua' || c.category === 'praca' || c.category === 'morada') && finais.some((f) => f._norm === c._norm && f.place === c.place)) continue;
     // A mesma rua com e sem número: fica a que tem o número pedido
@@ -554,7 +602,7 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
     if (finais.length >= max) break;
   }
   if (finais.length < max && guardadas.length) finais.push(...guardadas.slice(0, max - finais.length));
-  return finais.map(({ _pontos, _texto, _norm, _porta, _local, ...resto }) => resto);
+  return finais.map(({ _pontos, _texto, _norm, _porta, _local, _estacao, ...resto }) => resto);
 }
 
 // (O planeador de viagens está em ./planeador.ts: percursos reais com os horários da base.)

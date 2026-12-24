@@ -62,9 +62,9 @@ function distanciaAprox(aLat: number, aLon: number, e: Entrada): number {
 
 /**
  * Paragens cujo nome tem todas as palavras escritas. `maximo` limita o que se devolve depois de ordenar.
- * Cada resultado traz `distancia` quando há localização.
+ * Cada resultado traz `distancia` quando há localização. Com `soFeeds`, procura só nessas redes.
  */
-export function procurarParagens(consulta: string, lat?: number, lon?: number, maximo = 60): ParagemPesquisada[] {
+export function procurarParagens(consulta: string, lat?: number, lon?: number, maximo = 60, soFeeds?: ReadonlySet<string>): ParagemPesquisada[] {
   const q = normalizarParaPesquisa(consulta);
   if (q.length < 2) return [];
   const palavras = q.split(' ');
@@ -74,6 +74,7 @@ export function procurarParagens(consulta: string, lat?: number, lon?: number, m
   type Achado = { e: Entrada; nivel: number; dist: number };
   const achados: Achado[] = [];
   for (const e of carregar()) {
+    if (soFeeds && !soFeeds.has(e.p.feed_id)) continue;
     let tem = true;
     for (const w of palavras) if (!e.norm.includes(w)) { tem = false; break; }
     if (!tem) continue;

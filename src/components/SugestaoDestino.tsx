@@ -44,7 +44,8 @@ export const NOME_TIPO_LOCAL: Record<string, string> = {
 function iconeDe(s: DestinationSuggestion): Icone {
   if (s.category === 'estacao') {
     const ops = `${s.place || ''} ${s.subtitle || ''}`.toLowerCase();
-    if (/barco|transtejo|ttsl|soflusa|fluvial|atlantic ferries/.test(ops)) return Ship;
+    // Cais do Sodré e Barreiro têm barco, mas também comboio ou metro: aí fica o comboio
+    if (!/\bcp\b|metro|fertagus/.test(ops) && /barco|transtejo|ttsl|soflusa|fluvial|atlantic ferries/.test(ops)) return Ship;
     return TrainFront;
   }
   if (s.category === 'paragem') return Bus;
