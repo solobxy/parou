@@ -100,6 +100,24 @@ describe('pesquisa de moradas', () => {
     assert.equal(l?.leituras[0].porta, 245);
     assert.equal(l?.cp7, '1250-143');
   });
+  it('as palavras de loja, andar e cave só saem quando o são', () => {
+    const nome = (q: string) => lerMorada(q)?.leituras.at(-1)?.nome.join(' ');
+    assert.equal(nome('rua fria'), 'fria');
+    assert.equal(nome('rua do salado'), 'salado');
+    assert.equal(nome('rua de portugal'), 'portugal');
+    assert.equal(nome('rua da cave'), 'cave');
+    assert.equal(nome('caixa postal 523'), 'caixa postal 523');
+    for (const q of ['rua fria 5 r/c, loja 4', 'rua fria 5, sala 7.6', 'rua fria 5 bloco C', 'rua fria 5 cave dto', 'rua fria 5, 2º esq, Portugal']) {
+      const l = lerMorada(q)!.leituras[0];
+      assert.deepEqual([l.nome.join(' '), l.porta], ['fria', 5], q);
+    }
+  });
+  it('estradas nacionais escritas de todas as maneiras', () => {
+    for (const q of ['EN 125', 'en125', 'N125', 'E.N. 125', 'estrada nacional 125']) assert.deepEqual(lerMorada(q)!.leituras.at(-1)!.nome, ['nacional', '125'], q);
+    assert.deepEqual(lerMorada('EN 349-3')!.leituras.at(-1)!.nome, ['nacional', '349', '3']);
+    assert.equal(lerMorada('rua fria n 12')!.leituras[0].porta, 12);
+    assert.equal(lerMorada('rua fria 12-14')!.leituras[0].porta, 12);
+  });
   it('canon dá o mesmo que construir.py', () => {
     for (const [a, b] of [['baptista', 'batista'], ['victor', 'vitor'], ['assuncao', 'asuncao'], ['luiz', 'luis'], ['xxiii', 'xxiii'], ['carro', 'caro'], ['philippe', 'filipe'], ['iii', 'iii'], ['terra', 'tera']]) assert.equal(canon(a), b);
   });

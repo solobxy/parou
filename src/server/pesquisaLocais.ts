@@ -9,6 +9,7 @@
 import { getDatabase } from './db/gtfsDatabase';
 import { normalizarParaPesquisa } from './pesquisaParagens';
 import { analisarMoradaPT, type MoradaAnalisada } from './moradasPortugal';
+import { haMoradas } from './moradas';
 import { AEROPORTOS } from '../seo/aeroportos';
 
 export interface LocalEncontrado {
@@ -40,6 +41,10 @@ const SO_TIPO = new Set(['shopping', 'shoping', 'mall', 'beach', 'museum', 'airp
 
 /** Tipos de local com muitas lojas do mesmo nome (supermercados, farmácias…): conta a distância, não o nome exato */
 const CADEIAS = new Set(['supermercado', 'loja', 'farmacia', 'restaurante', 'cafe', 'banco', 'combustivel', 'hotel', 'fast_food']);
+
+/** «rua», «avenida»: estão em centenas de milhares de linhas do índice e só o atrasam (as ruas vêm da base de moradas) */
+const VIAS = new Set(['rua', 'avenida', 'travessa', 'praceta', 'largo', 'praca', 'estrada', 'alameda', 'calcada', 'caminho', 'beco']);
+const semVias = (ps: string[]): string[] => { if (!haMoradas()) return ps; const r = ps.filter((p) => !VIAS.has(p)); return r.some((p) => p.length >= 3) ? r : ps; };
 
 const PALAVRAS_VAZIAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'as', 'os', 'em', 'na', 'no', 'nas', 'nos', 'the', 'of']);
 
@@ -215,7 +220,7 @@ function procurarLocaisNoIndice(consulta: string, lat?: number, lon?: number, ma
   const soTipo = categorias.size > 0 && palavras.every((p) => CATEGORIA_DA_PALAVRA[p]);
   if (semTipo.length && semTipo.length < palavras.length) palavras = semTipo;
   // Palavras de uma letra ("s joão") ficam fora do índice (apanhavam tudo), mas contam na correspondência
-  const noIndice = palavras.filter((p) => p.length >= 2);
+  const noIndice = semVias(palavras.filter((p) => p.length >= 2));
   if (!noIndice.length) return [];
   const fts = noIndice.map((p) => `"${p.replace(/"/g, '')}"*`).join(' ');
   const comLocal = Number.isFinite(lat) && Number.isFinite(lon) && !(lat === 0 && lon === 0);
@@ -285,7 +290,7 @@ function procurarLocaisNoIndice(consulta: string, lat?: number, lon?: number, ma
       cortes.push([palavras.slice(k), palavras.slice(0, k)]);
     }
     for (const [nomeP, lugarP] of cortes) {
-      const noIx = nomeP.filter((p) => p.length >= 2);
+      const noIx = semVias(nomeP.filter((p) => p.length >= 2));
       if (!noIx.length || lugarP.join('').length < 3) continue;
       let rows: LocalEncontrado[] = [];
       try { rows = db.prepare(sql).all(noIx.map((p) => `"${p.replace(/"/g, '')}"*`).join(' '), 4000) as LocalEncontrado[]; } catch { continue; }

@@ -412,7 +412,9 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
   }
 
   // 2. Locais e paragens na base de horários
-  for (const l of procurarLocais(q, userLat, userLon, 14)) {
+  // Com a rua e a porta certas à frente, os locais e as paragens não acrescentam nada (e são o que demora mais)
+  const moradaCerta = temVia && (temPorta || Boolean(lida?.cp7)) && (moradas.itens[0]?.texto ?? 0) >= 0.85;
+  for (const l of moradaCerta || lida?.soCodigo ? [] : procurarLocais(q, userLat, userLon, 14)) {
     if (deMoradas.length && (l.cat === 'rua' || l.cat === 'praca')) {
       // A mesma rua nas duas listas: fica a das moradas (com a zona e a porta certas) e herda a importância
       const k = chaveRua(l.nome);
@@ -426,7 +428,7 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
 
   const feeds = feedsDaPesquisa();
   const grupos: Array<{ c: Cand; lat: number; lon: number; ops: string[]; classe: string }> = [];
-  for (const s of procurarParagens(consultaParagens, userLat, userLon, 400)) {
+  for (const s of moradaCerta ? [] : procurarParagens(consultaParagens, userLat, userLon, 400)) {
     const norm = normalizarParaPesquisa(s.stop_name);
     const f = feeds.get(String(s.feed_id));
     const classe = f?.classe || 'autocarro';
@@ -466,7 +468,7 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
   }
 
   // 3. Sem a nossa base de moradas (ou sem nada nela), pergunta-se aos serviços públicos, que demoram 1 a 3 segundos
-  const perguntarFora = !haMoradas() || cands.length === 0;
+  const perguntarFora = !haMoradas() || (cands.length === 0 && /\p{L}{3}/u.test(q));
   if (morada.codigoPostal && perguntarFora) {
     try {
       const cp = await procurarCodigoPostalPT(morada.codigoPostal, userLat, userLon, 2000);
@@ -542,6 +544,8 @@ export async function sugestoesLocais(query: string, userLat?: number, userLon?:
   for (const c of cands) {
     if (soltas.has(c) && ++ruasSoltas > 3) { guardadas.push(c); continue; }
     if (finais.some((f) => f._norm === c._norm && Math.abs(f.latitude - c.latitude) < 0.004 && Math.abs(f.longitude - c.longitude) < 0.005)) continue;
+    // No ecrã seriam duas linhas iguais: a pessoa não teria como escolher
+    if (c.place && (c.category === 'rua' || c.category === 'praca' || c.category === 'morada') && finais.some((f) => f._norm === c._norm && f.place === c.place)) continue;
     // A mesma rua com e sem número: fica a que tem o número pedido
     if (morada.numero && finais.some((f) => f._porta && normalizarParaPesquisa(f.title).includes(normalizarParaPesquisa(morada.ruaSemTipo || morada.rua)))) {
       if (!c._porta && (c.category === 'morada' || c.category === 'rua' || c.category === 'praca')) continue;

@@ -42,7 +42,7 @@ type Rua = {
 };
 type Base = {
   db: DatabaseSync; mtime: number; ficheiro: string;
-  ids: any; portas: any; cp: any; cpPerto: any; cpZona: any;
+  ids: any; portas: any; cp: any; cpPerto: any; cpComeco: any; cpZona: any;
   vocab: Map<string, string[]> | null; temPalavra: any;
 };
 let base: Base | null = null;
@@ -65,6 +65,7 @@ function abrir(): Base | null {
       portas: db.prepare('SELECT portas FROM ruas WHERE id = ?'),
       cp: db.prepare('SELECT cp, lat, lon, sitio, ruas FROM cps WHERE cp = ?'),
       cpPerto: db.prepare('SELECT cp, lat, lon, sitio, ruas FROM cps WHERE cp BETWEEN ? AND ? ORDER BY abs(CAST(substr(cp, 6) AS INTEGER) - ?) LIMIT 1'),
+      cpComeco: db.prepare('SELECT cp, lat, lon, sitio, ruas FROM cps WHERE cp >= ? AND cp < ?'),
       cpZona: db.prepare('SELECT sitio, avg(lat) AS lat, avg(lon) AS lon, count(*) AS n FROM cps WHERE cp BETWEEN ? AND ? GROUP BY sitio ORDER BY n DESC LIMIT 3'),
       temPalavra: db.prepare('SELECT 1 AS x FROM palavras WHERE p >= ? AND p < ? LIMIT 1'),
     };
@@ -129,6 +130,8 @@ export interface Lida {
   tipo: string;
   cp7: string;
   cp4: string;
+  /** Código postal ainda a meio: «4510-2» */
+  cpMeio: string;
   /** A pessoa está a escrever uma morada (tem tipo de rua, número ou código postal)? */
   intencao: boolean;
   soCodigo: boolean;
@@ -138,15 +141,17 @@ export interface Lida {
 /** O que não faz parte da rua nem do número: andar, loja, bloco, lote, telefone… */
 function semRuido(t: string): string {
   return ` ${t} `
-    .replace(/\bportugal\b/gi, ' ')
+    .replace(/(?<!\bd[eoa]s?\s)\bportugal\s*$/i, ' ')
     .replace(/\bs\/n\b\.?/gi, ' ')
     .replace(/\bcasa\s*\d+[a-z]?\b/gi, ' ')
     .replace(/(?<![\p{L}\d])(?:lote|lt)\.?\s*(?=\d)/giu, ' ')
     .replace(/\bkm\s*\d+(?:[.,]\d+)?/gi, ' ')
     .replace(/(?<![\p{L}\d])(?:n\.?\s*[ºo°]\.?|n\.|nr\.?|núm(?:ero)?\.?|numero|#|porta)\s*(?=\d)/giu, ' ')
     .replace(/(?<![\p{L}\d])\d{1,2}\s*[.ºªo°]*\s*(?:andar|piso|esq(?:uerdo|uerda)?|dto|dt|dir(?:eito|eita)?|frente|frt|fte|ft|tr[aá]s|trs|posterior|centro)(?![\p{L}])\.?/giu, ' ')
-    .replace(/(?<![\p{L}\d])(?:esq|dto|frt|trs|r\/ch?|rc|r\/chao|cave|scave|sub-?cave|sobreloja|s\/l)(?![\p{L}\d])\.?/giu, ' ')
-    .replace(/(?<![\p{L}\d])(?:lojas?|lj|sala|sl|frac[cç][aã]o|fra[cç][aã]o|fr|bloco|bl|apartado|apt\.?|apartamento|piso|andar|caixa postal|cx\.? ?postal|c\.?p\.?)\.?\s*(?:n[ºo.]*\s*)?[a-z]?\d*(?:[.,]\d+)?[a-z]?(?:\s*(?:e|\/|-)\s*\d+)?(?![\p{L}\d])/giu, ' ')
+    .replace(/(?<=\d\s*[a-z]?[\s,.ºª°-]*)(?:esq|dto|frt|trs|r\/ch?|rc|r\/chao|cave|scave|sub-?cave|sobreloja|s\/l)(?![\p{L}\d])\.?/giu, ' ')
+    // «loja 4», «lj. B», «sala 7.6», «bloco C»: só com o número ou a letra a seguir (há a Rua da Sala e a Rua Fria)
+    .replace(/(?<![\p{L}\d])(?:lojas?|lj|sala|sl|frac[cç][aã]o|fra[cç][aã]o|fr|bloco|bl|apt|apartamento|piso|andar)(?![\p{L}])\.?\s*(?:n[ºo.]+\s*)?(?:\d+(?:[.,]\d+)?[a-z]?|[a-z])(?:\s*(?:e|\/|-)\s*\d+)?(?![\p{L}\d])/giu, ' ')
+    .replace(/(?<=[\p{L}\d][\s,]+)(?:apartado|caixa postal|cx\.? ?postal|cxp)\.?\s*\d+[a-z]?(?![\p{L}\d])/giu, ' ')
     .replace(/(\d)\s*[ºª°](?!\s*(?:de\s+)?(?:maio|dezembro|janeiro))/gi, '$1 ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -156,6 +161,8 @@ export function lerMorada(bruto: string): Lida | null {
   let t = String(bruto || '').normalize('NFC').replace(/[\u2010-\u2015]/g, '-').replace(/\s+/g, ' ').slice(0, 140);
   const aEscrever = !/\s$/.test(bruto);
   let cp7 = '', cp4 = '';
+  const meio = t.trim().match(/^([1-9]\d{3})(?:\s?-\s?|\s?)(\d{0,2})$/);
+  if (meio) return { leituras: [], tipo: '', cp7: '', cp4: meio[1], cpMeio: `${meio[1]}-${meio[2]}`, intencao: true, soCodigo: true, aEscrever };
   const m7 = [...t.matchAll(/(?<!\d)([1-9]\d{3})\s?-\s?(\d{3})(?!\d)/g)].pop() || t.match(/(?<!\d)([1-9]\d{3}) (\d{3})(?=\s*(?:$|,|\p{L}))/u) || t.match(/(?<![\d])([1-9]\d{3})(\d{3})(?!\d)/);
   if (m7) {
     cp7 = `${m7[1]}-${m7[2]}`; cp4 = m7[1];
@@ -163,12 +170,19 @@ export function lerMorada(bruto: string): Lida | null {
     t = `${t.slice(0, m7.index)} , ${t.slice((m7.index as number) + m7[0].length)}`;
   }
   t = t.replace(/\([^)]*\)/g, ' ');
+  // «EN 125», «N125», «ER 101-1», «EM 507»
+  t = t.replace(/(?<![\p{L}\d])(e\.?n\.?|e\.?r\.?|e\.?m\.?|n)[\s-]?(?=\d{1,4}(?!\d))/giu, (x, k, pos) => {
+    const l = k.toLowerCase().replace(/\./g, '');
+    if (l === 'n' && (pos > 0 || !/^n\d/i.test(x + t[pos + x.length]))) return x;
+    return ({ en: 'Estrada Nacional ', n: 'Estrada Nacional ', er: 'Estrada Regional ', em: 'Estrada Municipal ' } as Record<string, string>)[l];
+  });
   t = expandirAbreviaturasPT(semRuido(t).replace(/(\p{L})\.(?=\p{L}{2})/gu, '$1. '));
   t = t.replace(/\b(\d{1,2})\s*[ºo°.]+\s*(?=(?:de\s+)?(?:maio|dezembro|janeiro))/gi, '$1 ');
   // «145-A», «145 A», «12/14», «12-14»: a letra junta-se ao número; dos intervalos fica o primeiro
-  t = t.replace(/(?<![\p{L}\d-])(\d{1,5})\s*[/-]\s*(\d{1,5})(?![\p{L}\d])/gu, '$1').replace(/(?<![\p{L}\d])(\d{1,5})\s*[-/ ]\s*([a-z])(?:\s*\/\s*[a-z\d]+)?(?=\s*(?:$|,|\s\p{L}{3}))/giu, (x, n, l) => (/^[eao]$/i.test(l) && !/[-/]/.test(x) && !/,|$/.test('') ? x : `${n}${l}`));
+  // (nas estradas o traço faz parte do nome: «Estrada Nacional 349-3»)
+  t = t.replace(/(?<![\p{L}\d-]|(?:nacional|regional|municipal)\s)(\d{1,5})\s*[/-]\s*(\d{1,5})(?![\p{L}\d])/giu, '$1').replace(/(?<![\p{L}\d])(\d{1,5})\s*[-/ ]\s*([a-z])(?:\s*\/\s*[a-z\d]+)?(?=\s*(?:$|,|\s\p{L}{3}))/giu, (x, n, l) => (/^[eao]$/i.test(l) && !/[-/]/.test(x) && !/,|$/.test('') ? x : `${n}${l}`));
   let partes = t.split(/[,;()\n]+/).map((x) => fichas(x)).filter((x) => x.length);
-  if (!partes.length) return cp7 ? { leituras: [], tipo: '', cp7, cp4, intencao: true, soCodigo: true, aEscrever } : null;
+  if (!partes.length) return cp7 ? { leituras: [], tipo: '', cp7, cp4, cpMeio: '', intencao: true, soCodigo: true, aEscrever } : null;
   // A rua é o pedaço que começa pelo tipo («Edifício X, Av. da Liberdade 5, Lisboa»); o que vem antes não é sítio nem nome
   const iVia = partes.findIndex((p) => p.length > 1 && SO_VIA.has(TIPOS[p[0]] || ''));
   let antes: string[][] = [];
@@ -176,7 +190,7 @@ export function lerMorada(bruto: string): Lida | null {
   // «4510 São Pedro da Cova»
   if (!cp4) {
     const todas = partes.flat();
-    if (todas.length === 1 && /^[1-9]\d{3}$/.test(todas[0])) return { leituras: [], tipo: '', cp7: '', cp4: todas[0], intencao: true, soCodigo: true, aEscrever };
+    if (todas.length === 1 && /^[1-9]\d{3}$/.test(todas[0])) return { leituras: [], tipo: '', cp7: '', cp4: todas[0], cpMeio: '', intencao: true, soCodigo: true, aEscrever };
     const ult = partes[partes.length - 1];
     if (partes.length > 1 && /^[1-9]\d{3}$/.test(ult[0]) && ult.length > 1) { cp4 = ult[0]; ult.shift(); }
   }
@@ -221,9 +235,9 @@ export function lerMorada(bruto: string): Lida | null {
   // Tudo é nome (e talvez sítio no fim): «rua 19», «25 de abril», «rua direita gondomar»
   juntar(primeira, resto.flat().filter((p) => !eNum(p)), '', resto.length === 0);
   if (!leituras.length && antes.length) juntar(antes.flat(), [], '', true);
-  if (!leituras.length) return cp7 || cp4 ? { leituras: [], tipo, cp7, cp4, intencao: true, soCodigo: true, aEscrever } : null;
+  if (!leituras.length) return cp7 || cp4 ? { leituras: [], tipo, cp7, cp4, cpMeio: '', intencao: true, soCodigo: true, aEscrever } : null;
   const intencao = Boolean((tipo && SO_VIA.has(tipo)) || cp7 || leituras.some((l) => l.porta > 0));
-  return { leituras: leituras.slice(0, 5), tipo, cp7, cp4, intencao, soCodigo: false, aEscrever };
+  return { leituras: leituras.slice(0, 5), tipo, cp7, cp4, cpMeio: '', intencao, soCodigo: false, aEscrever };
 }
 
 const aspas = (p: string) => `"${p.replace(/"/g, '')}"`;
@@ -396,6 +410,13 @@ export function procurarMoradas(consulta: string, lat?: number, lon?: number, ma
       itens.push({ id: `cp-${lida.cp4}-${z.sitio}`, titulo: lida.cp4, sitio: z.sitio, tipo: 'codigo', lat: z.lat, lon: z.lon, pontos: 5 + z.n / 1e4, texto: 1, rua: '', aproximada: Boolean(lida.cp7) });
     }
   }
+  // A escrever o código: os que começam assim, os mais perto primeiro
+  if (lida.cpMeio) {
+    if (/-\d/.test(lida.cpMeio)) itens.length = 0;
+    const l = (b.cpComeco.all(lida.cpMeio, `${lida.cpMeio}~`) as Cp[]).filter((c) => c.ruas);
+    if (comLocal) l.sort((x, y) => distM(uLat, uLon, x.lat, x.lon) - distM(uLat, uLon, y.lat, y.lon));
+    for (const c of l.slice(0, max - Math.min(itens.length, 3))) itens.push({ id: `cp-${c.cp}`, titulo: c.cp, sitio: [c.ruas.split('|')[0], c.sitio].filter(Boolean).join(', '), tipo: 'codigo', lat: c.lat, lon: c.lon, pontos: 4 - itens.length * 0.01, texto: 1, rua: '' });
+  }
   if (lida.soCodigo) {
     if (comLocal) for (const i of itens) i.distancia = distM(uLat, uLon, i.lat, i.lon);
     return { itens: itens.slice(0, max), intencao: true, lida };
@@ -412,9 +433,9 @@ export function procurarMoradas(consulta: string, lat?: number, lon?: number, ma
   const alvo = cpCerto?.ruas ? { lat: cpCerto.lat, lon: cpCerto.lon } : null;
 
   // Texto muito estranho não pode prender o servidor: passado o tempo, fica-se com o que já se encontrou
-  const fim = performance.now() + 90;
+  const fim = performance.now() + 70;
   const correr = (match: string, limite: number): Rua[] => {
-    if (performance.now() > fim && (cands.size > 0 || performance.now() > fim + 160)) return [];
+    if (performance.now() > fim && (cands.size > 0 || performance.now() > fim + 60)) return [];
     try {
       const ids = b.ids.all(match, limite) as Array<{ id: number }>;
       if (!ids.length) return [];
@@ -465,7 +486,10 @@ export function procurarMoradas(consulta: string, lat?: number, lon?: number, ma
         const iguais = linhas.filter((x) => { const f = String(x.chave).split(' ').filter((p) => !VAZIAS.has(p)); return f.length === troço.length && f.every((p, i) => p === troço[i]); });
         if (iguais.length) {
           // há várias terras com o mesmo nome: a que está perto da pessoa vem primeiro
-          if (comLocal) iguais.sort((x, y) => distM(uLat, uLon, x.lat, x.lon) - 30 * Math.min(x.peso, 3000) - distM(uLat, uLon, y.lat, y.lon) + 30 * Math.min(y.peso, 3000));
+          // (ou a do código postal escrito: «9700 Feteira» é a da Terceira e não a do Faial)
+          const z = !alvo && lida.cp4 ? (b.cpZona.all(`${lida.cp4}-000`, `${lida.cp4}-999`) as any[])[0] : null;
+          const ref = alvo || z || (comLocal ? { lat: uLat, lon: uLon } : null);
+          if (ref) iguais.sort((x, y) => distM(ref.lat, ref.lon, x.lat, x.lon) - 30 * Math.min(x.peso, 3000) - distM(ref.lat, ref.lon, y.lat, y.lon) + 30 * Math.min(y.peso, 3000));
           return iguais.slice(0, 4);
         }
       }
@@ -511,6 +535,7 @@ export function procurarMoradas(consulta: string, lat?: number, lon?: number, ma
   if (melhor() < 0.62) {
     for (const l of lida.leituras.slice(0, 3)) {
       const todas = [...l.nome, ...l.sitio];
+      if (todas.length > 9 || performance.now() > fim) break;
       const alternativas = todas.map((p) => {
         const existe = Boolean(b.temPalavra.get(p, `${p}~`));
         const par = parecidas(b, p);
@@ -593,7 +618,7 @@ export function procurarMoradas(consulta: string, lat?: number, lon?: number, ma
     const terra = [r.zona];
     const juntar = (x: string) => { if (x && !terra.some((y) => igual(x, y)) && !igual(x, r.concelho)) terra.unshift(x); };
     if (nivel === 1 || nivel === 3) juntar(r.lugar);
-    if (nivel === 2 || nivel === 3) juntar(r.freguesia);
+    if ((nivel === 2 || nivel === 3) && !r.freguesia.includes(',')) juntar(r.freguesia);
     if (!terra.some((x) => igual(x, r.concelho))) terra.push(r.concelho);
     const cp = f.cp || (nivel >= 3 || f.tipo === 'morada' ? r.cp : '');
     return [terra.join(', '), cp].filter(Boolean).join(' · ');
