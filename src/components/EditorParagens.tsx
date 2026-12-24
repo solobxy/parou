@@ -7,6 +7,8 @@ import { GripVertical, Plus, RefreshCw, X } from 'lucide-react';
 import { BotaoFechar } from './BotaoFechar';
 import { t } from '../i18n';
 import { searchDestinations } from '../services/pertoApi';
+import { DestinosRecentes } from './DestinosRecentes';
+import { registarDestino } from '../utils/destinosRecentes';
 import { ConteudoSugestao } from './SugestaoDestino';
 import { MAX_DESTINOS, novoUid, type Ponto } from '../services/rotaVarios';
 import { useVoltarFecha } from '../utils/janelas';
@@ -131,6 +133,7 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
   };
 
   const escolher = (chave: string, sug: DestinationSuggestion) => {
+    registarDestino(sug);
     const lista = linhas.map((x) => (x.chave === chave ? { ...x, uid: novoUid(), texto: sug.title, dest: sug } : x));
     setLinhas(lista);
     setResultado(null);
@@ -362,6 +365,11 @@ export const EditorParagens: React.FC<Props> = ({ origemNome, origem, linhas: in
                   {t('A procurar…')}
                 </p>
               )}
+            </div>
+          )}
+          {linhaAtiva && !linhaAtiva.dest && !linhaAtiva.texto.trim() && (
+            <div className="mt-3 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[12px] overflow-hidden empty:hidden">
+              <DestinosRecentes aqui={{ latitude: origem.lat, longitude: origem.lon }} onEscolher={(s) => escolher(linhaAtiva.chave, s)} />
             </div>
           )}
           {!aPesquisar && (

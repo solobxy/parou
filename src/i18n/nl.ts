@@ -133,6 +133,7 @@ export const NL: Record<string, string> = {
   'Mais procuradas': 'Meest gezocht',
   'Na PAROU, últimos 30 dias': 'In PAROU, laatste 30 dagen',
   'Pesquisas recentes': 'Recente zoekopdrachten',
+  'Tirar «{t}» das pesquisas recentes': '„{t}” uit recente zoekopdrachten verwijderen',
   'Limpar': 'Wissen',
   'Vê primeiro as linhas perto de ti': 'Bekijk eerst de lijnen dicht bij jou',
   'Com a localização ligada, mostramos as próximas partidas das linhas à tua volta.': 'Met locatie aan tonen we de volgende vertrektijden van de lijnen om je heen.',

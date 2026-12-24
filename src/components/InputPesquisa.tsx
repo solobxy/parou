@@ -13,6 +13,7 @@ interface Props {
   rotuloLimpar?: string;
   autoFocus?: boolean;
   onFocus?: () => void;
+  onBlur?: () => void;
   /** Tecla «Procurar»/Enter do teclado (com o texto que está escrito, mesmo antes da pausa) */
   onEnter?: (texto: string) => void;
 }
@@ -23,7 +24,7 @@ interface Props {
  * à app quando se pára de escrever.
  */
 export const InputPesquisa = React.memo(function InputPesquisa({
-  valor, onTexto, onLimpar, placeholder, className, classeLimpar, rotuloLimpar, autoFocus, onFocus, onEnter,
+  valor, onTexto, onLimpar, placeholder, className, classeLimpar, rotuloLimpar, autoFocus, onFocus, onBlur, onEnter,
 }: Props) {
   const [txt, setTxt] = useState(valor);
   const ultimo = useRef(valor);
@@ -70,6 +71,7 @@ export const InputPesquisa = React.memo(function InputPesquisa({
         value={txt}
         onChange={(e) => mudar(e.target.value)}
         onFocus={onFocus}
+        onBlur={onBlur}
         onKeyDown={onEnter ? (e) => { if (e.key === 'Enter') { e.preventDefault(); aoEnter(); } } : undefined}
         autoFocus={autoFocus}
         placeholder={placeholder}

@@ -48,6 +48,15 @@ type Base = {
 let base: Base | null = null;
 let vistoEm = 0;
 
+/** Passa o ficheiro pela memória do sistema (sem prender a app): as primeiras pesquisas depois de um arranque liam-no do disco e
+ *  demoravam segundos. Repete-se de meia em meia hora; com ele já em memória custa menos de meio segundo. */
+let relogio: ReturnType<typeof setInterval> | null = null;
+function aquecer(): void {
+  if (process.env.IS_WORKER === 'true' || !base) return;
+  fs.createReadStream(base.ficheiro, { highWaterMark: 1 << 20 }).on('error', () => {}).resume();
+  if (!relogio) { relogio = setInterval(aquecer, 30 * 60_000); relogio.unref(); }
+}
+
 function abrir(): Base | null {
   const agora = Date.now();
   if (agora - vistoEm < 60_000 && (base || vistoEm)) return base;
@@ -72,6 +81,7 @@ function abrir(): Base | null {
     base?.db.close();
     base = nova;
     console.log(`[Moradas] base aberta (${f})`);
+    aquecer();
   } catch (err) {
     console.warn('[Moradas] não abriu:', (err as Error)?.message);
   }
@@ -439,10 +449,12 @@ export function procurarMoradas(consulta: string, lat?: number, lon?: number, ma
   // (o ponto só serve de alvo se vier das moradas oficiais: os do GeoNames são aproximados)
   const alvo = cpCerto?.ruas ? { lat: cpCerto.lat, lon: cpCerto.lon } : null;
 
-  // Texto muito estranho não pode prender o servidor: passado o tempo, fica-se com o que já se encontrou
+  // Texto muito estranho não pode prender o servidor: passado o tempo, deixam-se as tentativas extra (erros de escrita, palavras a
+  // mais). As leituras principais fazem-se sempre: se o disco estiver lento, é melhor esperar do que responder com outra rua.
   const fim = performance.now() + 70;
+  let extras = false;
   const correr = (match: string, limite: number): Rua[] => {
-    if (performance.now() > fim && (cands.size > 0 || performance.now() > fim + 60)) return [];
+    if (extras && performance.now() > fim && (cands.size > 0 || performance.now() > fim + 60)) return [];
     try {
       const ids = b.ids.all(match, limite) as Array<{ id: number }>;
       if (!ids.length) return [];
@@ -538,6 +550,7 @@ export function procurarMoradas(consulta: string, lat?: number, lon?: number, ma
       procurar(l.nome, [], l.porta, l.letra, 0);
     }
   }
+  extras = true;
   // 4. Erros de escrita: cada palavra que não existe (ou não deu nada) troca-se pelas parecidas
   if (melhor() < 0.62) {
     for (const l of lida.leituras.slice(0, 3)) {

@@ -89,7 +89,8 @@ export function PrivacidadeFr() {
         <p>
           <strong>Favoris et préférences.</strong> Ils sont enregistrés sur votre téléphone. Pour qu’ils ne se perdent pas (certains
           navigateurs effacent ces données), nous gardons une copie sur le serveur, liée à un identifiant aléatoire placé dans un cookie
-          technique (<em>parou_id</em>). Cet identifiant ne dit pas qui vous êtes et n’est utilisé pour rien d’autre.
+          technique (<em>parou_id</em>). Cet identifiant ne dit pas qui vous êtes et n’est utilisé pour rien d’autre. Vos
+          recherches récentes restent uniquement sur votre téléphone, hors de cette copie, et vous pouvez les effacer dans la recherche.
         </p>
         <p>
           <strong>Notifications (uniquement si vous les activez).</strong> Nous conservons l’adresse de livraison fournie par votre navigateur

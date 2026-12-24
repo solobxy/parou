@@ -108,6 +108,8 @@ import { semGritar } from '../utils/semGritar';
 import { AvisoMesmaHora } from './AvisoMesmaHora';
 import { InputPesquisa } from './InputPesquisa';
 import { ConteudoSugestao } from './SugestaoDestino';
+import { DestinosRecentes } from './DestinosRecentes';
+import { registarDestino } from '../utils/destinosRecentes';
 import { PesquisaEcraInteiro, type EstadoPesquisa } from './PesquisaEcraInteiro';
 import { useEcraLargo } from '../hooks/useEcraLargo';
 import { OpcaoRota } from './OpcaoRota';
@@ -1153,6 +1155,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
   // Telemóvel: tocar na pesquisa abre-a em ecrã inteiro. Com um destino já escolhido, volta a mostrar as sugestões
   // para o texto que lá está (antes ficava a lista vazia até se mudar uma letra)
+  // Computador: com a caixa vazia e o cursor lá dentro, abre as pesquisas recentes
+  const [pesquisaPcAberta, setPesquisaPcAberta] = useState(false);
   const abrirPesquisa = () => {
     if (destinationQuery && destinationQuery === tituloEscolhidoRef.current) {
       tituloEscolhidoRef.current = '';
@@ -1161,6 +1165,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
     setSearchFocused(true);
   };
   const handleSelectDestination = (sug: DestinationSuggestion) => {
+    registarDestino(sug);
+    setPesquisaPcAberta(false);
     // Sem localização, na pesquisa «Para onde vais?»: guarda o destino e pergunta de onde se parte
     if (!localizacaoPronta && !pesquisarLocal && pesquisaDestinoSemLocRef.current) {
       pesquisaDestinoSemLocRef.current = false;
@@ -2661,6 +2667,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
           </div>
           {destinoPendenteRef.current && suggestions.length === 0 && botaoUltimaPosicao}
           {suggestions.length > 0 && <div className="mt-2">{listaSugestoes(true)}</div>}
+          {!destinationQuery.trim() && <div className="mt-2 max-h-56 overflow-y-auto empty:hidden"><DestinosRecentes fora={destinoPendenteRef.current} onEscolher={handleSelectDestination} /></div>}
         </div>
       );
     }
@@ -2974,6 +2981,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 valor={destinationQuery}
                 onTexto={setDestinationQuery}
                 onLimpar={handleClearDestination}
+                onFocus={() => setPesquisaPcAberta(true)}
+                onBlur={() => setPesquisaPcAberta(false)}
                 placeholder={localizacaoPronta ? t('Para onde vais?') : t('Procurar um local')}
                 className="w-full pl-9 pr-8 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[10px] text-sm text-[#111111] placeholder-[#5C5C5C] focus:outline-none focus:border-[#111111] min-h-[44px]"
                 classeLimpar="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5C5C5C] hover:text-[#111111] p-1 cursor-pointer"
@@ -2994,6 +3003,11 @@ export const PertoView: React.FC<PertoViewProps> = ({
             )}
             {suggestions.length > 0 && !pesquisarLocal && (
               <div className="absolute left-0 right-0 top-full mt-1 z-50">{listaSugestoes(false)}</div>
+            )}
+            {pesquisaPcAberta && !destinationQuery.trim() && !pesquisarLocal && (
+              <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-[#FFFFFF] border border-[#E6E6E3] rounded-[12px] shadow-lg max-h-80 overflow-y-auto empty:hidden">
+                <DestinosRecentes aqui={coordsPesquisaRef.current} onEscolher={handleSelectDestination} />
+              </div>
             )}
           </div>
         </div>
@@ -4155,6 +4169,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
               titulo={pendente ? t('De onde partes?') : t('Procurar um local')}
               subtitulo={pendente ? t('Para {d}', { d: pendente.title }) : undefined}
               extra={pendente && suggestions.length === 0 && destinationQuery.trim().length < 2 ? botaoUltimaPosicao : undefined}
+              aqui={coordsPesquisaRef.current}
+              fora={pendente}
             />
           );
         }
@@ -4170,6 +4186,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             sugestoes={suggestions}
             estado={estadoPesquisa}
             placeholder={t('Para onde vais?')}
+            aqui={coordsPesquisaRef.current}
           />
         );
       })()}

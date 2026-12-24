@@ -133,6 +133,7 @@ export const IT: Record<string, string> = {
   'Mais procuradas': 'Più cercate',
   'Na PAROU, últimos 30 dias': 'Su PAROU, ultimi 30 giorni',
   'Pesquisas recentes': 'Ricerche recenti',
+  'Tirar «{t}» das pesquisas recentes': 'Rimuovi «{t}» dalle ricerche recenti',
   'Limpar': 'Cancella',
   'Vê primeiro as linhas perto de ti': 'Vedi prima le linee vicine a te',
   'Com a localização ligada, mostramos as próximas partidas das linhas à tua volta.': 'Con la posizione attiva mostriamo le prossime partenze delle linee intorno a te.',

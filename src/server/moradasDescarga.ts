@@ -46,6 +46,7 @@ export async function atualizarMoradas(): Promise<'igual' | 'nova' | 'erro'> {
 /** Ao arrancar (sem atrasar as primeiras respostas) e depois uma vez por dia; se falhar, tenta de 10 em 10 minutos */
 export function iniciarMoradas(): void {
   if (process.env.IS_WORKER === 'true' || process.env.PAROU_MORADAS_DB) return;
+  haMoradas(); // abre já o ficheiro que está no disco, para a primeira pessoa não esperar por ele
   const correr = async () => {
     const r = await atualizarMoradas();
     setTimeout(() => { void correr(); }, r === 'erro' && !haMoradas() ? 10 * 60_000 : DIA_MS).unref();

@@ -88,7 +88,8 @@ export function PrivacidadeDe() {
         <p>
           <strong>Favoriten und Einstellungen.</strong> Sie werden auf deinem Telefon gespeichert. Damit sie nicht verloren gehen (manche
           Browser löschen diese Daten), halten wir eine Kopie auf dem Server vor, verknüpft mit einer zufälligen Kennung in einem
-          technischen Cookie (<em>parou_id</em>). Diese Kennung sagt nichts darüber aus, wer du bist, und wird für nichts anderes verwendet.
+          technischen Cookie (<em>parou_id</em>). Diese Kennung sagt nichts darüber aus, wer du bist, und wird für nichts anderes verwendet. Deine
+          letzten Suchen bleiben nur auf deinem Telefon, außerhalb dieser Kopie, und du kannst sie direkt in der Suche löschen.
         </p>
         <p>
           <strong>Benachrichtigungen (nur wenn du sie einschaltest).</strong> Wir speichern die Zustelladresse, die uns dein Browser gibt

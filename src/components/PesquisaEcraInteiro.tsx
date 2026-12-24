@@ -5,6 +5,7 @@ import { ArrowLeft, RefreshCw, Search } from 'lucide-react';
 import { t } from '../i18n';
 import { InputPesquisa } from './InputPesquisa';
 import { ConteudoSugestao } from './SugestaoDestino';
+import { DestinosRecentes } from './DestinosRecentes';
 import { useVoltarFecha } from '../utils/janelas';
 import { useAreaVisivel } from '../hooks/useAreaVisivel';
 import type { DestinationSuggestion } from '../types/perto';
@@ -26,10 +27,14 @@ interface Props {
   subtitulo?: string;
   /** Opções antes dos resultados (por exemplo, partir da última posição conhecida) */
   extra?: React.ReactNode;
+  /** Onde a pessoa está, para a distância das pesquisas recentes */
+  aqui?: { latitude: number; longitude: number } | null;
+  /** Local a deixar fora das pesquisas recentes (o destino, quando se pergunta de onde se parte) */
+  fora?: DestinationSuggestion | null;
 }
 
 export const PesquisaEcraInteiro: React.FC<Props> = ({
-  valor, onTexto, onLimpar, onFechar, onEscolher, onTentarOutraVez, sugestoes, estado, placeholder, titulo, subtitulo, extra,
+  valor, onTexto, onLimpar, onFechar, onEscolher, onTentarOutraVez, sugestoes, estado, placeholder, titulo, subtitulo, extra, aqui, fora,
 }) => {
   useVoltarFecha(true, onFechar);
   const visivel = useAreaVisivel();
@@ -105,9 +110,15 @@ export const PesquisaEcraInteiro: React.FC<Props> = ({
             ))}
           </ul>
         ) : curto ? (
-          !extra && (
-            <p className="px-4 pt-5 text-[15px] text-[#5C5C5C] leading-snug">{t('Escreve uma rua, uma localidade, uma paragem ou uma estação.')}</p>
-          )
+          <DestinosRecentes
+            ecra
+            aqui={aqui}
+            fora={fora}
+            onEscolher={onEscolher}
+            vazio={!extra && (
+              <p className="px-4 pt-5 text-[15px] text-[#5C5C5C] leading-snug">{t('Escreve uma rua, uma localidade, uma paragem ou uma estação.')}</p>
+            )}
+          />
         ) : estado === 'erro' ? (
           <div className="px-4 pt-5" role="alert">
             <p className="text-[15px] text-[#111111] leading-snug">{t('Não foi possível pesquisar agora. Verifica a ligação e tenta outra vez.')}</p>

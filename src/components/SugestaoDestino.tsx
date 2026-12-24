@@ -4,7 +4,7 @@ import React from 'react';
 import {
   Plane, ShoppingBag, ShoppingCart, Hospital, GraduationCap, School, Trophy, Trees, Waves, Landmark, Castle, Church, Hotel,
   TrainFront, Bus, Ship, MapPin, Building2, Mountain, Drama, Film, Library, Shield, Mail, Fish, PawPrint, FerrisWheel,
-  Binoculars, Tent, Anchor, Signpost, House, Store,
+  Binoculars, Tent, Anchor, Signpost, House, Store, History,
 } from 'lucide-react';
 import { t, LOCALE } from '../i18n';
 import { textoMetros } from '../utils/distancia';
@@ -57,7 +57,11 @@ const MORADA = new Set(['morada', 'rua', 'praca']);
 
 export function subtituloSugestao(s: DestinationSuggestion): string {
   if (!s.category) return s.subtitle || '';
-  if (MORADA.has(s.category) && s.place) return s.approx ? `${s.place} · ${t('número aproximado')}` : s.place;
+  if (MORADA.has(s.category) && s.place) {
+    // o código postal não se parte ao meio («4510-» numa linha e «222» na outra)
+    const onde = s.place.replace(/(\d{4})-(\d{3})/, '$1\u2060-\u2060$2');
+    return s.approx ? `${onde} · ${t('número aproximado')}` : onde;
+  }
   const tipo = NOME_TIPO_LOCAL[s.category] ? t(NOME_TIPO_LOCAL[s.category]) : '';
   return [tipo, s.place].filter(Boolean).join(' · ') || s.subtitle || '';
 }
@@ -70,8 +74,8 @@ function distanciaCurta(m: number): string {
 
 /** Conteúdo de uma linha da lista (vai dentro do botão de cada sugestão). «ecra»: a pesquisa em ecrã inteiro do
  *  telemóvel, com letra maior e o subtítulo em até duas linhas (as moradas iguais distinguem-se pelo sítio e código) */
-export const ConteudoSugestao: React.FC<{ s: DestinationSuggestion; grande?: boolean; ecra?: boolean }> = ({ s, grande, ecra }) => {
-  const Ic = iconeDe(s);
+export const ConteudoSugestao: React.FC<{ s: DestinationSuggestion; grande?: boolean; ecra?: boolean; recente?: boolean }> = ({ s, grande, ecra, recente }) => {
+  const Ic = recente ? History : iconeDe(s);
   const sub = subtituloSugestao(s);
   // Paragens da STCP e outras vêm TODAS EM MAIÚSCULAS nos horários: aqui leem-se como no resto da app
   const titulo = s.category === 'paragem' || s.category === 'estacao' ? formatTransitName(s.title) : s.title;

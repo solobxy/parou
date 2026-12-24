@@ -98,7 +98,8 @@ function Privacidade() {
         <p>
           <strong>Favoritos e preferências.</strong> Ficam guardados no teu telemóvel. Para não se perderem (alguns browsers apagam
           estes dados), guardamos uma cópia no servidor associada a um identificador aleatório num cookie técnico
-          (<em>parou_id</em>). Esse identificador não diz quem és e não é usado para mais nada.
+          (<em>parou_id</em>). Esse identificador não diz quem és e não é usado para mais nada. As tuas
+          pesquisas recentes ficam só no telemóvel, fora dessa cópia, e podes apagá-las na própria pesquisa.
         </p>
         <p>
           <strong>Notificações (só se as ligares).</strong> Guardamos o endereço de entrega que o teu browser nos dá (do serviço de

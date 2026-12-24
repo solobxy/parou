@@ -133,6 +133,7 @@ export const PL: Record<string, string> = {
   'Mais procuradas': 'Najczęściej szukane',
   'Na PAROU, últimos 30 dias': 'W PAROU, ostatnie 30 dni',
   'Pesquisas recentes': 'Ostatnie wyszukiwania',
+  'Tirar «{t}» das pesquisas recentes': 'Usuń „{t}” z ostatnich wyszukiwań',
   'Limpar': 'Wyczyść',
   'Vê primeiro as linhas perto de ti': 'Zobacz najpierw linie blisko Ciebie',
   'Com a localização ligada, mostramos as próximas partidas das linhas à tua volta.': 'Z włączoną lokalizacją pokazujemy najbliższe odjazdy linii wokół Ciebie.',

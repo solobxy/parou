@@ -86,7 +86,8 @@ export function PrivacidadeEn() {
         <p>
           <strong>Favourites and preferences.</strong> They are stored on your phone. So they are not lost (some browsers delete
           this data), we keep a copy on the server linked to a random identifier in a technical cookie
-          (<em>parou_id</em>). This identifier does not say who you are and is not used for anything else.
+          (<em>parou_id</em>). This identifier does not say who you are and is not used for anything else. Your recent
+          searches stay on your phone only, outside that copy, and you can delete them in the search itself.
         </p>
         <p>
           <strong>Notifications (only if you turn them on).</strong> We store the delivery address your browser gives us (from the

@@ -118,6 +118,14 @@ describe('pesquisa de moradas', () => {
     assert.equal(lerMorada('rua fria n 12')!.leituras[0].porta, 12);
     assert.equal(lerMorada('rua fria 12-14')!.leituras[0].porta, 12);
   });
+  it('com o disco lento, a resposta é a mesma (só demora mais)', () => {
+    const Q = ['rua cangostas 325', 'rua da igreja barcelos', 'rua 5 de outubro 5 porto', 'avenida da liberdade 245 lisboa'];
+    const normal = Q.map((q) => primeiro(q, COVA));
+    const agora = performance.now.bind(performance);
+    let atraso = 0;
+    performance.now = () => agora() + (atraso += 400); // cada leitura «demora» 400 ms
+    try { Q.forEach((q, i) => assert.equal(primeiro(q, COVA)?.id, normal[i].id, q)); } finally { performance.now = agora; }
+  });
   it('canon dá o mesmo que construir.py', () => {
     for (const [a, b] of [['baptista', 'batista'], ['victor', 'vitor'], ['assuncao', 'asuncao'], ['luiz', 'luis'], ['xxiii', 'xxiii'], ['carro', 'caro'], ['philippe', 'filipe'], ['iii', 'iii'], ['terra', 'tera']]) assert.equal(canon(a), b);
   });
