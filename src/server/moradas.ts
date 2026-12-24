@@ -328,9 +328,16 @@ function acharPortas(ps: Porta[], n: number, letra: string): Achada[] {
     if (p.n < n && (!a || p.n > a.n)) a = p;
     if (p.n > n && (!d || p.n < d.n)) d = p;
   }
-  if (a && d) {
+  if (a && d && distM(a.lat, a.lon, d.lat, d.lon) < 800) {
     const f = (n - a.n) / (d.n - a.n);
     return [{ lat: a.lat + (d.lat - a.lat) * f, lon: a.lon + (d.lon - a.lon) * f, cp: f < 0.5 ? a.cp : d.cp, como: distM(a.lat, a.lon, d.lat, d.lon) < 150 ? 'lado' : 'perto' }];
+  }
+  // As vizinhas não concordam (às vezes uma está mal marcada na lista): entre as 5 mais perto no número, a que fica mais no meio das outras
+  if (a && d) {
+    const perto = [...l].sort((x, y) => Math.abs(x.n - n) - Math.abs(y.n - n)).slice(0, 5);
+    const soma = (x: Porta) => perto.map((y) => distM(x.lat, x.lon, y.lat, y.lon)).sort((i, j) => i - j).slice(0, 4).reduce((i, j) => i + j, 0);
+    const m = perto.reduce((x, y) => (soma(y) < soma(x) ? y : x));
+    return [{ ...m, como: Math.abs(m.n - n) <= 40 && soma(m) < 450 ? 'lado' : 'perto' }];
   }
   const p = (a || d) as Porta;
   const dif = Math.abs(p.n - n);
@@ -662,4 +669,4 @@ export const chaveRua = (nome: string): string => diaEmNumero(fichas(expandirAbr
 const igual = (a: string, b: string): boolean => normalizarParaPesquisa(a) === normalizarParaPesquisa(b);
 
 /** Para os testes: fechar e voltar a ler o ficheiro */
-export const _teste = { fechar: () => { base?.db.close(); base = null; vistoEm = 0; cacheNomes.clear(); } };
+export const _teste = { acharPortas, fechar: () => { base?.db.close(); base = null; vistoEm = 0; cacheNomes.clear(); } };
