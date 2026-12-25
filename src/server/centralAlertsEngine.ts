@@ -1258,7 +1258,7 @@ async function ingestGrevesNoticias(): Promise<number> {
       vistos.add(key);
       a.content_hash = generateContentHash(a.título, a.descrição, a.start_datetime, a.end_datetime);
       const existing = centralState.alerts.get(key);
-      if (existing && existing.content_hash === a.content_hash && existing.status !== 'Cancelado') { existing.status = a.status; continue; }
+      if (existing && existing.content_hash === a.content_hash && existing.status !== 'Cancelado') { existing.status = a.status; existing.greve_total = a.greve_total; existing.servico_na_greve = a.servico_na_greve; existing.vespera_desde = a.vespera_desde; existing.vespera_fim = a.vespera_fim; continue; }
       centralState.alerts.set(key, a);
       if (!existing) imported++;
     }
