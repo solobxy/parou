@@ -147,7 +147,7 @@ function Privacidade() {
         <p>
           <strong>Avaliações (opcional).</strong> Depois de usares a PAROU em três dias diferentes, podemos perguntar-te quantas estrelas lhe dás. Se
           responderes, guardamos a nota, o que nos disseres que falhou, o texto que escreveres, a data, o idioma e se usas a app ou o site, com um número cifrado para não te contarmos
-          duas vezes. Não guardamos o teu nome, o email nem o IP, e só a administração as lê. Não escrevas dados pessoais no texto.
+          duas vezes. Com 3 estrelas ou menos vai também, para percebermos o que falhou, o que a app fez nesse aparelho nos últimos 3 dias: as linhas que abriste, as redes das paragens (e o nome das que não mostraram partidas), os percursos sem resposta, erros e demoras, e o tipo de aparelho e de rede. Nunca o que escreveste na pesquisa, moradas ou a tua posição. Podes tirá-lo logo ali, em «Não enviar», não é recolhido se desligaste a contagem acima, e apaga-se ao fim de 180 dias. Não guardamos o teu nome, o email nem o IP, e só a administração as lê. Não escrevas dados pessoais no texto.
         </p>
         <p>
           <strong>Não usamos</strong> publicidade, perfis de utilizador, cookies de publicidade nem ferramentas de análise de terceiros.

@@ -1,3 +1,4 @@
+import { anotar } from '../utils/rasto';
 import { cabecalhosAdmin } from '../utils/admin';
 import { 
   NearbyStopItem, 
@@ -89,9 +90,12 @@ export async function searchDestinations(
   // Posição arredondada (~100 m): a mesma pesquisa no mesmo sítio pode vir da cache do browser
   const res = await fetch(`/api/transit/destinations?${params.toString()}`, { signal: signal || AbortSignal.timeout(8000) });
   if (!res.ok) {
+    anotar('erro', `pesquisa falhou (${res.status})`);
     throw new Error(`Falha ao pesquisar destinos (${res.status})`);
   }
   const data = await res.json();
+  // Nunca o que foi escrito: pode ser a morada de casa
+  if (!data.suggestions?.length && query.trim().length >= 4) anotar('pesquisa_vazia', 'pesquisa de destino sem resultados');
   return data.suggestions || [];
 }
 
@@ -161,16 +165,28 @@ export async function planTransitRoute(
   if (opcoes?.nivel !== undefined) params.set('nv', String(opcoes.nivel));
 
   const pedir = () => fetch(`/api/transit/plan-route?${params.toString()}`, { signal: AbortSignal.timeout(20_000), headers: cabecalhosAdmin() });
-  let res = await pedir();
+  const t0 = Date.now();
+  let res = await pedir().catch((e) => { anotar('erro', navigator.onLine ? 'percurso sem resposta' : 'percurso sem rede'); throw e; });
   // 503 = o servidor acabou de arrancar ou tem fila: espera o que ele pede e tenta outra vez, sem mostrar erro
   for (let i = 0; i < 3 && res.status === 503; i++) {
     await new Promise((r) => setTimeout(r, Math.min(10, Number(res.headers.get('Retry-After')) || 3) * 1000));
     res = await pedir();
   }
   if (!res.ok) {
+    anotar('erro', `percurso falhou (${res.status})`);
     throw new Error(`Falha ao calcular rota (${res.status})`);
   }
-  return res.json();
+  const resposta = await res.json();
+  // Só o primeiro pedido de cada procura (os seguintes juntam opções da UNIR)
+  if (!opcoes?.semPonte && !opcoes?.nivel) {
+    const viagens = (resposta.routes || []).filter((r: { id?: string }) => r.id !== 'a-pe');
+    const redes = [...new Set(viagens.flatMap((r: any) => (r.legs || []).map((l: any) => l.operatorName).filter(Boolean)))].slice(0, 5);
+    const outras = [resposta.unir, resposta.hibridas, resposta.pontes, resposta.duplas, resposta.cadeias, resposta.ligacoes].some((x) => Array.isArray(x) ? x.length : x);
+    if (viagens.length || outras) anotar('percurso', `${viagens.length} ${viagens.length === 1 ? 'opção' : 'opções'}: ${redes.join(', ') || 'UNIR'}`);
+    else anotar('sem_percurso', resposta.longe ? 'sem paragens perto da origem ou do destino' : 'nenhuma opção de transporte');
+    if (Date.now() - t0 > 5000) anotar('demora', 'percurso com mais de 5 segundos');
+  }
+  return resposta;
 }
 
 // -------------------------------------------------------------

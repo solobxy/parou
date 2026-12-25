@@ -264,9 +264,34 @@ const CartaoSeguranca: React.FC = () => {
   );
 };
 
-interface ResumoAvaliacoes { funil?: { viram: number; fecharam: number; responderam?: number; semTocar?: number; apoioViram: number; apoioTocaram: number }; total: number; media: number | null; ultimos30Dias: { total: number; media: number | null }; porEstrela: Record<string, number>; porMotivo?: Record<string, number>; comTexto: number; opinioes: Array<{ id: string; criado: number; estrelas: number; texto: string; motivos?: string; lingua: string; origem: string }> }
+interface ResumoAvaliacoes { funil?: { viram: number; fecharam: number; responderam?: number; semTocar?: number; apoioViram: number; apoioTocaram: number }; total: number; media: number | null; ultimos30Dias: { total: number; media: number | null }; porEstrela: Record<string, number>; porMotivo?: Record<string, number>; comTexto: number; opinioes: Array<{ id: string; criado: number; estrelas: number; texto: string; motivos?: string; contexto?: string; lingua: string; origem: string }> }
 const NOME_MOTIVO: Record<string, string> = { horarios: 'Horários', percursos: 'Percursos', localizacao: 'Localização', lenta: 'Está lenta', outro: 'Outro' };
 const ORIGEM_AVALIACAO: Record<string, string> = { android: 'app Android', instalada: 'app instalada', site: 'site' };
+
+const NOME_PASSO: Record<string, string> = { linha: 'Abriu a linha', paragem: 'Abriu uma paragem', percurso: 'Pediu um percurso', sem_percurso: 'Percurso sem resposta', sem_partidas: 'Paragem sem partidas', pesquisa_vazia: 'Pesquisa', demora: 'Demora', erro: 'Erro', gps: 'Localização' };
+const PASSO_MAU = new Set(['sem_percurso', 'sem_partidas', 'pesquisa_vazia', 'demora', 'erro', 'gps']);
+const haQuanto = (m: number) => (m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`);
+/** O que a app fez antes de uma nota de 3 estrelas ou menos (o mais recente primeiro; o que correu mal a negrito) */
+const AntesDaNota: React.FC<{ contexto?: string }> = ({ contexto }) => {
+  let c: { passos?: Array<{ t: string; x: string; ha: number; n?: number }>; aparelho?: string } = {};
+  try { c = JSON.parse(contexto || '{}'); } catch { /* fica vazio */ }
+  const passos = (c.passos || []).slice().reverse();
+  if (!passos.length && !c.aparelho) return <p className="mt-0.5 text-[14px] text-[#5C5C5C]">Sem registo do que aconteceu antes.</p>;
+  return (
+    <details className="mt-1" data-teste="antes-da-nota">
+      <summary className="min-h-[36px] flex items-center text-[14px] font-semibold text-[#111111] underline underline-offset-2 cursor-pointer">O que aconteceu antes ({passos.length})</summary>
+      {c.aparelho && <p className="text-[13px] text-[#5C5C5C]">{c.aparelho}</p>}
+      <ul className="mt-1 space-y-1">
+        {passos.map((p, i) => (
+          <li key={i} className="grid grid-cols-[1fr_auto] gap-3 text-[14px] leading-snug text-[#111111]">
+            <span className={`min-w-0 break-words ${PASSO_MAU.has(p.t) ? 'font-bold' : ''}`}>{NOME_PASSO[p.t] || p.t}: {p.x}{p.n ? ` (${p.n}×)` : ''}</span>
+            <span className="text-[13px] text-[#5C5C5C] tabular-nums">{haQuanto(p.ha)}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+};
 
 /** Estrelas e opiniões dadas no cartão que aparece a quem usa a PAROU em 3 dias diferentes */
 const Avaliacoes: React.FC = () => {
@@ -312,6 +337,7 @@ const Avaliacoes: React.FC = () => {
                     <p className="text-[13px] text-[#5C5C5C]"><b className="text-[#111111]">{o.estrelas}/5</b> · {new Date(o.criado).toLocaleDateString('pt-PT')} · {ORIGEM_AVALIACAO[o.origem] || o.origem}{o.lingua !== 'pt' ? ` · ${NOME_IDIOMA[o.lingua] || o.lingua}` : ''}</p>
                     {o.motivos && <p className="mt-0.5 text-[14px] font-semibold text-[#111111]">{o.motivos.split(',').map((m) => NOME_MOTIVO[m] || m).join(' · ')}</p>}
                     {o.texto && <p className="mt-0.5 text-[15px] leading-snug text-[#111111] whitespace-pre-line break-words">{o.texto}</p>}
+                    {o.estrelas <= 3 && <AntesDaNota contexto={o.contexto} />}
                   </li>
                 ))}
               </ul>

@@ -1,10 +1,12 @@
 import React from 'react';
 import { t } from '../i18n';
+import { anotar } from '../utils/rasto';
 
 // Se alguma parte da app rebentar, mostra uma mensagem com "Recarregar" em vez de um ecrã
 // branco, e avisa o servidor (sem dados pessoais) para o erro ser corrigido.
 
 export function reportarErro(tipo: string, mensagem: string, extra?: string) {
+  if (tipo !== 'gps') anotar('erro', String(mensagem || '').replace(/-?\d+\.\d{3,}/g, '…')); else if (/mais de 15 s|erro/.test(mensagem)) anotar('gps', 'a localização demorou ou falhou');
   try {
     const corpo = JSON.stringify({
       tipo,

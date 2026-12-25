@@ -5,11 +5,22 @@ import type { Express, Request, Response } from 'express';
 import crypto from 'crypto';
 import { base } from './comunidade/baseDados';
 import { dentroDoLimite, ipDe } from './limites';
-import { diasDeUso } from './estatisticas';
+import { diasDeUso, COOKIE_SAIR } from './estatisticas';
 
 const ORIGENS = new Set(['android', 'instalada', 'site']);
 /** Botões de «O que falhou?», para quem dá 3 estrelas ou menos */
 export const MOTIVOS = ['horarios', 'percursos', 'localizacao', 'lenta', 'outro'] as const;
+/** O que a app fez antes de uma nota baixa (src/utils/rasto.ts): só estes tipos, texto curto e sem números que pareçam coordenadas */
+const TIPOS_RASTO = new Set(['linha', 'paragem', 'percurso', 'sem_percurso', 'sem_partidas', 'pesquisa_vazia', 'demora', 'erro', 'gps']);
+const DIAS_RASTO = 180;
+export function limparContexto(c: any): string {
+  const texto = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/-?\d+\.\d{3,}/g, '…').replace(/\S+@\S+/g, '…').replace(/\s+/g, ' ').trim().slice(0, n);
+  const passos = (Array.isArray(c?.passos) ? c.passos : []).slice(-25)
+    .filter((p: any) => p && TIPOS_RASTO.has(p.t) && Number.isFinite(p.ha) && p.ha >= 0)
+    .map((p: any) => ({ t: p.t, x: texto(p.x, 100), ha: Math.min(4320, Math.round(p.ha)), ...(Number(p.n) > 1 ? { n: Math.min(999, Math.round(Number(p.n))) } : {}) }));
+  const aparelho = texto(c?.aparelho, 60);
+  return passos.length || aparelho ? JSON.stringify({ passos, aparelho }) : '';
+}
 const LINGUAS = /^[a-z]{2}$/;
 const MAX_TEXTO = 800;
 /** Uma resposta nova da mesma pessoa em menos de 20 dias corrige a anterior em vez de contar outra vez */
@@ -28,26 +39,30 @@ function bd() {
         evento TEXT NOT NULL, pessoa TEXT NOT NULL, dia TEXT NOT NULL, PRIMARY KEY (evento, pessoa, dia)) WITHOUT ROWID;`);
     // coluna de 23/12/2026: as bases antigas não a têm
     if (!(b.prepare('PRAGMA table_info(avaliacoes)').all() as Array<{ name: string }>).some((c) => c.name === 'motivos')) b.exec("ALTER TABLE avaliacoes ADD COLUMN motivos TEXT NOT NULL DEFAULT ''");
+    if (!(b.prepare('PRAGMA table_info(avaliacoes)').all() as Array<{ name: string }>).some((c) => c.name === 'contexto')) b.exec("ALTER TABLE avaliacoes ADD COLUMN contexto TEXT NOT NULL DEFAULT ''");
     pronta = b;
   }
   return b;
 }
 
-export function guardarAvaliacao(a: { pessoa: string; estrelas: number; texto?: string; motivos?: unknown; lingua?: string; origem?: string }, agora = Date.now()): string {
+export function guardarAvaliacao(a: { pessoa: string; estrelas: number; texto?: string; motivos?: unknown; contexto?: unknown; lingua?: string; origem?: string }, agora = Date.now()): string {
   const b = bd();
   const texto = String(a.texto || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, MAX_TEXTO);
   // Sem lista de motivos fica a que já lá estava; quem sobe para 4 ou 5 estrelas deixa de ter motivos
   const motivos = a.estrelas > 3 ? '' : Array.isArray(a.motivos) ? MOTIVOS.filter((m) => (a.motivos as unknown[]).includes(m)).join(',') : null;
+  // undefined = não veio (fica o que lá está); null = a pessoa pediu para tirar; com 4 ou 5 estrelas não se guarda
+  const contexto = a.estrelas > 3 || a.contexto === null ? '' : a.contexto === undefined ? null : limparContexto(a.contexto);
+  b.prepare("UPDATE avaliacoes SET contexto = '' WHERE contexto <> '' AND criado < ?").run(agora - DIAS_RASTO * 24 * 3600_000);
   const lingua = LINGUAS.test(String(a.lingua)) ? String(a.lingua) : 'pt';
   const origem = ORIGENS.has(String(a.origem)) ? String(a.origem) : 'site';
   const ant = b.prepare('SELECT id FROM avaliacoes WHERE pessoa = ? AND criado > ? ORDER BY criado DESC LIMIT 1').get(a.pessoa, agora - JANELA_MS) as { id: string } | undefined;
   if (ant) {
     // O 1.º pedido leva só as estrelas; o 2.º junta o texto. Um pedido sem texto não apaga o que já lá está.
-    b.prepare("UPDATE avaliacoes SET estrelas = ?, texto = CASE WHEN ? = '' THEN texto ELSE ? END, motivos = COALESCE(?, motivos) WHERE id = ?").run(a.estrelas, texto, texto, motivos, ant.id);
+    b.prepare("UPDATE avaliacoes SET estrelas = ?, texto = CASE WHEN ? = '' THEN texto ELSE ? END, motivos = COALESCE(?, motivos), contexto = COALESCE(?, contexto) WHERE id = ?").run(a.estrelas, texto, texto, motivos, contexto, ant.id);
     return ant.id;
   }
   const id = crypto.randomUUID();
-  b.prepare('INSERT INTO avaliacoes (id, pessoa, criado, estrelas, texto, lingua, origem, motivos) VALUES (?,?,?,?,?,?,?,?)').run(id, a.pessoa, agora, a.estrelas, texto, lingua, origem, motivos || '');
+  b.prepare('INSERT INTO avaliacoes (id, pessoa, criado, estrelas, texto, lingua, origem, motivos, contexto) VALUES (?,?,?,?,?,?,?,?,?)').run(id, a.pessoa, agora, a.estrelas, texto, lingua, origem, motivos || '', contexto || '');
   return id;
 }
 
@@ -87,7 +102,7 @@ export function resumoAvaliacoes(agora = Date.now()) {
   return {
     ...conta(0), porMotivo, funil: funil(), ultimos30Dias: conta(agora - 30 * 24 * 3600_000), porEstrela,
     comTexto: Number((b.prepare("SELECT COUNT(*) AS n FROM avaliacoes WHERE texto <> ''").get() as { n: number }).n),
-    opinioes: b.prepare("SELECT id, criado, estrelas, texto, motivos, lingua, origem FROM avaliacoes WHERE texto <> '' OR motivos <> '' ORDER BY criado DESC LIMIT 100").all(),
+    opinioes: b.prepare("SELECT id, criado, estrelas, texto, motivos, contexto, lingua, origem FROM avaliacoes WHERE texto <> '' OR motivos <> '' OR estrelas <= 3 ORDER BY criado DESC LIMIT 100").all(),
   };
 }
 
@@ -95,6 +110,9 @@ function lerCookieVisita(req: Request): string {
   const m = /(?:^|;\s*)parou_visita=([a-f0-9-]{36})(?:;|$)/.exec(String(req.headers.cookie || ''));
   return m ? m[1] : '';
 }
+
+/** Quem desligou a contagem na página de Privacidade também não manda o que a app fez */
+const semContagem = (req: Request): boolean => new RegExp(`(?:^|;\\s*)${COOKIE_SAIR}=1(?:;|$)`).test(String(req.headers.cookie || ''));
 
 const resumirPessoa = (req: Request, ip: string): string => {
   // Sem cookie, a pessoa é o endereço e o browser nesse dia, cifrados (não se guarda nenhum dos dois)
@@ -128,7 +146,7 @@ export function registarRotasAvaliacoes(app: Express, opcoes: { eAdmin: (req: Re
     // Uma casa ou uma escola partilham o endereço: 30 por hora chega (cada resposta leva até 3 ou 4 pedidos), e trava quem quiser encher a tabela
     if (!dentroDoLimite(`avaliacao:${ip}`, 30, 3600_000) || !dentroDoLimite('avaliacao:todas', 2000, 3600_000)) return res.status(429).json({ erro: 'Demasiados pedidos.' });
     try {
-      guardarAvaliacao({ pessoa: resumirPessoa(req, ip), estrelas, texto: typeof req.body?.texto === 'string' ? req.body.texto : '', motivos: req.body?.motivos, lingua: req.body?.lingua, origem: req.body?.origem });
+      guardarAvaliacao({ pessoa: resumirPessoa(req, ip), estrelas, texto: typeof req.body?.texto === 'string' ? req.body.texto : '', motivos: req.body?.motivos, contexto: semContagem(req) ? null : req.body?.contexto, lingua: req.body?.lingua, origem: req.body?.origem });
       return res.json({ ok: true });
     } catch (e: any) {
       console.error('[Avaliações]', e?.message || e);

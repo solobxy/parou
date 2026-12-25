@@ -95,3 +95,28 @@ test('o que falhou: só motivos conhecidos, não se perde com o texto e desapare
   guardarAvaliacao({ pessoa: 'm', estrelas: 5, motivos: ['outro'] }, t0 + 6);
   assert.equal(de(id), '');
 });
+
+test('o que a app fez antes de uma nota baixa: limpo, retirável, e nunca com 4 ou 5 estrelas', async () => {
+  const { guardarAvaliacao, resumoAvaliacoes } = await import('../src/server/avaliacoes');
+  const { base } = await import('../src/server/comunidade/baseDados');
+  const { juntarPasso } = await import('../src/utils/rasto');
+  const t0 = Date.parse('2028-01-01T12:00:00Z');
+  const de = (id: string) => (base().prepare('SELECT contexto FROM avaliacoes WHERE id = ?').get(id) as any).contexto;
+  const passos = [{ t: 'linha', x: '801 Cordoaria (stcp)', ha: 3 }, { t: 'erro', x: 'falhou em 41.15234,-8.60912 <b> a@b.pt', ha: 1, n: 4 }, { t: 'morada', x: 'Rua X 3', ha: 1 }, { t: 'linha', x: 'sem hora' }, null];
+  const id = guardarAvaliacao({ pessoa: 'cx', estrelas: 1, contexto: { passos, aparelho: 'Android 14 · 390 px' } }, t0);
+  assert.deepEqual(JSON.parse(de(id)), { passos: [{ t: 'linha', x: '801 Cordoaria (stcp)', ha: 3 }, { t: 'erro', x: 'falhou em …,… b …', ha: 1, n: 4 }], aparelho: 'Android 14 · 390 px' });
+  assert.equal((resumoAvaliacoes(t0).opinioes as any[]).filter((o) => o.id === id).length, 1, 'uma estrela sem texto também aparece no painel');
+  guardarAvaliacao({ pessoa: 'cx', estrelas: 1, texto: 'x' }, t0 + 1);
+  assert.notEqual(de(id), '', 'o pedido do texto não apaga');
+  guardarAvaliacao({ pessoa: 'cx', estrelas: 1, contexto: null }, t0 + 2);
+  assert.equal(de(id), '', '«Não enviar» tira');
+  guardarAvaliacao({ pessoa: 'cx', estrelas: 2, contexto: { passos } }, t0 + 3);
+  guardarAvaliacao({ pessoa: 'cx', estrelas: 5 }, t0 + 4);
+  assert.equal(de(id), '');
+  const velho = guardarAvaliacao({ pessoa: 'cv', estrelas: 1, contexto: { passos } }, t0);
+  guardarAvaliacao({ pessoa: 'cz', estrelas: 5 }, t0 + 181 * 86_400_000);
+  assert.equal(de(velho), '', 'apaga-se ao fim de 180 dias');
+  let l = juntarPasso([], 'linha', '801', 1);
+  for (let i = 0; i < 50; i++) l = juntarPasso(l, 'erro', 'o mesmo', i + 2);
+  assert.deepEqual(l.map((p) => [p.t, p.n]), [['linha', undefined], ['erro', 50]], 'uma avaria repetida não apaga o resto');
+});

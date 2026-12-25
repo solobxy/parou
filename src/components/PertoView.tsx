@@ -123,6 +123,7 @@ import { MAX_DESTINOS, calcularTroco, novoUid, ordenarOpcoes, textoSemLigacao, t
 import { textoMetros, traduzirDistancia } from '../utils/distancia';
 import { opcoesComUnir } from '../services/hibridasUnir';
 import { registarProcura } from '../services/procuras';
+import { anotar } from '../utils/rasto';
 import { momentoDeValor } from '../services/momentoDeValor';
 import { formatTransitName, sortDepartures, parseDepartureTime, destinoLegivel } from '../utils/transitFormatter';
 import { t, tn, LOCALE, idioma } from '../i18n';
@@ -526,6 +527,9 @@ let ultimoSeguir = true;
 /** Rótulo do botão de uma partida (leitores de ecrã), na língua da app; «Linha de Braga» não fica «linha Linha de Braga» */
 const rotuloPercurso = (codigo: string, destino: string): string =>
   /^linha\b/i.test(codigo) ? t('Ver o percurso da {l} para {d}', { l: codigo, d: destino }) : t('Ver o percurso da linha {l} para {d}', { l: codigo, d: destino });
+
+/** Paragem aberta sem partidas: fica no registo do aparelho, para quem der uma nota baixa (utils/rasto.ts) */
+const AnotarSemPartidas: React.FC<{ nome: string; rede: string }> = ({ nome, rede }) => { useEffect(() => { anotar('sem_partidas', `${nome} (${rede})`); }, [nome, rede]); return null; };
 
 export const PertoView: React.FC<PertoViewProps> = ({
   initialDestination,
@@ -3853,6 +3857,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                   }
                   return (
                     <div className="py-4 text-sm text-[#5C5C5C]">
+                      {!selectedStop.arrivalsOnly && <AnotarSemPartidas key={selectedStop.id} nome={selectedStop.name} rede={unir && !unir.ok ? 'UNIR sem resposta da AMP' : selectedStop.id.split(':')[0].replace(/_/g, ' ')} />}
                       {selectedStop.arrivalsOnly
                         ? t('Fim de linha: daqui não parte nenhum autocarro. Para apanhar, usa a outra paragem com o mesmo nome.')
                         : unir && !unir.ok ? t('Não foi possível obter agora os horários da UNIR (vêm da AMP). Tenta outra vez daqui a pouco.')

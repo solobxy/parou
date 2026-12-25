@@ -25,7 +25,7 @@ import { eIdioma } from '../i18n/linguas';
 
 const PASTA = process.env.PAROU_DATA_DIR || '/tmp/parou-dados';
 const COOKIE_VISITA = 'parou_visita';
-const COOKIE_SAIR = 'parou_sem_contagem';
+export const COOKIE_SAIR = 'parou_sem_contagem';
 const VALIDADE_S = 400 * 24 * 3600; // o máximo que os browsers aceitam (≈13 meses)
 const GUARDAR_VISITANTES_MS = VALIDADE_S * 1000;
 const ID_VALIDO = /^[a-f0-9-]{36}$/;

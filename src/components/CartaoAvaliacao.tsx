@@ -7,6 +7,7 @@ import { haJanelasAbertas } from '../utils/janelas';
 import { Folha } from './Folha';
 import { depoisDePedir, DIAS_DE_USO, devePedir, guardarEstado, hojeLisboa, juntarDia, juntarDiasAntigos, lerEstado } from '../utils/pedidoAvaliacao';
 import { contarAvaliacao, origemDaVisita } from '../services/estatisticas';
+import { aparelho, lerRasto } from '../utils/rasto';
 
 /** A pessoa já teve tempo de ver o que queria … */
 const ESPERA_ABERTA_MS = 25_000;
@@ -38,10 +39,14 @@ const Estrelas: React.FC<{ valor: number; onEscolher: (n: number) => void; taman
   </div>
 );
 
-function enviar(estrelas: number, texto: string, motivos?: string[]): Promise<boolean> {
+/** undefined = não mexe no que já foi; null = tirar o que foi */
+type Contexto = { passos: Array<{ t: string; x: string; n?: number; ha: number }>; aparelho: string } | null | undefined;
+const contextoAgora = (): Contexto => { const agora = Date.now(); return { passos: lerRasto(agora).map((p) => ({ t: p.t, x: p.x, n: p.n, ha: Math.round((agora - p.q) / 60_000) })), aparelho: aparelho() }; };
+
+function enviar(estrelas: number, texto: string, motivos?: string[], contexto?: Contexto): Promise<boolean> {
   return fetch('/api/avaliacao', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', keepalive: true,
-    body: JSON.stringify({ estrelas, texto, motivos, lingua: idioma, origem: origemDaVisita() }),
+    body: JSON.stringify({ estrelas, texto, motivos, contexto, lingua: idioma, origem: origemDaVisita() }),
   }).then((r) => r.ok).catch(() => false);
 }
 
@@ -56,6 +61,7 @@ export const CartaoAvaliacao: React.FC<{ pausado: boolean }> = ({ pausado }) => 
   const [texto, setTexto] = useState('');
   const [motivos, setMotivos] = useState<string[]>([]);
   const porGuardar = useRef<{ id: ReturnType<typeof setTimeout>; mandar: () => void } | null>(null);
+  const [semContexto, setSemContexto] = useState(false);
   const [aEnviar, setAEnviar] = useState(false);
   const [falhou, setFalhou] = useState(false);
   const pausadoRef = useRef(pausado);
@@ -125,7 +131,7 @@ export const CartaoAvaliacao: React.FC<{ pausado: boolean }> = ({ pausado }) => 
     setFase('texto');
     if (porGuardar.current) { clearTimeout(porGuardar.current.id); porGuardar.current = null; }
     if (n > 3) setMotivos([]);
-    void enviar(n, '', n > 3 ? [] : motivos);
+    void enviar(n, '', n > 3 ? [] : motivos, n > 3 || semContexto ? undefined : contextoAgora());
   };
   const mandarTexto = async () => {
     setAEnviar(true);
@@ -198,6 +204,16 @@ export const CartaoAvaliacao: React.FC<{ pausado: boolean }> = ({ pausado }) => 
             />
           </label>
           <p className="text-[13px] text-[#5C5C5C]">{t('É anónimo e só o autor da PAROU lê. Não escrevas dados pessoais.')}</p>
+          {!boa && (
+            <p className="text-[13px] leading-snug text-[#5C5C5C]" data-teste="avaliacao-contexto">
+              {semContexto ? t('Retirado. Fica só a tua nota e o que escreveres.') : (
+                <>
+                  {t('Com a nota vai também o que a app fez nos últimos 3 dias (linhas abertas, erros e demoras), para percebermos o que falhou. Nunca moradas nem a tua posição.')}{' '}
+                  <button type="button" onClick={() => { setSemContexto(true); void enviar(estrelas, '', undefined, null); }} data-teste="avaliacao-tirar-contexto" className="p-2 -m-2 font-semibold text-[#111111] underline underline-offset-2 cursor-pointer">{t('Não enviar')}</button>
+                </>
+              )}
+            </p>
+          )}
           {falhou && <p role="alert" className="text-[14px] font-semibold text-[#B42318]">{t('Não deu para enviar. Tenta outra vez.')}</p>}
         </div>
       ) : (
