@@ -112,7 +112,8 @@ const semAc = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerC
 export function ligacoesDeGreve(html: string, base: string, re: RegExp = RE_LIGACAO_GREVE, maximo = 6): string[] {
   const out: string[] = [];
   const host = new URL(base).hostname.replace(/^www\./, '');
-  for (const m of html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]{0,400}?)<\/a>/gi)) {
+  // (os desenhos saem primeiro: na Carris cada ligação traz milhares de letras de <svg> antes do título)
+  for (const m of html.replace(/<svg\b[\s\S]*?<\/svg>/gi, ' ').matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]{0,1500}?)<\/a>/gi)) {
     const texto = semAc(textoLimpo(m[2]));
     let url: URL;
     try { url = new URL(m[1].replace(/&amp;/g, '&'), base); } catch { continue; }
@@ -185,9 +186,10 @@ export function artigoGenerico(html: string): { titulo: string; publicada: strin
     const iT = titulo ? texto.indexOf(titulo) : -1;
     const topo = semAc(texto.slice(Math.max(0, iT), Math.max(0, iT) + 1500));
     const d = new RegExp(`\\b(\\d{1,2}) (?:de )?(${MESES.join('|')}),? (?:de )?(20\\d{2})\\b`).exec(topo);
-    const n = /\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d{2})\b/.exec(topo);
+    const p = /\bdata de publicacao:? *(\d{1,2})[/.-](\d{1,2})[/.-](20\d{2})\b/.exec(semAc(texto)); // dita na página: manda (Carris, no fim)
+    const n = p || /\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d{2})\b/.exec(topo);
     const iso = (a: number, m: number, dd: number) => (m >= 1 && m <= 12 && dd >= 1 && dd <= 31 ? `${a}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}T12:00:00Z` : null);
-    publicada = d ? iso(Number(d[3]), MESES.indexOf(d[2]) + 1, Number(d[1])) : n ? iso(Number(n[3]), Number(n[2]), Number(n[1])) : null;
+    publicada = d && !p ? iso(Number(d[3]), MESES.indexOf(d[2]) + 1, Number(d[1])) : n ? iso(Number(n[3]), Number(n[2]), Number(n[1])) : null;
   }
   if (!titulo || texto.length < 40) return null;
   return { titulo, publicada, texto };

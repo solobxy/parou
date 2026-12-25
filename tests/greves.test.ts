@@ -161,3 +161,15 @@ test('Metro do Porto: total até 2 de janeiro (4h, quando há horas) e parcial a
   for (const l of [[a], [b], [a, b]]) assert.deepEqual([e(l, '2026-12-30T12:00'), e(l, '2026-12-31T21:00'), e(l, '2027-01-01T12:00'), e(l, '2027-01-05T12:00'), e(l, '2027-01-11T12:00')], ['normal', 'greve', 'greve', 'previsto', 'normal'], l.map((x) => x.fonte).join('+'));
   assert.equal(e([a, b], '2027-01-02T10:00'), 'previsto', 'a greve total acaba às 4h de dia 2');
 });
+
+test('avisos da Carris: ligações com desenhos dentro e a data de publicação no fim da página', async () => {
+  const { ligacoesDeServico, avisoDoSite, SITES_OPERADORES } = await import('../src/server/avisosOperadores');
+  const carris = SITES_OPERADORES.find((x) => x.operador === 'Carris')!;
+  const svg = `<svg><path d="${'M31.5 76.1 '.repeat(300)}"/></svg>`;
+  const lista = `<a href="/viaje/alteracoes-de-servico/horarios-especiais-2027/">${svg}<div class="title">Hor&#225;rios Especiais de Natal e Ano Novo</div><div>14.12.2026</div></a><a href="/viaje/alteracoes-de-servico/">Alterações</a>`;
+  assert.deepEqual(ligacoesDeServico(lista, carris.paginas[0]), ['https://www.carris.pt/viaje/alteracoes-de-servico/horarios-especiais-2027/']);
+  const pagina = '<title>Hor&#225;rios Especiais de Natal e Ano Novo</title><main><h1>Hor&#225;rios Especiais de Natal e Ano Novo</h1><p>A CARRIS vai funcionar com horários diferentes do habitual nos dias 24, 25 e 31 de dezembro e 1 de janeiro de 2027. 31 de dezembro: Reforço de serviço das carreiras da Rede da Madrugada.</p><p>Data de publicação: 22/12/2026</p></main>';
+  const a: any = avisoDoSite(carris, 'https://www.carris.pt/x', pagina, new Date('2026-12-25T15:00:00Z'));
+  assert.equal(a.operador, 'Carris');
+  assert.ok(Date.parse(a.start_datetime) <= Date.parse('2026-12-24T00:00:00Z') && Date.parse(a.end_datetime) >= Date.parse('2027-01-01T20:00:00Z'), `${a.start_datetime} ${a.end_datetime}`);
+});
