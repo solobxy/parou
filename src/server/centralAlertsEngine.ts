@@ -915,6 +915,8 @@ async function ingestCpAlerts(): Promise<number> {
       if (existing && existing.content_hash === a.content_hash) {
         existing.status = a.status;
         if (a.comboios_minimos) existing.comboios_minimos = a.comboios_minimos;
+        // campos tirados do texto por esta versão da app: um aviso guardado por uma versão anterior não os tem
+        existing.dias_perturbacao = a.dias_perturbacao; existing.periodo_do_aviso = a.periodo_do_aviso;
         centralState.duplicatesAvoidedCount++;
         continue;
       }
