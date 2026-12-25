@@ -14,6 +14,7 @@ import { DateTime } from 'luxon';
 import { arquivarAvisos } from './historico';
 import { grevesDasNoticias, noticiasDeGreves, avisoGreveOficial, estadoDasFontesDeGreves } from './grevesNoticias';
 import { podarMapa } from './cacheLimitada';
+import { diasDaCp, diasDoTexto } from './grevesPlaneador';
 import { lerAvisosDosOperadores, FONTE_AVISOS_OPERADORES } from './avisosOperadores';
 
 // In-memory central alert repository with deduplication and state tracking
@@ -836,8 +837,21 @@ export function avisoDaCp(item: any, agoraIso = new Date().toISOString()): Centr
   // A palavra «greve» só no meio do texto não faz uma greve: a 18/12/2026 o aviso do mau tempo na Linha de Cascais saiu na
   // Comunidade como «Greve · CP». Tem de estar no título ou no resumo; senão classifica-se pelo título.
   else if (tipo === 'greve' && !/greve|paralisa[cç]/i.test(`${titulo} ${lead}`)) tipo = classifyAlertType(titulo, lead);
-  const start = inicio.toUTC().toISO()!;
-  const end = fim ? fim.toUTC().toISO()! : null;
+  // O mesmo aviso é reescrito ao longo da greve: a 23/12/2026 o de «17/12 a 1/1» passou a dizer «Circulação nos dias 31 de
+  // dezembro e 1 de janeiro», e no Natal todos os comboios ainda apareciam com greve. Os dias seguidos do resumo mandam.
+  let de = inicio, ate = fim;
+  const vizinhos: string[] = [];
+  if (tipo === 'greve' && fim && !diasDaCp(corpo, inicio.toMillis())) {
+    const dias = /\bnos? dias?\b/i.test(lead) ? diasDoTexto(lead, inicio.toMillis()).map((d) => DateTime.fromISO(d, { zone: 'Europe/Lisbon' })) : [];
+    const seguidos = dias.length > 0 && Math.round(dias[dias.length - 1].diff(dias[0], 'days').days) === dias.length - 1;
+    if (seguidos && dias[0] > inicio && dias[dias.length - 1] <= fim) {
+      de = dias[0]; ate = dias[dias.length - 1].endOf('day');
+      if (/v[ée]spera/i.test(corpo)) vizinhos.push(de.minus({ days: 1 }).toISODate()!);
+      if (/dia seguinte/i.test(corpo)) vizinhos.push(ate.plus({ days: 1 }).toISODate()!);
+    }
+  }
+  const start = de.toUTC().toISO()!;
+  const end = ate ? ate.toUTC().toISO()! : null;
   const { regiao, municipios } = extractGeoEntities(`${titulo} ${lead} ${corpo}`, 'CP');
   const alerta: CentralAlert = {
     id: `alert-cp-${extId}`,
@@ -861,7 +875,7 @@ export function avisoDaCp(item: any, agoraIso = new Date().toISOString()): Centr
     severity: tipo === 'greve' ? 'Grave' : 'Moderada',
   };
   if (tipo === 'greve') {
-    const extra = diasDePerturbacao(`${lead}. ${corpo}`, inicio, fim || inicio.endOf('day'));
+    const extra = [...new Set([...diasDePerturbacao(`${lead}. ${corpo}`, de, ate || de.endOf('day')), ...vizinhos])].sort();
     if (extra.length) alerta.dias_perturbacao = extra;
   }
   return alerta;

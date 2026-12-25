@@ -64,3 +64,49 @@ test('greve anunciada por outro operador: fica com o nome de quem faz greve', as
   assert.equal(operadorDoAviso({ operador: 'Carris Metropolitana', título: 'Aviso Geral: Greve de 24 horas' }, true)?.nome, 'Carris Metropolitana');
   assert.equal(operadorDoAviso({ operador: 'CP', título: 'Perturbações na ligação ao Metro do Porto' }, false)?.nome, 'Metro do Porto');
 });
+
+// Verificação da passagem de ano (25/12/2026): três marcas de greve erradas que as pessoas viam
+const itemCp = (lead: string, texto: string, ini = '2026-12-17', fim = '2027-01-01') => ({ friendlyUrlPath: 'greve-17dezembro-1janeiro', contentFields: { 'pt-PT': [
+  { name: 'Text48691729', contentFieldValue: { data: 'Greve - Atualização - 23-12-2026' } }, { name: 'Campo69402820', contentFieldValue: { data: lead } },
+  { name: 'RichText98970637', contentFieldValue: { data: texto } }, { name: 'Date35268359', contentFieldValue: { data: `${ini}T00:00:00Z` } }, { name: 'Field40441023', contentFieldValue: { data: `${fim}T00:00:00Z` } }] } });
+const CP_FIM_DE_ANO = 'Na sequência da greve convocada pelo SMAQ – Sindicato dos Maquinistas, preveem-se perturbações na circulação de comboios nos dias 31 de dezembro e 1 de janeiro , com prováveis impactos na véspera e dia seguinte, em todos os serviços da CP .';
+
+test('CP: o aviso de 17/12 a 1/1 que passou a falar só de 31/12 e 1/1 não marca os comboios do Natal', async () => {
+  const { avisoDaCp } = await import('../src/server/centralAlertsEngine');
+  const a = avisoDaCp(itemCp('Circulação nos dias 31 de dezembro e 1 de janeiro.', CP_FIM_DE_ANO))!;
+  a.status = 'Ativo';
+  const g = grevesDosAvisos([a], lx('2026-12-25T15:00'));
+  const e = (q: string) => { const r = greveDoTroco('cp', lx(q), g, { linha: 'IC' }); return !r ? 'normal' : r.previsto ? 'previsto' : 'greve'; };
+  assert.equal(e('2026-12-25T16:00'), 'normal');
+  assert.equal(e('2026-12-29T16:00'), 'normal');
+  assert.equal(e('2026-12-30T16:00'), 'previsto');
+  assert.equal(e('2026-12-31T10:00'), 'greve');
+  assert.equal(e('2027-01-01T22:00'), 'greve');
+  assert.equal(e('2027-01-02T10:00'), 'previsto');
+  // com os dias separados por serviço, o período do aviso fica como estava
+  const b = avisoDaCp(itemCp('Circulação nos dias 31 de dezembro e 1 de janeiro.', CP))!;
+  assert.equal(b.start_datetime.slice(0, 10), '2026-12-17');
+  // sem dias no resumo, também
+  assert.equal(avisoDaCp(itemCp('Perturbações na circulação.', CP_FIM_DE_ANO.replace(/nos dias.*?janeiro ,/, ',')))!.start_datetime.slice(0, 10), '2026-12-17');
+});
+
+test('a greve do metro anunciada pela Carris Metropolitana não marca os autocarros dela', () => {
+  const a = { operador: 'Carris Metropolitana', tipo: 'greve', status: 'Ativo', título: 'Aviso Geral: Greve Metro Transportes do Sul', descrição: '', start_datetime: '2026-12-22T04:00:00.000Z', end_datetime: '2027-01-01T08:00:00.000Z', source: 'Carris Metropolitana (GTFS-RT)' };
+  const g = grevesDosAvisos([a], agora.getTime());
+  assert.equal(greveDoTroco('cmh', lx('2026-12-31T21:18'), g, { linha: '3514' }), undefined);
+  const deles = grevesDosAvisos([{ ...a, título: 'Aviso Geral: Greve de 24 horas' }], agora.getTime());
+  assert.ok(greveDoTroco('cmh', lx('2026-12-31T21:18'), deles, { linha: '3514' }));
+});
+
+test('«iniciaram na sexta-feira, dia 18» não é uma greve a 18 do mês seguinte', () => {
+  const n = { titulo: 'Suprimidos 166 comboios até às 12h00 devido à greve dos maquinistas da CP', resumo: 'Maquinistas da CP iniciaram na sexta-feira, dia 18, vários períodos de paralisação, total ou parcial. Entre quinta e sexta-feira foram afetados vários serviços.', data: '2026-12-23T12:50:47.000Z', url: 'https://cm/x', fonte: 'Correio da Manhã' } as any;
+  assert.deepEqual(grevesDasNoticias([n], new Date('2026-12-25T15:00:00Z')).map((x) => x.start_datetime), []);
+});
+
+test('jornal com os acentos noutro formato (ISO-8859-1) lê-se bem', async () => {
+  const { textoDoRss } = await import('../src/server/grevesNoticias');
+  const xml = (enc: string) => `<?xml version="1.0" encoding="${enc}"?><t>até às 12h, devido à greve</t>`;
+  assert.match(textoDoRss(Buffer.from(xml('ISO-8859-1'), 'latin1'), 'text/xml'), /até às 12h, devido à greve/);
+  assert.match(textoDoRss(Buffer.from(xml('UTF-8'), 'latin1'), 'text/xml; charset=utf-8'), /até às 12h/, 'diz UTF-8 mas não é');
+  assert.match(textoDoRss(Buffer.from(xml('utf-8'), 'utf8'), null), /até às 12h, devido à greve/);
+});

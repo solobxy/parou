@@ -126,9 +126,9 @@ function ultimoDiaSemana(base: DateTime, dia: number): DateTime {
 }
 
 /** Antes do dia da semana, sinais de que ele já passou: «que começou na», «em greve desde», «na passada», «arrancou às 00h00 de» */
-const RE_DIA_JA_PASSOU_ANTES = /\b(?:desde|comecou|comecaram|iniciou(?:-se)?|iniciaram(?:-se)?|iniciad[ao]s?|arrancou|arrancaram|(?:teve|tiveram) inicio|decorreu|decorreram|realizou-se|realizad[ao]s?|aconteceu|ocorreu|passad[ao]|ultim[ao])(?: ja| logo| ainda)?(?: as \d{1,2}(?:h\d{0,2}|:\d{2})(?: horas)?)?(?: de| a| o| no| na| em| ao)?\s*$/;
+const RE_DIA_JA_PASSOU_ANTES = /\b(?:desde|comecou|comecaram|iniciou(?:-se)?|iniciaram(?:-se)?|iniciad[ao]s?|arrancou|arrancaram|(?:teve|tiveram) inicio|decorreu|decorreram|realizou-se|realizad[ao]s?|aconteceu|ocorreu|passad[ao]|ultim[ao])(?: ja| logo| ainda)?(?: as \d{1,2}(?:h\d{0,2}|:\d{2})(?: horas)?)?(?: de| a| o| no| na| em| ao)?(?: (?:segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-feira)?,?)?\s*$/;
 /** Depois do dia da semana: «segunda-feira passada», ou o balanço de um dia que já foi («a greve de terça-feira suprimiu…») */
-const RE_DIA_JA_PASSOU_DEPOIS = /^\s+(?:passad[ao]|teve|tiveram|registou|cancelou|suprimiu|afetou|paralisou|parou|deixou|provocou|causou)\b/;
+const RE_DIA_JA_PASSOU_DEPOIS = /^(?:\s+e\s+(?:na |no |a |o )?(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-feira)?)?\s+(?:passad[ao]|(?:foi|foram) (?:afetad|suprimid|cancelad|realizad)[ao]s?|teve|tiveram|registou|cancelou|suprimiu|afetou|paralisou|parou|deixou|provocou|causou)\b/;
 
 /**
  * Dias da greve citados no texto. Ordem de confiança: datas com o mês ("27 de novembro", "de 23 a 27 de novembro",
@@ -714,6 +714,14 @@ export function _limparMemoria(): void { memoria = new Map(); }
 let cacheRss: { quando: number; noticias: NoticiaBruta[]; erros: string[] } | null = null;
 let emCurso: Promise<NoticiaBruta[]> | null = null;
 
+/** Texto de um RSS com os acentos certos: o Correio da Manhã manda ISO-8859-1 («at\uFFFD \uFFFDs 12h00» em vez de «até às 12h00») */
+export function textoDoRss(corpo: Buffer, tipo: string | null): string {
+  const dito = /charset=["']?([\w-]+)/i.exec(tipo || '')?.[1] || /<\?xml[^>]*encoding=["']([\w-]+)/i.exec(corpo.subarray(0, 200).toString('latin1'))?.[1] || 'utf-8';
+  if (!/^utf-?8$/i.test(dito)) { try { return new TextDecoder(dito).decode(corpo); } catch { /* nome desconhecido */ } }
+  const utf8 = corpo.toString('utf8');
+  return utf8.includes('\uFFFD') ? new TextDecoder('windows-1252').decode(corpo) : utf8;
+}
+
 /** Notícias de greve de todos os RSS mais as guardadas (cache de 5 min; cada fonte que falhar fica de fora sem estragar as
  *  outras). Cada pedido tem prazo (o corpo incluído): uma fonte lenta não segura as outras. */
 export async function noticiasDeGreves(): Promise<NoticiaBruta[]> {
@@ -725,7 +733,7 @@ export async function noticiasDeGreves(): Promise<NoticiaBruta[]> {
       try {
         const r = await fetch(f.url, { headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/xml, text/xml' }, signal: AbortSignal.timeout(8000) });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return noticiasDoRss(await r.text(), f.nome);
+        return noticiasDoRss(textoDoRss(Buffer.from(await r.arrayBuffer()), r.headers.get('content-type')), f.nome);
       } catch (e: any) {
         erros.push(`${f.url}: ${e?.message || e}`);
         return [];

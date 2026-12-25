@@ -9,6 +9,7 @@
 import { numeroDoComboio } from './cpServicosMinimos';
 import { DateTime } from 'luxon';
 import { avisosEmMemoria } from './centralAlertsEngine';
+import { operadorDoAviso } from './alertasEngine';
 import { getDatabase } from './db/gtfsDatabase';
 import type { GreveTroco } from '../types/perto';
 
@@ -237,6 +238,12 @@ export function diasDaCp(descricao: string, inicioMs: number): { diasPorServico:
   return { diasPorServico: por, diasTodos: todos };
 }
 
+/** O título diz que a greve é de outro operador («Greve Metro Transportes do Sul», num aviso da Carris Metropolitana) */
+function greveDeOutro(operador: string, titulo: string): boolean {
+  const meu = operadorDoAviso({ operador }, false)?.chave, dito = operadorDoAviso({ título: titulo }, true)?.chave;
+  return Boolean(meu && dito && meu !== dito);
+}
+
 /** Avisos oficiais de greve ainda a valer (ativos ou futuros) */
 export function grevesDosAvisos(alertas: any[], agoraMs = Date.now()): AvisoGreve[] {
   const out: AvisoGreve[] = [];
@@ -249,6 +256,8 @@ export function grevesDosAvisos(alertas: any[], agoraMs = Date.now()): AvisoGrev
     const ultimoDia = dias.length ? DateTime.fromISO(dias.slice().sort().pop()!, { zone: 'Europe/Lisbon' }).endOf('day').toMillis() : NaN;
     const acaba = Math.max(Number.isFinite(fimMs) ? fimMs : inicioMs + 30 * 3600_000, Number.isFinite(ultimoDia) ? ultimoDia : 0);
     if (acaba < agoraMs) continue;
+    // a Carris Metropolitana avisa da greve do Metro Sul do Tejo: os autocarros dela não estão em greve (25/12/2026)
+    if (a.tipo === 'greve' && greveDeOutro(String(a.operador || ''), String(a.título || ''))) continue;
     const porServico = norm(String(a.operador || '')) === 'cp' ? diasDaCp(String(a.descrição || a.descricao || ''), inicioMs) : null;
     out.push({ operador: String(a.operador || ''), titulo: String(a.título || '').replace(/\s+/g, ' ').trim(), url: String(a.source_url || ''), inicioMs, fimMs, dias, ...(porServico ? porServico : {}), ...(/^Not[ií]cia/.test(String(a.source || '')) ? { noticia: true } : {}), ...(a.servico_na_greve ? { servico: a.servico_na_greve } : {}), ...(Array.isArray(a.greve_total) && a.greve_total.length ? { totais: a.greve_total.map(([x, y]: [string, string]) => [Date.parse(x), Date.parse(y)] as [number, number]).filter(([x, y]: [number, number]) => Number.isFinite(x) && Number.isFinite(y)) } : {}), ...(a.vespera_desde && Number.isFinite(Date.parse(a.vespera_desde)) ? { vesperaMs: Date.parse(a.vespera_desde) } : {}), ...(a.vespera_fim && Number.isFinite(Date.parse(a.vespera_fim)) ? { vesperaFimMs: Date.parse(a.vespera_fim) } : {}), ...(a.plenario && a.tipo !== 'greve' ? { plenario: true } : {}), ...(a.comboios_minimos && typeof a.comboios_minimos === 'object' && Object.keys(a.comboios_minimos).length ? { comboiosMinimos: a.comboios_minimos } : {}) });
   }
