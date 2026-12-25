@@ -877,6 +877,7 @@ export function avisoDaCp(item: any, agoraIso = new Date().toISOString()): Centr
   if (tipo === 'greve') {
     const extra = [...new Set([...diasDePerturbacao(`${lead}. ${corpo}`, de, ate || de.endOf('day')), ...vizinhos])].sort();
     if (extra.length) alerta.dias_perturbacao = extra;
+    if (de > inicio && fim) alerta.periodo_do_aviso = [inicio.toUTC().toISO()!, fim.toUTC().toISO()!];
   }
   return alerta;
 }

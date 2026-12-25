@@ -110,3 +110,15 @@ test('jornal com os acentos noutro formato (ISO-8859-1) lê-se bem', async () =>
   assert.match(textoDoRss(Buffer.from(xml('UTF-8'), 'latin1'), 'text/xml; charset=utf-8'), /até às 12h/, 'diz UTF-8 mas não é');
   assert.match(textoDoRss(Buffer.from(xml('utf-8'), 'utf8'), null), /até às 12h, devido à greve/);
 });
+
+test('com o aviso da CP só para 31/12 e 1/1, uma notícia sobre os dias antes não traz a greve de volta ao Natal', async () => {
+  const { avisoDaCp } = await import('../src/server/centralAlertsEngine');
+  const oficial = avisoDaCp(itemCp('Circulação nos dias 31 de dezembro e 1 de janeiro.', CP_FIM_DE_ANO))!;
+  const n = { titulo: 'Greve da CP esta semana em Lisboa, sem serviços mínimos: comboios urbanos suprimidos até 23 de dezembro e como te deslocares até ao dia de Natal', resumo: '', data: '2026-12-21T09:00:00.000Z', url: 'https://x/z', fonte: 'Outro' } as any;
+  const natal = new Date('2026-12-25T15:00:00Z');
+  assert.deepEqual(grevesDasNoticias([n], natal, [oficial]).map((x) => x.start_datetime), []);
+  assert.deepEqual(grevesDasNoticias([n], natal).map((x) => x.start_datetime), [], '«até ao dia de Natal» é um fim, não um dia de greve');
+  const outra = { ...n, titulo: 'Greve dos maquinistas da CP a 26 de dezembro' };
+  assert.deepEqual(grevesDasNoticias([outra], natal, [oficial]).map((x) => x.start_datetime), [], 'o aviso oficial cobre o período inteiro');
+  assert.equal(grevesDasNoticias([{ ...n, titulo: 'Greve na Carris no dia de Natal' }], natal).length, 1);
+});

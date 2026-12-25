@@ -160,7 +160,7 @@ export function diasDaGreve(texto: string, publicada: DateTime): DateTime[] {
     if (d) especiais.push(d, d.plus({ days: 1 }));
   }
   if (/\bvespera de natal\b|\bnoite de natal\b|\bconsoada\b/.test(t)) { const d = proximo(12, 24); if (d) especiais.push(d); }
-  if (/\bdia de natal\b/.test(t)) { const d = proximo(12, 25); if (d) especiais.push(d); }
+  if (/(?<!\bate ao |\bate o |\bate )\bdia de natal\b/.test(t)) { const d = proximo(12, 25); if (d) especiais.push(d); }
   const comEspeciais = () => {
     juntarAteFim();
     // com o dia 31 escrito, «passagem de ano» é só outra maneira de o dizer: não acrescenta o dia 1 (Metro de Lisboa, greve de
@@ -517,7 +517,7 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
     // aviso oficial do mesmo operador que cobre o mesmo dia: fica o oficial (e se o operador o cancelou, a notícia também não
     // volta a pôr a greve)
     const coberto = oficiais.some((a) => a.tipo === 'greve' && semAcentos(a.operador) === semAcentos(c.operador.nome)
-      && Date.parse(a.start_datetime) <= c.fim.toMillis() && (a.end_datetime ? Date.parse(a.end_datetime) : Date.parse(a.start_datetime) + 86_400_000) >= c.dias[0].toMillis());
+      && Date.parse(a.periodo_do_aviso?.[0] || a.start_datetime) <= c.fim.toMillis() && (a.end_datetime ? Date.parse(a.end_datetime) : Date.parse(a.start_datetime) + 86_400_000) >= c.dias[0].toMillis());
     if (coberto) continue;
     const dia = c.dias[0].toISODate()!;
     const resumo = (c.n.resumo || '').replace(/\s+/g, ' ').trim();

@@ -44,6 +44,8 @@ export interface CentralAlert {
   servico_na_greve?: { linhas: string[]; trocos: Array<[string, string]>; frequencia?: string; horas?: [number, number]; janelas?: Array<[number, number]>; diasMinimos?: string[] };
   /** Greve: períodos em que para tudo [início, fim]; fora deles é parcial */
   greve_total?: Array<[string, string]>;
+  /** Período inteiro do aviso do operador, quando os dias de greve são só parte dele: aí as notícias não acrescentam greves */
+  periodo_do_aviso?: [string, string];
   /** Greves: a partir desta hora da véspera o serviço já acaba mais cedo ("últimas partidas por volta das 23h") */
   vespera_desde?: string;
   /** Véspera: hora (ISO) a que o operador diz que o serviço acaba */
