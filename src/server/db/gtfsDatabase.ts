@@ -1295,6 +1295,20 @@ function dataFallbackMesmaClasse(db: ReturnType<typeof getDatabase>, feedId: str
   return null;
 }
 
+/**
+ * O dia está fora das datas que o operador publicou? Só aí se adivinha com outro dia da mesma classe. Dentro delas, um dia sem
+ * viagens é decisão do operador: a 25/12/2026 (sexta) Leiria e outras redes sem serviço no Natal apareciam com o horário de uma
+ * sexta-feira normal.
+ */
+function foraDasDatasPublicadas(db: ReturnType<typeof getDatabase>, feedId: string, dateStr: string): boolean {
+  const c = db.prepare(`SELECT MIN(start_date) AS s, MAX(end_date) AS e FROM calendar WHERE feed_id = ?
+    AND (monday + tuesday + wednesday + thursday + friday + saturday + sunday) > 0`).get(feedId) as { s?: string; e?: string } | undefined;
+  const d = db.prepare('SELECT MIN(date) AS s, MAX(date) AS e FROM calendar_dates WHERE feed_id = ? AND exception_type = 1').get(feedId) as { s?: string; e?: string } | undefined;
+  const inicios = [c?.s, d?.s].filter(Boolean).map(String).sort(), fins = [c?.e, d?.e].filter(Boolean).map(String).sort();
+  if (!inicios.length || !fins.length) return true;
+  return dateStr < inicios[0] || dateStr > fins[fins.length - 1];
+}
+
 export function getActiveServiceIds(feedId: string, dateStr: string, dayOfWeekName: string): Set<string> {
   let active = new Set<string>();
   try {
@@ -1303,7 +1317,7 @@ export function getActiveServiceIds(feedId: string, dateStr: string, dayOfWeekNa
     // Calendário caducado ou ainda no futuro: sem isto a cidade ficava sem horários. Usa-se o último dia da mesma classe.
     if (active.size === 0) {
       const temViagens = db.prepare('SELECT 1 AS x FROM trips WHERE feed_id = ? LIMIT 1').get(feedId);
-      if (temViagens) {
+      if (temViagens && foraDasDatasPublicadas(db, feedId, dateStr)) {
         const fallback = dataFallbackMesmaClasse(db, feedId, dateStr, dayOfWeekName);
         if (fallback) {
           console.warn(`[GTFS] ${feedId}: sem serviços em ${dateStr}; a usar ${fallback} (mesma classe de dia).`);

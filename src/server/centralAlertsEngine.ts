@@ -1,3 +1,6 @@
+import { getDatabase } from './db/gtfsDatabase';
+import { avisosFestivos, FONTE_FESTIVOS, type RegraFestiva } from './festivosAvisos';
+import { estadoDoMetro, textoDeHtml } from './metroLisboaEstado';
 import { semVersaoCM } from './codigosCM';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -540,57 +543,25 @@ async function ingestCarrisMetropolitanaAlerts(): Promise<number> {
   }
 }
 
-// Letras acentuadas e símbolos que a página do Metro escreve como entidades HTML
-const ENTIDADES_HTML: Record<string, string> = {
-  ccedil: 'ç', Ccedil: 'Ç', atilde: 'ã', Atilde: 'Ã', otilde: 'õ', Otilde: 'Õ', aacute: 'á', Aacute: 'Á', eacute: 'é', Eacute: 'É',
-  iacute: 'í', Iacute: 'Í', oacute: 'ó', Oacute: 'Ó', uacute: 'ú', Uacute: 'Ú', acirc: 'â', Acirc: 'Â', ecirc: 'ê', Ecirc: 'Ê',
-  ocirc: 'ô', Ocirc: 'Ô', agrave: 'à', Agrave: 'À', nbsp: ' ', amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', ordm: 'º', ordf: 'ª',
-};
-function textoDeHtml(html: string): string {
-  return html
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(Number(n)))
-    .replace(/&([a-zA-Z]+);/g, (m, nome) => ENTIDADES_HTML[nome] ?? m)
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-// Metro de Lisboa: estado das 4 linhas, lido do painel oficial que o próprio site usa
-// (https://app.metrolisboa.pt/status/estado_Linhas.php). Cada linha traz "Circulação normal"
-// ou o texto da perturbação. O aviso mantém o mesmo id enquanto durar e termina quando a linha
+// Metro de Lisboa: estado das 4 linhas, lido do painel oficial (duas moradas, ver metroLisboaEstado.ts).
+// Cada linha traz "Circulação normal" ou o texto da perturbação. O aviso mantém o mesmo id enquanto durar e termina quando a linha
 // volta ao normal.
 async function ingestMetroLisboaAlerts(): Promise<number> {
   const sourceName = 'Metropolitano de Lisboa';
   const sourceUrl = 'https://www.metrolisboa.pt/viajar/estado-das-linhas/';
-  const estadoUrl = 'https://app.metrolisboa.pt/status/estado_Linhas.php';
 
   try {
-    const res = await fetch(estadoUrl, {
-      headers: { 'User-Agent': 'PAROU.PT/AlertCenter/2.0' },
-      signal: AbortSignal.timeout(7000),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const html = await res.text();
-
-    const filas = html.split(/<tr[\s>]/i).slice(1);
-    let linhasLidas = 0;
+    const linhas = await estadoDoMetro((url) => fetch(url, { headers: { 'User-Agent': 'PAROU.PT/AlertCenter/2.0' }, signal: AbortSignal.timeout(7000) }));
     let imported = 0;
     const agoraIso = new Date().toISOString();
 
-    for (const fila of filas) {
-      const nome = /alt="Linha\s+([^"]+)"/i.exec(fila)?.[1]?.trim();
-      if (!nome) continue;
-      linhasLidas++;
+    for (const { nome, perturbacao } of linhas) {
       const slug = nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-');
       const extId = `ml-${slug}`;
       const key = `${sourceName}:${extId}`;
       const existing = centralState.alerts.get(key);
 
-      const semPerturbacao = /class="[^"]*semperturbacao/i.test(fila);
-      const itens = Array.from(fila.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)).map((m) => textoDeHtml(m[1])).filter(Boolean);
-      const normal = semPerturbacao || itens.length === 0 || itens.every((x) => /^circula[cç][aã]o normal$/i.test(x));
-
-      if (normal) {
+      if (!perturbacao) {
         // A linha voltou ao normal: o aviso termina agora
         if (existing && existing.status === 'Ativo') {
           existing.end_datetime = agoraIso;
@@ -600,7 +571,7 @@ async function ingestMetroLisboaAlerts(): Promise<number> {
         continue;
       }
 
-      const texto = itens.join(' · ').slice(0, 500);
+      const texto = perturbacao;
       const interrompida = /interrompid|interrup[cç][aã]o|suspens/i.test(texto);
       const tipo: CentralAlertType = interrompida ? 'interrupção' : 'atraso significativo';
       const title = interrompida ? `Circulação interrompida na Linha ${nome} do Metro de Lisboa` : `Perturbação na Linha ${nome} do Metro de Lisboa`;
@@ -647,8 +618,6 @@ async function ingestMetroLisboaAlerts(): Promise<number> {
       imported++;
     }
 
-    // Se o painel mudou e já não se encontra nenhuma linha, regista-se a falha (e nada é dado como terminado)
-    if (linhasLidas === 0) throw new Error('Painel do Metro de Lisboa sem linhas reconhecidas');
     return imported;
   } catch (err: any) {
     centralState.sourcesErrorList.push({
@@ -1199,6 +1168,27 @@ async function ingestAvisosOperadores(): Promise<number> {
   }
   return imported;
 }
+
+// Horários especiais de dias festivos que a base de dados já aplica (festivosAvisos.ts): um aviso por operador e por dia
+async function ingestFestivos(): Promise<number> {
+  let regras: RegraFestiva[] = [];
+  try {
+    regras = JSON.parse(String((getDatabase().prepare("SELECT value FROM app_state WHERE key = 'horarios_festivos'").get() as any)?.value || '[]'));
+  } catch { return 0; } // base ainda sem esta informação
+  const avisos = avisosFestivos(regras);
+  const vivos = new Set(avisos.map((a) => `${FONTE_FESTIVOS}:${a.external_id}`));
+  for (const chave of [...centralState.alerts.keys()]) if (chave.startsWith(`${FONTE_FESTIVOS}:`) && !vivos.has(chave)) centralState.alerts.delete(chave);
+  let novos = 0;
+  for (const a of avisos) {
+    const chave = `${FONTE_FESTIVOS}:${a.external_id}`;
+    const existing = centralState.alerts.get(chave);
+    a.content_hash = generateContentHash(a.título, a.descrição, a.start_datetime, a.end_datetime);
+    if (existing && existing.content_hash === a.content_hash) { existing.status = a.status; continue; }
+    centralState.alerts.set(chave, a);
+    if (!existing) novos++;
+  }
+  return novos;
+}
 const normOperador = (s: string) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 // ---------------------------------------------------------------------------------
@@ -1329,6 +1319,7 @@ async function sincronizarAlertas(): Promise<ResultadoSincronizacao> {
     comPrazo('Metro do Porto — estado das linhas', ingestMetroPortoAlerts),
     comPrazo(FONTE_AVISOS_OPERADORES, ingestAvisosOperadores),
     comPrazo(FONTE_AVISOS_TUB, ingestTubAlerts),
+    comPrazo(FONTE_FESTIVOS, ingestFestivos),
   ]);
   await comPrazo(FONTE_NOTICIAS, ingestGrevesNoticias);
 

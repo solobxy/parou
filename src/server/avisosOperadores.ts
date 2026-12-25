@@ -25,7 +25,6 @@ export const SITES_OPERADORES: SiteOperador[] = [
   { operador: 'STCP', regiao: 'Área Metropolitana do Porto', municipios: ['Porto', 'Matosinhos', 'Maia', 'Gondomar', 'Vila Nova de Gaia'], paginas: ['https://stcp.pt/pt/alteracoes-de-servico', 'https://stcp.pt/pt/noticias'] },
   { operador: 'Metro do Porto', regiao: 'Área Metropolitana do Porto', municipios: ['Porto', 'Matosinhos', 'Vila Nova de Gaia', 'Maia', 'Gondomar', 'Vila do Conde', 'Póvoa de Varzim'], paginas: ['https://www.metrodoporto.pt/'] },
   { operador: 'Carris', regiao: 'Área Metropolitana de Lisboa', municipios: ['Lisboa'], paginas: ['https://www.carris.pt/viaje/alteracoes-de-servico/', 'https://www.carris.pt/'] },
-  { operador: 'UNIR', regiao: 'Área Metropolitana do Porto', municipios: ['Porto'], paginas: ['https://unir.pt/noticias/'] },
   { operador: 'Metro de Lisboa', regiao: 'Área Metropolitana de Lisboa', municipios: ['Lisboa', 'Amadora', 'Odivelas'], paginas: ['https://www.metrolisboa.pt/institucional/comunicar/noticias-2/', 'https://www.metrolisboa.pt/'] },
   { operador: 'Fertagus', regiao: 'Área Metropolitana de Lisboa', municipios: ['Lisboa', 'Almada', 'Seixal', 'Setúbal'], paginas: ['https://www.fertagus.pt/Fertagus-pt/Viajar/Comunicados-e-Campanhas', 'https://www.fertagus.pt/'] },
   { operador: 'Transtejo Soflusa', regiao: 'Área Metropolitana de Lisboa', municipios: ['Lisboa', 'Almada', 'Seixal', 'Montijo', 'Barreiro'], paginas: ['https://ttsl.pt/avisos/', 'https://ttsl.pt/noticias/'] },
