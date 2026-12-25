@@ -23,6 +23,8 @@ export interface SiteOperador {
 /** Sites oficiais com página de avisos ou notícias (verificados a 26/11/2026). Metro do Porto e CP têm leitores próprios. */
 export const SITES_OPERADORES: SiteOperador[] = [
   { operador: 'STCP', regiao: 'Área Metropolitana do Porto', municipios: ['Porto', 'Matosinhos', 'Maia', 'Gondomar', 'Vila Nova de Gaia'], paginas: ['https://stcp.pt/pt/alteracoes-de-servico', 'https://stcp.pt/pt/noticias'] },
+  { operador: 'Metro do Porto', regiao: 'Área Metropolitana do Porto', municipios: ['Porto', 'Matosinhos', 'Vila Nova de Gaia', 'Maia', 'Gondomar', 'Vila do Conde', 'Póvoa de Varzim'], paginas: ['https://www.metrodoporto.pt/'] },
+  { operador: 'Carris', regiao: 'Área Metropolitana de Lisboa', municipios: ['Lisboa'], paginas: ['https://www.carris.pt/viaje/alteracoes-de-servico/', 'https://www.carris.pt/'] },
   { operador: 'UNIR', regiao: 'Área Metropolitana do Porto', municipios: ['Porto'], paginas: ['https://unir.pt/noticias/'] },
   { operador: 'Metro de Lisboa', regiao: 'Área Metropolitana de Lisboa', municipios: ['Lisboa', 'Amadora', 'Odivelas'], paginas: ['https://www.metrolisboa.pt/institucional/comunicar/noticias-2/', 'https://www.metrolisboa.pt/'] },
   { operador: 'Fertagus', regiao: 'Área Metropolitana de Lisboa', municipios: ['Lisboa', 'Almada', 'Seixal', 'Setúbal'], paginas: ['https://www.fertagus.pt/Fertagus-pt/Viajar/Comunicados-e-Campanhas', 'https://www.fertagus.pt/'] },
@@ -120,7 +122,7 @@ export function ligacoesDeGreve(html: string, base: string, re: RegExp = RE_LIGA
     if (!re.test(texto) && !re.test(semAc(caminho))) continue;
     // páginas de listas («categoria», «avisos/», a secção «noticias/comunicados/») não são um aviso
     if (/\/(category|categoria|tag|page)\//.test(url.pathname)) continue;
-    if (/^(noticias?|comunicados?|avisos?|novidades|imprensa|news|arquivo|blog)$/.test(semAc(caminho.replace(/\/+$/, '').split('/').pop() || ''))) continue;
+    if (/^(noticias?|alteracoes-de-servico|comunicados?|avisos?|novidades|imprensa|news|arquivo|blog)$/.test(semAc(caminho.replace(/\/+$/, '').split('/').pop() || ''))) continue;
     const s = url.toString();
     if (!out.includes(s) && s !== base) out.push(s);
     if (out.length >= maximo) break;

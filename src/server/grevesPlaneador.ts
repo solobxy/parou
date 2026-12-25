@@ -335,7 +335,7 @@ export function greveDoTroco(feed: string, partidaMs: number, greves: AvisoGreve
       if (minimo === false) return base;
       // greve parcial (fora dos períodos de greve total): pode falhar, mas não se diz que não há
       const parcial = !!g.totais?.length && !g.totais.some(([a, b]) => partidaMs >= a && partidaMs < b);
-      if (!funcionaNaGreve(feed, g, troco, dia)) return g.servico && !parcial ? { ...base, semServico: true } : base;
+      if (!funcionaNaGreve(feed, g, troco, dia)) return g.servico && !parcial ? { ...base, semServico: true } : parcial && g.noticia ? { ...base, previsto: true } : base;
       // fora das horas anunciadas («de 30 em 30 minutos entre as 6h00 e as 7h00 … e as 00h00») não há viagens
       const h = g.servico?.horas;
       const janelas = g.servico?.janelas;
