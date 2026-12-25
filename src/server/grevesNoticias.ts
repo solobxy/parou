@@ -48,6 +48,12 @@ export const FONTES_RSS_GREVES = [
   { nome: FONTE_GOOGLE_NOTICIAS, url: 'https://news.google.com/rss/search?q=%22pr%C3%A9-aviso+de+greve%22+OR+%22servi%C3%A7os+m%C3%ADnimos%22+transportes+when:14d&hl=pt-PT&gl=PT&ceid=PT:pt-150' },
 ];
 
+/** Uma pesquisa por operador, de hora a hora, com 30 dias para trás: as pesquisas gerais dão no máximo 100 notícias, e numa
+ *  semana cheia de greves as de um operador ficavam de fora. Também repõe o que a app não leu enquanto esteve parada. */
+const pesquisaGoogle = (q: string) => `https://news.google.com/rss/search?q=${encodeURIComponent(`greve ${q} when:30d`)}&hl=pt-PT&gl=PT&ceid=PT:pt-150`;
+export const FONTES_POR_OPERADOR = ['"Metro do Porto"', '"Metro de Lisboa"', 'CP comboios', 'STCP OR UNIR', 'Carris', '"Metro Transportes do Sul" OR "Metro Sul do Tejo"', 'Fertagus OR Transtejo OR Soflusa', 'autocarros Coimbra OR Braga OR Madeira OR Açores OR Algarve']
+  .map((q) => ({ nome: FONTE_GOOGLE_NOTICIAS, url: pesquisaGoogle(q) }));
+
 export interface NoticiaBruta {
   titulo: string;
   /** texto da notícia que vem no RSS (descrição), sem HTML */
@@ -672,6 +678,7 @@ export function noticiasDoRss(xml: string, fonte: string): NoticiaBruta[] {
 // cada notícia de greve fica guardada em disco até DIAS_NA_MEMORIA dias, e o aviso só sai quando a greve acaba, é
 // desconvocada, ou o operador publica o aviso oficial.
 const FICHEIRO_MEMORIA = path.join(process.env.PAROU_DATA_DIR || '/tmp/parou-dados', 'noticias-greves.json');
+const MAX_MEMORIA = 600;
 let memoria: Map<string, NoticiaBruta> | null = null;
 
 function carregarMemoria(): Map<string, NoticiaBruta> {
@@ -690,10 +697,20 @@ export function juntarNaMemoria(novas: NoticiaBruta[], agora = Date.now(), guard
   for (const n of novas) m.set(n.url, n);
   const limite = agora - DIAS_NA_MEMORIA * 86_400_000;
   for (const [k, n] of m) if (!(Date.parse(n.data) >= limite)) m.delete(k);
-  // no máximo 600 (as mais recentes)
-  if (m.size > 600) {
-    const ordem = [...m.values()].sort((a, b) => b.data.localeCompare(a.data));
-    for (const n of ordem.slice(600)) m.delete(n.url);
+  // A mesma notícia chega com endereços diferentes (o Google Notícias dá um por pesquisa): fica uma
+  const vistas = new Set<string>();
+  for (const n of [...m.values()].sort((a, b) => a.data.localeCompare(b.data))) {
+    const k = `${n.fonte}|${semAcentos(n.titulo)}`;
+    if (vistas.has(k)) m.delete(n.url); else vistas.add(k);
+  }
+  // No máximo MAX_MEMORIA, mas nunca à custa de uma greve por acabar: a 25/12/2026 as notícias da greve da Metro do Porto de 31/12
+  // (publicadas a 14/12) tinham sido empurradas por 600 mais recentes, e a app dizia que o metro circulava na passagem de ano.
+  if (m.size > MAX_MEMORIA) {
+    const hoje = DateTime.fromMillis(agora).setZone(ZONA).startOf('day');
+    const porAcabar = (n: NoticiaBruta) => operadoresNoTitulo(n.titulo).length > 0 && diasDaGreve(`${n.titulo}. ${n.resumo || ''}`, DateTime.fromISO(n.data, { zone: 'utc' })).some((d) => d >= hoje);
+    const ordem = [...m.values()].map((n) => ({ n, fica: porAcabar(n) || RE_ANULADA.test(semAcentos(n.titulo)) }))
+      .sort((x, y) => Number(y.fica) - Number(x.fica) || y.n.data.localeCompare(x.n.data));
+    for (const { n } of ordem.slice(Math.max(MAX_MEMORIA, Math.min(ordem.filter((x) => x.fica).length, 3 * MAX_MEMORIA)))) m.delete(n.url);
   }
   if (guardar) {
     try {
@@ -713,6 +730,7 @@ export function _limparMemoria(): void { memoria = new Map(); }
 
 let cacheRss: { quando: number; noticias: NoticiaBruta[]; erros: string[] } | null = null;
 let emCurso: Promise<NoticiaBruta[]> | null = null;
+let ultimaPorOperador = 0;
 
 /** Texto de um RSS com os acentos certos: o Correio da Manhã manda ISO-8859-1 («at\uFFFD \uFFFDs 12h00» em vez de «até às 12h00») */
 export function textoDoRss(corpo: Buffer, tipo: string | null): string {
@@ -729,13 +747,16 @@ export async function noticiasDeGreves(): Promise<NoticiaBruta[]> {
   if (emCurso) return emCurso;
   emCurso = (async () => {
     const erros: string[] = [];
-    const listas = await Promise.all(FONTES_RSS_GREVES.map(async (f) => {
+    const porOperador = Date.now() - ultimaPorOperador > 55 * 60_000;
+    if (porOperador) ultimaPorOperador = Date.now();
+    const listas = await Promise.all([...FONTES_RSS_GREVES, ...(porOperador ? FONTES_POR_OPERADOR : [])].map(async (f) => {
       try {
         const r = await fetch(f.url, { headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/xml, text/xml' }, signal: AbortSignal.timeout(8000) });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return noticiasDoRss(textoDoRss(Buffer.from(await r.arrayBuffer()), r.headers.get('content-type')), f.nome);
       } catch (e: any) {
-        erros.push(`${f.url}: ${e?.message || e}`);
+        // as pesquisas por operador são um reforço: se falharem, tenta-se na leitura seguinte, sem contar como jornal em falha
+        if (FONTES_POR_OPERADOR.includes(f)) ultimaPorOperador = 0; else erros.push(`${f.url}: ${e?.message || e}`);
         return [];
       }
     }));

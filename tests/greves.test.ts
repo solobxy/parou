@@ -122,3 +122,22 @@ test('com o aviso da CP só para 31/12 e 1/1, uma notícia sobre os dias antes n
   assert.deepEqual(grevesDasNoticias([outra], natal, [oficial]).map((x) => x.start_datetime), [], 'o aviso oficial cobre o período inteiro');
   assert.equal(grevesDasNoticias([{ ...n, titulo: 'Greve na Carris no dia de Natal' }], natal).length, 1);
 });
+
+test('600 notícias mais recentes não apagam a greve do Metro do Porto anunciada a 14/12 para a passagem de ano', async () => {
+  const { juntarNaMemoria, _limparMemoria } = await import('../src/server/grevesNoticias');
+  _limparMemoria();
+  const natal = new Date('2026-12-25T16:00:00Z');
+  const porto = { titulo: 'Metro do Porto para na passagem de ano: maquinistas em greve total de 31 de dezembro a 2 de janeiro', resumo: '', data: '2026-12-14T18:00:00.000Z', url: 'https://observador.pt/porto', fonte: 'Observador' };
+  const outras = Array.from({ length: 900 }, (_, i) => ({ titulo: `Greve da CP suprimiu ${i} comboios até às 8h00`, resumo: '', data: new Date(Date.parse('2026-12-18T08:00:00Z') + i * 600_000).toISOString(), url: `https://x/${i}`, fonte: 'Outro' }));
+  const m = juntarNaMemoria([porto, ...outras], natal.getTime(), false);
+  assert.ok(m.length <= 601, String(m.length));
+  const g = grevesDasNoticias(m, natal).filter((a) => a.operador === 'Metro do Porto');
+  assert.equal(g.length, 1);
+  assert.equal(g[0].start_datetime, '2026-12-31T00:00:00.000Z');
+  const e = (q: string) => Boolean(greveDoTroco('metro_porto', lx(q), grevesDosAvisos(g, natal.getTime()), { linha: 'D' }));
+  assert.deepEqual([e('2026-12-30T12:00'), e('2026-12-31T21:00'), e('2027-01-01T12:00')], [false, true, true]);
+  // a mesma notícia com dois endereços do Google conta uma vez
+  _limparMemoria();
+  assert.equal(juntarNaMemoria([porto, { ...porto, url: 'https://news.google.com/outra' }], natal.getTime(), false).length, 1);
+  _limparMemoria();
+});
