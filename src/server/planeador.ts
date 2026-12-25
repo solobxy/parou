@@ -223,6 +223,18 @@ export function incluiAmanhaNoPlaneador(agoraSegs: number): boolean {
 }
 
 /** Há paragens novas (diferença de conjuntos), mesmo quando as duas listas têm o mesmo tamanho (máx. 30). */
+/**
+ * Uma viagem que acaba na estação onde começou, ou em que se anda a pé pelo menos tanto como ir a pé desde o início e demora mais
+ * do que isso.
+ */
+export function eVoltaSemSentido(o: { id: string; walkingMinutes: number; totalDurationMinutes: number; legs: RouteLeg[] }, minAPe: number): boolean {
+  const t = o.legs.filter((l) => l.mode === 'TRANSIT');
+  if (!t.length) return false;
+  const n = (x?: string) => String(x || '').trim().toLowerCase();
+  if (t.length > 1 && n(t[0].fromStopName) && n(t[0].fromStopName) === n(t[t.length - 1].toStopName)) return true;
+  return o.walkingMinutes >= minAPe && o.totalDurationMinutes > minAPe;
+}
+
 export function haParagensNovas(atuais: Array<{ id: string }>, novas: Array<{ id: string }>): boolean {
   const ids = new Set(atuais.map((p) => p.id));
   return novas.some((p) => !ids.has(p.id));
@@ -1054,6 +1066,11 @@ export async function planearViagem(
       });
     }
   }
+
+  // Voltas sem sentido (25/12/2026, Barcelos num dia sem autocarros da cidade): «comboio até Nine e de volta a Barcelos», 3 h, para
+  // um sítio a 23 min a pé
+  const voltas = opcoes.filter((o) => eVoltaSemSentido(o, distTotal <= 8000 ? minutosAPe(distTotal) : Infinity));
+  for (const o of voltas) opcoes.splice(opcoes.indexOf(o), 1);
 
   // ------------------------------------------------------------------ escolha das melhores
   // Ordena pela hora de chegada (cada transbordo "custa" 6 min) e evita repetir a mesma linha

@@ -21,5 +21,5 @@ test('UNIR: as zonas juntas no mesmo aviso, e diz quando a hora é a do ano pass
 });
 test('dias passados, longínquos ou de redes desconhecidas ficam de fora', () => {
   const r = (feeds: string[], dia: string) => ({ feeds, dia, resumo: 'x', fonte: T });
-  assert.deepEqual(avisosFestivos([r(['tub_braga'], '2026-12-24'), r(['tub_braga'], '2027-04-04'), r(['nao_existe'], '2026-12-31')], agora), []);
+  assert.deepEqual(avisosFestivos([{ ...r(['smtuc'], '2027-01-01'), resumo: 'Horário de domingo' }, r(['tub_braga'], '2026-12-24'), r(['tub_braga'], '2027-04-04'), r(['nao_existe'], '2026-12-31')], agora), []);
 });

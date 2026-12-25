@@ -36,6 +36,8 @@ export function avisosFestivos(regras: RegraFestiva[], agora: Date = new Date())
   for (const r of regras) {
     const dia = DateTime.fromISO(r.dia, { zone: 'Europe/Lisbon' });
     if (!dia.isValid || dia < hoje || dia > hoje.plus({ days: 8 }) || !r.resumo) continue;
+    // ao domingo e nos feriados o horário de domingo é o normal: não é notícia
+    if (r.resumo === 'Horário de domingo' && (dia.weekday === 7 || ['01-01', '12-25'].includes(dia.toFormat('MM-dd')))) continue;
     for (const f of r.feeds) {
       const rede = REDES[f];
       if (!rede) continue;
