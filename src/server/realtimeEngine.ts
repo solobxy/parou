@@ -1,3 +1,4 @@
+import { comPrazoCerto } from './prazoCerto';
 import { semVersaoCM } from './codigosCM';
 import { UnifiedStop } from './stopsEngine';
 import { DateTime } from 'luxon';
@@ -655,7 +656,7 @@ export class RealtimeEngine {
     // Vários pedidos à mesma paragem ao mesmo tempo partilham uma só ida à STCP
     const emCurso = stcpPedidosEmCurso.get(code);
     if (emCurso) return emCurso;
-    const pedido = (async (): Promise<any[]> => {
+    const pedido = comPrazoCerto((async (): Promise<any[]> => {
       try {
         const oficial = await chegadasStcpOficial(code);
         if (oficial) {
@@ -674,10 +675,8 @@ export class RealtimeEngine {
         return this.guardarStcpOk(code, json.arrivals.map((a: any) => (a?.trip_id && !String(a.trip_id).startsWith('stcp:') ? { ...a, trip_id: `stcp:${a.trip_id}` } : a)));
       } catch {
         return this.guardarStcpFalha(code, cached);
-      } finally {
-        stcpPedidosEmCurso.delete(code);
       }
-    })();
+    })(), 20_000).catch(() => this.guardarStcpFalha(code, cached)).finally(() => { stcpPedidosEmCurso.delete(code); });
     stcpPedidosEmCurso.set(code, pedido);
     return pedido;
   }

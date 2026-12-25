@@ -8,6 +8,7 @@
 // Se a API falhar, estiver sem credenciais ou pedir para abrandar, devolve null e o motor de tempo real
 // recorre à fonte anterior (stcp.pt), como acontecia antes.
 
+import { comPrazoCerto } from './prazoCerto';
 import { getDatabase } from './db/gtfsDatabase';
 import { lerCampos, texto } from './protobufMinimo';
 import { COR_MARCA_OPERADOR } from '../data/coresOperadores';
@@ -276,7 +277,7 @@ export async function posicoesStcpOficial(): Promise<PosicaoStcpOficial[] | null
   if (agora - ultimoPedidoPosicoes < 10_000) return null;
   if (!temOrcamentoPosicoes()) return null;
   ultimoPedidoPosicoes = agora;
-  posicoesEmCurso = pedirPosicoes(agora).finally(() => { posicoesEmCurso = null; });
+  posicoesEmCurso = comPrazoCerto(pedirPosicoes(agora), 25_000).catch(() => null).finally(() => { posicoesEmCurso = null; });
   return posicoesEmCurso;
 }
 

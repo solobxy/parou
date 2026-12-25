@@ -11,6 +11,7 @@
 //     perder (nem gastar o pedido da hora) quando a app reinicia a cada atualização.
 // Nunca é a página que pede: o servidor busca e guarda; os pedidos da app leem da memória.
 // =====================================================================================
+import { comPrazoCerto } from './prazoCerto';
 import fs from 'fs';
 import path from 'path';
 
@@ -130,7 +131,7 @@ function converter(i: any): IncidenteProtecaoCivil | null {
 async function atualizar(): Promise<void> {
   if (emCurso) return emCurso;
   if (Date.now() < proximaTentativa) return;
-  emCurso = (async () => {
+  emCurso = comPrazoCerto((async () => {
     try {
       const headers: Record<string, string> = { 'User-Agent': UA, Accept: 'application/json' };
       if (CHAVE) headers['X-API-Key'] = CHAVE;
@@ -157,10 +158,8 @@ async function atualizar(): Promise<void> {
       // Falha de rede: tenta outra vez daqui a 5 min (ou no intervalo normal, se menor)
       proximaTentativa = Date.now() + Math.min(5 * 60_000, INTERVALO_MS);
       console.warn('[Fogos] Falhou:', err?.message || err);
-    } finally {
-      emCurso = null;
     }
-  })();
+  })(), 20_000).catch(() => { proximaTentativa = Date.now() + Math.min(5 * 60_000, INTERVALO_MS); }).finally(() => { emCurso = null; });
   return emCurso;
 }
 

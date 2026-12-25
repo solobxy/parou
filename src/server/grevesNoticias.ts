@@ -11,6 +11,7 @@
 //  - só notícias dos últimos 10 dias e greves que ainda não acabaram;
 //  - se o operador já tem aviso oficial de greve para esse dia, a notícia não acrescenta nada (fica o oficial).
 // =====================================================================================
+import { comPrazoCerto } from './prazoCerto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DateTime } from 'luxon';
@@ -791,9 +792,11 @@ export async function noticiasDeGreves(): Promise<NoticiaBruta[]> {
     if (porOperador) ultimaPorOperador = Date.now();
     const listas = await Promise.all([...FONTES_RSS_GREVES, ...(porOperador ? FONTES_POR_OPERADOR : [])].map(async (f) => {
       try {
-        const r = await fetch(f.url, { headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/xml, text/xml' }, signal: AbortSignal.timeout(8000) });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return noticiasDoRss(textoDoRss(Buffer.from(await r.arrayBuffer()), r.headers.get('content-type')), f.nome);
+        return await comPrazoCerto((async () => {
+          const r = await fetch(f.url, { headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/xml, text/xml' }, signal: AbortSignal.timeout(8000) });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return noticiasDoRss(textoDoRss(Buffer.from(await r.arrayBuffer()), r.headers.get('content-type')), f.nome);
+        })(), 12_000);
       } catch (e: any) {
         // as pesquisas por operador são um reforço: se falharem, tenta-se na leitura seguinte, sem contar como jornal em falha
         if (FONTES_POR_OPERADOR.includes(f)) ultimaPorOperador = 0; else erros.push(`${f.url}: ${e?.message || e}`);
