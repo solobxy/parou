@@ -933,6 +933,7 @@ export const EN: Record<string, string> = {
   'Não são permitidas ligações (links) nas publicações.': 'Links are not allowed in posts.',
   'Conteúdo contém padrões suspeitos.': 'Content contains suspicious patterns.',
   'Entra na tua conta para participar.': 'Sign in to take part.',
+  'Esse nome não pode ser usado. Escolhe outro.': "That name can't be used. Choose another.",
   'A tua conta está suspensa e não pode participar por agora.': 'Your account is suspended and cannot take part for now.',
   'Escreve um título com pelo menos 4 letras.': 'Write a title with at least 4 letters.',
   'Contas novas podem publicar 3 vezes por dia. Volta amanhã.': 'New accounts can post 3 times a day. Come back tomorrow.',

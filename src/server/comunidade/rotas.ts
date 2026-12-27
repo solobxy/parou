@@ -92,6 +92,17 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
     const conta = contaDoPedido(req, res);
     return !!conta && contaEAdmin(conta);
   };
+  // Alguém entrou na conta que manda em tudo: o dono fica a saber na hora, por email, e o que fazer se não foi ele
+  const avisarEntradaAdmin = (conta: Conta, req: Request) => {
+    if (!contaEAdmin(conta) || !emailAtivo()) return;
+    const quando = new Date().toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon', dateStyle: 'short', timeStyle: 'short' });
+    const aparelho = String(req.headers['user-agent'] || 'desconhecido').replace(/[^\x20-\x7e]/g, '').slice(0, 160);
+    const linhas = [`Alguém entrou na conta do Criador da PAROU a ${quando}.`, `Aparelho: ${aparelho}`];
+    const nota = 'Se foste tu, não faças nada. Se não foste, muda já a palavra-passe na app: as outras sessões fecham-se logo.';
+    void enviarEmail(conta.email, 'Entrada na conta do Criador da PAROU', `${linhas.join('\n')}\n\n${nota}\n\nPAROU.PT`,
+      htmlDoEmail({ previa: linhas[0], titulo: 'Entraram na tua conta', paragrafos: linhas, notas: [nota] }),
+    ).catch((e) => console.error('[Conta] Aviso de entrada não saiu:', e?.message || e));
+  };
   setInterval(limparSessoesExpiradas, 3600_000).unref?.();
   setTimeout(limparSessoesExpiradas, 30_000);
   iniciarCopiasDeSeguranca();
@@ -145,6 +156,7 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
       const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 150);
       if (!dentroDoLimite(`entrar-ip:${ipDe(req)}`, 40, 10 * 60_000) || !dentroDoLimite(`entrar-email:${email}|${ipDe(req)}`, 10, 10 * 60_000) || !dentroDoLimite(`entrar-email-total:${email}`, 100, 3600_000)) return semLimite(res);
       const { conta, token } = await entrar(email, req.body?.palavraPasse);
+      avisarEntradaAdmin(conta, req);
       pôrCookie(req, res, token);
       try { marcarAcesso(conta.id, lerCookie(req, 'parou_idioma')); } catch {}
       res.json({ utilizador: perfilDaConta(conta) });
@@ -254,6 +266,7 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
     try {
       if (!dentroDoLimite(`redefinir:${ipDe(req)}`, 15, 3600_000)) return semLimite(res);
       const { conta, token } = await redefinirPalavra(req.body?.codigo, req.body?.palavraPasse);
+      avisarEntradaAdmin(conta, req);
       pôrCookie(req, res, token);
       res.json({ utilizador: perfilDaConta(conta) });
     } catch (err) { erro(res, err); }

@@ -932,6 +932,7 @@ export const FR: Record<string, string> = {
   'Não são permitidas ligações (links) nas publicações.': 'Les liens ne sont pas autorisés dans les publications.',
   'Conteúdo contém padrões suspeitos.': 'Le contenu comporte des éléments suspects.',
   'Entra na tua conta para participar.': 'Connectez-vous pour participer.',
+  'Esse nome não pode ser usado. Escolhe outro.': "Ce nom ne peut pas être utilisé. Choisissez-en un autre.",
   'A tua conta está suspensa e não pode participar por agora.': 'Votre compte est suspendu et ne peut pas participer pour le moment.',
   'Escreve um título com pelo menos 4 letras.': 'Écrivez un titre d’au moins 4 lettres.',
   'Contas novas podem publicar 3 vezes por dia. Volta amanhã.': 'Les nouveaux comptes peuvent publier 3 fois par jour. Revenez demain.',

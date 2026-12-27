@@ -570,7 +570,8 @@ export function registarRotasPush(app: Express) {
         candidatosAgora: candidatos.map((c) => ({ titulo: c.titulo, corpo: c.corpo, distritos: c.distritos, urgente: c.urgente, ...(c.linhas?.length ? { linhas: c.linhas.length } : {}) })),
       });
     } catch (err: any) {
-      res.status(500).json({ erro: err?.message || 'erro' });
+      console.warn('[Push] Estado:', err?.message || err);
+      res.status(500).json({ erro: 'indisponível' });
     }
   });
 

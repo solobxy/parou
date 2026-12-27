@@ -10,7 +10,7 @@ import { cartazValido, type DadosCartaz } from '../../utils/cartazAviso';
 import crypto from 'crypto';
 import { base, emTransacao } from './baseDados';
 import { Conta, ErroConta, avatarDaLinha, contaEAdmin, contaPioneira, ganharPontos, medalhaPorDefeito } from './contas';
-import { pareceSpam } from './conteudo';
+import { problemaNoTexto } from './textoPublico';
 import { avatarOuPadrao, ConfigAvatar } from '../../utils/avatarCatalogo';
 
 export const TIPOS_CONVERSA = ['queixa', 'pergunta', 'elogio', 'conversa', 'novidade', 'aviso'] as const;
@@ -29,16 +29,11 @@ const limpar = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u0
 const umaLinha = (v: unknown, max: number) => limpar(v, max).replace(/\s+/g, ' ');
 
 // ------------------------------- o que não pode estar nos textos -------------------------------
-const LIGACAO = /(https?:\/\/|www\.)\S+|\b[a-z0-9-]{2,}\.(com|pt|net|org|eu|io|me|ly|gl|app|info|xyz|ru|cn)\b/i;
-const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]{2,}/;
-const TELEFONE = /(?:\+?\d{2,3}[\s.-]?)?\b[29]\d{2}[\s.-]?\d{3}[\s.-]?\d{3}\b/;
-
 export function validarTextoPublico(...textos: string[]) {
-  for (const t of textos) {
-    if (EMAIL.test(t) || TELEFONE.test(t)) throw new ErroConta('dados_pessoais', 'Não publiques dados pessoais (emails ou telefones).');
-    if (LIGACAO.test(t)) throw new ErroConta('ligacao', 'Não são permitidas ligações (links) nas publicações.');
-  }
-  if (pareceSpam(...textos)) throw new ErroConta('spam', 'Conteúdo contém padrões suspeitos.');
+  const p = problemaNoTexto(...textos);
+  if (p === 'dados_pessoais') throw new ErroConta(p, 'Não publiques dados pessoais (emails ou telefones).');
+  if (p === 'ligacao') throw new ErroConta(p, 'Não são permitidas ligações (links) nas publicações.');
+  if (p) throw new ErroConta(p, 'Conteúdo contém padrões suspeitos.');
 }
 
 // ------------------------------- tipos de saída -------------------------------

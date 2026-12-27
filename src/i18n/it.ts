@@ -844,6 +844,7 @@ export const IT: Record<string, string> = {
   'Não são permitidas ligações (links) nas publicações.': 'Non sono consentiti link nelle pubblicazioni.',
   'Conteúdo contém padrões suspeitos.': 'Il contenuto ha elementi sospetti.',
   'Entra na tua conta para participar.': 'Accedi al tuo account per partecipare.',
+  'Esse nome não pode ser usado. Escolhe outro.': "Questo nome non può essere usato. Scegline un altro.",
   'A tua conta está suspensa e não pode participar por agora.': 'Il tuo account è sospeso e per ora non può partecipare.',
   'Escreve um título com pelo menos 4 letras.': 'Scrivi un titolo di almeno 4 lettere.',
   'Contas novas podem publicar 3 vezes por dia. Volta amanhã.': 'I nuovi account possono pubblicare 3 volte al giorno. Torna domani.',

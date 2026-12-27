@@ -4,6 +4,7 @@
 import { IDIOMAS } from '../../i18n/linguas';
 import crypto from 'crypto';
 import { base, emTransacao } from './baseDados';
+import { nomeReservado, problemaNoTexto } from './textoPublico';
 import { celebracaoDoDia, diaLisboa } from '../../utils/festas';
 import { avatarOuPadrao, validarAvatar, ConfigAvatar, proximaPeca, CATEGORIAS_AVATAR, exclusivasDe } from '../../utils/avatarCatalogo';
 
@@ -180,8 +181,14 @@ function validarPalavra(p: string) {
   if (p.length > 200) throw new ErroConta('palavra_longa', 'A palavra-passe é demasiado longa.');
 }
 function limparNome(txt: unknown, email: string): string {
-  const n = String(txt || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
-  return n || email.split('@')[0].slice(0, 100) || 'Utilizador PAROU';
+  const n = String(txt || '').replace(/[\u0000-\u001f<>\p{Cf}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 100);
+  if (n) {
+    // Ninguém se chama «PAROU», «Moderador» ou «STCP» (só o Criador, que se conhece pelo email), nem usa o nome para pôr ligações
+    if (!contaEAdmin({ email }) && (nomeReservado(n) || problemaNoTexto(n))) throw new ErroConta('nome', 'Esse nome não pode ser usado. Escolhe outro.');
+    return n;
+  }
+  const doEmail = email.split('@')[0].slice(0, 100);
+  return doEmail && !nomeReservado(doEmail) && !problemaNoTexto(doEmail) ? doEmail : 'Utilizador PAROU';
 }
 
 // ------------------------------- contas -------------------------------
@@ -257,6 +264,8 @@ export async function mudarPalavra(id: string, nova: unknown, manterSessao?: str
   const r = await criarResumo(pass);
   emTransacao(() => {
     base().prepare('UPDATE utilizadores SET palavra_passe = ? WHERE id = ?').run(r, id);
+    // Um link de recuperação pedido antes deixa de valer
+    base().prepare('DELETE FROM pedidos_email WHERE utilizador_id = ?').run(id);
     // Todas as outras sessões fecham (quem tinha a palavra antiga fica de fora)
     if (manterSessao) base().prepare('DELETE FROM sessoes WHERE utilizador_id = ? AND resumo <> ?').run(id, resumo(manterSessao));
     else base().prepare('DELETE FROM sessoes WHERE utilizador_id = ?').run(id);
@@ -265,7 +274,7 @@ export async function mudarPalavra(id: string, nova: unknown, manterSessao?: str
 
 export function mudarNome(id: string, nome: unknown) {
   const c = contaPorId(id);
-  if (!c) return;
+  if (!c || String(nome ?? '').trim() === c.nome) return; // guardar o perfil sem mudar o nome
   base().prepare('UPDATE utilizadores SET nome = ? WHERE id = ?').run(limparNome(nome, c.email), id);
 }
 
@@ -375,6 +384,11 @@ export function suspenderConta(emailBruto: unknown, dias: unknown): boolean {
   const ate = n > 0 ? Date.now() + n * 24 * 3600_000 : 0;
   const r = base().prepare('UPDATE utilizadores SET suspenso_ate = ? WHERE email = ?').run(ate, email);
   return Number(r.changes) > 0;
+}
+
+/** Mais uma ocorrência no perfil (os pontos vêm de ganharPontos, com limite por dia) */
+export function contarOcorrencia(id: string) {
+  base().prepare('UPDATE utilizadores SET ocorrencias = ocorrencias + 1 WHERE id = ?').run(id);
 }
 
 export function darPontos(id: string | undefined | null, pontos: number, novaOcorrencia = false) {

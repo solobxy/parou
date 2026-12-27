@@ -14,6 +14,8 @@ export function dentroDoLimite(chave: string, max: number, janelaMs: number): bo
   const agora = Date.now();
   const lista = (registos.get(chave) || []).filter((t) => agora - t < janelaMs);
   lista.push(agora);
+  // Só interessa saber se passou do limite: um robô a insistir não pode fazer a lista crescer sem fim na memória
+  if (lista.length > max + 1) lista.splice(0, lista.length - max - 1);
   registos.set(chave, lista);
   const dentro = lista.length <= max;
   if (!dentro && aoExceder) { try { aoExceder(chave); } catch { /* o registo nunca trava um pedido */ } }

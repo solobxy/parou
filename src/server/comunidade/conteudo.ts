@@ -3,7 +3,8 @@
 // quem escreve não pode fazer-se passar por outra pessoa, nem inventar votos de outra conta.
 import crypto from 'crypto';
 import { base, emTransacao } from './baseDados';
-import { Conta, ErroConta, darPontos, ganharPontos, contaPorId } from './contas';
+import { Conta, ErroConta, contarOcorrencia, ganharPontos, contaPorId } from './contas';
+import { nomeReservado, problemaNoTexto } from './textoPublico';
 import { calculateConfidence } from '../../utils/confidenceUtils';
 import { distritoDaDescricaoANEPC } from '../../utils/distritos';
 import { posicaoDaOcorrencia, dentroDePortugal } from './posicaoOcorrencia';
@@ -31,11 +32,25 @@ const novoId = (prefixo: string) => `${prefixo}-${Date.now()}-${crypto.randomByt
 const txt = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max);
 const idValido = (id: unknown): id is string => typeof id === 'string' && /^[A-Za-z0-9_\-]{1,128}$/.test(id);
 
-const SPAM = [/casino/i, /cripto/i, /crypto/i, /bitcoin/i, /telegram\s*@/i, /whatsapp\s*\+?[0-9]{8,}/i, /bit\.ly/i, /t\.me\//i, /viagra/i, /bet365/i, /(.)\1{7,}/];
-export const pareceSpam = (...textos: string[]) => SPAM.some((re) => textos.some((t) => re.test(t)));
+/** Uma conta suspensa não publica, não vota nem denuncia em lado nenhum (também aqui, e não só nas conversas) */
+function semSuspensao(conta: Conta | null) {
+  if (conta && conta.suspensoAte > Date.now()) throw new ErroConta('suspensa', 'A tua conta está suspensa e não pode participar por agora.', 403);
+}
+/** Ligações, emails, telefones e spam ficam de fora, como nas conversas */
+function exigirTextoLimpo(...textos: string[]) {
+  const p = problemaNoTexto(...textos);
+  if (p === 'dados_pessoais') throw new ErroConta(p, 'Não publiques dados pessoais (emails ou telefones).');
+  if (p) throw new ErroConta('spam', 'Conteúdo contém padrões suspeitos ou links não permitidos.');
+}
+/** Nome escrito por quem não tem conta: nunca um que se faça passar pela PAROU ou por um operador, nem um com ligações */
+function nomeAnonimoSeguro(v: unknown, reserva: string): string {
+  const n = txt(v, 100).replace(/[<>\p{Cf}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim();
+  return !n || nomeReservado(n) || problemaNoTexto(n) ? reserva : n;
+}
 
 /** Quem vota: a conta (se houver sessão) ou o identificador anónimo do telemóvel. */
 export function identificarVotante(conta: Conta | null, votanteAnonimo: unknown): string {
+  semSuspensao(conta);
   if (conta) return conta.id;
   const v = String(votanteAnonimo || '');
   // sem sessão não se pode votar em nome de uma conta
@@ -135,6 +150,7 @@ export function obterOcorrencia(id: string, comOcultas: boolean) {
 }
 
 export function criarOcorrencia(entrada: any, autor: Conta | null): string {
+  semSuspensao(autor);
   const titulo = txt(entrada?.title, 200);
   const distrito = txt(entrada?.district, 100);
   const tipo = String(entrada?.type || '');
@@ -145,7 +161,7 @@ export function criarOcorrencia(entrada: any, autor: Conta | null): string {
   if (!GRAVIDADES.includes(gravidade)) throw new ErroConta('gravidade', 'Gravidade inválida.');
   const descricao = txt(entrada?.description, 1000);
   const local = txt(entrada?.locationDetails, 250);
-  if (pareceSpam(titulo, descricao, local)) throw new ErroConta('spam', 'Conteúdo contém padrões suspeitos ou links não permitidos.');
+  exigirTextoLimpo(titulo, descricao, local, distrito, txt(entrada?.concelho, 100), txt(entrada?.companyOrService, 100));
 
   const id = novoId('report');
   const agora = Date.now();
@@ -184,7 +200,8 @@ export function criarOcorrencia(entrada: any, autor: Conta | null): string {
   emTransacao(() => {
     base().prepare('INSERT INTO ocorrencias (id, dados, momento, id_externo, autor_id) VALUES (?, ?, ?, NULL, ?)')
       .run(id, JSON.stringify(d), agora, autor ? autor.id : null);
-    if (autor) darPontos(autor.id, 20, true);
+    // No máximo 3 ocorrências por dia dão pontos (sem limite, bastava criar e apagar para subir na reputação)
+    if (autor) { ganharPontos(autor.id, 'ocorrencia', 20, 60); contarOcorrencia(autor.id); }
   });
   mudou();
   return id;
@@ -211,7 +228,7 @@ export function votarOcorrencia(id: string, acao: unknown, votante: string, cont
       confirmacoes += 1;
       // Só votos de quem tem conta dão pontos ao autor, e no máximo 20 por dia (sem conta bastava inventar identificadores)
       if (contaVotante && d.authorId && d.authorId !== contaVotante.id) ganharPontos(d.authorId, 'confirmada', 5, 20);
-      if (contaVotante && contaVotante.id !== d.authorId) darPontos(contaVotante.id, 2);
+      if (contaVotante && contaVotante.id !== d.authorId) ganharPontos(contaVotante.id, 'confirmar', 2, 20);
     } else {
       if (jaNegou) return { success: false, status: 'already_voted' as const };
       if (jaConfirmou) { confirmedBy.splice(confirmedBy.indexOf(votante), 1); confirmacoes = Math.max(0, confirmacoes - 1); }
@@ -406,12 +423,13 @@ export function listarReclamacoes(comOcultas: boolean) {
 }
 
 export function criarReclamacao(entrada: any, autor: Conta | null): string {
+  semSuspensao(autor);
   const titulo = txt(entrada?.title, 200);
   const texto = txt(entrada?.text, 2000);
   const empresa = txt(entrada?.companyOrService, 100);
   const distrito = txt(entrada?.district, 100);
   if (!titulo || !texto || !empresa || !distrito) throw new ErroConta('campos', 'Faltam campos obrigatórios.');
-  if (pareceSpam(titulo, texto)) throw new ErroConta('spam', 'Conteúdo contém padrões suspeitos ou links não permitidos.');
+  exigirTextoLimpo(titulo, texto, empresa, distrito, txt(entrada?.concelho, 100), txt(entrada?.locationDetails, 200), txt(entrada?.serviceType, 50), txt(entrada?.incidentDate, 50));
   const nota = Number(entrada?.rating);
   const id = novoId('comp');
   const agora = Date.now();
@@ -424,7 +442,7 @@ export function criarReclamacao(entrada: any, autor: Conta | null): string {
     locationDetails: txt(entrada?.locationDetails, 200),
     incidentDate: txt(entrada?.incidentDate, 50),
     timestamp: agora,
-    authorName: autor ? autor.nome : (txt(entrada?.authorName, 100) || 'Utilizador Anónimo'),
+    authorName: autor ? autor.nome : nomeAnonimoSeguro(entrada?.authorName, 'Utilizador Anónimo'),
     status: 'Pública', commentsCount: 0, upvotes: 0, upvotedBy: [], reportsCount: 0, reportedBy: [], isOpinion: true,
   };
   if (autor) d.authorId = autor.id;
@@ -504,16 +522,17 @@ export function listarComentarios(reclamacaoId: string) {
 }
 
 export function criarComentario(reclamacaoId: string, texto: unknown, nomeAnonimo: unknown, autor: Conta | null): string {
+  semSuspensao(autor);
   if (!idValido(reclamacaoId)) throw new ErroConta('nao_existe', 'Reclamação não encontrada.', 404);
   const t = txt(texto, 1000);
   if (!t) throw new ErroConta('campos', 'Escreve um comentário.');
-  if (pareceSpam(t)) throw new ErroConta('spam', 'Conteúdo contém padrões suspeitos ou links não permitidos.');
+  exigirTextoLimpo(t);
   const id = novoId('comm');
   const agora = Date.now();
   emTransacao(() => {
     const d = lerReclamacao(reclamacaoId);
     if (!d) throw new ErroConta('nao_existe', 'Reclamação não encontrada.', 404);
-    const dados = { text: t, authorName: autor ? autor.nome : (txt(nomeAnonimo, 100) || 'Comentador'), ...(autor ? { authorId: autor.id } : {}), timestamp: agora };
+    const dados = { text: t, authorName: autor ? autor.nome : nomeAnonimoSeguro(nomeAnonimo, 'Comentador'), ...(autor ? { authorId: autor.id } : {}), timestamp: agora };
     base().prepare('INSERT INTO comentarios (id, reclamacao_id, dados, momento) VALUES (?, ?, ?, ?)').run(id, reclamacaoId, JSON.stringify(dados), agora);
     d.commentsCount = (typeof d.commentsCount === 'number' ? d.commentsCount : 0) + 1;
     gravarReclamacao(reclamacaoId, d);

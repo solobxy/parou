@@ -844,6 +844,7 @@ export const NL: Record<string, string> = {
   'Não são permitidas ligações (links) nas publicações.': 'Links zijn niet toegestaan in berichten.',
   'Conteúdo contém padrões suspeitos.': 'De inhoud bevat verdachte patronen.',
   'Entra na tua conta para participar.': 'Log in om mee te doen.',
+  'Esse nome não pode ser usado. Escolhe outro.': "Die naam kan niet worden gebruikt. Kies een andere.",
   'A tua conta está suspensa e não pode participar por agora.': 'Je account is geschorst en kan voorlopig niet meedoen.',
   'Escreve um título com pelo menos 4 letras.': 'Schrijf een titel van minstens 4 letters.',
   'Contas novas podem publicar 3 vezes por dia. Volta amanhã.': 'Nieuwe accounts kunnen 3 keer per dag plaatsen. Kom morgen terug.',
