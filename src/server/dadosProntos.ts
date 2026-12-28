@@ -267,6 +267,12 @@ export function iniciarDadosProntos(): void {
 // por isso o nome não chega: um operador dos Açores (UTC-1) conhece-se pela posição das paragens.
 const fusoPorFeed = new Map<string, string>();
 
+/** Fuso do sítio: Açores (lon < −20, lat 36.5–40) ou Lisboa. A Madeira fica em Lisboa. */
+export function zonaDoPonto(lat?: number, lon?: number): string {
+  if (typeof lat === 'number' && typeof lon === 'number' && lat > 36.5 && lat < 40 && lon > -32 && lon < -24.5) return 'Atlantic/Azores';
+  return 'Europe/Lisbon';
+}
+
 export function getFeedTimezone(feedId?: string): string {
   if (!feedId) return 'Europe/Lisbon';
   const clean = feedId.toLowerCase();

@@ -35,6 +35,20 @@ test('o custo antigo punha o transbordo à frente; a ordem nova não', () => {
   assert.ok(ordemDasOpcoes(direto, transbordo) < 0);
 });
 
+test('Portimão: o direto que chega 4 min antes fica à frente do transbordo dominado', () => {
+  const duas = {
+    id: 't-ptm', totalDurationMinutes: 96, walkingMinutes: 7, transfersCount: 1,
+    departureTime: '08:32', arrivalTime: '10:06', legs: [{ mode: 'TRANSIT' as const, transportMode: 'Comboio' as const, instruction: 'Andar', durationMinutes: 10 }, perna()],
+  };
+  const uma = {
+    id: 'd-ptm', totalDurationMinutes: 93, walkingMinutes: 18, transfersCount: 0,
+    departureTime: '08:32', arrivalTime: '10:02', legs: [{ mode: 'TRANSIT' as const, transportMode: 'Comboio' as const, instruction: 'Andar', durationMinutes: 10 }],
+  };
+  const lista = [duas, uma].sort(ordemDasOpcoes);
+  assert.equal(lista[0].id, 'd-ptm');
+  assert.equal(lista[1].id, 't-ptm');
+});
+
 test('chegar 10 min mais cedo continua a poder ganhar, mesmo com transbordo', () => {
   const cedo = { ...transbordo, id: 'cedo', totalDurationMinutes: 50, arrivalTime: '09:20' };
   const tarde = { ...direto, id: 'tarde', totalDurationMinutes: 60 };

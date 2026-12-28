@@ -1,6 +1,7 @@
 // Wörterbuch Portugiesisch → Deutsch. Der Schlüssel ist der Text genau so, wie er im Code steht.
 // Fehlt eine Übersetzung, erscheint zuerst das Englische und dann das Portugiesische (nie eine Lücke).
 export const DE: Record<string, string> = {
+  'Circular': 'Ringlinie',
   // Navigation und Kopfzeile
   'Mapa': 'Karte',
   'Na imprensa': 'In der Presse',

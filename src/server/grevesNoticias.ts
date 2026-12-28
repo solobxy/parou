@@ -428,11 +428,32 @@ export function horaFimEscrita(texto: string, publicada: DateTime): DateTime | n
 export function horaInicioEscrita(texto: string, publicada: DateTime): DateTime | null {
   const t = semAcentos(corrigirTypoPassagemDeAno(texto, publicada));
   const base = publicada.setZone(ZONA);
-  const m = new RegExp(`\\b(?:entre as|das|a partir das)\\s+(\\d{1,2})h(\\d{2})?\\s+(?:de\\s+|do\\s+)?(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MESES.join('|')})(?:\\s+de\\s+(\\d{4}))?`).exec(t);
-  if (!m) return null;
-  let d = DateTime.fromObject({ year: m[5] ? Number(m[5]) : base.year, month: MESES.indexOf(m[4]) + 1, day: Number(m[3]), hour: Number(m[1]) % 24, minute: Number(m[2] || 0) }, { zone: ZONA });
-  if (!m[5] && d.isValid && d < base.minus({ months: 6 })) d = d.plus({ years: 1 });
-  return d.isValid ? d : null;
+  const re = new RegExp(`\\b(?:entre as|das|a partir das)\\s+(\\d{1,2})h(\\d{2})?\\s+(?:de\\s+|do\\s+)?(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MESES.join('|')})(?:\\s+de\\s+(\\d{4}))?`, 'g');
+  for (const m of t.matchAll(re)) {
+    // «serviços mínimos entre as 19h00 de dia 31 e as 02h00 de dia 1» é a janela com metro, não o início da greve
+    const antes = t.slice(Math.max(0, (m.index ?? 0) - 140), m.index ?? 0);
+    if (/\bservicos minimos\b/.test(antes)) continue;
+    let d = DateTime.fromObject({ year: m[5] ? Number(m[5]) : base.year, month: MESES.indexOf(m[4]) + 1, day: Number(m[3]), hour: Number(m[1]) % 24, minute: Number(m[2] || 0) }, { zone: ZONA });
+    if (!m[5] && d.isValid && d < base.minus({ months: 6 })) d = d.plus({ years: 1 });
+    if (d.isValid) return d;
+  }
+  return null;
+}
+
+/** Decisão arbitral de serviços mínimos: a data da publicação não é o dia da greve. */
+export function eDecisaoServicosMinimos(titulo: string): boolean {
+  return /\bdecisao de servicos minimos\b/.test(semAcentos(titulo));
+}
+
+/** Tira o dia da decisão («proferida Decisão a 28 de dezembro») quando o texto também diz o dia da greve. */
+export function diasSemDataDaDecisao(dias: DateTime[], texto: string, publicada: DateTime): DateTime[] {
+  if (!dias.length) return dias;
+  const pub = publicada.setZone(ZONA).startOf('day');
+  const t = semAcentos(texto);
+  const soDecisao = new RegExp(`\\b(?:decisao|proferida|acordao)\\b.{0,40}\\b${pub.day}\\s+de\\s+${MESES[pub.month - 1]}\\b`);
+  const greveNesseDia = new RegExp(`\\b(?:greve|paralisac\\w*)\\b.{0,50}\\b${pub.day}\\s+de\\s+${MESES[pub.month - 1]}\\b`);
+  if (!soDecisao.test(t) || greveNesseDia.test(t)) return dias;
+  return dias.filter((d) => !d.hasSame(pub, 'day'));
 }
 
 const limparEstacao = (s: string) => s.replace(/\bsra\.?\s/g, 'senhora ').replace(/\bsr\.?\s/g, 'senhor ').replace(/\(.*?\)/g, ' ').replace(/\s+/g, ' ').trim();
@@ -563,6 +584,10 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
           : n.resumo || '';
         dias = diasDaGreve(`${n.titulo}. ${frases}`, publicada);
       }
+      // CES «Decisão de serviços mínimos»: o RSS corta o corpo e só deixa a data da decisão (28/12/2026 ≠ greve desse dia)
+      if (eDecisaoServicosMinimos(n.titulo) || eDecisaoServicosMinimos(`${n.titulo} ${n.resumo || ''}`)) {
+        dias = diasSemDataDaDecisao(diasDaGreve(`${n.titulo}. ${n.resumo || ''}`, publicada), `${n.titulo}. ${n.resumo || ''}`, publicada);
+      }
       const vago = vagoNoTitulo && soPassagemDeAno(`${n.titulo}. ${n.resumo || ''}`, dias);
       if (!dias.length) continue;
       if (anulada) { for (const d of dias) anuladas.add(`${operador.nome}|${d.toISODate()}`); continue; }
@@ -646,17 +671,17 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
     const fins = c.textos.map((x) => horaFimEscrita(x, publicadaC)).filter((d): d is DateTime => !!d && d.hour <= 6 && d > startDt && d <= c.dias[c.dias.length - 1].plus({ days: 1 }).endOf('day'));
     if (fins.length) {
       const ultimo = fins.sort((a, b) => a.toMillis() - b.toMillis()).at(-1)!;
-      // só aperta: um fim às 23:59 do último dia cede à hora explícita do mesmo dia (ou da madrugada seguinte)
-      if (ultimo < endDt) endDt = ultimo;
+      // aperta um fim às 23:59; se a hora escrita é a madrugada seguinte (Metro de Lisboa, 02h00 de 1 de janeiro), estica
+      if (ultimo < endDt || (endDt.hour >= 23 && ultimo > endDt && ultimo.hour <= 6)) endDt = ultimo;
     }
     // Se o fim continua a ser o fim do dia e algum texto acaba de madrugada no dia seguinte ao último dia da greve
-    // («às 4h00 de 9 de janeiro» com dias até 8), usa-se essa hora.
+    // («às 4h00 de 9 de janeiro» com dias até 8, «02h00 de dia 1 de janeiro» com greve a 31), usa-se essa hora.
     if (endDt.hour >= 23) {
       const madrugada = c.textos.map((x) => horaFimEscrita(x, publicadaC)).filter((d): d is DateTime =>
         !!d && d.hour <= 6 && d > startDt && d.hasSame(c.dias[c.dias.length - 1].plus({ days: 1 }), 'day'));
       if (madrugada.length) {
         const ultimo = madrugada.sort((a, b) => a.toMillis() - b.toMillis()).at(-1)!;
-        if (ultimo < endDt) endDt = ultimo;
+        if (ultimo < endDt || ultimo > endDt) endDt = ultimo;
       }
     }
     const start = startDt.toUTC().toISO()!;
@@ -809,7 +834,11 @@ export function noticiasDoRss(xml: string, fonte: string): NoticiaBruta[] {
     const dt = DateTime.fromRFC2822(bruta).isValid ? DateTime.fromRFC2822(bruta) : DateTime.fromISO(bruta);
     if (!dt.isValid) continue;
     // no Google Notícias a descrição é a lista de títulos parecidos (de outras greves também): não serve de resumo
-    out.push({ titulo, resumo: google ? '' : limpar(campo(it, 'description')).slice(0, 1200), fonte: jornal, url, data: dt.toUTC().toISO()! });
+    // CES: a description vem cortada («do dia […]») e só traz a data da decisão; o content:encoded tem o dia da greve e as 02h00
+    const desc = limpar(campo(it, 'description'));
+    const encoded = limpar(campo(it, 'content:encoded'));
+    const corpo = encoded.length > desc.length ? encoded : desc;
+    out.push({ titulo, resumo: google ? '' : corpo.slice(0, 4000), fonte: jornal, url, data: dt.toUTC().toISO()! });
   }
   return out;
 }

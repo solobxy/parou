@@ -47,7 +47,7 @@ import { registarIndexNow } from './src/server/seo/indexnow';
 import { iniciarFogos, obterIncidentes } from './src/server/fogosEngine';
 import { getAllFeeds, logFetch, reloadDatabaseConnection, getSentidoParagem } from './src/server/db/gtfsDatabase';
 import { iniciarMoradas } from './src/server/moradasDescarga';
-import { iniciarDadosProntos, getEstadoDadosProntos, isDadosProntosPronto, atualizarDados, getManifestFeedsMap } from './src/server/dadosProntos';
+import { iniciarDadosProntos, getEstadoDadosProntos, isDadosProntosPronto, atualizarDados, getManifestFeedsMap, zonaDoPonto } from './src/server/dadosProntos';
 import { iniciarMedicaoAtrasos } from './src/server/atrasosMedidos';
 import { iniciarArquivoHorarios } from './src/server/horariosArquivo';
 import { iniciarRelatorios } from './src/server/relatorios';
@@ -1815,11 +1815,11 @@ app.get('/api/transit/plan-route', async (req: Request, res: Response) => {
     }
 
     const t0 = Date.now();
-    // Partir a outra hora (opcional): ?quando=2026-10-12T08:30 (hora de Lisboa) ou ISO completo
+    // Partir a outra hora (opcional): ?quando=2026-10-12T08:30 (hora local da origem) ou ISO completo
     const quandoTxt = typeof req.query.quando === 'string' ? req.query.quando : '';
     let quando = new Date();
     if (quandoTxt) {
-      const d = DateTime.fromISO(quandoTxt, { zone: 'Europe/Lisbon' });
+      const d = DateTime.fromISO(quandoTxt, { zone: zonaDoPonto(originLat, originLon) });
       if (d.isValid) quando = d.toJSDate();
     }
     // ponte=0: a app já está a continuar uma viagem a partir de uma paragem da UNIR (não voltar a propor outra ponte)
@@ -2138,7 +2138,9 @@ app.get('/api/transit/stop/:id', async (req: Request, res: Response) => {
     // ?time=<ISO com fuso>: partidas a partir dessa hora (de ontem até daqui a 7 dias)
     let timeParam = typeof req.query.time === 'string' ? req.query.time : undefined;
     if (timeParam) {
-      const pedida = DateTime.fromISO(timeParam, { zone: 'Europe/Lisbon' });
+      const paragem = await StopsEngine.getUnifiedStopById(stopId);
+      const zona = zonaDoPonto(paragem?.lat, paragem?.lon);
+      const pedida = DateTime.fromISO(timeParam, { zone: zona });
       if (!pedida.isValid || pedida.toMillis() < Date.now() - 86_400_000 || pedida.toMillis() > Date.now() + 7 * 86_400_000) {
         return res.status(400).json({ error: 'Hora inválida (de ontem até daqui a 7 dias).' });
       }

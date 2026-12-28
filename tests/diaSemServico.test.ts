@@ -59,3 +59,24 @@ test('serviço publicado sem viagens não esvazia um dia útil; feriado e dia se
   assert.deepEqual([...getActiveServiceIds('leiria2', '20261225', 'friday')], [], 'Natal sem serviço');
   _fecharDbParaTeste();
 });
+
+test('CM área YA15B sem dia útil usa o weekday seguinte; feriado e dia retirado ficam vazios', async () => {
+  const { getDatabase, getActiveServiceIds, _fecharDbParaTeste } = await import('../src/server/db/gtfsDatabase');
+  const db = getDatabase();
+  const exc = db.prepare('INSERT INTO calendar_dates (feed_id, service_id, date, exception_type) VALUES (?,?,?,?)');
+  const trip = db.prepare('INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES (?,?,?,?)');
+  // outra área da CM circula a 29; YA15B só tem ESC_DU a 4 e 5 de janeiro; FER_DU existe mas sem viagens
+  exc.run('cmh', '[0YAF4][LA77N]4', '20261229', 1);
+  trip.run('cm-a', 'cmh', 'r1', '[0YAF4][LA77N]4');
+  exc.run('cmh', '[NQL9S][YA15B]ESC_DU', '20270104', 1);
+  exc.run('cmh', '[NQL9S][YA15B]ESC_DU', '20270105', 1);
+  trip.run('cm-y', 'cmh', 'r2', '[NQL9S][YA15B]ESC_DU');
+  exc.run('cmh', '[NQL9S][YA15B]FER_DU', '20270208', 1);
+  const ativos = getActiveServiceIds('cmh', '20261229', 'tuesday');
+  assert.ok(ativos.has('[0YAF4][LA77N]4'), 'a outra área continua');
+  assert.ok(ativos.has('[NQL9S][YA15B]ESC_DU'), 'YA15B usa o weekday com viagens');
+  assert.deepEqual([...getActiveServiceIds('cmh', '20270101', 'friday')].filter((s) => s.includes('YA15B')), [], 'Ano Novo YA15B vazio');
+  exc.run('cmh', '[NQL9S][YA15B]ESC_DU', '20261230', 2);
+  assert.equal(getActiveServiceIds('cmh', '20261230', 'wednesday').has('[NQL9S][YA15B]ESC_DU'), false, 'dia retirado pelo operador');
+  _fecharDbParaTeste();
+});

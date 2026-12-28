@@ -1296,6 +1296,110 @@ function dataFallbackMesmaClasse(db: ReturnType<typeof getDatabase>, feedId: str
   return null;
 }
 
+const RE_EMPRESA_SERVICO = /^\[[^\]]*\]\[([^\]]+)\]/;
+const empresasDoFeed = new Map<string, Map<string, string[]>>();
+registerCacheClearCallback(() => empresasDoFeed.clear());
+
+function empresaDoServico(serviceId: string): string | null {
+  const m = RE_EMPRESA_SERVICO.exec(serviceId);
+  return m ? m[1] : null;
+}
+
+function servicosPorEmpresa(db: ReturnType<typeof getDatabase>, feedId: string): Map<string, string[]> {
+  const visto = empresasDoFeed.get(feedId);
+  if (visto) return visto;
+  const mapa = new Map<string, string[]>();
+  try {
+    for (const r of db.prepare('SELECT DISTINCT service_id FROM trips WHERE feed_id = ?').all(feedId) as { service_id: string }[]) {
+      const emp = empresaDoServico(String(r.service_id || ''));
+      if (!emp) continue;
+      const lista = mapa.get(emp) || [];
+      lista.push(String(r.service_id));
+      mapa.set(emp, lista);
+    }
+  } catch { /* tabela em falta */ }
+  empresasDoFeed.set(feedId, mapa);
+  return mapa;
+}
+
+function empresaRetiradaNesseDia(db: ReturnType<typeof getDatabase>, feedId: string, dateStr: string, servicos: string[]): boolean {
+  if (!servicos.length) return false;
+  try {
+    const marcas = servicos.map(() => '?').join(',');
+    const n = db.prepare(`SELECT COUNT(*) AS c FROM calendar_dates WHERE feed_id = ? AND date = ? AND exception_type = 2 AND service_id IN (${marcas})`).get(feedId, dateStr, ...servicos) as { c?: number };
+    const ativos = db.prepare(`SELECT COUNT(*) AS c FROM calendar_dates WHERE feed_id = ? AND date = ? AND exception_type = 1 AND service_id IN (${marcas})`).get(feedId, dateStr, ...servicos) as { c?: number };
+    return Number(n?.c || 0) > 0 && Number(ativos?.c || 0) === 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Dia mais próximo (antes ou depois) da mesma classe em que esta empresa tem viagens. Prefere FER_DU se tiver viagens. */
+function dataFallbackEmpresa(db: ReturnType<typeof getDatabase>, feedId: string, dateStr: string, dayOfWeekName: string, servicos: string[]): string | null {
+  const classe = classeDoDia(dayOfWeekName);
+  const comViagens = servicos.filter((s) => nViagensDoServico(db, feedId, s) > 0);
+  if (!comViagens.length) return null;
+  const candidatas = new Set<string>();
+  try {
+    const marcas = comViagens.map(() => '?').join(',');
+    for (const r of db.prepare(`SELECT DISTINCT date FROM calendar_dates WHERE feed_id = ? AND exception_type = 1 AND service_id IN (${marcas})`).all(feedId, ...comViagens) as { date: string }[]) {
+      if (r.date) candidatas.add(String(r.date));
+    }
+  } catch { /* tabela em falta */ }
+  const alvo = Number(dateStr);
+  const ordenadas = Array.from(candidatas).filter((d) => d !== dateStr && !feriadoNacionalYmd(d) && classeDoDia(nomeDoDiaUtc(d)) === classe);
+  ordenadas.sort((a, b) => {
+    const da = Math.abs(Number(a) - alvo), db_ = Math.abs(Number(b) - alvo);
+    if (da !== db_) return da - db_;
+    const mesmoA = nomeDoDiaUtc(a) === dayOfWeekName ? 0 : 1;
+    const mesmoB = nomeDoDiaUtc(b) === dayOfWeekName ? 0 : 1;
+    if (mesmoA !== mesmoB) return mesmoA - mesmoB;
+    return a.localeCompare(b);
+  });
+  // mesmo dia da semana, o mais perto
+  const mesmoDia = ordenadas.filter((d) => nomeDoDiaUtc(d) === dayOfWeekName);
+  for (const d of (mesmoDia.length ? mesmoDia : ordenadas)) {
+    const s = servicosComViagens(db, feedId, servicosNaData(db, feedId, d, nomeDoDiaUtc(d)));
+    if ([...s].some((id) => comViagens.includes(id))) return d;
+  }
+  return null;
+}
+
+/**
+ * Feed com várias empresas (Carris Metropolitana, UNIR): se uma delas não tem viagens num dia útil
+ * que não é feriado nem foi retirado pelo operador, usa o dia útil mais próximo dessa empresa.
+ * A 28–31/12/2026 a área YA15B só tinha ESC_DU a partir de 4/1 e FER_DU sem viagens; o resto da CM
+ * circulava, por isso o fallback do feed inteiro não chegava.
+ */
+function completarEmpresasSemDiaUtil(db: ReturnType<typeof getDatabase>, feedId: string, dateStr: string, dayOfWeekName: string, active: Set<string>): Set<string> {
+  if (classeDoDia(dayOfWeekName) !== 'weekday' || feriadoNacionalYmd(dateStr)) return active;
+  const porEmpresa = servicosPorEmpresa(db, feedId);
+  if (porEmpresa.size < 2) return active;
+  const empresasAtivas = new Set<string>();
+  for (const sid of active) {
+    const emp = empresaDoServico(sid);
+    if (emp) empresasAtivas.add(emp);
+  }
+  const out = new Set(active);
+  for (const [emp, servicos] of porEmpresa) {
+    if (empresasAtivas.has(emp)) continue;
+    if (empresaRetiradaNesseDia(db, feedId, dateStr, servicos)) continue;
+    const ferDu = servicos.filter((s) => /FER_DU$/i.test(s) && nViagensDoServico(db, feedId, s) > 0);
+    if (ferDu.length) {
+      for (const s of ferDu) out.add(s);
+      console.warn(`[GTFS] ${feedId} ${emp}: sem dia útil em ${dateStr}; a usar ${ferDu.join(',')}.`);
+      continue;
+    }
+    const fallback = dataFallbackEmpresa(db, feedId, dateStr, dayOfWeekName, servicos);
+    if (!fallback) continue;
+    const extra = servicosComViagens(db, feedId, servicosNaData(db, feedId, fallback, nomeDoDiaUtc(fallback)));
+    let n = 0;
+    for (const sid of extra) if (servicos.includes(sid)) { out.add(sid); n++; }
+    if (n) console.warn(`[GTFS] ${feedId} ${emp}: sem dia útil em ${dateStr}; a usar ${fallback} (mesma classe de dia).`);
+  }
+  return out;
+}
+
 const viagensPorServico = new Map<string, number>();
 registerCacheClearCallback(() => viagensPorServico.clear());
 
@@ -1368,6 +1472,7 @@ export function getActiveServiceIds(feedId: string, dateStr: string, dayOfWeekNa
         }
       }
     }
+    active = completarEmpresasSemDiaUtil(db, feedId, dateStr, dayOfWeekName, active);
   } catch (err: any) {
     if (err?.message?.includes('malformed')) reloadDatabaseConnection();
   }
@@ -1438,7 +1543,7 @@ export function queryDeparturesForStop(
         AND st.departure_secs >= ?
         AND st.departure_secs <= ?
         AND st.feed_id = ?
-        AND (st.pickup_type != 1 OR st.feed_id = 'cmh')
+        AND (st.pickup_type != 1 OR (st.feed_id = 'cmh' AND EXISTS (SELECT 1 FROM stop_times sBoard WHERE sBoard.trip_id = st.trip_id AND sBoard.stop_sequence > st.stop_sequence AND IFNULL(sBoard.pickup_type, 0) != 1)))
         AND t.service_id IN (${placeholders})
         AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
       ORDER BY st.departure_secs ASC
@@ -1506,7 +1611,7 @@ export function queryNextByLineForStop(
         AND st.departure_secs >= ?
         AND st.departure_secs <= ?
         AND st.feed_id = ?
-        AND (st.pickup_type != 1 OR st.feed_id = 'cmh')
+        AND (st.pickup_type != 1 OR (st.feed_id = 'cmh' AND EXISTS (SELECT 1 FROM stop_times sBoard WHERE sBoard.trip_id = st.trip_id AND sBoard.stop_sequence > st.stop_sequence AND IFNULL(sBoard.pickup_type, 0) != 1)))
         AND t.service_id IN (${placeholders})
         AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
       GROUP BY t.route_id, COALESCE(t.trip_headsign, ''), st.stop_id
@@ -1568,7 +1673,7 @@ export function queryLastByLineForStop(
         AND st.departure_secs >= 0
         AND st.departure_secs <= 172800
         AND st.feed_id = ?
-        AND (st.pickup_type != 1 OR st.feed_id = 'cmh')
+        AND (st.pickup_type != 1 OR (st.feed_id = 'cmh' AND EXISTS (SELECT 1 FROM stop_times sBoard WHERE sBoard.trip_id = st.trip_id AND sBoard.stop_sequence > st.stop_sequence AND IFNULL(sBoard.pickup_type, 0) != 1)))
         AND t.service_id IN (${placeholders})
         AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
       GROUP BY t.route_id, COALESCE(t.trip_headsign, ''), st.stop_id
@@ -1591,6 +1696,18 @@ export function getMaxStopSequence(feedId: string, tripId?: string): number {
   } catch (err: any) {
     if (err?.message?.includes('malformed')) reloadDatabaseConnection();
     return 0;
+  }
+}
+
+/** Ainda há uma paragem mais à frente onde se pode entrar (pickup_type ≠ 1). */
+export function aindaHaEntradaDepois(tripId: string, stopSequence: number): boolean {
+  try {
+    const row = getDatabase().prepare(
+      'SELECT 1 AS x FROM stop_times WHERE trip_id = ? AND stop_sequence > ? AND IFNULL(pickup_type, 0) != 1 LIMIT 1'
+    ).get(tripId, stopSequence);
+    return Boolean(row);
+  } catch {
+    return true;
   }
 }
 
