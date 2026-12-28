@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { FeedItem, FetchLogItem, FeedStatus } from '../../types/coverage';
 import { SEED_FEEDS } from '../gtfsSeedRegistry';
 import { vigiarConsultasLentas } from './consultasLentas';
+import { idSemPrefixo, SQL_ROTA_DO_HORARIO } from '../horarioFeed';
 
 vigiarConsultasLentas();
 
@@ -1409,7 +1410,7 @@ export function queryDeparturesForStop(
   try {
     const db = getDatabase();
 
-    const rawStopId = stopId.includes(':') ? stopId.split(':')[1] : stopId;
+    const rawStopId = idSemPrefixo(stopId);
     const placeholders = activeServiceIds.map(() => '?').join(',');
     const query = `
       SELECT 
@@ -1430,14 +1431,14 @@ export function queryDeparturesForStop(
         r.route_color
       FROM stop_times st INDEXED BY idx_stop_times_stop
       CROSS JOIN trips t ON st.trip_id = t.trip_id
-      CROSS JOIN routes r ON t.route_id = r.route_id
+      CROSS JOIN routes r ON r.route_id = ${SQL_ROTA_DO_HORARIO}
       WHERE st.stop_id IN (
           SELECT ? UNION SELECT s2.stop_id FROM stops s2 WHERE s2.parent_station IN (?, ?)
         )
         AND st.departure_secs >= ?
         AND st.departure_secs <= ?
         AND st.feed_id = ?
-        AND st.pickup_type != 1
+        AND (st.pickup_type != 1 OR st.feed_id = 'cmh')
         AND t.service_id IN (${placeholders})
         AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
       ORDER BY st.departure_secs ASC
@@ -1477,7 +1478,7 @@ export function queryNextByLineForStop(
   if (activeServiceIds.length === 0) return [];
   try {
     const db = getDatabase();
-    const rawStopId = stopId.includes(':') ? stopId.split(':')[1] : stopId;
+    const rawStopId = idSemPrefixo(stopId);
     const placeholders = activeServiceIds.map(() => '?').join(',');
     const query = `
       SELECT
@@ -1498,14 +1499,14 @@ export function queryNextByLineForStop(
         r.route_color
       FROM stop_times st INDEXED BY idx_stop_times_stop
       CROSS JOIN trips t ON st.trip_id = t.trip_id
-      CROSS JOIN routes r ON t.route_id = r.route_id
+      CROSS JOIN routes r ON r.route_id = ${SQL_ROTA_DO_HORARIO}
       WHERE st.stop_id IN (
           SELECT ? UNION SELECT s2.stop_id FROM stops s2 WHERE s2.parent_station IN (?, ?)
         )
         AND st.departure_secs >= ?
         AND st.departure_secs <= ?
         AND st.feed_id = ?
-        AND st.pickup_type != 1
+        AND (st.pickup_type != 1 OR st.feed_id = 'cmh')
         AND t.service_id IN (${placeholders})
         AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
       GROUP BY t.route_id, COALESCE(t.trip_headsign, ''), st.stop_id
@@ -1539,7 +1540,7 @@ export function queryLastByLineForStop(
   if (activeServiceIds.length === 0) return [];
   try {
     const db = getDatabase();
-    const rawStopId = stopId.includes(':') ? stopId.split(':')[1] : stopId;
+    const rawStopId = idSemPrefixo(stopId);
     const placeholders = activeServiceIds.map(() => '?').join(',');
     const query = `
       SELECT
@@ -1560,14 +1561,14 @@ export function queryLastByLineForStop(
         r.route_color
       FROM stop_times st INDEXED BY idx_stop_times_stop
       CROSS JOIN trips t ON st.trip_id = t.trip_id
-      CROSS JOIN routes r ON t.route_id = r.route_id
+      CROSS JOIN routes r ON r.route_id = ${SQL_ROTA_DO_HORARIO}
       WHERE st.stop_id IN (
           SELECT ? UNION SELECT s2.stop_id FROM stops s2 WHERE s2.parent_station IN (?, ?)
         )
         AND st.departure_secs >= 0
         AND st.departure_secs <= 172800
         AND st.feed_id = ?
-        AND st.pickup_type != 1
+        AND (st.pickup_type != 1 OR st.feed_id = 'cmh')
         AND t.service_id IN (${placeholders})
         AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
       GROUP BY t.route_id, COALESCE(t.trip_headsign, ''), st.stop_id

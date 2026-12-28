@@ -547,6 +547,8 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
     // todos os operadores do título («Maquinistas convocam greves na CP, Metro do Porto e Metro Sul…»), cada um uma vez
     const operadores = operadoresNoTitulo(n.titulo);
     if (!operadores.length) continue;
+    // Facebook/X não criam aviso (já deram a greve da Metro do Porto a «31 de janeiro»); as horas ficam para o fim
+    if (eFonteSoHoras(n.fonte)) continue;
     const texto = `${n.titulo}. ${n.resumo || ''}`;
     const anulada = RE_ANULADA.test(semAcentos(texto));
     for (const operador of operadores) {
@@ -600,6 +602,16 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
     lista.push(c);
     porOperador.set(c.operador.nome, lista);
   }
+  // Horas explícitas de uma rede social (o único sítio onde o lead da Lusa com «4h00 de 9 de janeiro» ainda aparece,
+  // porque o Google corta o título do jornal) apertam o fim de um aviso que os jornais já criaram.
+  for (const n of ordenadas) {
+    if (!eFonteSoHoras(n.fonte)) continue;
+    const texto = `${n.titulo}. ${n.resumo || ''}`;
+    if (!RE_GREVE.test(semAcentos(n.titulo)) || RE_NAO_E.test(semAcentos(n.titulo))) continue;
+    for (const operador of operadoresNoTitulo(n.titulo)) {
+      for (const c of porOperador.get(operador.nome) || []) c.textos.push(texto);
+    }
+  }
   const out: CentralAlert[] = [];
   for (const c of [...porOperador.values()].flat()) {
     // Consenso: uma só fonte, com o dia adivinhado («sábado», «dia 18») num texto que não anuncia greve nenhuma, não chega. A
@@ -630,10 +642,22 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
     }
     // «até às 04h00 de 9 de janeiro»: o dia 9 já não é dia de greve. Um título sem hora («até 9 de janeiro») não volta a
     // esticar o aviso até às 23:59 quando outra notícia traz a hora.
+    // Entre várias horas de madrugada, fica a mais tardia (o fim da greve, não o da parte total).
     const fins = c.textos.map((x) => horaFimEscrita(x, publicadaC)).filter((d): d is DateTime => !!d && d.hour <= 6 && d > startDt && d <= c.dias[c.dias.length - 1].plus({ days: 1 }).endOf('day'));
     if (fins.length) {
       const ultimo = fins.sort((a, b) => a.toMillis() - b.toMillis()).at(-1)!;
+      // só aperta: um fim às 23:59 do último dia cede à hora explícita do mesmo dia (ou da madrugada seguinte)
       if (ultimo < endDt) endDt = ultimo;
+    }
+    // Se o fim continua a ser o fim do dia e algum texto acaba de madrugada no dia seguinte ao último dia da greve
+    // («às 4h00 de 9 de janeiro» com dias até 8), usa-se essa hora.
+    if (endDt.hour >= 23) {
+      const madrugada = c.textos.map((x) => horaFimEscrita(x, publicadaC)).filter((d): d is DateTime =>
+        !!d && d.hour <= 6 && d > startDt && d.hasSame(c.dias[c.dias.length - 1].plus({ days: 1 }), 'day'));
+      if (madrugada.length) {
+        const ultimo = madrugada.sort((a, b) => a.toMillis() - b.toMillis()).at(-1)!;
+        if (ultimo < endDt) endDt = ultimo;
+      }
     }
     const start = startDt.toUTC().toISO()!;
     const end = endDt.toUTC().toISO()!;
@@ -750,6 +774,17 @@ export function tituloDoGoogleNoticias(bruto: string): { titulo: string; jornal:
   return { titulo: bruto.slice(0, i).trim(), jornal: NOMES_JORNAIS[jornal] || jornal };
 }
 
+/** Rede social no Google Notícias: não cria aviso, mas o título pode trazer a hora de fim («até às 4h00 de 9 de janeiro»). */
+export function tituloSocialDoGoogle(bruto: string): { titulo: string; jornal: string } | null {
+  const i = bruto.lastIndexOf(' - ');
+  if (i < 10) return null;
+  const jornal = bruto.slice(i + 3).trim();
+  if (!RE_FONTE_REJEITADA.test(jornal)) return null;
+  return { titulo: bruto.slice(0, i).trim(), jornal };
+}
+
+export const eFonteSoHoras = (fonte: string) => RE_FONTE_REJEITADA.test(String(fonte || '').replace(/\.com$/i, ''));
+
 /** Notícias de um RSS (só as que falam de greve ou paralisação no título) */
 export function noticiasDoRss(xml: string, fonte: string): NoticiaBruta[] {
   const out: NoticiaBruta[] = [];
@@ -760,8 +795,12 @@ export function noticiasDoRss(xml: string, fonte: string): NoticiaBruta[] {
     let jornal = fonte;
     if (google) {
       const g = tituloDoGoogleNoticias(titulo);
-      if (!g) continue;
-      titulo = g.titulo; jornal = g.jornal;
+      if (g) { titulo = g.titulo; jornal = g.jornal; }
+      else {
+        const social = tituloSocialDoGoogle(titulo);
+        if (!social) continue;
+        titulo = social.titulo; jornal = social.jornal;
+      }
     }
     let url = limpar(campo(it, 'link'));
     if (!url) url = limpar(campo(it, 'guid'));

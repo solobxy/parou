@@ -74,11 +74,30 @@ export function minutosDaViagem(o: Pick<TransitRouteOption, 'id' | 'departureTim
 /** Minutos de viagem (sem a espera em casa), quando a opção traz as horas; senão o tempo até chegar */
 const duracao = (o: ParaCusto): number => (o.departureTime && o.arrivalTime ? minutosDaViagem(o as Parameters<typeof minutosDaViagem>[0]) : o.totalDurationMinutes);
 
+/** Duas opções chegam à mesma hora (ou com 2 min de diferença): a direta / com menos transbordos fica à frente,
+ *  mesmo que ande um pouco mais a pé. Faro → Aeroporto, 29/12/2026: o direto das 08:56 (chega 09:30) ficava atrás
+ *  de um transbordo que sai às 08:30 e chega à mesma hora. Uma opção estritamente dominada (sai mais cedo, chega
+ *  à mesma hora ou depois, e tem mais transbordos) nunca fica primeiro. Chegadas com mais de 2 min de diferença
+ *  continuam a ordenar-se pelo custo (a que chega bem mais cedo pode pedir um transbordo). */
+const CHEGADA_EMPATE_MIN = 2;
+const empatamNaChegada = (a: ParaCusto, b: ParaCusto) => Math.abs(a.totalDurationMinutes - b.totalDurationMinutes) <= CHEGADA_EMPATE_MIN;
+const dominadaNaMesmaChegada = (pior: ParaCusto, melhor: ParaCusto) =>
+  pior.id !== 'a-pe' && melhor.id !== 'a-pe'
+  && empatamNaChegada(pior, melhor)
+  && melhor.transfersCount < pior.transfersCount
+  && duracao(melhor) <= duracao(pior);
+
 /** Ordem da lista: a melhor primeiro; com o mesmo custo, a que chega antes, depois a que demora menos (sai mais tarde com a mesma
  *  chegada: Baixa → Aeroporto, 33 min ficava atrás de 38 min), menos transbordos e menos a pé */
-export const ordemDasOpcoes = (a: ParaCusto, b: ParaCusto): number =>
-  custoDaOpcao(a) - custoDaOpcao(b) || a.totalDurationMinutes - b.totalDurationMinutes
-  || duracao(a) - duracao(b) || a.transfersCount - b.transfersCount || a.walkingMinutes - b.walkingMinutes;
+export const ordemDasOpcoes = (a: ParaCusto, b: ParaCusto): number => {
+  if (dominadaNaMesmaChegada(a, b)) return 1;
+  if (dominadaNaMesmaChegada(b, a)) return -1;
+  if (a.id !== 'a-pe' && b.id !== 'a-pe' && empatamNaChegada(a, b) && a.transfersCount !== b.transfersCount) {
+    return a.transfersCount - b.transfersCount;
+  }
+  return custoDaOpcao(a) - custoDaOpcao(b) || a.totalDurationMinutes - b.totalDurationMinutes
+    || duracao(a) - duracao(b) || a.transfersCount - b.transfersCount || a.walkingMinutes - b.walkingMinutes;
+};
 
 /** A que chega primeiro (sem contar ir a pé); com a mesma chegada, a com menos transbordos e menos a pé */
 export function maisRapidaDe<T extends ParaCusto>(lista: T[]): T | undefined {
