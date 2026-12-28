@@ -5,6 +5,7 @@
 import { DateTime } from 'luxon';
 import { getDatabase } from './db/gtfsDatabase';
 import { getActiveServices, isServiceActive, getManifestData } from './dadosProntos';
+import { eChegadaAoPosteSeguinteDoMesmoSitio } from './chegadaTerminal';
 import type { AvisoGreve } from './grevesPlaneador';
 import { greveDaPartida, estadoDaGreve, grevesDoIntervalo, juntarResumo, type EstadoGreve, type ResumoGreve } from './grevesPartidas';
 
@@ -146,7 +147,7 @@ function linhasDaParagem(routeId: string, stopId: string, sentido: number, viage
 export function viagensDoDia(routeId: string, stopId: string, sentido: number, dia: DateTime, viagem?: string): Array<{ s: number; t: string; seq: number; destino: string }> {
   const ativos = getActiveServices(dia.setZone(ZONA).startOf('day').toJSDate(), ZONA);
   return linhasDaParagem(routeId, stopId, sentido, viagem)
-    .filter((l) => Number.isFinite(l.s) && l.pk !== 1 && l.seq < l.ultima && isServiceActive(l.f, l.sv, ativos))
+    .filter((l) => Number.isFinite(l.s) && l.pk !== 1 && l.seq < l.ultima && isServiceActive(l.f, l.sv, ativos) && !eChegadaAoPosteSeguinteDoMesmoSitio(l.t, stopId, l.seq, l.s))
     .map((l) => ({ s: l.s, t: l.t, seq: l.seq, destino: (l.h || '').trim() }))
     .sort((x, y) => x.s - y.s);
 }
@@ -156,7 +157,7 @@ export function viagensDoDia(routeId: string, stopId: string, sentido: number, d
 export function viagemParecida(routeId: string, stopId: string, sentido: number, viagem: string | undefined, s: number): { t: string; seq: number; s: number } | null {
   let melhor: LinhaParagem | null = null;
   for (const l of linhasDaParagem(routeId, stopId, sentido, viagem)) {
-    if (!Number.isFinite(l.s) || l.pk === 1 || l.seq >= l.ultima) continue;
+    if (!Number.isFinite(l.s) || l.pk === 1 || l.seq >= l.ultima || eChegadaAoPosteSeguinteDoMesmoSitio(l.t, stopId, l.seq, l.s)) continue;
     if (!melhor || Math.abs(l.s - s) < Math.abs(melhor.s - s)) melhor = l;
   }
   return melhor ? { t: melhor.t, seq: melhor.seq, s: melhor.s } : null;
@@ -168,7 +169,7 @@ export function horarioDoDia(routeId: string, stopId: string, sentido: number, d
   const base: HorarioDoDia = { data: data.toISODate() || '', estado: 'sem-dados', previsto: false, partidas: [] };
   const linhas = linhasDaParagem(routeId, stopId, sentido, viagem);
   if (linhas.length === 0) return base;
-  const saidas = linhas.filter((l) => Number.isFinite(l.s) && l.pk !== 1 && l.seq < l.ultima);
+  const saidas = linhas.filter((l) => Number.isFinite(l.s) && l.pk !== 1 && l.seq < l.ultima && !eChegadaAoPosteSeguinteDoMesmoSitio(l.t, stopId, l.seq, l.s));
   if (saidas.length === 0) return { ...base, estado: 'ultima-paragem' };
 
   // Dias que o operador publicou (o dia pedido pode estar para lá do fim)
