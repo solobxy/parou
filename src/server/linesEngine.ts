@@ -1,4 +1,5 @@
 import { semVersaoCM } from './codigosCM';
+import { carregarFinsDeCarreiraCM, chegadaSemEntradaCM } from './cmChegadas';
 import { getDatabase, getAllFeeds, getFeedCalendarBounds, registerCacheClearCallback } from './db/gtfsDatabase';
 import { getStcpLiveVehicles } from './portoOpenDataService';
 import { DateTime } from 'luxon';
@@ -1668,8 +1669,9 @@ export class LinesEngine {
             // («Programado»). Antes ficavam só as com estimativa e a paragem mostrava 1 ou 2 partidas (8/12/2026).
             const hora = (a: any): string => String(a.estimated_arrival || a.scheduled_arrival || '');
             const hhmm = (t: string) => { const [h, m] = t.split(':').map(Number); return `${String((h || 0) % 24).padStart(2, '0')}:${String(m || 0).padStart(2, '0')}`; };
+            const fins = await carregarFinsDeCarreiraCM(arrData);
             const passagens = arrData
-              .filter((a: any) => /^\d{1,2}:\d{2}/.test(hora(a)))
+              .filter((a: any) => /^\d{1,2}:\d{2}/.test(hora(a)) && !chegadaSemEntradaCM(a, stopName, fins.get(String(a.pattern_id || '')), cleanStopId))
               .map((a: any) => ({ a, secs: timeStringToSeconds(hora(a)) }))
               .filter((x: any) => x.secs - currentSecs >= 0)
               .sort((x: any, y: any) => x.secs - y.secs);

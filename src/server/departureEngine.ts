@@ -518,7 +518,7 @@ export class DepartureEngine {
     let cmDirectDepartures: LiveDeparture[] = [];
     if (cmMemberStops.length > 0 && !longeDeAgora) {
       for (const cmId of cmMemberStops) {
-        const directList = await comPrazo(RealtimeEngine.getCarrisMetropolitanaDirectDepartures(cmId, nowEpochSecs), 5000, []);
+        const directList = await comPrazo(RealtimeEngine.getCarrisMetropolitanaDirectDepartures(cmId, nowEpochSecs, stop.name), 5000, []);
         cmDirectDepartures.push(...directList);
       }
     }
@@ -721,5 +721,45 @@ export class DepartureEngine {
     }
 
     return result;
+  }
+
+  /**
+   * Partidas da Carris Metropolitana só pela API, com prazo curto.
+   * O Perto pede o horário completo às 8 paragens mais perto; as da CM que ficam
+   * logo a seguir (no Marquês de Pombal, atrás do metro e da Carris) usam isto,
+   * para não irem vazias e para o pedido não ficar à espera da base nem de um operador lento.
+   */
+  public static async partidasCmDirectas(
+    stop: { id: string; name?: string; member_stop_ids?: string[]; feed_ids?: string[] },
+    nowInput: Date,
+    maxResults = 5,
+  ): Promise<{ departures: LiveDeparture[]; has_realtime: boolean; tempo_real_indisponivel: boolean; status_notice?: string }> {
+    const ids = [...new Set(
+      [...(stop.member_stop_ids || []), stop.id]
+        .filter((id) => typeof id === 'string' && (id.startsWith('cm:') || id.startsWith('cmh:')))
+        .map((id) => (id.startsWith('cmh:') ? `cm:${id.slice(4)}` : id)),
+    )].slice(0, 4);
+    const nowEpochSecs = Math.floor(DateTime.fromJSDate(nowInput).setZone(LISBON_ZONE).toSeconds());
+    const listas = await Promise.all(ids.map((id) =>
+      comPrazo(RealtimeEngine.getCarrisMetropolitanaDirectDepartures(id, nowEpochSecs, stop.name), 2800, [] as LiveDeparture[]),
+    ));
+    const quando = (d: LiveDeparture) => (d.is_realtime && d.realtime_epoch_secs !== undefined ? d.realtime_epoch_secs : d.dep_epoch_secs);
+    const departures = listas.flat()
+      .filter((d) => d.ainda_na_origem || quando(d) >= nowEpochSecs)
+      .sort((a, b) => quando(a) - quando(b))
+      .slice(0, maxResults);
+    const hasRealtime = departures.some((d) => d.state === 'TEMPO REAL');
+    const tempoRealFalhou = !hasRealtime && ids.length > 0 && RealtimeEngine.tempoRealIndisponivel({
+      id: stop.id,
+      name: stop.name || '',
+      lat: 0,
+      lon: 0,
+      operators: [],
+      modes: [],
+      lines: [],
+      member_stop_ids: ids,
+      feed_ids: stop.feed_ids?.length ? stop.feed_ids : ['carris_metropolitana'],
+    });
+    return { departures, has_realtime: hasRealtime, tempo_real_indisponivel: tempoRealFalhou };
   }
 }

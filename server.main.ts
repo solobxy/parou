@@ -1312,32 +1312,46 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
     }
     const now = new Date();
 
-    // Enrich top 8 stops with real departures from nextDepartures in parallel, retain all others
+    // As 8 mais perto levam o horário completo. No Marquês de Pombal essas 8 são metro e Carris,
+    // e as paragens da Carris Metropolitana (logo a seguir) ficavam com zero partidas. Essas
+    // recebem só a API da CM, com prazo de 1,5 s, para o Perto não ficar pendurado.
     const topStops = nearbyStops.slice(0, 8);
-    const otherStops = nearbyStops.slice(8);
+    const cmExtra = paragensCmParaEnriquecer(nearbyStops, 8, 12);
+    const aplicarPartidas = (stop: (typeof nearbyStops)[number], depResult: { departures: any[]; status_notice?: string; has_realtime: boolean; tempo_real_indisponivel?: boolean }) => {
+      // greve/avisos em cada partida (como no detalhe da paragem): sem isto a lista do Perto mostrava o horário normal
+      try { marcarGrevesNasPartidas(getDatabase(), depResult.departures as any[], grevesAgora(), nomeDaParagem); } catch (e) { console.error('[greves no Perto]', e); }
+      return {
+        ...stop,
+        // serviço de N em N minutos na greve: uma partida por destino (as horas do horário normal não valem)
+        departures: semRepetidas(depResult.departures as any[]),
+        status_notice: depResult.status_notice,
+        has_realtime: depResult.has_realtime,
+        tempo_real_indisponivel: depResult.tempo_real_indisponivel,
+      };
+    };
+    const semPartidas = (stop: (typeof nearbyStops)[number]) => ({
+      ...stop,
+      departures: [] as any[],
+      status_notice: undefined,
+      has_realtime: false,
+    });
 
-    const [enrichedTopStops, liveVehicles, allAlerts] = await Promise.all([
+    const [enrichedTopStops, enrichedCm, liveVehicles, allAlerts] = await Promise.all([
       Promise.all(
         topStops.map(async (stop) => {
           try {
-            const depResult = await DepartureEngine.nextDepartures(stop, now, 5);
-            // greve/avisos em cada partida (como no detalhe da paragem): sem isto a lista do Perto mostrava o horário normal
-            try { marcarGrevesNasPartidas(getDatabase(), depResult.departures as any[], grevesAgora(), nomeDaParagem); } catch (e) { console.error('[greves no Perto]', e); }
-            return {
-              ...stop,
-              // serviço de N em N minutos na greve: uma partida por destino (as horas do horário normal não valem)
-              departures: semRepetidas(depResult.departures as any[]),
-              status_notice: depResult.status_notice,
-              has_realtime: depResult.has_realtime,
-              tempo_real_indisponivel: depResult.tempo_real_indisponivel,
-            };
+            return aplicarPartidas(stop, await DepartureEngine.nextDepartures(stop, now, 5));
           } catch {
-            return {
-              ...stop,
-              departures: [],
-              status_notice: undefined,
-              has_realtime: false,
-            };
+            return semPartidas(stop);
+          }
+        })
+      ),
+      Promise.all(
+        cmExtra.map(async (stop) => {
+          try {
+            return aplicarPartidas(stop, await DepartureEngine.partidasCmDirectas(stop, now, 5));
+          } catch {
+            return semPartidas(stop);
           }
         })
       ),
@@ -1345,14 +1359,9 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
       comPrazo(getCentralAlerts(), 1500, []),
     ]);
 
-    const enrichedOtherStops = otherStops.map((stop) => ({
-      ...stop,
-      departures: [],
-      status_notice: undefined,
-      has_realtime: false,
-    }));
-
-    const enrichedStops = [...enrichedTopStops, ...enrichedOtherStops];
+    const porId = new Map<string, (typeof enrichedTopStops)[number]>();
+    for (const stop of [...enrichedTopStops, ...enrichedCm]) porId.set(stop.id, stop);
+    const enrichedStops = nearbyStops.map((stop) => porId.get(stop.id) || semPartidas(stop));
 
     // Format stops to exact NearbyStopItem contract expected by PertoView
     const mappedStops = enrichedStops.map((stop) => {
@@ -2063,6 +2072,7 @@ app.post('/api/feeds/:id/refresh', exigirAdmin, async (req: Request, res: Respon
 // ==========================================
 import { StopsEngine } from './src/server/stopsEngine';
 import { DepartureEngine, comPrazo } from './src/server/departureEngine';
+import { paragensCmParaEnriquecer } from './src/server/cmChegadas';
 import { percursoDeViagem, percursoUnir, percursoPorLinha } from './src/server/percursoLinha';
 import { filtrarVeiculos, lerCaixa, lerLinhas } from './src/server/veiculos';
 import { desenhosDaLinha } from './src/server/caminhos';
