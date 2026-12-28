@@ -6,7 +6,7 @@ import { pipeline } from 'stream/promises';
 import { execFile } from 'child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { DateTime } from 'luxon';
-import { DB_FILE, getAppState, setAppState, reloadDatabaseConnection, getDatabase } from './db/gtfsDatabase';
+import { DB_FILE, getAppState, setAppState, reloadDatabaseConnection, getDatabase, getActiveServiceIds } from './db/gtfsDatabase';
 
 const BASE_URL = process.env.PAROU_DADOS_URL || 'https://github.com/solobxy/parou-dados/releases/download/dados';
 const FICHEIRO_NOVO = `${DB_FILE}.new`;
@@ -69,6 +69,17 @@ export function getActiveServices(data: Date = new Date(), timezone = 'Europe/Li
 
     for (const r of serviceRows) {
       activeSet.add(`${r.feed_id}:${r.service_id}`);
+    }
+
+    // O mesmo critério de getActiveServiceIds: serviços sem viagens não contam, e um dia oco
+    // (STCP a 12/01/2027) usa o último dia da mesma classe que tenha viagens.
+    const feedsCal = db.prepare(`
+      SELECT DISTINCT feed_id FROM calendar UNION SELECT DISTINCT feed_id FROM calendar_dates
+    `).all() as Array<{ feed_id: string }>;
+    for (const f of feedsCal) {
+      const prefixo = `${f.feed_id}:`;
+      for (const chave of [...activeSet]) if (chave.startsWith(prefixo)) activeSet.delete(chave);
+      for (const sid of getActiveServiceIds(f.feed_id, d, coluna)) activeSet.add(`${f.feed_id}:${sid}`);
     }
 
     const feedRows = db.prepare(`

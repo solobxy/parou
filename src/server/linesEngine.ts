@@ -11,6 +11,7 @@ import { mesmoDestino } from './stcpViagens';
 import { minutosAte } from '../utils/minutos';
 import { origemDaPartida } from './grevesPartidas';
 import { corDaLinha } from '../data/coresOperadores';
+import { eChegadaAoPosteSeguinteDoMesmoSitio } from './chegadaTerminal';
 
 // Um dia de serviço GTFS vai até ~30h (viagens depois da meia-noite contam no dia anterior)
 const JANELA_DIA_SERVICO_SECS = 30 * 3600;
@@ -528,6 +529,7 @@ async function aplicarTempoRealStcpNaParagem(stopId: string, departures: StopDep
     const mins = Number(a?.arrival_minutes);
     const linha = String(a?.route_short_name || '').trim();
     if (!linha || !Number.isFinite(mins) || mins < 0 || mins > 120) continue;
+    if (a.trip_id && eChegadaAoPosteSeguinteDoMesmoSitio(String(a.trip_id).startsWith('stcp:') ? String(a.trip_id) : `stcp:${a.trip_id}`, stopId.startsWith('stcp:') ? stopId : `stcp:${stopId}`)) continue;
     const m = modelo(linha);
     const atraso = Number(a.delay_minutes);
     const minsR = minutosAte(mins * 60, true);
@@ -761,7 +763,7 @@ export class LinesEngine {
     for (const stop of nearbyStops) {
       const idViagens = paragemDasViagens(stop.stop_id);
       const departuresRaw = lerAtivas(db.prepare(`
-        SELECT st.departure_secs, t.trip_id, t.trip_headsign, t.direction_id, t.service_id, t.feed_id AS trip_feed,
+        SELECT st.departure_secs, st.stop_sequence, t.trip_id, t.trip_headsign, t.direction_id, t.service_id, t.feed_id AS trip_feed,
                r.route_id, r.route_short_name, r.route_long_name, r.route_type, r.route_color,
                f.operator_name, f.mode as feed_mode, f.id as feed_id
         FROM stop_times st
@@ -776,6 +778,7 @@ export class LinesEngine {
         LIMIT ? OFFSET ?
       `), [idViagens, minSecs, maxSecs, stop.stop_name], (dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeToday), 60) as Array<{
         departure_secs: number;
+        stop_sequence: number;
         trip_id: string;
         trip_headsign: string;
         direction_id: number;
@@ -792,11 +795,11 @@ export class LinesEngine {
       }>;
 
       // Filtrar em JS com o conjunto de serviços ativos de hoje (Regra 1)
-      const todayDeps = departuresRaw.filter(dep => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeToday));
+      const todayDeps = departuresRaw.filter(dep => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeToday) && !eChegadaAoPosteSeguinteDoMesmoSitio(dep.trip_id, idViagens, dep.stop_sequence, dep.departure_secs));
 
       // Viagens de madrugada do dia de serviço anterior (> 24:00:00)
       const yesterdayLateQuery = lerAtivas(db.prepare(`
-        SELECT st.departure_secs, t.trip_id, t.trip_headsign, t.direction_id, t.service_id, t.feed_id AS trip_feed,
+        SELECT st.departure_secs, st.stop_sequence, t.trip_id, t.trip_headsign, t.direction_id, t.service_id, t.feed_id AS trip_feed,
                r.route_id, r.route_short_name, r.route_long_name, r.route_type, r.route_color,
                f.operator_name, f.mode as feed_mode, f.id as feed_id
         FROM stop_times st
@@ -812,7 +815,7 @@ export class LinesEngine {
       `), [idViagens, (currentSecs + 86400) - 120, 172800, stop.stop_name], (dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeYesterday), 30) as typeof departuresRaw;
 
       const yesterdayDeps = yesterdayLateQuery
-        .filter(dep => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeYesterday))
+        .filter(dep => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeYesterday) && !eChegadaAoPosteSeguinteDoMesmoSitio(dep.trip_id, idViagens, dep.stop_sequence, dep.departure_secs))
         .map(dep => ({ ...dep, departure_secs: dep.departure_secs - 86400 }));
 
       const departures = [...yesterdayDeps, ...todayDeps].sort((a, b) => a.departure_secs - b.departure_secs);
@@ -950,14 +953,14 @@ export class LinesEngine {
     if (semPartidas.length > 0) {
       const activeTomorrow = getActiveServices(new Date(Date.now() + 24 * 3600 * 1000), 'Europe/Lisbon');
       const consultaLinha = (paragens: string[], routeId: string, de: number, ativos: any) => lerAtivas(db.prepare(`
-        SELECT st.stop_id, st.departure_secs, t.trip_id, t.trip_headsign, t.direction_id, t.service_id, t.feed_id
+        SELECT st.stop_id, st.departure_secs, st.stop_sequence, t.trip_id, t.trip_headsign, t.direction_id, t.service_id, t.feed_id
         FROM stop_times st INDEXED BY idx_stop_times_stop
         CROSS JOIN trips t ON st.trip_id = t.trip_id
         WHERE st.stop_id IN (${paragens.map(() => '?').join(',')}) AND t.route_id = ? AND st.departure_secs BETWEEN ? AND 172800
           AND EXISTS (SELECT 1 FROM stop_times st2 WHERE st2.trip_id = st.trip_id AND st2.stop_sequence > st.stop_sequence)
         ORDER BY st.departure_secs ASC
         LIMIT ? OFFSET ?
-      `), [...paragens.map(paragemDasViagens), routeId.startsWith('cm:') ? `cmh:${routeId.slice(3)}` : routeId, de], (l: any) => isServiceActive(l.feed_id, l.service_id, ativos), 40).map((l: any) => ({ ...l, stop_id: paragemDaApp(String(l.stop_id)) })) as Array<{
+      `), [...paragens.map(paragemDasViagens), routeId.startsWith('cm:') ? `cmh:${routeId.slice(3)}` : routeId, de], (l: any) => isServiceActive(l.feed_id, l.service_id, ativos) && !eChegadaAoPosteSeguinteDoMesmoSitio(l.trip_id, l.stop_id, l.stop_sequence, l.departure_secs), 40).map((l: any) => ({ ...l, stop_id: paragemDaApp(String(l.stop_id)) })) as Array<{
         stop_id: string; departure_secs: number; trip_id: string; trip_headsign: string; direction_id: number; service_id: string; feed_id: string;
       }>;
       // Serviços (dias de circulação) de cada linha: se nenhum corre hoje nem amanhã, nem se procura
@@ -1728,7 +1731,7 @@ export class LinesEngine {
       // das paragens demoravam segundos e bloqueavam o servidor quando o Google as visitava.
       // 4. Viagens de madrugada do dia de serviço anterior (> 24:00:00)
       const yesterdayLateQuery = lerAtivas(db.prepare(`
-        SELECT st.departure_secs - 86400 as departure_secs, t.trip_id, t.trip_headsign, t.service_id, t.feed_id AS trip_feed,
+        SELECT st.departure_secs - 86400 as departure_secs, st.stop_sequence, t.trip_id, t.trip_headsign, t.service_id, t.feed_id AS trip_feed,
                r.route_id, r.route_short_name, r.route_long_name, r.route_type, r.route_color,
                f.operator_name, f.mode as feed_mode, f.id as feed_id,
                0 as is_tomorrow
@@ -1746,6 +1749,7 @@ export class LinesEngine {
         LIMIT ? OFFSET ?
       `), [idViagens, stopId, rawStopId, (currentSecs + 86400) - 120, 172800, stopName], (dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeYesterday), remainingLimit + 30) as Array<{
         departure_secs: number;
+        stop_sequence: number;
         trip_id: string;
         trip_headsign: string;
         service_id: string;
@@ -1760,11 +1764,11 @@ export class LinesEngine {
         is_tomorrow: number;
       }>;
 
-      const yesterdayLateRows = yesterdayLateQuery.filter((dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeYesterday));
+      const yesterdayLateRows = yesterdayLateQuery.filter((dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeYesterday) && !eChegadaAoPosteSeguinteDoMesmoSitio(dep.trip_id, idViagens, dep.stop_sequence, dep.departure_secs));
 
       // Viagens de hoje na janela de 3 horas (Regra 2)
       const todayQuery = lerAtivas(db.prepare(`
-        SELECT st.departure_secs, t.trip_id, t.trip_headsign, t.service_id, t.feed_id AS trip_feed,
+        SELECT st.departure_secs, st.stop_sequence, t.trip_id, t.trip_headsign, t.service_id, t.feed_id AS trip_feed,
                r.route_id, r.route_short_name, r.route_long_name, r.route_type, r.route_color,
                f.operator_name, f.mode as feed_mode, f.id as feed_id,
                0 as is_tomorrow
@@ -1782,14 +1786,14 @@ export class LinesEngine {
         LIMIT ? OFFSET ?
       `), [idViagens, stopId, rawStopId, minSecs, maxSecs, stopName], (dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeToday), remainingLimit + 30) as typeof yesterdayLateQuery;
 
-      const rows = todayQuery.filter((dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeToday));
+      const rows = todayQuery.filter((dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeToday) && !eChegadaAoPosteSeguinteDoMesmoSitio(dep.trip_id, idViagens, dep.stop_sequence, dep.departure_secs));
 
       let combinedRows = [...yesterdayLateRows, ...rows].sort((a, b) => a.departure_secs - b.departure_secs);
       // Perto da meia-noite as primeiras viagens de amanhã (00:00, 00:15…) também contam, mesmo com muitas de hoje
       // (antes só se liam quando hoje não chegava; às 23:30 faltavam as das 00:0x)
       if (combinedRows.length < remainingLimit || currentSecs > 21 * 3600) {
         const morningQuery = lerAtivas(db.prepare(`
-          SELECT st.departure_secs, t.trip_id, t.trip_headsign, t.service_id, t.feed_id AS trip_feed,
+          SELECT st.departure_secs, st.stop_sequence, t.trip_id, t.trip_headsign, t.service_id, t.feed_id AS trip_feed,
                  r.route_id, r.route_short_name, r.route_long_name, r.route_type, r.route_color,
                  f.operator_name, f.mode as feed_mode, f.id as feed_id,
                  1 as is_tomorrow
@@ -1807,7 +1811,7 @@ export class LinesEngine {
           LIMIT ? OFFSET ?
         `), [idViagens, stopId, rawStopId, stopName], (dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeTomorrow), remainingLimit + 30) as typeof yesterdayLateQuery;
 
-        const morningRows = morningQuery.filter((dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeTomorrow));
+        const morningRows = morningQuery.filter((dep: any) => isServiceActive(dep.trip_feed || dep.feed_id, dep.service_id, activeTomorrow) && !eChegadaAoPosteSeguinteDoMesmoSitio(dep.trip_id, idViagens, dep.stop_sequence, dep.departure_secs));
         // tudo na mesma linha do tempo (as de amanhã contam a partir da meia-noite)
         combinedRows = combinedRows.concat(morningRows)
           .sort((a, b) => (a.departure_secs + (a.is_tomorrow === 1 ? 86400 : 0)) - (b.departure_secs + (b.is_tomorrow === 1 ? 86400 : 0)));

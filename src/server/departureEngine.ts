@@ -21,6 +21,7 @@ import { getFeedTimezone } from './dadosProntos';
 import { podarMapa } from './cacheLimitada';
 import { minutosAte } from '../utils/minutos';
 import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
+import { eChegadaAoPosteSeguinteDoMesmoSitio } from './chegadaTerminal';
 
 /** Sem destino no horário do operador (Próximo em Faro, Carris 51E): o nome da última paragem da viagem, em vez de «Destino terminal» */
 const destinoPorViagem = new Map<string, string>();
@@ -272,6 +273,7 @@ export class DepartureEngine {
       const ativos = getActiveServiceIds(feedId, diaFeed.toFormat('yyyyLLdd'), diaFeed.toFormat('cccc').toLowerCase());
       if (ativos.size === 0) continue;
       for (const row of queryLastByLineForStop(feedId, memberStopId, Array.from(ativos))) {
+        if (eChegadaAoPosteSeguinteDoMesmoSitio(row.trip_id, row.stop_id, row.stop_sequence, row.departure_secs)) continue;
         let secs = row.departure_secs;
         const freqs = getFrequenciesForTrip(feedId, row.trip_id);
         if (freqs.length > 0) {
@@ -450,6 +452,9 @@ export class DepartureEngine {
 
           const maxSeq = getMaxStopSequence(feedId, row.trip_id);
           if (row.stop_sequence >= maxSeq && maxSeq > 1) {
+            continue;
+          }
+          if (eChegadaAoPosteSeguinteDoMesmoSitio(row.trip_id, row.stop_id, row.stop_sequence, row.departure_secs)) {
             continue;
           }
 

@@ -214,6 +214,7 @@ describe('planeador edge cases', () => {
     garantirEsquema(db);
     db.exec(`DELETE FROM calendar; DELETE FROM calendar_dates; DELETE FROM trips;`);
     db.prepare('INSERT INTO trips (trip_id, feed_id, route_id, service_id, trip_headsign) VALUES (?,?,?,?,?)').run('tx', 'exp', 'rx', 'UTEIS', 'X');
+    db.prepare('INSERT INTO trips (trip_id, feed_id, route_id, service_id, trip_headsign) VALUES (?,?,?,?,?)').run('ts', 'exp', 'rx', 'SAB', 'X');
     db.prepare('INSERT INTO calendar VALUES (?,?,?,?,?,?,?,?,?,?,?)').run('exp', 'UTEIS', 1, 1, 1, 1, 1, 0, 0, '20200106', '20200110');
     db.prepare('INSERT INTO calendar VALUES (?,?,?,?,?,?,?,?,?,?,?)').run('exp', 'SAB', 0, 0, 0, 0, 0, 1, 0, '20200106', '20200111');
     db.close();

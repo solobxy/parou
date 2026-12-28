@@ -27,3 +27,35 @@ test('um feriado sem serviço fica sem viagens; só fora das datas publicadas se
   assert.deepEqual([...getActiveServiceIds('barcelos', '20270106', 'wednesday')], ['u'], 'datas acabadas: usa o último dia útil');
   _fecharDbParaTeste();
 });
+
+test('serviço publicado sem viagens não esvazia um dia útil; feriado e dia sem serviço ficam vazios; o fallback salta datas ocas', async () => {
+  const { getDatabase, getActiveServiceIds, _fecharDbParaTeste } = await import('../src/server/db/gtfsDatabase');
+  const db = getDatabase();
+  const exc = db.prepare('INSERT INTO calendar_dates (feed_id, service_id, date, exception_type) VALUES (?,?,?,?)');
+  // STCP: férias até 11, escola a partir de 12 mas o serviço escolar não tem viagens; sábado 16 tem viagens
+  exc.run('stcp', 'ferias', '20270111', 1);
+  exc.run('stcp', 'escolar', '20270111', 1);
+  for (const d of ['20270112', '20270113', '20270114', '20270115', '20270118', '20270122']) exc.run('stcp', 'escolar', d, 1);
+  exc.run('stcp', 'sabado', '20270116', 1);
+  db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('f1','stcp','r','ferias')").run();
+  db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('s1','stcp','r','sabado')").run();
+
+  assert.deepEqual([...getActiveServiceIds('stcp', '20270111', 'monday')], ['ferias'], 'dia com viagens fica igual');
+  assert.deepEqual([...getActiveServiceIds('stcp', '20270112', 'tuesday')], ['ferias'], 'terça oca usa o último dia útil com viagens');
+  assert.deepEqual([...getActiveServiceIds('stcp', '20270116', 'saturday')], ['sabado'], 'sábado com viagens não muda');
+  assert.deepEqual([...getActiveServiceIds('stcp', '20270125', 'monday')], ['ferias'], 'depois do fim salta a sexta oca');
+
+  // TUBA a 1 de janeiro: serviço oco no feriado, sem inventar o domingo anterior
+  exc.run('tuba', 'dom', '20261227', 1);
+  exc.run('tuba', 'oco', '20270101', 1);
+  db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('d1','tuba','r','dom')").run();
+  assert.deepEqual([...getActiveServiceIds('tuba', '20270101', 'friday')], [], 'feriado oco continua sem serviço');
+
+  // Leiria no Natal: o serviço é retirado, não é um serviço oco
+  const cal = db.prepare('INSERT INTO calendar (feed_id, service_id, monday, tuesday, wednesday, thursday, friday, saturday, sunday, start_date, end_date) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+  cal.run('leiria2', 'util', 1, 1, 1, 1, 1, 0, 0, '20261201', '20270131');
+  exc.run('leiria2', 'util', '20261225', 2);
+  db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('l2','leiria2','r','util')").run();
+  assert.deepEqual([...getActiveServiceIds('leiria2', '20261225', 'friday')], [], 'Natal sem serviço');
+  _fecharDbParaTeste();
+});

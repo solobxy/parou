@@ -1289,10 +1289,47 @@ function dataFallbackMesmaClasse(db: ReturnType<typeof getDatabase>, feedId: str
   const ordenadas = Array.from(candidatas).filter((d) => d !== dateStr).sort().reverse();
   for (const d of ordenadas) {
     if (classeDoDia(nomeDoDiaUtc(d)) !== classe) continue;
-    const s = servicosNaData(db, feedId, d, nomeDoDiaUtc(d));
+    const s = servicosComViagens(db, feedId, servicosNaData(db, feedId, d, nomeDoDiaUtc(d)));
     if (s.size > 0) return d;
   }
   return null;
+}
+
+const viagensPorServico = new Map<string, number>();
+registerCacheClearCallback(() => viagensPorServico.clear());
+
+function nViagensDoServico(db: ReturnType<typeof getDatabase>, feedId: string, serviceId: string): number {
+  const chave = `${feedId}\0${serviceId}`;
+  const visto = viagensPorServico.get(chave);
+  if (visto !== undefined) return visto;
+  let n = 0;
+  try {
+    n = Number((db.prepare('SELECT COUNT(*) AS c FROM trips WHERE feed_id = ? AND service_id = ?').get(feedId, serviceId) as { c?: number } | undefined)?.c || 0);
+  } catch { n = 0; }
+  viagensPorServico.set(chave, n);
+  return n;
+}
+
+function servicosComViagens(db: ReturnType<typeof getDatabase>, feedId: string, servicos: Set<string>): Set<string> {
+  const out = new Set<string>();
+  for (const id of servicos) if (nViagensDoServico(db, feedId, id) > 0) out.add(id);
+  return out;
+}
+
+/** Feriado nacional: um dia sem viagens nesse dia fica vazio, mesmo que o calendário aponte um serviço oco. */
+function feriadoNacionalYmd(dateStr: string): boolean {
+  if (!/^\d{8}$/.test(dateStr)) return false;
+  const md = `${dateStr.slice(4, 6)}-${dateStr.slice(6, 8)}`;
+  if (['01-01', '04-25', '05-01', '06-10', '08-15', '10-05', '11-01', '12-01', '12-08', '12-25'].includes(md)) return true;
+  const y = Number(dateStr.slice(0, 4)), a = y % 19, b = Math.floor(y / 100), c = y % 100;
+  const dd = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - dd - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
+  const pascoa = Date.UTC(y, mes - 1, dia);
+  const pedido = Date.UTC(y, Number(dateStr.slice(4, 6)) - 1, Number(dateStr.slice(6, 8)));
+  const diaMs = 86400000;
+  return pedido === pascoa - 2 * diaMs || pedido === pascoa || pedido === pascoa + 60 * diaMs;
 }
 
 /**
@@ -1313,15 +1350,20 @@ export function getActiveServiceIds(feedId: string, dateStr: string, dayOfWeekNa
   let active = new Set<string>();
   try {
     const db = getDatabase();
-    active = servicosNaData(db, feedId, dateStr, dayOfWeekName);
-    // Calendário caducado ou ainda no futuro: sem isto a cidade ficava sem horários. Usa-se o último dia da mesma classe.
+    const publicados = servicosNaData(db, feedId, dateStr, dayOfWeekName);
+    active = servicosComViagens(db, feedId, publicados);
+    // Sem viagens neste dia: calendário caducado, ou o operador publicou um serviço sem viagens
+    // (STCP, 12–22/01/2027: UTIL ESCOLAR com 0 viagens). Um dia sem serviço nenhum, ou um feriado
+    // nacional, continua vazio. A procura do dia da mesma classe salta datas também sem viagens.
     if (active.size === 0) {
       const temViagens = db.prepare('SELECT 1 AS x FROM trips WHERE feed_id = ? LIMIT 1').get(feedId);
-      if (temViagens && foraDasDatasPublicadas(db, feedId, dateStr)) {
+      const oco = publicados.size > 0;
+      const podeFallback = foraDasDatasPublicadas(db, feedId, dateStr) || (oco && !feriadoNacionalYmd(dateStr));
+      if (temViagens && podeFallback) {
         const fallback = dataFallbackMesmaClasse(db, feedId, dateStr, dayOfWeekName);
         if (fallback) {
           console.warn(`[GTFS] ${feedId}: sem serviços em ${dateStr}; a usar ${fallback} (mesma classe de dia).`);
-          active = servicosNaData(db, feedId, fallback, nomeDoDiaUtc(fallback));
+          active = servicosComViagens(db, feedId, servicosNaData(db, feedId, fallback, nomeDoDiaUtc(fallback)));
         }
       }
     }

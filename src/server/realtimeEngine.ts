@@ -14,6 +14,7 @@ import { anotarAnteriores, manterRecentes } from './historicoPosicoes';
 import { podarMapa } from './cacheLimitada';
 import { aindaNaOrigem, horaEstimada, soHorario } from './stcpFantasmas';
 import { paragensStcpDoGrupo, pedeTempoReal } from './paragensGrupo';
+import { eChegadaAoPosteSeguinteDoMesmoSitio } from './chegadaTerminal';
 import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
 
 registerCacheClearCallback(() => RealtimeEngine.clearCaches());
@@ -823,6 +824,7 @@ export class RealtimeEngine {
         if (melhor) {
           stcpTempoReal.set(melhor, { estEpoch, vehicleId: a.vehicle_id || undefined, cancelada, porGps, aindaNaOrigem: naOrigemAtrasado });
         } else if (!cancelada) {
+          if (a.trip_id && eChegadaAoPosteSeguinteDoMesmoSitio(String(a.trip_id), sid)) continue;
           const atraso = estEpoch - progEpoch;
           // Sem partida do horário para juntar e com um atraso enorme (200+ min apareciam em São Bento): é uma previsão
           // estragada da API, não um autocarro. Mais de 60 min de atraso ou de adianto não se mostra.
