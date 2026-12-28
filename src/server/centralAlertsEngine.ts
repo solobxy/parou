@@ -15,7 +15,7 @@ import {
 import { getTmlAlerts, getTmlAgencies, getTmlLines, TmlAlertRaw, alertasTmlEmFalha } from './tmlGoHubService';
 import { DateTime } from 'luxon';
 import { arquivarAvisos } from './historico';
-import { grevesDasNoticias, noticiasDeGreves, avisoGreveOficial, estadoDasFontesDeGreves, encerramentosDasNoticias } from './grevesNoticias';
+import { grevesDasNoticias, noticiasDeGreves, avisoGreveOficial, estadoDasFontesDeGreves, encerramentosDasNoticias, afinarFimOficialComFontes } from './grevesNoticias';
 import { aplicarEncerramentos, classificarCiclo, horaFimAntecipado } from './cicloGreves';
 import { podarMapa } from './cacheLimitada';
 import { diasDaCp, diasDoTexto } from './grevesPlaneador';
@@ -71,6 +71,34 @@ export function semAvisosRepetidos<T extends { id?: string }>(lista: T[]): T[] {
     if (t) (a as any).titulos = t;
     return true;
   });
+}
+
+const pesoFonteGreve = (source: string) => {
+  const s = String(source || '');
+  if (/^Not[ií]cia\b/.test(s)) return 2;
+  if (/GTFS-RT|GO Hub/i.test(s)) return 1;
+  return 3;
+};
+
+/** A mesma greve chega pelo site do operador e por um aviso de cortesia de outro feed: fica a fonte mais oficial. */
+export function semGrevesDuplicadas<T extends { tipo?: string; operador?: string; start_datetime?: string; end_datetime?: string | null; source?: string; status?: string }>(lista: T[]): T[] {
+  const melhor = new Map<string, T>();
+  const resto: T[] = [];
+  for (const a of lista) {
+    if (a.tipo !== 'greve' || (a.status !== 'Ativo' && a.status !== 'Futuro')) { resto.push(a); continue; }
+    const k = `${String(a.operador || '').toLowerCase()}|${String(a.start_datetime || '').slice(0, 16)}|${String(a.end_datetime || '').slice(0, 16)}`;
+    const ant = melhor.get(k);
+    if (!ant || pesoFonteGreve(String(a.source || '')) > pesoFonteGreve(String(ant.source || ''))) melhor.set(k, a);
+  }
+  return [...resto, ...melhor.values()];
+}
+
+/** Greve com janela vazia ou invertida não se mostra. */
+export function janelaDeGreveValida(a: { tipo?: string; start_datetime?: string; end_datetime?: string | null }): boolean {
+  if (a.tipo !== 'greve' || !a.end_datetime) return true;
+  const ini = Date.parse(String(a.start_datetime || ''));
+  const fim = Date.parse(String(a.end_datetime));
+  return Number.isFinite(ini) && Number.isFinite(fim) && fim > ini;
 }
 export function reporCopiaDosAvisos(agora = Date.now()): number {
   try {
@@ -855,6 +883,8 @@ export function avisoDaCp(item: any, agoraIso = new Date().toISOString()): Centr
       end = fimCedo.toUTC().toISO()!;
     }
   }
+  // janela impossível (início = fim, ou fim antes do início): o aviso não entra
+  if (end && Date.parse(end) <= Date.parse(start)) return null;
   const { regiao, municipios } = extractGeoEntities(`${titulo} ${lead} ${corpo}`, 'CP');
   const alerta: CentralAlert = {
     id: `alert-cp-${extId}`,
@@ -1293,6 +1323,7 @@ async function ingestGrevesNoticias(): Promise<number> {
       centralState.sourcesErrorList.push({ source: FONTE_NOTICIAS, error: `${estado.erros.length} de ${estado.total} jornais sem resposta: ${estado.erros.slice(0, 3).join('; ')}`, last_attempt: new Date().toISOString() });
     }
     const oficiais = [...centralState.alerts.entries()].filter(([k]) => !k.startsWith(`${FONTE_NOTICIAS}:`)).map(([, a]) => a);
+    afinarFimOficialComFontes(oficiais, noticias);
     const avisos = grevesDasNoticias(noticias, new Date(), oficiais);
     aplicarEncerramentos(centralState.alerts.values(), encerramentosDasNoticias(noticias, new Date()), new Date());
     let imported = 0;
@@ -1424,7 +1455,7 @@ export function avisosEmMemoria(): CentralAlert[] {
     atualizacaoEmCurso = runCentralAlertsSync().catch(() => {}).finally(() => { atualizacaoEmCurso = null; });
   }
   reevaluateAllAlertStatuses();
-  return semAvisosRepetidos(Array.from(centralState.alerts.values()));
+  return semGrevesDuplicadas(semAvisosRepetidos(Array.from(centralState.alerts.values())).filter(janelaDeGreveValida));
 }
 
 // Retrieve filtered central alerts
@@ -1437,7 +1468,7 @@ export async function getCentralAlerts(query: CentralAlertQuery = {}): Promise<C
   }
   reevaluateAllAlertStatuses();
 
-  let list = semAvisosRepetidos(Array.from(centralState.alerts.values()));
+  let list = semGrevesDuplicadas(semAvisosRepetidos(Array.from(centralState.alerts.values())).filter(janelaDeGreveValida));
 
   // Filter: status
   if (query.status && query.status !== 'Todos') {
@@ -1507,7 +1538,7 @@ export async function getCentralAlerts(query: CentralAlertQuery = {}): Promise<C
 // Generate the official Diagnostic Dashboard report requested by user
 export function getCentralAlertsDiagnostic(): AlertCenterDiagnostic {
   reevaluateAllAlertStatuses();
-  const all = semAvisosRepetidos(Array.from(centralState.alerts.values()));
+  const all = semGrevesDuplicadas(semAvisosRepetidos(Array.from(centralState.alerts.values())).filter(janelaDeGreveValida));
 
   return {
     future_alerts_count: all.filter(a => a.status === 'Futuro').length,

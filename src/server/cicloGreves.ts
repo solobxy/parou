@@ -68,7 +68,9 @@ export function classificarCiclo(texto: string): TipoCiclo {
   const t = semAcentosCiclo(texto);
   if (RE_RUMOR.test(t) && !/\bpre-?aviso de greve|\bconvocam|\bconvocou|\bconvocada|\bgreve confirmada|\bservicos minimos decretad/.test(t)) return 'rumor';
   if (RE_ADIADA.test(t)) return 'adiada';
-  if (RE_DESCONVOCADA.test(t)) return 'desconvocada';
+  // «até 10 dias após o fim da greve» (reembolsos da CP) não é uma greve desconvocada
+  const semFimAdministrativo = t.replace(/\b(?:apos|depois d[eo]|ate(?:\s+\d+\s+dias)?(?:\s+apos)?)\s+(?:o\s+)?fim da greve\b/g, ' ');
+  if (RE_DESCONVOCADA.test(semFimAdministrativo)) return 'desconvocada';
   if (RE_FIM_ANTECIPADO.test(t)) {
     // «circulação retomada» também se diz de avarias e do fim da fase total: só conta se o mesmo texto falar de greve
     if (!/\bmais cedo\b/.test(t) && !/\bgreves?\b|\bparalisac/.test(t)) return null;

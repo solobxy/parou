@@ -782,6 +782,40 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
   return out;
 }
 
+/**
+ * O aviso oficial manda na existência da greve; se ele só diz o dia e o CES ou uma notícia confirmada
+ * traz a hora de madrugada («02h00 de dia 1 de janeiro»), essa hora aperta ou estica o fim.
+ */
+export function afinarFimOficialComFontes(alertas: CentralAlert[], noticias: NoticiaBruta[]): number {
+  let n = 0;
+  for (const a of alertas) {
+    if (a.tipo !== 'greve' || !a.end_datetime) continue;
+    if (/^Not[ií]cia\b/.test(String(a.source || ''))) continue;
+    const fimAtual = DateTime.fromISO(a.end_datetime, { zone: 'utc' }).setZone(ZONA);
+    if (!fimAtual.isValid || fimAtual.hour < 23) continue;
+    let melhor: DateTime | null = null;
+    for (const noticia of noticias) {
+      const texto = `${noticia.titulo}. ${noticia.resumo || ''}`;
+      if (!operadoresNoTitulo(`${noticia.titulo} ${noticia.resumo || ''}`).some((o) => semAcentos(o.nome) === semAcentos(a.operador))) continue;
+      const publicada = DateTime.fromISO(noticia.data, { zone: 'utc' });
+      if (!publicada.isValid) continue;
+      const hora = horaFimEscrita(texto, publicada);
+      if (!hora || hora.hour > 6) continue;
+      const inicio = DateTime.fromISO(a.start_datetime, { zone: 'utc' });
+      if (hora.toMillis() <= inicio.toMillis()) continue;
+      // só a madrugada a seguir ao último dia do aviso oficial
+      if (!hora.hasSame(fimAtual.plus({ days: 1 }), 'day') && !hora.hasSame(fimAtual, 'day')) continue;
+      if (!melhor || hora > melhor) melhor = hora;
+    }
+    if (melhor && melhor.toMillis() !== Date.parse(a.end_datetime)) {
+      a.end_datetime = melhor.toUTC().toISO()!;
+      a.last_update = new Date().toISOString();
+      n++;
+    }
+  }
+  return n;
+}
+
 /** Encerramentos, adiamentos e fins antecipados lidos nas notícias (para aplicar aos avisos já em memória). */
 export function encerramentosDasNoticias(noticias: NoticiaBruta[], agora: Date = new Date()): EncerramentoGreve[] {
   const agoraL = DateTime.fromJSDate(agora).setZone(ZONA);
