@@ -13,6 +13,7 @@ import { CATEGORIAS_AVISO, imagemDaCategoria, nomeDaCategoria, type CategoriaAvi
 import { partilharComImagens, podePartilharFicheiros } from '../utils/partilhaImagem';
 import { dadosDoCartaz, gerarCartaz, gerarCartazDeDados, nomeDoCartaz } from '../utils/cartazAviso';
 import { proximasFestas, type Festa } from '../utils/festas';
+import { urlHttpSeguro } from '../utils/urlHttpSeguro';
 
 // Painel só para o administrador. O WhatsApp não deixa programas publicarem em canais, por isso aqui
 // ficam os textos prontos para copiar e colar. Os avisos já publicados ficam lembrados neste telemóvel.
@@ -518,7 +519,7 @@ const CartaoAviso: React.FC<{
           </button>
         )}
         <button type="button" onClick={onPublicado} className={`${botao} bg-[#F4F4F2] hover:bg-[#E6E6E3] text-[#111111] border border-[#E6E6E3]`} data-teste="ja-publiquei">Já publiquei</button>
-        {a.source_url && <a href={a.source_url} target="_blank" rel="noopener noreferrer" className="h-11 px-2 inline-flex items-center gap-1 text-[13px] font-semibold text-[#4A4A4A] underline underline-offset-2">Ver fonte<ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /></a>}
+        {urlHttpSeguro(a.source_url) && <a href={urlHttpSeguro(a.source_url)!} target="_blank" rel="noopener noreferrer" className="h-11 px-2 inline-flex items-center gap-1 text-[13px] font-semibold text-[#4A4A4A] underline underline-offset-2">Ver fonte<ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /></a>}
       </div>
       {falhouPartilha && <p role="alert" className="mt-1.5 text-[13px] text-[#9F1D14]">Não deu para abrir a partilha. Guarda a imagem e copia o texto.</p>}
     </li>

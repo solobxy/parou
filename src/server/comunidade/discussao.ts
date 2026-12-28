@@ -12,6 +12,7 @@ import { base, emTransacao } from './baseDados';
 import { Conta, ErroConta, avatarDaLinha, contaEAdmin, contaPioneira, ganharPontos, medalhaPorDefeito } from './contas';
 import { problemaNoTexto } from './textoPublico';
 import { avatarOuPadrao, ConfigAvatar } from '../../utils/avatarCatalogo';
+import { caminhoImagemParou } from '../../utils/imagemParou';
 
 export const TIPOS_CONVERSA = ['queixa', 'pergunta', 'elogio', 'conversa', 'novidade', 'aviso'] as const;
 /** O que as pessoas podem escolher ao publicar ('novidade' e 'aviso' só saem da conta do Criador, por si sós) */
@@ -146,7 +147,7 @@ function imagensDe(bruto: unknown): string[] {
   if (!bruto) return [];
   try {
     const lista = JSON.parse(String(bruto));
-    return Array.isArray(lista) ? lista.filter((c) => typeof c === 'string' && /^\/(novidades|avisos)\/[a-z0-9._-]+\.(jpg|png|webp)$/i.test(c)).slice(0, 4) : [];
+    return Array.isArray(lista) ? lista.filter((c) => caminhoImagemParou(c)).slice(0, 4) : [];
   } catch { return []; }
 }
 

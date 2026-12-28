@@ -104,7 +104,7 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
     ).catch((e) => console.error('[Conta] Aviso de entrada não saiu:', e?.message || e));
   };
   setInterval(limparSessoesExpiradas, 3600_000).unref?.();
-  setTimeout(limparSessoesExpiradas, 30_000);
+  setTimeout(limparSessoesExpiradas, 30_000).unref?.();
   iniciarCopiasDeSeguranca();
   iniciarNovidadesAutomaticas();
   iniciarAvisosAutomaticos();
@@ -422,6 +422,7 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
     try {
       const conta = contaDoPedido(req, res);
       if (!dentroDoLimite(`comentario:${ipDe(req)}`, 10, 10 * 60_000)) return semLimite(res);
+      if (eRobo(req, res, { id: `comm-${Date.now().toString(36)}` })) return;
       res.status(201).json({ id: criarComentario(req.params.id, req.body?.texto, req.body?.nome, conta) });
     } catch (err) { erro(res, err); }
   });
@@ -457,6 +458,7 @@ export function registarRotasComunidade(app: Express, opcoes: { eAdmin: (req: Re
     try {
       const conta = contaDoPedido(req, res);
       if (!dentroDoLimite(`nova-resposta:${ipDe(req)}`, 40, 10 * 60_000)) return semLimite(res);
+      if (eRobo(req, res, { id: `res-${Date.now().toString(36)}` })) return;
       res.status(201).json({ id: responder(conta, req.params.id, req.body?.paiId, req.body?.texto) });
     } catch (err) { erro(res, err); }
   });

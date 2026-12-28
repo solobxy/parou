@@ -315,6 +315,7 @@ export const ReclamacoesView: React.FC<ReclamacoesViewProps> = ({
 
                     {/* New comment input */}
                     <form onSubmit={(e) => handleAddComment(e, item.id)} className="flex items-center gap-2 pt-1">
+                      <CampoIsco />
                       <input
                         type="text"
                         value={commentInputs[item.id] || ''}

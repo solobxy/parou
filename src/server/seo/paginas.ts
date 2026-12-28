@@ -37,6 +37,7 @@ import { respostaGreves } from '../../seo/respostaGreves';
 import { IDIOMAS, eIdioma, LOCALES, LANG_HTML, NOME_IDIOMA, type Idioma } from '../../i18n/linguas';
 import { fraseNova, GREVES_NOVAS } from './frasesNovas';
 import { GUIAS, TEXTOS, PASTA_GUIAS, caminhoGuia, caminhoGuias, guiaPorSlug, dadosDoGuia, numerosDe, pelaOrdemDoDia, textoDuracao, type Guia } from './guias';
+import { urlHttpSeguro } from '../../utils/urlHttpSeguro';
 const PASTAS_GUIAS = new Set(Object.values(PASTA_GUIAS));
 
 const SITE = 'https://parou.pt';
@@ -703,7 +704,7 @@ async function paginaGrevesNovas(l: (typeof LINGUAS_GUIAS)[number]): Promise<str
   const corpo = `<h1>${html(x.h1)}</h1><p class="sub resposta"><b>${html(resposta)}</b></p>
 <p class="sub">${html(x.sub(`${diaPorExtenso(agora)}, ${agora.toFormat('HH:mm')}`))}</p>
 <h2>${html(x.porOperador)}</h2><div class="grelha ops">${estados.map((s) => `<a href="/greves/${s.o.slug}"><b>${html(s.o.nome).replace('/', '/<wbr>')}</b><small>${LT(PILULA_GREVE[s.estado])}${s.dias ? ` · ${html(s.dias)}` : ''}</small></a>`).join('')}</div>
-${oficiais.length ? `<h2>${html(x.anunciadas)}</h2>${oficiais.map((g) => `<div class="cartao"><b>${html(g.operador || g.titulo)}</b><p class="nota" style="margin:4px 0 0">${html(diasCurtos(g))}${g.url ? ` · <a href="${html(g.url)}" rel="nofollow noopener" target="_blank">${html(x.aviso)}</a>` : ''}</p></div>`).join('')}` : ''}
+${oficiais.length ? `<h2>${html(x.anunciadas)}</h2>${oficiais.map((g) => { const url = urlHttpSeguro(g.url); return `<div class="cartao"><b>${html(g.operador || g.titulo)}</b><p class="nota" style="margin:4px 0 0">${html(diasCurtos(g))}${url ? ` · <a href="${html(url)}" rel="nofollow noopener" target="_blank">${html(x.aviso)}</a>` : ''}</p></div>`; }).join('')}` : ''}
 <h2>${html(x.minimos)}</h2><p>${html(x.minimosTexto)}</p>
 <p><a class="btn laranja" href="/">${L('', 'Open PAROU')}</a></p>
 <h2>${L('', 'Questions')}</h2><details><summary>${html(x.qAlterna)}</summary><div class="dentro"><p>${html(x.rAlterna)}</p></div></details>
@@ -1920,14 +1921,15 @@ function cartaoGreve(g: GreveResumo): string {
   const selo = g.tipo === 'constrangimento'
     ? `<span class="estado" style="background:#F4F4F2;color:#111111">${L('Plenário / possíveis constrangimentos', 'Staff meeting / possible disruption', 'Betriebsversammlung / mögliche Einschränkungen', 'Assemblée du personnel / perturbations possibles')}</span> `
     : '';
-  return `<div class="cartao">${selo}<b>${html(g.titulo)}</b><p class="nota" style="margin:4px 0">${[g.operador ? html(g.operador) : '', datas.filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p>${extra}${g.resumo ? `<p style="margin:6px 0 0">${html(g.resumo)}</p>` : ''}${g.url ? `<p class="nota" style="margin:6px 0 0"><a href="${html(g.url)}" rel="nofollow noopener" target="_blank">${g.origem === 'noticia' ? html(g.fonte) : L('Ver no site do operador', "See on the operator's website", 'Auf der Website des Verkehrsunternehmens ansehen', 'Voir sur le site de l\'opérateur')}</a></p>` : ''}</div>`;
+  const url = urlHttpSeguro(g.url);
+  return `<div class="cartao">${selo}<b>${html(g.titulo)}</b><p class="nota" style="margin:4px 0">${[g.operador ? html(g.operador) : '', datas.filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p>${extra}${g.resumo ? `<p style="margin:6px 0 0">${html(g.resumo)}</p>` : ''}${url ? `<p class="nota" style="margin:6px 0 0"><a href="${html(url)}" rel="nofollow noopener" target="_blank">${g.origem === 'noticia' ? html(g.fonte) : L('Ver no site do operador', "See on the operator's website", 'Auf der Website des Verkehrsunternehmens ansehen', 'Voir sur le site de l\'opérateur')}</a></p>` : ''}</div>`;
 }
 /** Plenários e "possíveis constrangimentos": à parte das greves, sem o selo de greve */
 function seccaoConstrangimentos(lista: GreveResumo[]): string {
   if (!lista.length) return '';
   return `<h2>${L('Plenários e possíveis constrangimentos', 'Staff meetings and possible disruption', 'Betriebsversammlungen und mögliche Einschränkungen', 'Assemblées du personnel et perturbations possibles')}</h2><p class="nota">${L('Não são greves: o serviço continua, mas pode haver atrasos ou viagens suprimidas durante algumas horas.', 'These are not strikes: service continues, but there may be delays or cancelled trips for a few hours.', 'Das sind keine Streiks: Der Betrieb läuft weiter, aber es kann einige Stunden lang Verspätungen oder Ausfälle geben.', 'Ce ne sont pas des grèves : le service continue, mais il peut y avoir des retards ou des voyages supprimés pendant quelques heures.')}</p>${lista.map(cartaoGreve).join('')}`;
 }
-const linhaNoticiaGreve = (g: GreveResumo) => `<li><a href="${html(g.url)}" rel="nofollow noopener" target="_blank"><span class="t">${html(g.titulo)}<small>${html(g.fonte)}${g.publicada ? ` · ${quandoHtml(g.publicada)}` : ''}</small></span></a></li>`;
+const linhaNoticiaGreve = (g: GreveResumo) => { const url = urlHttpSeguro(g.url); const corpo = `<span class="t">${html(g.titulo)}<small>${html(g.fonte)}${g.publicada ? ` · ${quandoHtml(g.publicada)}` : ''}</small></span>`; return url ? `<li><a href="${html(url)}" rel="nofollow noopener" target="_blank">${corpo}</a></li>` : `<li>${corpo}</li>`; };
 
 async function paginaGrevesOperador(o: OperadorGreve): Promise<string> {
   const { greves, completo } = await grevesPartilhadas();

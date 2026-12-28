@@ -12,6 +12,7 @@ import { t, tn, LOCALE } from '../i18n';
 import type { RouteLeg, TransitRouteOption } from '../types/perto';
 import { minutosDaViagem } from '../utils/escolhaOpcoes';
 import { corDaLinha as corMarcaDaLinha } from '../data/coresOperadores';
+import { urlHttpSeguro } from '../utils/urlHttpSeguro';
 
 /** "450 metros", "1,3 km" */
 function textoDistancia(metros: number): string {
@@ -305,8 +306,8 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
                                     : t('Greve na {o}: este troço funciona, com menos viagens.', { o: leg.greve.operador }))
                                   : t('Greve na {o} à hora desta viagem: pode não circular.', { o: leg.greve.operador })}
                             </span>
-                            {leg.greve.url && (
-                              <a href={leg.greve.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 min-h-[40px] -mb-2 font-semibold underline underline-offset-2 decoration-[#6B6B6B] hover:decoration-[#111111] rounded-[4px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]">
+                            {urlHttpSeguro(leg.greve.url) && (
+                              <a href={urlHttpSeguro(leg.greve.url)!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 min-h-[40px] -mb-2 font-semibold underline underline-offset-2 decoration-[#6B6B6B] hover:decoration-[#111111] rounded-[4px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]">
                                 {leg.greve.noticia ? t('Ver notícia') : t('Aviso oficial')}
                                 <ArrowUpRight className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" />
                               </a>
