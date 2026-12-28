@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avisoGreveOficial, encerramentosDasNoticias, grevesDasNoticias } from '../src/server/grevesNoticias';
-import { aplicarEncerramentos, classificarCiclo, confirmacaoSuficiente } from '../src/server/cicloGreves';
+import { aplicarEncerramentos, classificarCiclo, confirmacaoSuficiente, eAlertaDeNoticia, eAlertaOficial } from '../src/server/cicloGreves';
 import { greveDoTroco, grevesDosAvisos } from '../src/server/grevesPlaneador';
 
 const lx = (s: string) => Date.parse(`${s}:00Z`);
@@ -100,13 +100,95 @@ test('ciclo: o aviso oficial do operador manda sobre a notícia', () => {
 });
 
 test('ciclo: uma notícia não desfaz o aviso oficial ainda publicado', () => {
-  const agora = new Date('2026-12-28T12:00:00Z');
+  const agora = new Date('2026-12-28T19:00:00Z');
   const oficial: any = {
     id: 'oficial-greve-carris-2026-12-30', tipo: 'greve', status: 'Futuro', operador: 'Carris',
     título: 'Pré-aviso de greve', descrição: '', start_datetime: '2026-12-30T00:00:00.000Z', end_datetime: '2026-12-30T23:59:59.999Z',
+    published_datetime: '2026-12-22T10:00:00.000Z',
     source: 'Operadores — avisos oficiais', source_url: 'https://www.carris.pt/greve',
   };
   const chamada = { titulo: 'Greve da Carris desconvocada', resumo: '', data: '2026-12-28T18:00:00.000Z', url: 'https://publico/x', fonte: 'Público' };
   aplicarEncerramentos([oficial], encerramentosDasNoticias([chamada] as any, agora), agora);
   assert.equal(oficial.status, 'Futuro', 'o operador ainda não desconvocou no site');
+});
+
+test('ciclo: a fonte das notícias começa por «Notícia — »; a notícia mexe no aviso de notícia e não no oficial', () => {
+  const agora = new Date('2026-12-28T19:00:00Z');
+  const noticia = grevesDasNoticias([{ titulo: 'Carris: pré-aviso de greve para 30 de dezembro', resumo: '', data: '2026-12-20T09:00:00.000Z', url: 'https://rtp/carris', fonte: 'RTP Notícias' }] as any, agora)[0];
+  assert.ok(noticia);
+  assert.match(noticia.source, /^Notícia — /);
+  assert.equal(eAlertaDeNoticia(noticia.source), true);
+  assert.equal(eAlertaOficial(noticia), false);
+  assert.equal(eAlertaDeNoticia('Operadores — avisos oficiais'), false);
+  assert.equal(eAlertaOficial({ source: 'Operadores — avisos oficiais' }), true);
+  assert.equal(eAlertaOficial({ source: 'CP — avisos oficiais' }), true);
+  assert.equal(eAlertaOficial({ source: 'Carris Metropolitana (GTFS-RT)' }), true);
+  const oficial: any = { ...noticia, id: 'oficial', source: 'Operadores — avisos oficiais', published_datetime: '2026-12-20T09:00:00.000Z' };
+  const chamada = { titulo: 'Greve da Carris de 30 de dezembro desconvocada', resumo: '', data: '2026-12-28T18:00:00.000Z', url: 'https://publico/c', fonte: 'Público' };
+  const news = { ...noticia };
+  aplicarEncerramentos([news], encerramentosDasNoticias([chamada] as any, agora), agora);
+  aplicarEncerramentos([oficial], encerramentosDasNoticias([chamada] as any, agora), agora);
+  assert.equal(news.status, 'Cancelado');
+  assert.equal(oficial.status, 'Futuro');
+});
+
+test('ciclo: Metro do Porto — «retoma circulação após greve total» não acaba a fase parcial até 9 de janeiro', () => {
+  const alerta: any = {
+    id: 'noticia-greve-metro-do-porto-2026-12-31', tipo: 'greve', status: 'Futuro', operador: 'Metro do Porto',
+    título: 'Greve no Metro do Porto', descrição: '', source: 'Notícia — Observador', source_url: 'https://obs/mp',
+    start_datetime: '2026-12-31T04:00:00.000Z', end_datetime: '2027-01-09T04:00:00.000Z',
+    published_datetime: '2026-12-14T18:00:00.000Z',
+    greve_total: [['2026-12-31T04:00:00.000Z', '2027-01-02T04:00:00.000Z']],
+  };
+  const jn = { titulo: 'Metro do Porto retoma circulação após greve total', resumo: 'A circulação foi retomada após a greve total.', data: '2027-01-02T10:00:00.000Z', url: 'https://jn/retoma', fonte: 'Jornal de Notícias' };
+  const rtp = { ...jn, url: 'https://rtp/retoma', fonte: 'RTP Notícias' };
+  aplicarEncerramentos([alerta], encerramentosDasNoticias([jn, rtp] as any, new Date('2027-01-02T12:00:00Z')), new Date('2027-01-02T12:00:00Z'));
+  assert.equal(alerta.end_datetime, '2027-01-09T04:00:00.000Z');
+  assert.equal(alerta.status, 'Futuro');
+  assert.equal(alerta.encerrada_por, undefined);
+});
+
+test('ciclo: desconvocação de há 30 dias não cancela uma greve nova', () => {
+  const agora = new Date('2026-12-28T12:00:00Z');
+  const nova = grevesDasNoticias([{ titulo: 'Carris: pré-aviso de greve para 30 de dezembro', resumo: '', data: '2026-12-20T09:00:00.000Z', url: 'https://rtp/nova', fonte: 'RTP Notícias' }] as any, agora);
+  assert.equal(nova.length, 1);
+  const antiga = { titulo: 'Greve da Carris desconvocada', resumo: 'O sindicato desconvocou a greve.', data: '2026-11-28T10:00:00.000Z', url: 'https://publico/antiga', fonte: 'Público' };
+  const vivos = nova.map((a) => ({ ...a }));
+  aplicarEncerramentos(vivos, encerramentosDasNoticias([antiga] as any, agora), agora);
+  assert.equal(vivos[0].status, 'Futuro');
+  assert.equal(grevesDasNoticias([
+    { titulo: 'Carris: pré-aviso de greve para 30 de dezembro', resumo: '', data: '2026-12-20T09:00:00.000Z', url: 'https://rtp/nova', fonte: 'RTP Notícias' },
+    antiga,
+  ] as any, agora).length, 1);
+});
+
+test('ciclo: «circulação retomada após avaria» não mexe numa greve', () => {
+  const agora = new Date('2026-12-30T12:00:00Z');
+  const g = grevesDasNoticias([{ titulo: 'Carris: pré-aviso de greve para 30 de dezembro', resumo: '', data: '2026-12-20T09:00:00.000Z', url: 'https://rtp/c', fonte: 'RTP Notícias' }] as any, agora)[0];
+  const avaria = { titulo: 'Metro de Lisboa: circulação retomada após avaria', resumo: 'A circulação na Linha Azul foi retomada após avaria.', data: '2026-12-30T11:00:00.000Z', url: 'https://rtp/avaria', fonte: 'RTP Notícias' };
+  assert.equal(classificarCiclo(`${avaria.titulo}. ${avaria.resumo}`), null);
+  assert.equal(encerramentosDasNoticias([avaria] as any, agora).length, 0);
+  const vivos = [{ ...g }];
+  aplicarEncerramentos(vivos, encerramentosDasNoticias([avaria] as any, agora), agora);
+  assert.equal(vivos[0].status, g.status);
+  assert.equal(vivos[0].end_datetime, g.end_datetime);
+});
+
+test('ciclo: duas greves do mesmo operador e desconvocação sem data — ambíguo, nenhuma é tocada', () => {
+  const agora = new Date('2026-12-28T19:00:00Z');
+  const a: any = {
+    id: 'g1', tipo: 'greve', status: 'Futuro', operador: 'Carris', título: 'Greve 30', descrição: '',
+    start_datetime: '2026-12-30T00:00:00.000Z', end_datetime: '2026-12-30T23:59:59.999Z',
+    published_datetime: '2026-12-20T09:00:00.000Z', source: 'Notícia — RTP Notícias', source_url: 'https://rtp/1', last_update: agora.toISOString(),
+  };
+  const b: any = {
+    ...a, id: 'g2', título: 'Greve 2 jan', start_datetime: '2027-01-02T00:00:00.000Z', end_datetime: '2027-01-02T23:59:59.999Z',
+    published_datetime: '2026-12-21T09:00:00.000Z', source_url: 'https://rtp/2',
+  };
+  const chamada = { titulo: 'Greve da Carris desconvocada', resumo: '', data: '2026-12-28T18:00:00.000Z', url: 'https://publico/amb', fonte: 'Público' };
+  aplicarEncerramentos([a, b], encerramentosDasNoticias([chamada] as any, agora), agora);
+  assert.equal(a.status, 'Futuro');
+  assert.equal(b.status, 'Futuro');
+  assert.equal(a.encerrada_por, undefined);
+  assert.equal(b.encerrada_por, undefined);
 });

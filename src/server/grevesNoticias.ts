@@ -23,6 +23,13 @@ import {
   type EncerramentoGreve,
 } from './cicloGreves';
 
+function janelaCandidatoPerto(c: { inicio: DateTime; fim: DateTime }, publicada: DateTime): boolean {
+  const diaIni = publicada.setZone(ZONA).startOf('day');
+  const diaFim = publicada.setZone(ZONA).endOf('day');
+  if (c.inicio <= diaFim && c.fim >= diaIni) return true;
+  return c.inicio >= publicada && c.inicio.diff(publicada, 'days').days <= 7;
+}
+
 const ZONA = 'Europe/Lisbon';
 const UA = 'PAROU.PT/AlertCenter/2.0 (+https://parou.pt)';
 
@@ -563,6 +570,7 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
   const candidatos = new Map<string, { n: NoticiaBruta; operador: typeof OPERADORES[0]; dias: DateTime[]; inicio: DateTime; fim: DateTime; fontes: Set<string>; vago: boolean; textos: string[]; segura: boolean; espec: number; publicada: DateTime }>();
   const anuladas = new Set<string>();
   const adiadasPara = new Map<string, string>();
+  const encerramentosSemData: Array<{ operador: string; publicada: DateTime }> = [];
   const ordenadas = [...noticias].sort((a, b) => {
     const pa = PRIORIDADE.indexOf(a.fonte), pb = PRIORIDADE.indexOf(b.fonte);
     return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb) || String(a.data).localeCompare(String(b.data));
@@ -605,11 +613,11 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
         const nova = novaDataAdiada(texto, publicada);
         const originais = dias.filter((d) => !nova || d.toISODate() !== nova.toISODate());
         for (const d of originais) anuladas.add(`${operador.nome}|${d.toISODate()}`);
-        if (!originais.length) anuladas.add(`${operador.nome}|*`);
+        if (!originais.length) encerramentosSemData.push({ operador: operador.nome, publicada });
         if (nova) { dias = [nova]; adiadasPara.set(operador.nome, nova.toISODate()!); }
         else continue;
       } else if (!dias.length) {
-        if (anulada) anuladas.add(`${operador.nome}|*`);
+        if (anulada) encerramentosSemData.push({ operador: operador.nome, publicada });
         continue;
       }
       if (anulada) { for (const d of dias) anuladas.add(`${operador.nome}|${d.toISODate()}`); continue; }
@@ -672,7 +680,21 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
     if (c.fontes.size < 2 && !c.segura && ![...c.fontes].some(eFonteCredivel)) continue;
     const novaAdiada = adiadasPara.get(c.operador.nome);
     if (novaAdiada && c.dias[0].toISODate() === novaAdiada) { /* a data nova da greve adiada fica */ }
-    else if (anuladas.has(`${c.operador.nome}|*`) || c.dias.some((d) => anuladas.has(`${c.operador.nome}|${d.toISODate()}`))) continue;
+    else if (c.dias.some((d) => anuladas.has(`${c.operador.nome}|${d.toISODate()}`))) continue;
+    else {
+      const semData = encerramentosSemData.filter((e) => e.operador === c.operador.nome);
+      let cancelar = false;
+      for (const e of semData) {
+        const mesmos = [...porOperador.values()].flat().filter((x) => x.operador.nome === c.operador.nome);
+        const candidatos = mesmos.filter((x) => x.publicada <= e.publicada && janelaCandidatoPerto(x, e.publicada));
+        if (candidatos.length > 1) {
+          console.warn(`[Greves nas notícias] desconvocação sem data ambígua (${c.operador.nome}): ${candidatos.length} greves; nenhuma sai`);
+          continue;
+        }
+        if (candidatos.length === 1 && candidatos[0] === c) cancelar = true;
+      }
+      if (cancelar) continue;
+    }
     // aviso oficial do mesmo operador que cobre o mesmo dia: fica o oficial (e se o operador o cancelou, a notícia também não
     // volta a pôr a greve)
     const coberto = oficiais.some((a) => a.tipo === 'greve' && semAcentos(a.operador) === semAcentos(c.operador.nome)
@@ -790,6 +812,7 @@ export function encerramentosDasNoticias(noticias: NoticiaBruta[], agora: Date =
         url: n.url,
         publicada: n.data,
         oficial: FONTES_DE_QUEM_CONVOCA.has(n.fonte),
+        texto,
       });
     }
   }

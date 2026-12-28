@@ -40,6 +40,16 @@ export function eFonteOficialGreve(fonte: string): boolean {
   return /operador|avisos oficiais|gtfs-rt|tml go hub|metro do porto|carris metropolitana|cp —|tub —/i.test(f);
 }
 
+/** Avisos tirados das notícias: `source` começa sempre por «Notícia — » (ver grevesDasNoticias). */
+export function eAlertaDeNoticia(source: string): boolean {
+  return /^Not[ií]cia\b/.test(String(source || '').trim());
+}
+
+/** Aviso oficial (operador, GTFS-RT, CES…): uma notícia nunca o desfaz. */
+export function eAlertaOficial(a: Pick<CentralAlert, 'source'>): boolean {
+  return !eAlertaDeNoticia(a.source);
+}
+
 /** Rumores, opinião e ameaças: não são uma greve confirmada */
 export const RE_RUMOR = /\bpossive(?:l|is) greves?\b|\bameaca(?:m|r)?(?: de)? greve\b|\bameaca\b.{0,40}\bgreve|\bpondera(?:m)? (?:fazer |convocar )?(?:uma )?greve|\bpode(?:m)? (?:haver|vir a haver) greve|\badmite(?:m)? (?:uma )?greve|\bnao esta descartad|\bhipotese de greve|\brumor(?:es)? de greve|\bpodera(?:o)? (?:haver|fazer) greve|\bsem confirmacao\b|\bnao confirmad/;
 
@@ -59,7 +69,11 @@ export function classificarCiclo(texto: string): TipoCiclo {
   if (RE_RUMOR.test(t) && !/\bpre-?aviso de greve|\bconvocam|\bconvocou|\bconvocada|\bgreve confirmada|\bservicos minimos decretad/.test(t)) return 'rumor';
   if (RE_ADIADA.test(t)) return 'adiada';
   if (RE_DESCONVOCADA.test(t)) return 'desconvocada';
-  if (RE_FIM_ANTECIPADO.test(t)) return /\bmais cedo\b|\b\d{1,2}h/.test(t) ? 'terminou_cedo' : 'normalizada';
+  if (RE_FIM_ANTECIPADO.test(t)) {
+    // «circulação retomada» também se diz de avarias e do fim da fase total: só conta se o mesmo texto falar de greve
+    if (!/\bmais cedo\b/.test(t) && !/\bgreves?\b|\bparalisac/.test(t)) return null;
+    return /\bmais cedo\b|\b\d{1,2}h/.test(t) ? 'terminou_cedo' : 'normalizada';
+  }
   return null;
 }
 
@@ -172,12 +186,16 @@ export interface EncerramentoGreve {
   url: string;
   publicada: string;
   oficial: boolean;
+  /** Texto da notícia ou do aviso, para distinguir «retoma após greve total» de um fim verdadeiro */
+  texto?: string;
 }
 
 const normOp = (s: string) => semAcentosCiclo(s);
+const SETE_DIAS_MS = 7 * 86_400_000;
+const TRES_HORAS_MS = 3 * 3_600_000;
 
 function alertaCobreDias(a: CentralAlert, dias: string[]): boolean {
-  if (!dias.length || dias.includes('*')) return a.status === 'Ativo' || a.status === 'Futuro';
+  if (!dias.length || dias.includes('*')) return false;
   const inicio = DateTime.fromISO(a.start_datetime, { zone: 'utc' }).setZone(ZONA).startOf('day');
   const fim = a.end_datetime ? DateTime.fromISO(a.end_datetime, { zone: 'utc' }).setZone(ZONA) : inicio.endOf('day');
   return dias.some((d) => {
@@ -186,23 +204,115 @@ function alertaCobreDias(a: CentralAlert, dias: string[]): boolean {
   });
 }
 
+function vistoEm(a: CentralAlert): number {
+  const p = Date.parse(a.published_datetime || '');
+  if (Number.isFinite(p)) return p;
+  const u = Date.parse(a.last_update || '');
+  return Number.isFinite(u) ? u : Date.parse(a.start_datetime);
+}
+
+/** Janela do aviso cruza o dia da publicação, ou começa nos 7 dias seguintes. */
+export function janelaPertoDaPublicacao(a: CentralAlert, publicadaIso: string): boolean {
+  const pub = DateTime.fromISO(publicadaIso, { zone: 'utc' }).setZone(ZONA);
+  if (!pub.isValid) return false;
+  const inicio = Date.parse(a.start_datetime);
+  const fim = a.end_datetime ? Date.parse(a.end_datetime) : inicio + 86_400_000;
+  if (!Number.isFinite(inicio) || !Number.isFinite(fim)) return false;
+  const diaIni = pub.startOf('day').toMillis();
+  const diaFim = pub.endOf('day').toMillis();
+  if (inicio <= diaFim && fim >= diaIni) return true;
+  return inicio >= pub.toMillis() && inicio - pub.toMillis() <= SETE_DIAS_MS;
+}
+
+function fronteirasDoOperador(alertas: CentralAlert[], operador: string): number[] {
+  const out: number[] = [];
+  for (const a of alertas) {
+    if (a.tipo !== 'greve' || normOp(a.operador) !== normOp(operador)) continue;
+    const s = Date.parse(a.start_datetime);
+    const e = a.end_datetime ? Date.parse(a.end_datetime) : NaN;
+    if (Number.isFinite(s)) out.push(s);
+    if (Number.isFinite(e)) out.push(e);
+    for (const par of a.greve_total || []) {
+      const x = Date.parse(par[0]), y = Date.parse(par[1]);
+      if (Number.isFinite(x)) out.push(x);
+      if (Number.isFinite(y)) out.push(y);
+    }
+  }
+  return out;
+}
+
+function coincideFronteira(quandoMs: number, fronteiras: number[]): boolean {
+  return fronteiras.some((f) => Math.abs(quandoMs - f) <= TRES_HORAS_MS);
+}
+
+function diaTemFronteira(publicadaIso: string, fronteiras: number[]): boolean {
+  const pub = DateTime.fromISO(publicadaIso, { zone: 'utc' }).setZone(ZONA);
+  if (!pub.isValid) return false;
+  const dia = pub.toISODate();
+  return fronteiras.some((f) => DateTime.fromMillis(f, { zone: ZONA }).toISODate() === dia);
+}
+
+function candidatosDoEncerramento(alertas: CentralAlert[], e: EncerramentoGreve): CentralAlert[] {
+  const pubMs = Date.parse(e.publicada);
+  const semData = !e.dias.length || e.dias.includes('*');
+  const out: CentralAlert[] = [];
+  for (const a of alertas) {
+    if (a.tipo !== 'greve' || (a.status !== 'Ativo' && a.status !== 'Futuro')) continue;
+    if (normOp(a.operador) !== normOp(e.operador)) continue;
+    if (!e.oficial && eAlertaOficial(a)) continue;
+    if (semData) {
+      if (!(vistoEm(a) <= pubMs)) continue;
+      if (!janelaPertoDaPublicacao(a, e.publicada)) continue;
+    } else if (e.tipo === 'adiada' && e.novoInicio) {
+      if (a.status !== 'Futuro' && !alertaCobreDias(a, e.dias)) continue;
+    } else if (!alertaCobreDias(a, e.dias)) continue;
+    out.push(a);
+  }
+  return out;
+}
+
 /**
  * Aplica desconvocação, adiamento ou fim antecipado aos avisos em memória.
  * Uma notícia não desfaz um aviso oficial ainda publicado; o operador desfaz qualquer fonte.
+ * Encerramento sem data só mexe num aviso que já existia, e em nenhum se houver mais do que um candidato.
  */
 export function aplicarEncerramentos(alertas: Iterable<CentralAlert>, encerramentos: EncerramentoGreve[], agora: Date = new Date()): number {
   let n = 0;
   const agoraMs = agora.getTime();
+  const lista = [...alertas];
+  const normalizadas = encerramentos.filter((e) => e.tipo === 'normalizada');
   for (const e of encerramentos) {
-    for (const a of alertas) {
-      if (a.tipo !== 'greve' || (a.status !== 'Ativo' && a.status !== 'Futuro')) continue;
-      if (normOp(a.operador) !== normOp(e.operador)) continue;
-      const oficial = eFonteOficialGreve(a.source) || !/^Not[ií]cia/.test(String(a.source || ''));
-      if (!e.oficial && oficial) continue;
-      // adiamento: a notícia pode só trazer a data nova; mexe na greve ainda por começar desse operador
-      if (e.tipo === 'adiada' && e.novoInicio) {
-        if (a.status !== 'Futuro' && !alertaCobreDias(a, e.dias)) continue;
-      } else if (!alertaCobreDias(a, e.dias)) continue;
+    if (e.tipo === 'normalizada' && !e.oficial) {
+      const colegas = new Set(normalizadas.filter((x) => normOp(x.operador) === normOp(e.operador) && eFonteCredivel(x.fonte)).map((x) => x.fonte));
+      if (colegas.size < 2) {
+        console.warn(`[Ciclo greves] «circulação retomada» de uma só fonte (${e.fonte}, ${e.operador}): fica só informativo`);
+        continue;
+      }
+    }
+    const candidatos = candidatosDoEncerramento(lista, e);
+    const semData = !e.dias.length || e.dias.includes('*');
+    if (semData && candidatos.length !== 1) {
+      if (candidatos.length > 1) console.warn(`[Ciclo greves] encerramento sem data ambíguo (${e.operador}, ${e.url}): ${candidatos.length} avisos; nenhum é alterado`);
+      continue;
+    }
+    const fronteiras = fronteirasDoOperador(lista, e.operador);
+    for (const a of candidatos) {
+      if (e.tipo === 'normalizada') {
+        const pubMs = Date.parse(e.publicada);
+        const fimMs = e.fim ? Date.parse(e.fim) : pubMs;
+        if (coincideFronteira(pubMs, fronteiras) || coincideFronteira(fimMs, fronteiras) || diaTemFronteira(e.publicada, fronteiras)) {
+          console.warn(`[Ciclo greves] «normalizada» coincide com a fronteira de uma fase (${e.operador}, ${e.url}): o aviso mantém o fim`);
+          continue;
+        }
+        // notícia: só a parte do dia corrente de um aviso que já tinha começado
+        if (!e.oficial) {
+          const inicio = Date.parse(a.start_datetime);
+          const diaPub = DateTime.fromISO(e.publicada, { zone: 'utc' }).setZone(ZONA).startOf('day');
+          if (inicio > diaPub.endOf('day').toMillis()) continue;
+          const fimAviso = a.end_datetime ? Date.parse(a.end_datetime) : inicio;
+          if (fimAviso > diaPub.endOf('day').toMillis()) continue;
+        }
+      }
       a.encerrada_por = e.url;
       a.last_update = agora.toISOString();
       if (e.tipo === 'adiada' && e.novoInicio) {
@@ -223,7 +333,6 @@ export function aplicarEncerramentos(alertas: Iterable<CentralAlert>, encerramen
         n++;
         continue;
       }
-      // desconvocada / cancelada / acordo
       if (Date.parse(a.start_datetime) > agoraMs) a.status = 'Cancelado';
       else {
         a.end_datetime = agora.toISOString();
