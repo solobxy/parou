@@ -5,7 +5,8 @@ import {
   queryNextByLineForStop,
   queryLastByLineForStop,
   getActiveServiceIds, 
-  getMaxStopSequence, 
+  getMaxStopSequence,
+  aindaHaEntradaDepois,
   getFrequenciesForTrip,
   RawDepartureRow,
   getAllFeeds,
@@ -21,7 +22,8 @@ import { getFeedTimezone } from './dadosProntos';
 import { podarMapa } from './cacheLimitada';
 import { minutosAte } from '../utils/minutos';
 import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
-import { eChegadaAoPosteSeguinteDoMesmoSitio } from './chegadaTerminal';
+import { eChegadaAoPosteSeguinteDoMesmoSitio, mesmoSitio } from './chegadaTerminal';
+import { letreiroEEstaParagem } from './cmChegadas';
 import { horarioDaParagem, idLinhaDaApp, idParagemDaApp } from './horarioFeed';
 
 /** Sem destino no horário do operador (Próximo em Faro, Carris 51E): o nome da última paragem da viagem, em vez de «Destino terminal» */
@@ -47,18 +49,48 @@ export function limparDestino(txt: string): string {
   }
   return d;
 }
-function destinoDaViagem(tripId: string, headsign?: string | null): string {
-  if (headsign && String(headsign).trim()) return limparDestino(String(headsign)) || String(headsign);
+function destinoDaViagem(tripId: string, headsign?: string | null, nomeParagem?: string | null, stopSequence?: number | null): string {
+  const bruto = headsign && String(headsign).trim() ? (limparDestino(String(headsign)) || String(headsign)) : '';
+  const naOrigem = stopSequence == null || Number(stopSequence) <= 2;
+  const circularNaPartida = (dest: string) => Boolean(dest && nomeParagem && naOrigem && (mesmoSitio(dest, nomeParagem) || letreiroEEstaParagem(dest, nomeParagem)));
+  const destinoCircular = () => {
+    const meio = paragemDoMeio(tripId);
+    if (meio && nomeParagem && !mesmoSitio(meio, nomeParagem)) return limparDestino(meio) || meio;
+    return 'Circular';
+  };
+  if (circularNaPartida(bruto)) return destinoCircular();
+  if (bruto) return bruto;
   const c = destinoPorViagem.get(tripId);
-  if (c !== undefined) return c || 'Destino terminal';
+  let nome = c;
+  if (nome === undefined) {
+    try {
+      nome = String((getDatabase().prepare(`SELECT s.stop_name AS n FROM stop_times st JOIN stops s ON s.stop_id = st.stop_id
+        WHERE st.trip_id = ? ORDER BY st.stop_sequence DESC LIMIT 1`).get(tripId) as { n?: string } | undefined)?.n || '').trim();
+    } catch { nome = ''; }
+    destinoPorViagem.set(tripId, nome);
+    podarMapa(destinoPorViagem, 5000);
+  }
+  const dest = limparDestino(nome || '') || nome || 'Destino terminal';
+  if (circularNaPartida(dest)) return destinoCircular();
+  return dest;
+}
+
+const meioPorViagem = new Map<string, string>();
+registerCacheClearCallback(() => meioPorViagem.clear());
+
+/** Paragem a meio da viagem (circulares: o letreiro é o próprio terminal). */
+function paragemDoMeio(tripId: string): string {
+  const visto = meioPorViagem.get(tripId);
+  if (visto !== undefined) return visto;
   let nome = '';
   try {
-    nome = String((getDatabase().prepare(`SELECT s.stop_name AS n FROM stop_times st JOIN stops s ON s.stop_id = st.stop_id
-      WHERE st.trip_id = ? ORDER BY st.stop_sequence DESC LIMIT 1`).get(tripId) as { n?: string } | undefined)?.n || '').trim();
+    const rows = getDatabase().prepare(`SELECT s.stop_name AS n FROM stop_times st JOIN stops s ON s.stop_id = CASE WHEN st.stop_id LIKE 'cmh:%' THEN 'cm:' || substr(st.stop_id, 5) ELSE st.stop_id END
+      WHERE st.trip_id = ? ORDER BY st.stop_sequence`).all(tripId) as Array<{ n?: string }>;
+    if (rows.length >= 3) nome = String(rows[Math.floor(rows.length / 2)]?.n || '').trim();
   } catch { nome = ''; }
-  destinoPorViagem.set(tripId, nome);
-  podarMapa(destinoPorViagem, 5000);
-  return limparDestino(nome) || 'Destino terminal';
+  meioPorViagem.set(tripId, nome);
+  podarMapa(meioPorViagem, 5000);
+  return nome;
 }
 
 /**
@@ -298,7 +330,7 @@ export class DepartureEngine {
           route_short_name: row.route_short_name || row.route_id,
           route_long_name: row.route_long_name || '',
           route_color: corDaLinha({ feedId: row.feed_id, routeColor: row.route_color, lineCode: row.route_short_name, lineName: row.route_long_name }),
-          headsign: destinoDaViagem(row.trip_id, row.trip_headsign),
+          headsign: destinoDaViagem(row.trip_id, row.trip_headsign, stop.name, row.stop_sequence),
           operator_name: feed?.operator_name || feedId.toUpperCase(),
           feed_id: row.feed_id,
           stop_id: row.stop_id,
@@ -335,12 +367,6 @@ export class DepartureEngine {
         return cached.data;
       }
     }
-    // 1. Timezone Europe/Lisbon using Luxon
-    const lisbonNow = (typeof nowInput === 'string' ? DateTime.fromISO(nowInput) : DateTime.fromJSDate(nowInput))
-      .setZone(LISBON_ZONE);
-
-    const nowEpochSecs = Math.floor(lisbonNow.toSeconds());
-
     // 2. Resolve unified stop
     let stop: UnifiedStop | null = null;
     if (typeof stopParam === 'string') {
@@ -348,6 +374,13 @@ export class DepartureEngine {
     } else {
       stop = stopParam;
     }
+
+    // Hora local da paragem: Açores = Atlantic/Azores; o resto, Lisboa (Madeira incluída)
+    const zonaParagem = stop && stop.lon < -20 && stop.lat > 36.5 && stop.lat < 40 ? 'Atlantic/Azores' : LISBON_ZONE;
+    const lisbonNow = (typeof nowInput === 'string' ? DateTime.fromISO(nowInput) : DateTime.fromJSDate(nowInput))
+      .setZone(zonaParagem);
+
+    const nowEpochSecs = Math.floor(lisbonNow.toSeconds());
 
     if (!stop) {
       return {
@@ -451,12 +484,15 @@ export class DepartureEngine {
         if (umaPorLinha) rawRows.push(...queryNextByLineForStop(feedId, stopHorario, idsServico, minSecs, maxSecs));
 
         for (const row of rawRows) {
-          // A API em direto da CM não traz pickup_type e mostra estas passagens (Cais do Sodré Metro, 3708).
-          // No GTFS vêm a 1; o fim da carreira continua a sair pela última sequência.
-          if (row.pickup_type === 1 && row.feed_id !== 'cmh') continue;
+          // pickup_type 1 = não se entra. Na CM só se mantém a meio, quando ainda há embarque mais à frente
+          // (Cais do Sodré Metro 060451 é o fim: sequência 53, pickup 1, e a 54 já não deixa entrar).
+          if (row.pickup_type === 1 && (row.feed_id !== 'cmh' || !aindaHaEntradaDepois(row.trip_id, row.stop_sequence))) continue;
 
           const maxSeq = getMaxStopSequence(feedId, row.trip_id);
           if (row.stop_sequence >= maxSeq && maxSeq > 1) {
+            continue;
+          }
+          if (row.stop_sequence > 1 && !aindaHaEntradaDepois(row.trip_id, row.stop_sequence) && row.pickup_type === 1) {
             continue;
           }
           if (eChegadaAoPosteSeguinteDoMesmoSitio(row.trip_id, row.stop_id, row.stop_sequence, row.departure_secs)) {
@@ -618,7 +654,7 @@ export class DepartureEngine {
           route_long_name: c.raw.route_long_name || '',
           route_type: c.raw.route_type,
           route_color: corDaLinha({ feedId: feedApp, operatorName: opName, routeColor: c.raw.route_color, lineCode: c.raw.route_short_name, lineName: c.raw.route_long_name }),
-          headsign: destinoDaViagem(c.raw.trip_id, c.raw.trip_headsign),
+          headsign: destinoDaViagem(c.raw.trip_id, c.raw.trip_headsign, stop.name, c.raw.stop_sequence),
           operator_name: opName,
           feed_id: feedApp,
           stop_id: idParagemDaApp(c.raw.stop_id),

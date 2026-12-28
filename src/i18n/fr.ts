@@ -1,6 +1,7 @@
 // Dictionnaire portugais → français. La clé est le texte exactement comme dans le code.
 // S’il manque une traduction, on affiche l’anglais puis le portugais (jamais de trou à l’écran).
 export const FR: Record<string, string> = {
+  'Circular': 'Circulaire',
   // Navigation et en-tête
   'Mapa': 'Carte',
   'Na imprensa': 'Dans la presse',

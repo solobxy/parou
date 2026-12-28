@@ -129,6 +129,21 @@ export function ePlenarioOuConstrangimento(titulo: string, texto = ''): boolean 
   return /\bplenario|\bposs[iy]ve(?:l|is) constrangimento|\bconstrangimentos? (?:na|no|nas|nos) (?:circulacao|servico|oferta)/.test(t);
 }
 
+/** Operador de transportes nomeado num aviso de greve, quando não é quem publicou o feed. */
+export function operadorNomeadoNaGreve(texto: string): string | null {
+  const t = String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/\bcarris metropolitana\b/.test(t) && !/\bmetro transportes do sul\b|\bmetro sul do tejo\b|\bmts\b/.test(t)) return 'Carris Metropolitana';
+  if (/\bmetro transportes do sul\b|\bmetro sul do tejo\b|\bmetro sul\b|\bmts\b/.test(t)) return 'Metro Sul do Tejo';
+  if (/\bfertagus\b/.test(t)) return 'Fertagus';
+  if (/\btranstejo\b|\bsoflusa\b/.test(t)) return 'Transtejo Soflusa';
+  if (/\bmetro(?:politano)? de lisboa\b/.test(t)) return 'Metro de Lisboa';
+  if (/\bmetro do porto\b/.test(t)) return 'Metro do Porto';
+  if (/\bstcp\b/.test(t)) return 'STCP';
+  if (/\bcomboios de portugal\b|\bcp\b/.test(t)) return 'CP';
+  if (/\bcarris\b/.test(t) && !/\bcarris metropolitana\b/.test(t)) return 'Carris';
+  return null;
+}
+
 // Classify raw alert cause/effect/text into one of the 13 canonical types
 export function classifyAlertType(title: string, desc: string, cause?: string, effect?: string): CentralAlertType {
   const fullText = `${title} ${desc} ${cause || ''} ${effect || ''}`.toLowerCase();
@@ -487,19 +502,27 @@ async function ingestCarrisMetropolitanaAlerts(): Promise<number> {
       const stops = Array.from(new Set(rawStops));
 
       const status = computeAlertStatus(start, end, false);
-      const tipo = classifyAlertType(title, desc, a.cause, a.effect);
-      const { regiao, municipios } = extractGeoEntities(`${title} ${desc}`, 'Carris Metropolitana');
+      let tipo = classifyAlertType(title, desc, a.cause, a.effect);
+      // A CM publica avisos de cortesia da greve de outro operador («Aviso Geral: Greve Metro Transportes do Sul»).
+      // Isso não põe a Carris Metropolitana em greve: o aviso fica com o operador nomeado.
+      let operador = 'Carris Metropolitana';
+      if (tipo === 'greve') {
+        const outro = operadorNomeadoNaGreve(`${title} ${desc}`);
+        if (outro && outro !== 'Carris Metropolitana') operador = outro;
+      }
+      const { regiao, municipios } = extractGeoEntities(`${title} ${desc}`, operador);
       const contentHash = generateContentHash(title, desc, start, end);
 
       const existing = centralState.alerts.get(key);
       if (existing) {
-        if (existing.content_hash !== contentHash || existing.status !== status) {
+        if (existing.content_hash !== contentHash || existing.status !== status || existing.operador !== operador || existing.tipo !== tipo) {
           existing.título = title;
           existing.descrição = desc;
           existing.start_datetime = start;
           existing.end_datetime = end;
           existing.status = status;
           existing.tipo = tipo;
+          existing.operador = operador;
           existing.last_update = new Date().toISOString();
           existing.content_hash = contentHash;
         }
@@ -511,7 +534,7 @@ async function ingestCarrisMetropolitanaAlerts(): Promise<number> {
           tipo,
           título: title,
           descrição: desc,
-          operador: 'Carris Metropolitana',
+          operador,
           linhas: lines,
           paragens: stops.slice(0, 10),
           região: regiao,

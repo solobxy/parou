@@ -1,6 +1,7 @@
 // Dicionário português → inglês. A chave é o texto exatamente como está no código.
 // Se faltar uma tradução, aparece o português (nunca fica um buraco no ecrã).
 export const EN: Record<string, string> = {
+  'Circular': 'Circular',
   // Navegação e topo
   'Mapa': 'Map',
   'Na imprensa': 'In the press',

@@ -202,6 +202,38 @@ test('Metro do Porto: RTP sem hora + Porto Secreto até dia 9 + lead com 4h00 (m
   assert.equal(grevesDasNoticias([fb] as any, natal).length, 0, 'o Facebook sozinho não cria aviso');
 });
 
+test('CES: a decisão de serviços mínimos não é greve no dia da publicação; a greve é 31/12 até às 02h00 de 1/1', async () => {
+  const { noticiasDoRss, grevesDasNoticias } = await import('../src/server/grevesNoticias');
+  const xml = `<?xml version="1.0"?><rss><channel><item>
+    <title>Decisão de serviços mínimos para greve na METROPOLITANO DE LISBOA, EPE | VÁRIOS SINDICATOS</title>
+    <link>https://ces.pt/2026/12/28/decisao-metro</link>
+    <pubDate>Mon, 28 Dec 2026 22:26:31 +0000</pubDate>
+    <description>Após constituição do Tribunal Arbitral foi proferida Decisão a 28 de dezembro de 2026: Greve de 24H00 a todos os horários do dia […]</description>
+    <content:encoded><![CDATA[Após constituição do Tribunal Arbitral foi proferida Decisão a 28 de dezembro de 2026. Greve de 24H00 a todos os horários do dia 31 de dezembro de 2026. Serviços mínimos entre as 19h00 de dia 31 de dezembro e as 02h00 de dia 1 de janeiro.]]></content:encoded>
+  </item></channel></rss>`;
+  const ns = noticiasDoRss(xml, 'Conselho Económico e Social');
+  assert.equal(ns.length, 1);
+  assert.match(ns[0].resumo, /31 de dezembro/);
+  assert.match(ns[0].resumo, /02h00/);
+  const agora = new Date('2026-12-28T23:00:00Z');
+  const g = grevesDasNoticias(ns, agora);
+  assert.equal(g.filter((x) => x.start_datetime.startsWith('2026-12-28')).length, 0, g.map((x) => x.id).join(','));
+  const nye = g.find((x) => x.operador === 'Metro de Lisboa');
+  assert.ok(nye, 'esperava a greve de 31/12');
+  assert.equal(nye!.start_datetime.slice(0, 10), '2026-12-31');
+  assert.ok(Date.parse(String(nye!.end_datetime || '')) >= Date.parse('2027-01-01T02:00:00.000Z'), String(nye!.end_datetime));
+  assert.ok(Date.parse(nye!.start_datetime) < Date.parse('2026-12-31T12:00:00.000Z'), 'a greve não começa às 19h dos mínimos');
+});
+
+test('aviso STRIKE da CM sobre o MTS não marca a Carris Metropolitana', async () => {
+  const { operadorNomeadoNaGreve } = await import('../src/server/centralAlertsEngine');
+  assert.equal(operadorNomeadoNaGreve('Aviso Geral: Greve Metro Transportes do Sul'), 'Metro Sul do Tejo');
+  assert.equal(operadorNomeadoNaGreve('Aviso Geral: Greve de 24 horas'), null);
+  const a = { operador: 'Carris Metropolitana', tipo: 'greve', status: 'Ativo', título: 'Aviso Geral: Greve Metro Transportes do Sul', descrição: '', start_datetime: '2026-12-22T04:00:00.000Z', end_datetime: '2027-01-01T08:00:00.000Z', source: 'Carris Metropolitana (GTFS-RT)' };
+  const g = grevesDosAvisos([a], agora.getTime());
+  assert.equal(greveDoTroco('cmh', lx('2026-12-31T21:18'), g, { linha: '3514' }), undefined);
+});
+
 test('avisos da Carris: ligações com desenhos dentro e a data de publicação no fim da página', async () => {
   const { ligacoesDeServico, avisoDoSite, SITES_OPERADORES } = await import('../src/server/avisosOperadores');
   const carris = SITES_OPERADORES.find((x) => x.operador === 'Carris')!;

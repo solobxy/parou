@@ -87,9 +87,35 @@ const dominadaNaMesmaChegada = (pior: ParaCusto, melhor: ParaCusto) =>
   && melhor.transfersCount < pior.transfersCount
   && duracao(melhor) <= duracao(pior);
 
+const minutosRelogio = (h?: string, dia = 0) => {
+  const x = /^(\d{1,2}):(\d{2})$/.exec(h || '');
+  return x ? Number(x[1]) * 60 + Number(x[2]) + 1440 * dia : NaN;
+};
+const pernasTransporte = (o: ParaCusto) => o.legs.filter((l) => l.mode === 'TRANSIT').length;
+
+/** `pior` é estritamente dominada por `melhor`: sai à mesma hora ou mais tarde, chega à mesma hora ou mais tarde,
+ *  e tem pelo menos tantos transbordos e pernas. Faro → Portimão, 29/12/2026: o direto 08:32–10:02 ficava atrás
+ *  do transbordo 08:32–10:06 porque este andava menos a pé. */
+export function estritamenteDominada(pior: ParaCusto, melhor: ParaCusto): boolean {
+  if (pior.id === 'a-pe' || melhor.id === 'a-pe' || pior.id === melhor.id) return false;
+  const saiP = minutosRelogio(pior.departureTime, pior.departureDayOffset || 0);
+  const saiM = minutosRelogio(melhor.departureTime, melhor.departureDayOffset || 0);
+  const chegaP = minutosRelogio(pior.arrivalTime, pior.arrivalDayOffset || 0);
+  const chegaM = minutosRelogio(melhor.arrivalTime, melhor.arrivalDayOffset || 0);
+  const saidaOk = Number.isFinite(saiP) && Number.isFinite(saiM) ? saiM <= saiP : melhor.totalDurationMinutes <= pior.totalDurationMinutes;
+  const chegadaOk = Number.isFinite(chegaP) && Number.isFinite(chegaM) ? chegaM <= chegaP : melhor.totalDurationMinutes <= pior.totalDurationMinutes;
+  if (!saidaOk || !chegadaOk) return false;
+  if (melhor.transfersCount > pior.transfersCount) return false;
+  if (pernasTransporte(melhor) > pernasTransporte(pior)) return false;
+  return saiM < saiP || chegaM < chegaP || melhor.transfersCount < pior.transfersCount
+    || pernasTransporte(melhor) < pernasTransporte(pior) || melhor.totalDurationMinutes < pior.totalDurationMinutes;
+}
+
 /** Ordem da lista: a melhor primeiro; com o mesmo custo, a que chega antes, depois a que demora menos (sai mais tarde com a mesma
  *  chegada: Baixa → Aeroporto, 33 min ficava atrás de 38 min), menos transbordos e menos a pé */
 export const ordemDasOpcoes = (a: ParaCusto, b: ParaCusto): number => {
+  if (estritamenteDominada(a, b)) return 1;
+  if (estritamenteDominada(b, a)) return -1;
   if (dominadaNaMesmaChegada(a, b)) return 1;
   if (dominadaNaMesmaChegada(b, a)) return -1;
   if (a.id !== 'a-pe' && b.id !== 'a-pe' && empatamNaChegada(a, b) && a.transfersCount !== b.transfersCount) {

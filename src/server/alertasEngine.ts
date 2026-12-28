@@ -1492,14 +1492,19 @@ export async function obterGreves(): Promise<{ atualizado: string; greves: Greve
     if (Number.isFinite(inicioMs) && inicioMs - agora > 45 * 24 * 3600_000) continue;
     const resumo = semLixoNoInicio(String(a.descrição || '').replace(/\s+/g, ' ').trim());
     const tituloOf = String(a.título || 'Greve').replace(/\s+/g, ' ').trim();
-    const chavesOf = operadoresNoTexto(String(a.operador || ''));
+    const chavesOp = operadoresNoTexto(String(a.operador || ''));
+    const chavesTitulo = operadoresNoTexto(tituloOf);
+    // Aviso de cortesia: o feed diz Carris Metropolitana, o título diz Metro Transportes do Sul
+    const cortesia = a.tipo === 'greve' && chavesTitulo.length > 0 && chavesOp.length > 0 && !chavesTitulo.some((c) => chavesOp.includes(c));
+    const chavesOf = cortesia ? chavesTitulo : (chavesOp.length ? chavesOp : operadoresNoTexto(`${tituloOf} ${resumo}`));
+    const operadorMostra = cortesia ? (chavesTitulo[0] === 'mts' ? 'Metro Sul do Tejo' : String(a.operador || '')) : String(a.operador || '');
     greves.push({
       id: `oficial:${a.id}`,
-      chaves: chavesOf.length ? chavesOf : operadoresNoTexto(`${tituloOf} ${resumo}`),
+      chaves: chavesOf,
       geral: eGreveGeral(`${tituloOf} ${resumo}`, chavesOf),
       titulo: tituloOf,
       resumo: resumo.length > 300 ? `${resumo.slice(0, 297).trimEnd()}…` : resumo,
-      operador: String(a.operador || ''),
+      operador: operadorMostra,
       inicio: a.start_datetime ? String(a.start_datetime) : null,
       fim: a.end_datetime ? String(a.end_datetime) : null,
       aDecorrer: Number.isFinite(inicioMs) ? inicioMs <= agora : a.status === 'Ativo',
@@ -1547,7 +1552,18 @@ export async function obterGreves(): Promise<{ atualizado: string; greves: Greve
     Number(y.origem === 'operador') - Number(x.origem === 'operador') ||
     String(x.inicio || '').localeCompare(String(y.inicio || '')) ||
     String(y.publicada || '').localeCompare(String(x.publicada || '')));
-  return { atualizado: new Date().toISOString(), greves: greves.slice(0, 40), completo };
+  // A mesma greve chega pelo operador e por um aviso de cortesia de outro feed: fica uma
+  const vistas = new Set<string>();
+  const unicas: GreveResumo[] = [];
+  for (const g of greves) {
+    if (g.origem === 'operador' && g.tipo === 'greve' && g.chaves.length) {
+      const k = `${g.chaves.slice().sort().join(',')}|${String(g.inicio || '').slice(0, 10)}|${String(g.fim || '').slice(0, 10)}`;
+      if (vistas.has(k)) continue;
+      vistas.add(k);
+    }
+    unicas.push(g);
+  }
+  return { atualizado: new Date().toISOString(), greves: unicas.slice(0, 40), completo };
 }
 
 // ---------------------------------------------------------------------------------
