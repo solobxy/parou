@@ -18,7 +18,7 @@ import { arquivarAvisos } from './historico';
 import { grevesDasNoticias, noticiasDeGreves, avisoGreveOficial, estadoDasFontesDeGreves } from './grevesNoticias';
 import { podarMapa } from './cacheLimitada';
 import { diasDaCp, diasDoTexto } from './grevesPlaneador';
-import { lerAvisosDosOperadores, FONTE_AVISOS_OPERADORES } from './avisosOperadores';
+import { lerAvisosDosOperadores, FONTE_AVISOS_OPERADORES, avisoServicoOficial, type SiteOperador } from './avisosOperadores';
 
 // In-memory central alert repository with deduplication and state tracking
 interface CentralAlertsState {
@@ -961,8 +961,15 @@ const URL_NOTICIA_METRO_PORTO = 'https://www.metrodoporto.pt/pages/630?news_id='
 export function noticiasNaPaginaMetroPorto(html: string): string[] {
   const ids: string[] = [];
   for (const m of html.matchAll(/pages\/630\?news_id=(\d{1,7})/g)) if (!ids.includes(m[1])) ids.push(m[1]);
-  return ids.slice(0, 8);
+  return ids.slice(0, 12);
 }
+
+const SITE_METRO_PORTO: SiteOperador = {
+  operador: 'Metro do Porto',
+  regiao: 'Área Metropolitana do Porto',
+  municipios: ['Porto', 'Matosinhos', 'Vila Nova de Gaia', 'Maia', 'Gondomar', 'Vila do Conde', 'Póvoa de Varzim'],
+  paginas: ['https://www.metrodoporto.pt/', 'https://www.metrodoporto.pt/pages/630'],
+};
 
 /** Título, data de publicação e texto de uma notícia da Metro do Porto (null se a página não tem a notícia) */
 export function noticiaMetroPorto(html: string): { titulo: string; publicada: string; texto: string } | null {
@@ -980,9 +987,15 @@ export function noticiaMetroPorto(html: string): { titulo: string; publicada: st
 const cacheNoticiasMetroPorto = new Map<string, { quando: number; html: string | null }>();
 async function ingestMetroPortoAvisos(inicio: string): Promise<void> {
   const ids = noticiasNaPaginaMetroPorto(inicio);
+  try {
+    const lista = await fetch('https://www.metrodoporto.pt/pages/630', { headers: { 'User-Agent': 'PAROU.PT/AlertCenter/2.0 (https://parou.pt)' }, signal: AbortSignal.timeout(8000) });
+    if (lista.ok) {
+      for (const id of noticiasNaPaginaMetroPorto(await lista.text())) if (!ids.includes(id)) ids.push(id);
+    }
+  } catch { /* a página inicial chega */ }
   if (!ids.length) return;
   const agora = new Date();
-  for (const id of ids) {
+  for (const id of ids.slice(0, 12)) {
     const url = URL_NOTICIA_METRO_PORTO + id;
     let c = cacheNoticiasMetroPorto.get(id);
     if (!c || Date.now() - c.quando > 15 * 60_000) {
@@ -1000,7 +1013,17 @@ async function ingestMetroPortoAvisos(inicio: string): Promise<void> {
     const aviso = avisoGreveOficial({ operador: 'Metro do Porto', regiao: 'Área Metropolitana do Porto',
       municipios: ['Porto', 'Matosinhos', 'Vila Nova de Gaia', 'Maia', 'Gondomar', 'Vila do Conde', 'Póvoa de Varzim'],
       titulo: n.titulo, texto: n.texto, publicada: n.publicada, url, fonte: FONTE_AVISOS_METRO_PORTO }, agora);
-    if (!aviso) continue;
+    if (!aviso) {
+      const servico = avisoServicoOficial(SITE_METRO_PORTO, url, n.titulo, n.texto, n.publicada, agora);
+      if (!servico) continue;
+      servico.source = FONTE_AVISOS_METRO_PORTO;
+      const keyS = `${FONTE_AVISOS_METRO_PORTO}:${servico.external_id}`;
+      const existingS = centralState.alerts.get(keyS);
+      servico.content_hash = generateContentHash(servico.título, servico.descrição, servico.start_datetime, servico.end_datetime);
+      if (existingS && existingS.content_hash === servico.content_hash) { existingS.status = servico.status; continue; }
+      centralState.alerts.set(keyS, servico);
+      continue;
+    }
     if ('anulada' in aviso) {
       // greve desconvocada num aviso novo: a desse dia deixa de contar
       for (const [k, a] of centralState.alerts) {
@@ -1304,15 +1327,15 @@ let sincronizacaoEmCurso: Promise<ResultadoSincronizacao> | null = null;
 // Prazo de cada fonte na sincronização. Mesmo com prazo em cada pedido, uma fonte que fique pendurada por outro motivo
 // não pode parar as outras: a 5/12/2026 uma sincronização nunca acabou e os avisos ficaram parados 3 dias.
 const PRAZO_FONTE_MS = Number(process.env.PAROU_PRAZO_FONTE_AVISOS_MS) || 45_000;
-function comPrazo(fonte: string, ler: () => Promise<number>): Promise<number> {
+function comPrazo(fonte: string, ler: () => Promise<number>, prazoMs = PRAZO_FONTE_MS): Promise<number> {
   let relogio: ReturnType<typeof setTimeout> | undefined;
   const prazo = new Promise<number>((resolve) => {
     relogio = setTimeout(() => {
       // conta como falha da fonte (e não toca nos avisos dela que já estão em memória)
-      centralState.sourcesErrorList.push({ source: fonte, error: `sem resposta em ${Math.round(PRAZO_FONTE_MS / 1000)} s`, last_attempt: new Date().toISOString() });
-      console.warn(`[Central Alerts Engine] ${fonte}: sem resposta em ${Math.round(PRAZO_FONTE_MS / 1000)} s; segue sem ela.`);
+      centralState.sourcesErrorList.push({ source: fonte, error: `sem resposta em ${Math.round(prazoMs / 1000)} s`, last_attempt: new Date().toISOString() });
+      console.warn(`[Central Alerts Engine] ${fonte}: sem resposta em ${Math.round(prazoMs / 1000)} s; segue sem ela.`);
       resolve(0);
-    }, PRAZO_FONTE_MS);
+    }, prazoMs);
   });
   return Promise.race([ler().catch(() => 0), prazo]).finally(() => clearTimeout(relogio));
 }
@@ -1340,7 +1363,7 @@ async function sincronizarAlertas(): Promise<ResultadoSincronizacao> {
     comPrazo('IPMA - Instituto Português do Mar e da Atmosfera', ingestIpmaAlerts),
     comPrazo('CP — avisos oficiais', ingestCpAlerts),
     comPrazo('Metro do Porto — estado das linhas', ingestMetroPortoAlerts),
-    comPrazo(FONTE_AVISOS_OPERADORES, ingestAvisosOperadores),
+    comPrazo(FONTE_AVISOS_OPERADORES, ingestAvisosOperadores, Math.max(PRAZO_FONTE_MS, 120_000)),
     comPrazo(FONTE_AVISOS_TUB, ingestTubAlerts),
     comPrazo(FONTE_FESTIVOS, ingestFestivos),
   ]);

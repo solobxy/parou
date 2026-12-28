@@ -13,6 +13,13 @@ const FICHEIRO_NOVO = `${DB_FILE}.new`;
 const INTERVALO_MS = 30 * 60 * 1000;
 const NOVA_TENTATIVA_MS = 5 * 60 * 1000;
 
+export interface OperadorEmFalta {
+  id: string;
+  operador: string;
+  estado: string;
+  motivo: string;
+}
+
 export interface EstadoDados {
   isLoading: boolean;
   totalOperators: number;
@@ -22,6 +29,35 @@ export interface EstadoDados {
   message: string;
   updatedAt: string;
   dataset_built_at?: string;
+  /** Operadores do manifesto que não entraram na base, com o motivo (ficheiro vazio, etc.) */
+  unloadedOperators?: OperadorEmFalta[];
+}
+
+/** Texto do loading-status: nunca diz que está tudo carregado se faltar um operador. */
+export function mensagemOperadoresCarregados(
+  loaded: number,
+  total: number,
+  emFalta: OperadorEmFalta[] = [],
+): string {
+  if (total > 0 && loaded >= total && emFalta.length === 0) return 'Todos os operadores carregados';
+  const nomes = emFalta.map((o) => {
+    const motivo = o.motivo || o.estado || 'sem dados';
+    return `${o.id}${o.operador ? ` (${o.operador})` : ''}: ${motivo}`;
+  });
+  const base = `${loaded}/${total} operadores carregados`;
+  return nomes.length ? `${base}. Em falta: ${nomes.join('; ')}` : base;
+}
+
+export function operadoresEmFaltaDoManifesto(feeds: Array<{ id?: string; operator_name?: string; status?: string; last_error?: string | null }> | undefined): OperadorEmFalta[] {
+  if (!Array.isArray(feeds)) return [];
+  return feeds
+    .filter((f) => f?.id && String(f.status || 'OK').toUpperCase() !== 'OK')
+    .map((f) => ({
+      id: String(f.id),
+      operador: String(f.operator_name || f.id),
+      estado: String(f.status || 'SEM DADOS'),
+      motivo: String(f.last_error || f.status || 'sem dados'),
+    }));
 }
 
 let estado: EstadoDados = {
@@ -190,7 +226,8 @@ export async function atualizarDados(): Promise<void> {
     if (atual && atual === manifest.built_at && (basePronta || baseUtilizavel(DB_FILE))) {
       basePronta = true;
       versaoBaseAtiva = builtAt || versaoBaseAtiva;
-      estado = { ...estado, ...totais, dataset_built_at: builtAt, isLoading: false, message: 'Todos os operadores carregados', updatedAt: new Date().toISOString() };
+      const emFalta = operadoresEmFaltaDoManifesto(manifest.feeds);
+      estado = { ...estado, ...totais, unloadedOperators: emFalta, dataset_built_at: builtAt, isLoading: false, message: mensagemOperadoresCarregados(totais.loadedOperators, totais.totalOperators, emFalta), updatedAt: new Date().toISOString() };
       return;
     }
 
@@ -221,7 +258,8 @@ export async function atualizarDados(): Promise<void> {
     basePronta = true;
     try { if (builtAt) setAppState('dataset_built_at', builtAt); } catch {}
     versaoBaseAtiva = builtAt || versaoBaseAtiva;
-    estado = { ...estado, ...totais, dataset_built_at: builtAt, isLoading: false, message: 'Todos os operadores carregados', updatedAt: new Date().toISOString() };
+    const emFalta = operadoresEmFaltaDoManifesto(manifest.feeds);
+    estado = { ...estado, ...totais, unloadedOperators: emFalta, dataset_built_at: builtAt, isLoading: false, message: mensagemOperadoresCarregados(totais.loadedOperators, totais.totalOperators, emFalta), updatedAt: new Date().toISOString() };
     console.log(`[Dados prontos] Base de ${manifest.built_at} ativa (${totais.loadedOperators}/${totais.totalOperators} operadores).`);
   } catch (err: any) {
     console.warn('[Dados prontos] Não foi possível atualizar:', err?.message || err);

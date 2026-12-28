@@ -520,7 +520,9 @@ export class DepartureEngine {
                   lastDepToday = timeFormatted;
                 }
 
-                if (depEpoch >= feedNowEpochSecs) {
+                // CM: um autocarro atrasado continua na paragem depois da hora marcada, até o tempo real o dar como passado
+                const gracaAtraso = (feedId === 'cmh' || feedId === 'carris_metropolitana' || feedId === 'cm') ? 25 * 60 : 0;
+                if (depEpoch >= feedNowEpochSecs - gracaAtraso) {
                   collectedCandidates.push({
                     raw: row,
                     serviceDay,
@@ -543,7 +545,8 @@ export class DepartureEngine {
               lastDepToday = timeFormatted;
             }
 
-            if (depEpoch >= feedNowEpochSecs) {
+            const gracaAtraso = (feedId === 'cmh' || feedId === 'carris_metropolitana' || feedId === 'cm') ? 25 * 60 : 0;
+            if (depEpoch >= feedNowEpochSecs - gracaAtraso) {
               collectedCandidates.push({
                 raw: row,
                 serviceDay,
@@ -564,7 +567,7 @@ export class DepartureEngine {
     let cmDirectDepartures: LiveDeparture[] = [];
     if (cmMemberStops.length > 0 && !longeDeAgora) {
       for (const cmId of cmMemberStops) {
-        const directList = await comPrazo(RealtimeEngine.getCarrisMetropolitanaDirectDepartures(cmId, nowEpochSecs, stop.name), 5000, []);
+        const directList = await comPrazo(RealtimeEngine.getCarrisMetropolitanaDirectDepartures(cmId, nowEpochSecs, stop.name), 8000, []);
         cmDirectDepartures.push(...directList);
       }
     }
@@ -704,6 +707,19 @@ export class DepartureEngine {
         : d.dep_epoch_secs;
       return targetEpoch >= nowEpochSecs;
     });
+    // Se o horário GTFS deixou cair um autocarro da CM cuja hora marcada já passou, mas a API ainda o dá a chegar, volta a entrar
+    if (cmMemberStops.length > 0 && !longeDeAgora) {
+      const vistos = new Set(activeDepartures.map((d) => `${d.route_short_name}|${d.scheduled_time}|${d.headsign || ''}`));
+      for (const d of cmDirectDepartures) {
+        const quando = (d.is_realtime && d.realtime_epoch_secs !== undefined) ? d.realtime_epoch_secs : d.dep_epoch_secs;
+        if (!(d.ainda_na_origem || quando >= nowEpochSecs)) continue;
+        const chave = `${d.route_short_name}|${d.scheduled_time}|${d.headsign || ''}`;
+        if (vistos.has(chave)) continue;
+        activeDepartures.push(d);
+        vistos.add(chave);
+      }
+      activeDepartures.sort((a, b) => ((a.is_realtime && a.realtime_epoch_secs !== undefined) ? a.realtime_epoch_secs : a.dep_epoch_secs) - ((b.is_realtime && b.realtime_epoch_secs !== undefined) ? b.realtime_epoch_secs : b.dep_epoch_secs));
+    }
 
     // Re-format display text strictly conforming to rules
     for (const d of activeDepartures) {
