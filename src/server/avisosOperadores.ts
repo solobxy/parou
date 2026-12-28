@@ -22,8 +22,8 @@ export interface SiteOperador {
 
 /** Sites oficiais com página de avisos ou notícias (verificados a 26/11/2026). Metro do Porto e CP têm leitores próprios. */
 export const SITES_OPERADORES: SiteOperador[] = [
-  { operador: 'STCP', regiao: 'Área Metropolitana do Porto', municipios: ['Porto', 'Matosinhos', 'Maia', 'Gondomar', 'Vila Nova de Gaia'], paginas: ['https://stcp.pt/pt/alteracoes-de-servico', 'https://stcp.pt/pt/noticias'] },
-  { operador: 'Metro do Porto', regiao: 'Área Metropolitana do Porto', municipios: ['Porto', 'Matosinhos', 'Vila Nova de Gaia', 'Maia', 'Gondomar', 'Vila do Conde', 'Póvoa de Varzim'], paginas: ['https://www.metrodoporto.pt/'] },
+  { operador: 'STCP', regiao: 'Área Metropolitana do Porto', municipios: ['Porto', 'Matosinhos', 'Maia', 'Gondomar', 'Vila Nova de Gaia'], paginas: ['https://stcp.pt/pt/alteracoes-de-servico', 'https://stcp.pt/pt/noticias', 'https://stcp.pt/'] },
+  { operador: 'Metro do Porto', regiao: 'Área Metropolitana do Porto', municipios: ['Porto', 'Matosinhos', 'Vila Nova de Gaia', 'Maia', 'Gondomar', 'Vila do Conde', 'Póvoa de Varzim'], paginas: ['https://www.metrodoporto.pt/', 'https://www.metrodoporto.pt/pages/630'] },
   { operador: 'Carris', regiao: 'Área Metropolitana de Lisboa', municipios: ['Lisboa'], paginas: ['https://www.carris.pt/viaje/alteracoes-de-servico/', 'https://www.carris.pt/'] },
   { operador: 'Metro de Lisboa', regiao: 'Área Metropolitana de Lisboa', municipios: ['Lisboa', 'Amadora', 'Odivelas'], paginas: ['https://www.metrolisboa.pt/institucional/comunicar/noticias-2/', 'https://www.metrolisboa.pt/'] },
   { operador: 'Fertagus', regiao: 'Área Metropolitana de Lisboa', municipios: ['Lisboa', 'Almada', 'Seixal', 'Setúbal'], paginas: ['https://www.fertagus.pt/Fertagus-pt/Viajar/Comunicados-e-Campanhas', 'https://www.fertagus.pt/'] },
@@ -104,8 +104,17 @@ export function textoLimpo(html: string): string {
 /** Palavras de um aviso de greve (no texto da ligação ou no endereço) */
 const RE_LIGACAO_GREVE = /greve|paralisa|pre-?aviso|servicos?[ -]minimos|plenario/;
 /** Palavras de um aviso do serviço: desvios, percursos, horários, paragens, interrupções, obras, supressões, reforços */
-const RE_LIGACAO_SERVICO = /desvio|alterac|percurso|horario|interrup|condicionad|constrangiment|obras|supress|paragem|paragens|encerra|interdi|suspens|reforco|cancelad|cancelament|carreira|\blinhas?\b|comunicado|aviso/;
+const RE_LIGACAO_SERVICO = /desvio|alterac|percurso|horario|interrup|condicionad|constrangiment|obras|supress|paragem|paragens|encerra|interdi|suspens|reforco|cancelad|cancelament|carreira|\blinhas?\b|comunicado|aviso|passagem[- ]de[- ]ano|ano[- ]novo|funcionamento|operacao[- ]especial|concertos?|desativacao|termino/;
 const semAc = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Páginas que não são um aviso (carreiras, contactos, listas). */
+function ePaginaDeLista(url: URL): boolean {
+  if (/\/(category|categoria|tag|page)\//.test(url.pathname)) return true;
+  const folha = semAc(url.pathname.replace(/\/+$/, '').split('/').pop() || '');
+  if (/^(noticias?|alteracoes-de-servico|comunicados?|avisos?|novidades|imprensa|news|arquivo|blog|carreiras?|viajar|descubra)$/.test(folha)) return true;
+  if (/\/viaje\/carreiras(\/|$)/.test(url.pathname)) return true;
+  return false;
+}
 
 /** Ligações de uma página de avisos que falam de greve (do mesmo site; sem repetidos; no máximo 6) */
 export function ligacoesDeGreve(html: string, base: string, re: RegExp = RE_LIGACAO_GREVE, maximo = 6): string[] {
@@ -121,8 +130,7 @@ export function ligacoesDeGreve(html: string, base: string, re: RegExp = RE_LIGA
     try { caminho = decodeURIComponent(url.pathname); } catch { /* endereço mal codificado */ }
     if (!re.test(texto) && !re.test(semAc(caminho))) continue;
     // páginas de listas («categoria», «avisos/», a secção «noticias/comunicados/») não são um aviso
-    if (/\/(category|categoria|tag|page)\//.test(url.pathname)) continue;
-    if (/^(noticias?|alteracoes-de-servico|comunicados?|avisos?|novidades|imprensa|news|arquivo|blog)$/.test(semAc(caminho.replace(/\/+$/, '').split('/').pop() || ''))) continue;
+    if (ePaginaDeLista(url)) continue;
     const s = url.toString();
     if (!out.includes(s) && s !== base) out.push(s);
     if (out.length >= maximo) break;
@@ -130,8 +138,36 @@ export function ligacoesDeGreve(html: string, base: string, re: RegExp = RE_LIGA
   return out;
 }
 
-/** Ligações de avisos do serviço (desvios, horários, paragens…) numa página de avisos ou notícias (no máximo 15) */
-export const ligacoesDeServico = (html: string, base: string) => ligacoesDeGreve(html, base, RE_LIGACAO_SERVICO, 15);
+/** Ligações de avisos do serviço (desvios, horários, paragens…) numa página de avisos ou notícias (no máximo 40) */
+export const ligacoesDeServico = (html: string, base: string) => ligacoesDeGreve(html, base, RE_LIGACAO_SERVICO, 40);
+
+/** Artigos de notícias do operador (`/noticias/slug`), mesmo quando o título não traz a palavra «alteração». */
+export function ligacoesDeNoticias(html: string, base: string, maximo = 8): string[] {
+  const out: string[] = [];
+  const host = new URL(base).hostname.replace(/^www\./, '');
+  for (const m of html.replace(/<svg\b[\s\S]*?<\/svg>/gi, ' ').matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>/gi)) {
+    let url: URL;
+    try { url = new URL(m[1].replace(/&amp;/g, '&'), base); } catch { continue; }
+    if (url.hostname.replace(/^www\./, '') !== host || !/^https?:$/.test(url.protocol)) continue;
+    if (ePaginaDeLista(url)) continue;
+    if (!/\/noticias\/[^/]+/.test(url.pathname) && !/\/news\/[^/]+/.test(url.pathname) && !/news_id=\d+/.test(url.search)) continue;
+    const s = url.toString();
+    if (!out.includes(s) && s !== base) out.push(s);
+    if (out.length >= maximo) break;
+  }
+  return out;
+}
+
+/** Junta as ligações de várias páginas do mesmo operador, sem repetidos. */
+export function ligacoesDasPaginas(paginas: Array<{ html: string; base: string }>): string[] {
+  const out: string[] = [];
+  for (const p of paginas) {
+    for (const u of [...ligacoesDeGreve(p.html, p.base), ...ligacoesDeServico(p.html, p.base), ...ligacoesDeNoticias(p.html, p.base)]) {
+      if (!out.includes(u)) out.push(u);
+    }
+  }
+  return out;
+}
 
 const MESES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
@@ -184,8 +220,10 @@ export function artigoGenerico(html: string): { titulo: string; publicada: strin
     // perto do título (o topo da página pode ser só o menu)
     const iT = titulo ? texto.indexOf(titulo) : -1;
     const topo = semAc(texto.slice(Math.max(0, iT), Math.max(0, iT) + 1500));
-    const d = new RegExp(`\\b(\\d{1,2}) (?:de )?(${MESES.join('|')}),? (?:de )?(20\\d{2})\\b`).exec(topo);
-    const p = /\bdata de publicacao:? *(\d{1,2})[/.-](\d{1,2})[/.-](20\d{2})\b/.exec(semAc(texto)); // dita na página: manda (Carris, no fim)
+    const inicioTexto = semAc(texto.slice(0, 1500));
+    const d = new RegExp(`\\b(\\d{1,2}) (?:de )?(${MESES.join('|')}),? (?:de )?(20\\d{2})\\b`).exec(topo)
+      || new RegExp(`\\b(\\d{1,2}) (?:de )?(${MESES.join('|')}),? (?:de )?(20\\d{2})\\b`).exec(inicioTexto);
+    const p = /\bdata de (?:publicacao|atualizacao):? *(\d{1,2})[/.-](\d{1,2})[/.-](20\d{2})\b/.exec(semAc(texto)); // dita na página: manda (Carris, no fim)
     const n = p || /\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d{2})\b/.exec(topo);
     const iso = (a: number, m: number, dd: number) => (m >= 1 && m <= 12 && dd >= 1 && dd <= 31 ? `${a}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}T12:00:00Z` : null);
     publicada = d && !p ? iso(Number(d[3]), MESES.indexOf(d[2]) + 1, Number(d[1])) : n ? iso(Number(n[3]), Number(n[2]), Number(n[1])) : null;
@@ -231,13 +269,41 @@ export function avisoDoSite(site: SiteOperador, url: string, html: string, agora
 
 // ---------------------------------------------------------------------------------
 // Avisos do serviço (não greves): desvios, alterações de percurso e de horário, paragens desativadas, interrupções, obras.
-// Só com data de publicação (as páginas fixas de horários e serviços não têm) e publicados nos últimos 45 dias. Início: «a
-// partir de [dia] D de mês» ou a publicação; fim: «até D de mês», «de D a D de mês», «entre D e D de mês»; sem fim escrito,
-// fica 10 dias depois do início (um desvio sem prazo raramente passa disso e o aviso não fica esquecido para sempre).
+// Só com data de publicação (as páginas fixas de horários e serviços não têm) e publicados nos últimos 45 dias, salvo se
+// o texto ainda cita um dia futuro. Início: «a partir de [dia] D de mês» ou a publicação; fim: «até D de mês», «de D a D
+// de mês», «entre D e D de mês», ou o último dia citado; sem fim escrito, 90 dias se for «a partir de», senão 21.
 // ---------------------------------------------------------------------------------
-const RE_TITULO_SERVICO = /desvio|alterac|percurso|horario|interrup|condiciona|constrangiment|obras|supress|paragem|paragens|encerra|interdi|suspens|reforco|cancelad|cancelament|nova linha|\blinhas?\b|carreiras?\b|viage(m|ns)|ligac(ao|oes)|circulacao|servico (especial|reduzido)|transito|corte/;
+const RE_TITULO_SERVICO = /desvio|alterac|percurso|horario|interrup|condiciona|constrangiment|obras|supress|paragem|paragens|encerra|interdi|suspens|reforco|cancelad|cancelament|nova linha|\blinhas?\b|carreiras?\b|viage(m|ns)|ligac(ao|oes)|circulacao|servico (especial|reduzido)|transito|corte|passagem de ano|ano novo|funcionamento|operacao especial|concertos?|desativacao|terminos?/;
 const RE_FORA_SERVICO = /retorno|reposicao|reposto|retoma|volta ao (percurso )?normal|concurso|campanha|passatempo|sorteio|premio|recrutamento|emprego|candidatura|relatorio|contas|resultados|comissao europeia|financiamento|investimento|aniversario|parceria|protocolo|inaugura(?!cao das luzes)|exposicao|cultura|natal solidario|publicidade|fretamento|auditorio|fotografias|espacos comerciais|horario dos parques|acessibilidades/;
 const MESES_RE = MESES.join('|');
+
+/** «Av. 24 de Julho» e «Campo 24 de Agosto» são nomes de rua, não dias do aviso. */
+function eNomeDeRua(texto: string, indice: number): boolean {
+  const antes = texto.slice(Math.max(0, indice - 28), indice);
+  return /\b(?:av|avenida|rua|r|campo|largo|praca|alameda|travessa|praceta|calcada|cc|cais)\.?\s*$/i.test(antes);
+}
+
+/** Dias escritos no aviso («13 de dezembro», «3 de janeiro»), pela ordem em que aparecem. */
+export function diasCitadosNoTexto(texto: string, ref: DateTime): DateTime[] {
+  const t = semAc(texto);
+  const out: DateTime[] = [];
+  const vistos = new Set<string>();
+  const juntar = (d: DateTime | null) => {
+    const iso = d?.toISODate();
+    if (!d || !iso || vistos.has(iso)) return;
+    vistos.add(iso);
+    out.push(d);
+  };
+  for (const m of t.matchAll(new RegExp(`\\b(\\d{1,2})\\s+de\\s+(${MESES_RE})(?:\\s+de\\s+(20\\d{2}))?`, 'g'))) {
+    if (eNomeDeRua(t, m.index || 0)) continue;
+    juntar(diaDe(m[1], m[2], m[3], ref));
+  }
+  // «nos dias 1, 5, 6, 8, 12, 13 de dezembro e 3 de janeiro»
+  for (const m of t.matchAll(new RegExp(`\\bdias?\\s+((?:\\d{1,2}\\s*(?:,|e)\\s*)+\\d{1,2})\\s+de\\s+(${MESES_RE})(?:\\s+de\\s+(20\\d{2}))?`, 'g'))) {
+    for (const n of m[1].match(/\d{1,2}/g) || []) juntar(diaDe(n, m[2], m[3], ref));
+  }
+  return out.sort((a, b) => a.toMillis() - b.toMillis());
+}
 
 function diaDe(dia: string, mes: string, ano: string | undefined, ref: DateTime): DateTime | null {
   const m = MESES.indexOf(mes.replace('ç', 'c')) + 1;
@@ -297,7 +363,10 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
     if (!d) return null;
     pub = d; doTexto = true;
   }
-  if (!pub.isValid || pub > hoje.plus({ days: 60 }) || hoje.diff(pub, 'days').days > 45) return null;
+  const datasCitadas = diasCitadosNoTexto(t, pub);
+  const ultimaCitada = datasCitadas.length ? datasCitadas[datasCitadas.length - 1] : null;
+  const aindaDecorre = Boolean(ultimaCitada && ultimaCitada.endOf('day') >= hoje.startOf('day'));
+  if (!pub.isValid || pub > hoje.plus({ days: 60 }) || (hoje.diff(pub, 'days').days > 45 && !aindaDecorre)) return null;
   // a data de alguns sites (Horários do Funchal) é a da mudança, à frente: é o início
   let inicio: DateTime = pub.startOf('day');
   let fim: DateTime | null = null;
@@ -320,10 +389,21 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
         || new RegExp(`\\bno(?:\\s+proximo)?\\s+dia\\s+(\\d{1,2})\\s+de\\s+(${MESES_RE})(?:\\s+de\\s+(20\\d{2}))?`).exec(t.slice(0, 1200));
       if (um) { const d = diaDe(um[1], um[2], um[3], pub); if (d) { inicio = d.startOf('day'); fim = d.plus({ days: 1 }).set({ hour: 6, minute: 0 }); } }
     }
-    // «a partir de …» sem fim: mudança que fica (percurso alternativo, horário novo): 30 dias; o resto 10
-    if (!fim) fim = inicio.plus({ days: ap || /a partir d/.test(t.slice(0, 1500)) ? 30 : 10 }).endOf('day');
+    // «a partir de …» sem fim: mudança que fica (percurso alternativo, horário novo) enquanto o aviso estiver no site: 90 dias; o resto 21
+    if (!fim) fim = inicio.plus({ days: ap || /a partir d/.test(t.slice(0, 1500)) ? 90 : 21 }).endOf('day');
   }
-  if (!fim) fim = inicio.plus({ days: 10 }).endOf('day');
+  if (!fim) fim = inicio.plus({ days: 21 }).endOf('day');
+  // vários dias soltos («nos dias 1, 5, 6, 8, 12, 13 de dezembro e 3 de janeiro»): o aviso vale até ao último.
+  // A data de publicação não conta como dia do evento.
+  const diasEvento = datasCitadas.filter((d) => !d.hasSame(pub, 'day'));
+  if (diasEvento.length) {
+    inicio = diasEvento[0].startOf('day');
+    // «a partir de 4 de janeiro» é uma mudança que fica; um ou dois dias de festa acabam na madrugada seguinte
+    if (/a partir d/.test(t.slice(0, 1500)) && diasEvento.length === 1) fim = inicio.plus({ days: 90 }).endOf('day');
+    else fim = diasEvento[diasEvento.length - 1].plus({ days: 1 }).set({ hour: 6, minute: 0 });
+  } else if (ultimaCitada && ultimaCitada.endOf('day') > fim) {
+    fim = ultimaCitada.endOf('day');
+  }
   // horas num só dia: «entre as 22h00 e as 6h00 do dia seguinte», «das 9h às 17h», «a partir das 15h30»
   const hh = (h: string, m?: string) => ({ hour: Math.min(23, Number(h)), minute: Math.min(59, Number(m || 0)) });
   const corpo = t.slice(0, 1500);
@@ -393,20 +473,36 @@ export async function lerAvisosDosOperadores(agora: Date = new Date(), forcar = 
       try { lista = await pagina(p, 9 * 60_000); base = p; if (lista) break; } catch { /* a seguinte */ }
     }
     if (!lista) { falhas.push(site.operador); return; }
-    const ligacoes = [...new Set([...ligacoesDeGreve(lista, base), ...ligacoesDeServico(lista, base)])];
+    // todas as páginas do operador (a Carris põe a passagem de ano na homepage e não na lista; a STCP põe a operação
+    // da noite de Ano Novo nas notícias). Antes lia-se só a primeira que respondia.
+    const lidasPaginas: Array<{ html: string; base: string }> = [{ html: lista, base }];
+    for (const p of site.paginas) {
+      if (p === base) continue;
+      try {
+        const html = await pagina(p, 9 * 60_000);
+        if (html) lidasPaginas.push({ html, base: p });
+      } catch { /* a outra página chega */ }
+    }
+    const ligacoes = ligacoesDasPaginas(lidasPaginas);
     const lidas: string[] = [];
     lidos.push({ operador: site.operador, ligacoes, lidas });
-    for (const url of ligacoes) {
-      try {
-        const html = await pagina(url, 30 * 60_000);
-        if (!html) continue;
-        lidas.push(url);
-        const a = avisoDoSite(site, url, html, agora);
-        if (!a) continue;
-        if ('anulada' in a) anuladas.push({ operador: site.operador, dias: a.anulada });
-        else if (!avisos.some((x) => x.id === a.id)) avisos.push(a);
-      } catch { /* um aviso que falha não estraga os outros */ }
-    }
+    const fila = [...ligacoes];
+    const trabalhadores = Array.from({ length: Math.min(4, fila.length) }, async () => {
+      while (fila.length) {
+        const url = fila.shift();
+        if (!url) return;
+        try {
+          const html = await pagina(url, 30 * 60_000);
+          if (!html) continue;
+          lidas.push(url);
+          const a = avisoDoSite(site, url, html, agora);
+          if (!a) continue;
+          if ('anulada' in a) anuladas.push({ operador: site.operador, dias: a.anulada });
+          else if (!avisos.some((x) => x.id === a.id)) avisos.push(a);
+        } catch { /* um aviso que falha não estraga os outros */ }
+      }
+    });
+    await Promise.all(trabalhadores);
   }));
   return { avisos, anuladas, falhas, lidos };
 }

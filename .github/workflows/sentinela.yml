@@ -1,0 +1,69 @@
+name: Sentinela de exactidão
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: sentinela
+  cancel-in-progress: false
+
+jobs:
+  sentinela:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Correr a sentinela contra a produção
+        id: correr
+        continue-on-error: true
+        run: node scripts/sentinela.mjs
+
+      - name: Guardar o resumo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentinela-resultado
+          path: sentinela-resultado.json
+          if-no-files-found: warn
+
+      - name: Abrir, actualizar ou fechar a issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TITULO="Sentinela: falhas de exatidão"
+          LABEL="sentinela"
+          gh label create "$LABEL" --color B60205 --description "Falhas da sentinela de exactidão" 2>/dev/null || true
+          NUM=$(gh issue list --state open --search "$TITULO in:title" --json number,title --jq ".[] | select(.title==\"$TITULO\") | .number" | head -n1)
+          if [ "${{ steps.correr.outcome }}" = "success" ]; then
+            if [ -n "$NUM" ]; then
+              gh issue comment "$NUM" --body "A sentinela voltou a passar em $(date -u +%Y-%m-%dT%H:%M:%SZ). Todas as verificações de exactidão estão verdes."
+              gh issue close "$NUM"
+            fi
+            exit 0
+          fi
+          BODY=$(node -e '
+            const r = JSON.parse(require("fs").readFileSync("sentinela-resultado.json","utf8"));
+            const linhas = (r.falhas||[]).map(f => `- **${f.id}**: observado \`${String(f.observado||"").replace(/`/g,"'")}\`; esperado \`${String(f.esperado||"").replace(/`/g,"'")}\`${f.url ? ` — ${f.url}` : ""}`);
+            const avisos = (r.avisos||[]).map(f => `- ${f.id}: ${f.observado||""}${f.url ? ` — ${f.url}` : ""}`);
+            console.log(["Corrida de " + (r.quando_lisboa || r.quando) + " contra " + r.parou + ".", "", "Falhas:", ...(linhas.length?linhas:["- (sem JSON de falhas)"]), "", "Avisos (APIs oficiais em baixo, não contam como falha):", ...(avisos.length?avisos:["- nenhum"])].join("\n"));
+          ')
+          if [ -n "$NUM" ]; then
+            gh issue comment "$NUM" --body "$BODY"
+            gh issue edit "$NUM" --add-label "$LABEL" >/dev/null || true
+          else
+            gh issue create --title "$TITULO" --label "$LABEL" --body "$BODY"
+          fi
+          exit 1
