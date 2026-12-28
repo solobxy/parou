@@ -22,6 +22,7 @@ import { podarMapa } from './cacheLimitada';
 import { minutosAte } from '../utils/minutos';
 import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
 import { eChegadaAoPosteSeguinteDoMesmoSitio } from './chegadaTerminal';
+import { horarioDaParagem, idLinhaDaApp, idParagemDaApp } from './horarioFeed';
 
 /** Sem destino no horário do operador (Próximo em Faro, Carris 51E): o nome da última paragem da viagem, em vez de «Destino terminal» */
 const destinoPorViagem = new Map<string, string>();
@@ -264,15 +265,16 @@ export class DepartureEngine {
     const feedsMap = new Map<string, any>(getAllFeeds().map((f: any) => [f.id, f]));
     const porLinha = new Map<string, any>();
     for (const memberStopId of stop.member_stop_ids) {
-      const feedId = memberStopId.includes(':') ? memberStopId.slice(0, memberStopId.indexOf(':')) : memberStopId;
-      const feed = feedsMap.get(feedId);
+      const horario = horarioDaParagem(memberStopId);
+      const feedId = horario.feedId;
+      const feed = feedsMap.get(horario.feedApp) || feedsMap.get(feedId);
       if (isFeedExcluded(feed)) continue;
       const zona = getFeedTimezone(feedId);
       const diaFeed = DateTime.fromObject({ year: diaLx.year, month: diaLx.month, day: diaLx.day, hour: 12 }, { zone: zona });
       const inicioDia = Math.floor(diaFeed.minus({ hours: 12 }).toSeconds());
       const ativos = getActiveServiceIds(feedId, diaFeed.toFormat('yyyyLLdd'), diaFeed.toFormat('cccc').toLowerCase());
       if (ativos.size === 0) continue;
-      for (const row of queryLastByLineForStop(feedId, memberStopId, Array.from(ativos))) {
+      for (const row of queryLastByLineForStop(feedId, horario.stopId, Array.from(ativos))) {
         if (eChegadaAoPosteSeguinteDoMesmoSitio(row.trip_id, row.stop_id, row.stop_sequence, row.departure_secs)) continue;
         let secs = row.departure_secs;
         const freqs = getFrequenciesForTrip(feedId, row.trip_id);
@@ -390,9 +392,10 @@ export class DepartureEngine {
 
     // Evaluate member stops and day offsets in each feed's agency_timezone
     for (const memberStopId of stop.member_stop_ids) {
-      const colonIdx = memberStopId.indexOf(':');
-      const feedId = colonIdx !== -1 ? memberStopId.slice(0, colonIdx) : memberStopId;
-      const feed = feedsMap.get(feedId);
+      const horario = horarioDaParagem(memberStopId);
+      const feedId = horario.feedId;
+      const stopHorario = horario.stopId;
+      const feed = feedsMap.get(horario.feedApp) || feedsMap.get(feedId);
 
       // 1. Exclui apenas feeds que nunca importaram com sucesso ou estão a meio de importação
       if (isFeedExcluded(feed)) continue;
@@ -442,13 +445,15 @@ export class DepartureEngine {
         if (activeServiceIds.size === 0) continue;
 
         const idsServico = Array.from(activeServiceIds);
-        const rawRows = queryDeparturesForStop(feedId, memberStopId, idsServico, minSecs, maxSecs);
+        const rawRows = queryDeparturesForStop(feedId, stopHorario, idsServico, minSecs, maxSecs);
         // Para a paragem aberta: junta a primeira partida de cada linha (as menos frequentes não
         // cabem nas 60 primeiras partidas das paragens movimentadas)
-        if (umaPorLinha) rawRows.push(...queryNextByLineForStop(feedId, memberStopId, idsServico, minSecs, maxSecs));
+        if (umaPorLinha) rawRows.push(...queryNextByLineForStop(feedId, stopHorario, idsServico, minSecs, maxSecs));
 
         for (const row of rawRows) {
-          if (row.pickup_type === 1) continue;
+          // A API em direto da CM não traz pickup_type e mostra estas passagens (Cais do Sodré Metro, 3708).
+          // No GTFS vêm a 1; o fim da carreira continua a sair pela última sequência.
+          if (row.pickup_type === 1 && row.feed_id !== 'cmh') continue;
 
           const maxSeq = getMaxStopSequence(feedId, row.trip_id);
           if (row.stop_sequence >= maxSeq && maxSeq > 1) {
@@ -586,26 +591,37 @@ export class DepartureEngine {
       : uniqueCandidates.slice(0, maxResults);
 
     // Initial LiveDeparture items (PROGRAMADO state initially)
+    // Com partidas em direto da CM ou da UNIR, o horário GTFS desses operadores não se mistura
+    // (os trip_id são outros e a mesma carreira aparecia a dobrar). Sem direto, fica o GTFS.
+    const cmDireto = cmDirectDepartures.filter((d) => ((d.is_realtime && d.realtime_epoch_secs !== undefined) ? d.realtime_epoch_secs : d.dep_epoch_secs) >= nowEpochSecs);
+    const unirDireto = unirDirectDepartures.filter((d) => ((d.is_realtime && d.realtime_epoch_secs !== undefined) ? d.realtime_epoch_secs : d.dep_epoch_secs) >= nowEpochSecs);
+    const candidatosHorario = topCandidates.filter((c) => {
+      if (cmDireto.length && (c.raw.feed_id === 'cmh' || c.raw.feed_id === 'carris_metropolitana' || c.raw.feed_id === 'cm')) return false;
+      if (unirDireto.length && (c.raw.feed_id === 'unirh' || c.raw.feed_id === 'unir')) return false;
+      return true;
+    });
+
     const initialDeparturesTodas: LiveDeparture[] = [
-      ...cmDirectDepartures.filter((d) => ((d.is_realtime && d.realtime_epoch_secs !== undefined) ? d.realtime_epoch_secs : d.dep_epoch_secs) >= nowEpochSecs),
-      ...unirDirectDepartures.filter((d) => ((d.is_realtime && d.realtime_epoch_secs !== undefined) ? d.realtime_epoch_secs : d.dep_epoch_secs) >= nowEpochSecs),
-      ...topCandidates.map((c) => {
+      ...cmDireto,
+      ...unirDireto,
+      ...candidatosHorario.map((c) => {
         const scheduledTimeStr = secondsToTimeString(c.scheduledSecs);
         const diffSecs = c.depEpochSecs - nowEpochSecs;
-        const f = feedsMap.get(c.raw.feed_id);
-        const opName = f?.operator_name || c.raw.feed_id.toUpperCase();
+        const feedApp = c.raw.feed_id === 'cmh' ? 'carris_metropolitana' : c.raw.feed_id === 'unirh' ? 'unir' : c.raw.feed_id;
+        const f = feedsMap.get(feedApp) || feedsMap.get(c.raw.feed_id);
+        const opName = f?.operator_name || (feedApp === 'unir' ? 'UNIR' : feedApp === 'carris_metropolitana' ? 'Carris Metropolitana' : c.raw.feed_id.toUpperCase());
 
         return {
           trip_id: c.raw.trip_id,
-          route_id: c.raw.route_id,
-          route_short_name: c.raw.route_short_name || c.raw.route_id,
+          route_id: idLinhaDaApp(c.raw.route_id),
+          route_short_name: c.raw.route_short_name || idLinhaDaApp(c.raw.route_id),
           route_long_name: c.raw.route_long_name || '',
           route_type: c.raw.route_type,
-          route_color: corDaLinha({ feedId: c.raw.feed_id, operatorName: opName, routeColor: c.raw.route_color, lineCode: c.raw.route_short_name, lineName: c.raw.route_long_name }),
+          route_color: corDaLinha({ feedId: feedApp, operatorName: opName, routeColor: c.raw.route_color, lineCode: c.raw.route_short_name, lineName: c.raw.route_long_name }),
           headsign: destinoDaViagem(c.raw.trip_id, c.raw.trip_headsign),
           operator_name: opName,
-          feed_id: c.raw.feed_id,
-          stop_id: c.raw.stop_id,
+          feed_id: feedApp,
+          stop_id: idParagemDaApp(c.raw.stop_id),
           stop_sequence: c.raw.stop_sequence,
           scheduled_time: scheduledTimeStr,
           scheduled_time_iso: DateTime.fromSeconds(c.depEpochSecs, { zone: LISBON_ZONE }).toISO() || '',
@@ -680,7 +696,17 @@ export class DepartureEngine {
     let statusNotice: string | undefined;
 
     if (activeDepartures.length === 0) {
-      statusNotice = 'Sem partidas · Sem serviço programado nos próximos 7 dias para esta paragem.';
+      // 0 partidas na janela imediata não quer dizer 7 dias sem serviço: uma paragem só de
+      // madrugada (Cais do Sodré, 3708) às 08:30 ainda tem as carreiras desta noite.
+      const proxima = uniqueCandidates.find((c) => c.depEpochSecs >= nowEpochSecs);
+      if (proxima) {
+        const hora = secondsToTimeString(proxima.scheduledSecs);
+        statusNotice = proxima.dayLabel && proxima.dayLabel !== 'hoje'
+          ? `Fora de serviço · 1.ª partida às ${hora} (${proxima.dayLabel})`
+          : `Fora de serviço · 1.ª partida às ${hora}`;
+      } else {
+        statusNotice = 'Sem partidas · Sem serviço programado nos próximos 7 dias para esta paragem.';
+      }
     } else {
       const nextDep = activeDepartures[0];
       const isToday = nextDep.day_label === 'hoje' || !nextDep.day_label;

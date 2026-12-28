@@ -184,6 +184,24 @@ test('Metro do Porto: o lead com «31 de janeiro» (Observador/Lusa, 14/12/2026)
   assert.deepEqual([e('2026-12-31T02:00'), e('2026-12-31T21:00'), e('2027-01-02T10:00'), e('2027-01-05T12:00'), e('2027-01-09T02:00'), e('2027-01-09T10:00'), e('2027-01-31T12:00')], ['normal', 'greve', 'previsto', 'previsto', 'previsto', 'normal', 'normal']);
 });
 
+test('Metro do Porto: RTP sem hora + Porto Secreto até dia 9 + lead com 4h00 (mesmo vindo do Facebook) acaba às 04:00 de 9 de janeiro', () => {
+  const natal = new Date('2026-12-28T20:00:00Z');
+  const rtp = { titulo: 'Maquinistas convocam greve total no Metro do Porto no período da passagem de ano', resumo: '', data: '2026-12-15T08:00:00.000Z', url: 'https://rtp/1', fonte: 'RTP Notícias' };
+  const ps = { titulo: 'Greve no Metro do Porto de 31 de dezembro a 9 de janeiro: paralisação total até 2 de janeiro e greve parcial no regresso ao trabalho e às aulas', resumo: '', data: '2026-12-15T08:00:00.000Z', url: 'https://ps/1', fonte: 'Porto Secreto' };
+  const fb = { titulo: 'Metro do Porto tem prevista greve total entre as 4h00 de dia 31 de janeiro e as 4h00 de 2 de janeiro, seguindo-se uma greve parcial entre as 4h00 de 2 de janeiro e as 4h00 de 9 de janeiro.', resumo: '', data: '2026-12-14T08:00:00.000Z', url: 'https://fb/1', fonte: 'Facebook' };
+  const soJornais = grevesDasNoticias([rtp, ps] as any, natal).filter((x) => x.operador === 'Metro do Porto');
+  assert.equal(soJornais.length, 1);
+  assert.equal(soJornais[0].end_datetime, '2027-01-09T23:59:59.999Z', 'sem a hora, o dia 9 ia até ao fim do dia');
+  const g = grevesDasNoticias([rtp, ps, fb] as any, natal).filter((x) => x.operador === 'Metro do Porto');
+  assert.equal(g.length, 1, g.map((x) => `${x.start_datetime} ${x.end_datetime}`).join(' | '));
+  assert.equal(g[0].end_datetime, '2027-01-09T04:00:00.000Z');
+  assert.equal(g[0].start_datetime, '2026-12-31T04:00:00.000Z');
+  const e = (q: string) => { const r = greveDoTroco('metro_porto', lx(q), grevesDosAvisos(g, natal.getTime()), { linha: 'E' }); return !r ? 'normal' : r.previsto ? 'previsto' : 'greve'; };
+  assert.equal(e('2027-01-09T03:00'), 'previsto', 'às 03:00 de 9 de janeiro a greve parcial ainda conta');
+  assert.equal(e('2027-01-09T08:00'), 'normal', 'às 08:00 de 9 de janeiro já não há greve');
+  assert.equal(grevesDasNoticias([fb] as any, natal).length, 0, 'o Facebook sozinho não cria aviso');
+});
+
 test('avisos da Carris: ligações com desenhos dentro e a data de publicação no fim da página', async () => {
   const { ligacoesDeServico, avisoDoSite, SITES_OPERADORES } = await import('../src/server/avisosOperadores');
   const carris = SITES_OPERADORES.find((x) => x.operador === 'Carris')!;

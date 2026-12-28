@@ -32,7 +32,7 @@ export const SITES_OPERADORES: SiteOperador[] = [
   { operador: 'TCB Barreiro', regiao: 'Área Metropolitana de Lisboa', municipios: ['Barreiro'], paginas: ['https://tcbarreiro.pt/noticias-tcb/'] },
   { operador: 'SMTUC', regiao: 'Coimbra', municipios: ['Coimbra'], paginas: ['https://www.smtuc.pt/category/avisos/', 'https://smtuc.pt/'] },
   { operador: 'Guimabus', regiao: 'Guimarães', municipios: ['Guimarães'], paginas: ['https://guimabus.pt/category/avisos/', 'https://guimabus.pt/category/noticias/'] },
-  { operador: 'Vamus Algarve', regiao: 'Algarve', municipios: ['Faro', 'Loulé', 'Albufeira', 'Portimão'], paginas: ['https://vamus.pt/noticias/'] },
+  { operador: 'Vamus Algarve', regiao: 'Algarve', municipios: ['Faro', 'Loulé', 'Albufeira', 'Portimão'], paginas: ['https://vamus.pt/noticias/', 'https://www.vamus.pt/noticias/'] },
   { operador: 'Horários do Funchal', regiao: 'Madeira', municipios: ['Funchal'], paginas: ['https://www.horariosdofunchal.pt/index.php/institucional/noticias', 'https://www.horariosdofunchal.pt/'] },
   { operador: 'Atlânticoline', regiao: 'Açores', municipios: ['Ponta Delgada', 'Horta', 'Angra do Heroísmo'], paginas: ['https://www.atlanticoline.pt/comunicados/'] },
 ];
@@ -360,7 +360,7 @@ async function pagina(url: string, validadeMs: number): Promise<string | null> {
   const c = cache.get(url);
   if (c && Date.now() - c.quando < validadeMs) return c.html;
   try {
-    const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(9000), redirect: 'follow' });
+    const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(18_000), redirect: 'follow' });
     const html = r.ok ? await r.text() : null;
     cache.set(url, { quando: Date.now(), html: html ?? c?.html ?? null });
     if (cache.size > 300) for (const k of [...cache.keys()].slice(0, 100)) cache.delete(k);
