@@ -6,7 +6,7 @@ import { planTransitRoute } from './pertoApi';
 import { viagemUnir, motivosFalhaUnir } from './unirAmp';
 import { opcoesComUnir } from './hibridasUnir';
 import { textoMetros } from '../utils/distancia';
-import { limitarComModos, maisRapidaDe, ordemDasOpcoes } from '../utils/escolhaOpcoes';
+import { limitarComModos, maisRapidaDe, ordemDasOpcoes, greveNaOpcao, aPeLongoAtrasDoTransporte } from '../utils/escolhaOpcoes';
 import { t, tn, LOCALE } from '../i18n';
 import type { DestinationSuggestion, TransitRouteOption } from '../types/perto';
 
@@ -87,20 +87,23 @@ export function ordenarOpcoes(lista: TransitRouteOption[]): TransitRouteOption[]
   // "Pode ainda não ter passado" (autocarro sem previsão que já devia ter passado): logo a seguir à primeira, nunca a
   // recomendada nem a mais rápida, porque não é garantida
   const talvez = unicas.find((r) => r.possivelAtraso);
-  const escolhidas = limitarComModos(unicas.filter((r) => !r.possivelAtraso), talvez ? 4 : 5);
+  const escolhidas = aPeLongoAtrasDoTransporte(limitarComModos(unicas.filter((r) => !r.possivelAtraso), talvez ? 4 : 5));
   if (talvez) escolhidas.splice(Math.min(1, escolhidas.length), 0, talvez);
   const garantidas = escolhidas.filter((r) => !r.possivelAtraso);
-  const melhor = garantidas.find((r) => r.id !== 'a-pe');
+  const melhor = garantidas.find((r) => r.id !== 'a-pe' && greveNaOpcao(r) < 2) || garantidas.find((r) => r.id !== 'a-pe');
   const rapida = maisRapidaDe(garantidas);
   return escolhidas.map((r) => {
+    const haMaisRapidaComGreve = !!(rapida && melhor && rapida.id !== melhor.id && greveNaOpcao(rapida) === 2);
     const highlight: TransitRouteOption['highlight'] = r.id === 'a-pe' ? undefined
-      : r.id === rapida?.id ? 'mais_rapido' : r.id === melhor?.id ? 'melhor' : undefined;
+      : r.id === rapida?.id && greveNaOpcao(r) < 2 ? 'mais_rapido'
+      : r.id === melhor?.id ? (haMaisRapidaComGreve ? 'sem_greve' : 'melhor') : undefined;
     return {
       ...r,
       highlight,
       badgeLabel: r.id === 'a-pe' ? t('A pé')
         : r.possivelAtraso ? t('Pode ainda não ter passado')
         : highlight === 'mais_rapido' ? (r.transfersCount ? `${t('Mais rápido')} · ${tn(r.transfersCount, '{n} transbordo', '{n} transbordos')}` : t('Mais rápido'))
+        : highlight === 'sem_greve' ? t('Sem greve')
         : highlight === 'melhor' ? t('Melhor opção')
         : r.transfersCount ? tn(r.transfersCount, '{n} transbordo', '{n} transbordos') : t('Direto'),
     };

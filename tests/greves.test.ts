@@ -187,7 +187,22 @@ test('Metro do Porto: o lead com «31 de janeiro» (Observador/Lusa, 14/12/2026)
   assert.deepEqual(g[0].greve_total, [['2026-12-31T04:00:00.000Z', '2027-01-02T04:00:00.000Z']]);
   const e = (q: string) => { const r = greveDoTroco('metro_porto', lx(q), grevesDosAvisos(g, natal.getTime()), { linha: 'D' }); return !r ? 'normal' : r.previsto ? 'previsto' : 'greve'; };
   assert.deepEqual([e('2026-12-31T02:00'), e('2026-12-31T21:00'), e('2027-01-02T10:00'), e('2027-01-05T12:00'), e('2027-01-09T02:00'), e('2027-01-09T10:00'), e('2027-01-31T12:00')], ['normal', 'greve', 'previsto', 'previsto', 'previsto', 'normal', 'normal']);
+  const total = greveDoTroco('metro_porto', lx('2027-01-01T00:30'), grevesDosAvisos(g, natal.getTime()), { linha: 'A' });
+  assert.equal(total?.total, true, '1 jan 00:30 ainda é greve total até às 04:00 de dia 2');
+  const parcial = greveDoTroco('metro_porto', lx('2027-01-05T12:00'), grevesDosAvisos(g, natal.getTime()), { linha: 'A' });
+  assert.equal(parcial?.previsto, true);
+  assert.equal(parcial?.total, undefined);
 });
+
+test('Metro de Lisboa: a greve de 31/12 cobre as 00:30 de 1/1 porque acaba às 02:00', () => {
+  const a = { operador: 'Metro de Lisboa', tipo: 'greve', status: 'Futuro', título: 'Metro de Lisboa com pré-aviso de greve para 31 de dezembro', descrição: '', start_datetime: '2026-12-31T00:00:00.000Z', end_datetime: '2027-01-01T02:00:00.000Z', source: 'Notícia — RTP' };
+  const g = grevesDosAvisos([a], Date.parse('2026-12-28T23:00:00Z'));
+  const r = greveDoTroco('metro_lisboa', Date.parse('2027-01-01T00:30:00Z'), g, { linha: 'Vd' });
+  assert.ok(r, 'ainda há greve às 00:30');
+  assert.equal(r?.total, true);
+  assert.equal(greveDoTroco('metro_lisboa', Date.parse('2027-01-01T02:01:00Z'), g, { linha: 'Vd' }), undefined);
+});
+
 
 test('Metro do Porto: RTP sem hora + Porto Secreto até dia 9 + lead com 4h00 (mesmo vindo do Facebook) acaba às 04:00 de 9 de janeiro', () => {
   const natal = new Date('2026-12-28T20:00:00Z');

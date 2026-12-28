@@ -108,6 +108,7 @@ export const NL: Record<string, string> = {
   'Direto': 'Rechtstreeks',
   'Mais rápido': 'Snelst',
   'Melhor opção': 'Beste optie',
+  'Sem greve': 'Geen staking',
   'Menos a pé': 'Minst lopen',
   'Sem transbordos': 'Zonder overstap',
   'Sentido {d}': 'Richting {d}',

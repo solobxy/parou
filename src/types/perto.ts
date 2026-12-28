@@ -149,6 +149,8 @@ export interface GreveTroco {
   garantido?: boolean;
   /** Durante a greve a viagem só vai até esta estação (o resto do percurso fica fora do que funciona) */
   ate?: string;
+  /** Greve total a esta hora: sem comboios, salvo serviços mínimos conhecidos */
+  total?: boolean;
 }
 
 export interface PontoRota { lat: number; lon: number; nome?: string }
@@ -159,7 +161,7 @@ export interface TransitRouteOption {
   title: string;
   badgeLabel: string;
   /** Etiqueta do cartão: 'melhor' = a que se recomenda (tempo e esforço), 'mais_rapido' = a que chega primeiro */
-  highlight?: 'melhor' | 'mais_rapido';
+  highlight?: 'melhor' | 'mais_rapido' | 'sem_greve';
   totalDurationMinutes: number;
   departureTime: string;
   arrivalTime: string;

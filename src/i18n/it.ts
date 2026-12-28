@@ -108,6 +108,7 @@ export const IT: Record<string, string> = {
   'Direto': 'Diretto',
   'Mais rápido': 'Più veloce',
   'Melhor opção': 'Opzione migliore',
+  'Sem greve': 'Senza sciopero',
   'Menos a pé': 'Meno a piedi',
   'Sem transbordos': 'Senza cambi',
   'Sentido {d}': 'Direzione {d}',

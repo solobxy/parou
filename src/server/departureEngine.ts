@@ -743,6 +743,17 @@ export class DepartureEngine {
     }
 
     marcarMesmaHora(activeDepartures);
+    // A mesma linha, o mesmo destino e a mesma hora na mesma paragem são uma só partida, mesmo com trip_id diferentes
+    // (TSM Santa Maria, 29/12/2026: a linha 1 para Além às 12:40 vinha duas vezes, tsm_1_9 e tsm_1_12).
+    {
+      const vistas = new Set<string>();
+      for (let i = 0; i < activeDepartures.length; i++) {
+        const d = activeDepartures[i];
+        const chave = `${d.feed_id}|${d.route_id}|${String(d.headsign || '').trim().toLowerCase()}|${d.scheduled_time || ''}|${d.day_label || ''}|${d.stop_id}`;
+        if (vistas.has(chave)) { activeDepartures.splice(i, 1); i--; continue; }
+        vistas.add(chave);
+      }
+    }
 
     // 5. Handling "Nothing left today" and "Fora de serviço"
     let statusNotice: string | undefined;
