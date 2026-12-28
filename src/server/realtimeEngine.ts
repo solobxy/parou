@@ -1,12 +1,13 @@
 import { comPrazoCerto } from './prazoCerto';
 import { semVersaoCM } from './codigosCM';
+import { carregarFinsDeCarreiraCM, chegadaSemEntradaCM } from './cmChegadas';
 import { UnifiedStop } from './stopsEngine';
 import { DateTime } from 'luxon';
 import { getStcpLiveVehicles } from './portoOpenDataService';
 import { chegadasStcpOficial, type ChegadaStcpOficial } from './stcpApi';
 import { chegadasNaRede, mesmoDestino, redeStcp, viagemDoHorario } from './stcpViagens';
 import { minutosAte } from '../utils/minutos';
-import { getDatabase, registerCacheClearCallback } from './db/gtfsDatabase';
+import { getDatabase, getStopById, registerCacheClearCallback } from './db/gtfsDatabase';
 import { estimativaTub, posicoesTub, viagensTub } from './tubTempoReal';
 import { estimativaCarris, veiculosCarris, viagensCarris } from './carrisTempoReal';
 import { anotarAnteriores, manterRecentes } from './historicoPosicoes';
@@ -166,6 +167,21 @@ function nomeCurtoTub(routeId: string): string {
     nomesCurtosTub = mapa;
   }
   return nomesCurtosTub.get(routeId) || routeId;
+}
+
+/** Nome da paragem na base (`cm:060033`). Sem base, fica o nome que quem chamou já conhece. */
+function nomeDaParagemCm(rawStopId: string): string {
+  const codigo = String(rawStopId || '').replace(/^cm:/, '').replace(/^cmh:/, '');
+  if (!codigo) return '';
+  try {
+    for (const id of [`cm:${codigo}`, rawStopId]) {
+      const nome = getStopById(id)?.stop_name;
+      if (nome) return nome;
+    }
+  } catch {
+    /* a base pode não estar pronta: o filtro usa só o nome passado por fora */
+  }
+  return '';
 }
 
 function horaDoRelogio(hhmm: string): string {
@@ -372,6 +388,25 @@ export class RealtimeEngine {
         signal: AbortSignal.timeout(5000),
       });
 
+      // O corpo conta: a TML responde 404 com [] quando a paragem não tem passagens
+      // (não é uma falha de tempo real). Um 500 ou um corpo que não é lista continua a ser falha.
+      let parsed: unknown = null;
+      try {
+        if (typeof res.text === 'function') {
+          const texto = await res.text();
+          parsed = texto ? JSON.parse(texto) : null;
+        } else if (typeof (res as { json?: () => Promise<unknown> }).json === 'function') {
+          parsed = await (res as { json: () => Promise<unknown> }).json();
+        }
+      } catch {
+        parsed = null;
+      }
+      if (Array.isArray(parsed) && (res.ok || res.status === 404)) {
+        arrivalsCache.set(stopId, { data: parsed, timestamp: now, ok: true });
+        podarMapa(arrivalsCache, 3000);
+        return parsed;
+      }
+
       if (!res.ok) {
         const fallback = cached?.ok ? cached.data : (cached?.data || []);
         arrivalsCache.set(stopId, { data: fallback, timestamp: now, ok: Boolean(cached?.ok && fallback.length) });
@@ -379,8 +414,7 @@ export class RealtimeEngine {
         return fallback;
       }
 
-      const data = (await res.json()) as any[];
-      const arrivalsList = Array.isArray(data) ? data : [];
+      const arrivalsList: any[] = [];
       arrivalsCache.set(stopId, { data: arrivalsList, timestamp: now, ok: true });
       podarMapa(arrivalsCache, 3000);
       return arrivalsList;
@@ -398,14 +432,19 @@ export class RealtimeEngine {
    */
   public static async getCarrisMetropolitanaDirectDepartures(
     rawStopId: string,
-    nowEpochSecs: number
+    nowEpochSecs: number,
+    nomeParagem?: string
   ): Promise<LiveDeparture[]> {
     const arrivals = await this.getCarrisMetropolitanaArrivals(rawStopId);
+    const nome = nomeDaParagemCm(rawStopId) || nomeParagem || '';
+    const fins = await carregarFinsDeCarreiraCM(arrivals);
     const departures: LiveDeparture[] = [];
 
     for (const arr of arrivals) {
       // Ignore observed arrivals (already passed)
       if (arr.observed_arrival || arr.observed_arrival_unix) continue;
+      // Fim de carreira: o autocarro acaba aqui. Não é uma partida.
+      if (chegadaSemEntradaCM(arr, nome, fins.get(String(arr.pattern_id || '')), rawStopId)) continue;
 
       // A CM pôs à frente dos códigos a versão do horário («[YA15B]3703»): o número da linha é o que vem depois
       const lineId = semVersaoCM(arr.line_id || arr.route_id) || 'CM';
