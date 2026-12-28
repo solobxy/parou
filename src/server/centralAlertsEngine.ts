@@ -15,7 +15,8 @@ import {
 import { getTmlAlerts, getTmlAgencies, getTmlLines, TmlAlertRaw, alertasTmlEmFalha } from './tmlGoHubService';
 import { DateTime } from 'luxon';
 import { arquivarAvisos } from './historico';
-import { grevesDasNoticias, noticiasDeGreves, avisoGreveOficial, estadoDasFontesDeGreves } from './grevesNoticias';
+import { grevesDasNoticias, noticiasDeGreves, avisoGreveOficial, estadoDasFontesDeGreves, encerramentosDasNoticias } from './grevesNoticias';
+import { aplicarEncerramentos, classificarCiclo, horaFimAntecipado } from './cicloGreves';
 import { podarMapa } from './cacheLimitada';
 import { diasDaCp, diasDoTexto } from './grevesPlaneador';
 import { lerAvisosDosOperadores, FONTE_AVISOS_OPERADORES, avisoServicoOficial, type SiteOperador } from './avisosOperadores';
@@ -842,8 +843,18 @@ export function avisoDaCp(item: any, agoraIso = new Date().toISOString()): Centr
       if (/dia seguinte/i.test(corpo)) vizinhos.push(ate.plus({ days: 1 }).toISODate()!);
     }
   }
-  const start = de.toUTC().toISO()!;
-  const end = ate ? ate.toUTC().toISO()! : null;
+  let start = de.toUTC().toISO()!;
+  let end = ate ? ate.toUTC().toISO()! : null;
+  // A CP reescreve o aviso: se passou a dizer que a circulação retomou, a greve acaba nessa hora
+  const cicloCp = classificarCiclo(`${titulo}. ${lead}. ${corpo}`);
+  if (tipo === 'greve' && (cicloCp === 'terminou_cedo' || cicloCp === 'normalizada' || cicloCp === 'desconvocada')) {
+    const fimCedo = horaFimAntecipado(`${titulo}. ${lead}. ${corpo}`, DateTime.fromISO(agoraIso)) || DateTime.fromISO(agoraIso);
+    if (cicloCp === 'desconvocada' && Date.parse(start) > Date.parse(agoraIso)) {
+      end = start;
+    } else if (fimCedo?.isValid) {
+      end = fimCedo.toUTC().toISO()!;
+    }
+  }
   const { regiao, municipios } = extractGeoEntities(`${titulo} ${lead} ${corpo}`, 'CP');
   const alerta: CentralAlert = {
     id: `alert-cp-${extId}`,
@@ -998,7 +1009,7 @@ async function ingestMetroPortoAvisos(inicio: string): Promise<void> {
   for (const id of ids.slice(0, 12)) {
     const url = URL_NOTICIA_METRO_PORTO + id;
     let c = cacheNoticiasMetroPorto.get(id);
-    if (!c || Date.now() - c.quando > 15 * 60_000) {
+    if (!c || Date.now() - c.quando > 10 * 60_000) {
       try {
         const r = await fetch(url, { headers: { 'User-Agent': 'PAROU.PT/AlertCenter/2.0 (https://parou.pt)' }, signal: AbortSignal.timeout(8000) });
         c = { quando: Date.now(), html: r.ok ? await r.text() : (c?.html ?? null) };
@@ -1025,12 +1036,11 @@ async function ingestMetroPortoAvisos(inicio: string): Promise<void> {
       continue;
     }
     if ('anulada' in aviso) {
-      // greve desconvocada num aviso novo: a desse dia deixa de contar
-      for (const [k, a] of centralState.alerts) {
-        if (k.startsWith(`${FONTE_AVISOS_METRO_PORTO}:`) && aviso.anulada.some((d) => a.start_datetime && DateTime.fromISO(a.start_datetime).setZone('Europe/Lisbon').toISODate() === d)) {
-          a.status = 'Cancelado'; a.last_update = agora.toISOString();
-        }
-      }
+      // greve desconvocada, adiada ou já retomada: a desse operador deixa de contar (qualquer fonte)
+      aplicarEncerramentos(centralState.alerts.values(), [{
+        operador: 'Metro do Porto', dias: aviso.anulada, tipo: 'desconvocada',
+        fonte: FONTE_AVISOS_METRO_PORTO, url, publicada: n.publicada, oficial: true,
+      }], agora);
       continue;
     }
     const key = `${FONTE_AVISOS_METRO_PORTO}:${aviso.external_id}`;
@@ -1205,13 +1215,10 @@ async function ingestAvisosOperadores(): Promise<number> {
     if (!l.ligacoes.includes(a.source_url) || l.lidas.includes(a.source_url)) centralState.alerts.delete(chave);
   }
   // greve desconvocada no site do operador: a desse dia deixa de contar (de qualquer fonte)
-  for (const an of r.anuladas) {
-    for (const a of centralState.alerts.values()) {
-      if (a.tipo === 'greve' && normOperador(a.operador) === normOperador(an.operador) && an.dias.includes(DateTime.fromISO(a.start_datetime).setZone('Europe/Lisbon').toISODate() || '')) {
-        a.status = 'Cancelado'; a.last_update = agora;
-      }
-    }
-  }
+  aplicarEncerramentos(centralState.alerts.values(), r.anuladas.map((an) => ({
+    operador: an.operador, dias: an.dias, tipo: 'desconvocada' as const,
+    fonte: FONTE_AVISOS_OPERADORES, url: an.url || '', publicada: agora, oficial: true,
+  })), new Date());
   return imported;
 }
 
@@ -1287,6 +1294,7 @@ async function ingestGrevesNoticias(): Promise<number> {
     }
     const oficiais = [...centralState.alerts.entries()].filter(([k]) => !k.startsWith(`${FONTE_NOTICIAS}:`)).map(([, a]) => a);
     const avisos = grevesDasNoticias(noticias, new Date(), oficiais);
+    aplicarEncerramentos(centralState.alerts.values(), encerramentosDasNoticias(noticias, new Date()), new Date());
     let imported = 0;
     const vistos = new Set<string>();
     for (const a of avisos) {
@@ -1298,10 +1306,14 @@ async function ingestGrevesNoticias(): Promise<number> {
       centralState.alerts.set(key, a);
       if (!existing) imported++;
     }
-    // Lidas as notícias, o que deixou de aparecer (greve desconvocada, ou o aviso oficial já chegou) deixa de contar
+    // Lidas as notícias, o que deixou de aparecer (greve desconvocada, ou o aviso oficial já chegou) deixa de contar.
+    // Se já ficou Cancelado/Terminado com a fonte que o encerrou, mantém-se o rasto.
     if (noticias.length) {
       for (const chave of [...centralState.alerts.keys()]) {
-        if (chave.startsWith(`${FONTE_NOTICIAS}:`) && !vistos.has(chave)) centralState.alerts.delete(chave);
+        if (!chave.startsWith(`${FONTE_NOTICIAS}:`) || vistos.has(chave)) continue;
+        const a = centralState.alerts.get(chave);
+        if (a && (a.status === 'Cancelado' || a.status === 'Terminado') && a.encerrada_por) continue;
+        centralState.alerts.delete(chave);
       }
     }
     return imported;

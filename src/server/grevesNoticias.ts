@@ -6,16 +6,22 @@
 // publicam esses comunicados em minutos. Aqui lêem-se os RSS de órgãos nacionais e, quando um título anuncia uma greve
 // de um operador de transportes com o dia indicado, cria-se um aviso de greve com a notícia como fonte (dito como tal).
 // Regras:
-//  - só títulos com "greve"/"paralisação" e o nome do operador; nunca greves desconvocadas;
+//  - só títulos com "greve"/"paralisação" (ou o fim/adiamento de uma) e o nome do operador; nunca rumores;
 //  - o dia tem de vir no texto ("27 de novembro", "sexta-feira", "amanhã", "hoje"), contado a partir da data da notícia;
-//  - só notícias dos últimos 10 dias e greves que ainda não acabaram;
-//  - se o operador já tem aviso oficial de greve para esse dia, a notícia não acrescenta nada (fica o oficial).
+//  - as notícias ficam na memória até a greve acabar; uma desconvocação, adiamento ou retoma antecipada fecha o aviso;
+//  - se o operador já tem aviso oficial de greve para esse dia, a notícia não acrescenta nada (fica o oficial);
+//  - só entra greve confirmada: operador, CES/DGERT, pré-aviso relatado por órgão credível, ou dois órgãos credíveis.
 // =====================================================================================
 import { comPrazoCerto } from './prazoCerto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DateTime } from 'luxon';
 import type { CentralAlert } from '../types/alerts';
+import {
+  classificarCiclo, confirmacaoSuficiente, eEncerramentoDeGreve, eFonteCredivel, eRumorDeGreve,
+  especificidadeDaJanela, horaFimAntecipado, horaFimNoUltimoDia, janelaHorariaNoDia, novaDataAdiada, tituloRelevanteParaGreve,
+  type EncerramentoGreve,
+} from './cicloGreves';
 
 const ZONA = 'Europe/Lisbon';
 const UA = 'PAROU.PT/AlertCenter/2.0 (+https://parou.pt)';
@@ -44,11 +50,13 @@ export const FONTES_RSS_GREVES = [
   { nome: 'Diário de Aveiro', url: 'https://www.diarioaveiro.pt/feed/' },
   { nome: 'Executive Digest', url: 'https://executivedigest.sapo.pt/feed/' },
   { nome: 'Notícias ao Minuto', url: 'https://www.noticiasaominuto.com/rss/pais' },
+  { nome: 'TSF', url: 'https://feeds.feedburner.com/tsf-ultimas' },
   // Google Notícias (RSS público de pesquisa): junta num só sítio os títulos de todos os jornais, incluindo os que não têm
   // RSS que se possa ler (Público, Renascença, SIC, JN, Lusa). A 16/12/2026 era a única fonte lida com a greve da Metro
   // Transportes do Sul de 22–23/12 («Nova greve na Metro Transportes do Sul: dia 22, 23 e na Passagem de Ano – Público»).
   { nome: FONTE_GOOGLE_NOTICIAS, url: 'https://news.google.com/rss/search?q=greve+(comboios+OR+comboio+OR+metro+OR+autocarros+OR+maquinistas+OR+barcos+OR+CP+OR+Carris+OR+STCP+OR+Fertagus+OR+Transtejo+OR+UNIR)+when:14d&hl=pt-PT&gl=PT&ceid=PT:pt-150' },
   { nome: FONTE_GOOGLE_NOTICIAS, url: 'https://news.google.com/rss/search?q=%22pr%C3%A9-aviso+de+greve%22+OR+%22servi%C3%A7os+m%C3%ADnimos%22+transportes+when:14d&hl=pt-PT&gl=PT&ceid=PT:pt-150' },
+  { nome: FONTE_GOOGLE_NOTICIAS, url: 'https://news.google.com/rss/search?q=greve+(desconvocada+OR+cancelada+OR+suspensa+OR+adiada+OR+%22circula%C3%A7%C3%A3o+retomada%22+OR+%22terminou+mais+cedo%22)+transportes+when:14d&hl=pt-PT&gl=PT&ceid=PT:pt-150' },
 ];
 
 /** Quem convoca as greves (sindicato dos maquinistas: CP, Metro do Porto, Metro Sul do Tejo) e quem decide os serviços mínimos (CES) */
@@ -130,7 +138,7 @@ export function corrigirTypoPassagemDeAno(texto: string, publicada: DateTime): s
 
 const RE_GREVE = /\bgreves?\b|\bparalisac/;
 /** Greve desconvocada, suspensa, adiada ou acabada: não cria aviso (e retira o que houver para esse operador e dia) */
-const RE_ANULADA = /\bdesconvoc|\bsuspend\w* (?:a |da )?greve|\bgreve (?:foi |e )?(?:suspensa|cancelada|adiada|desconvocada)|\bcancela\w* (?:a )?greve|\bsem greve\b|\bfim da greve|\bacordo (?:poe fim|evita)/;
+const RE_ANULADA = { test: (t: string) => eEncerramentoDeGreve(t) };
 /** Notícias que falam de greves noutros setores ou de balanços (não anunciam uma greve de transportes) */
 const RE_NAO_E = /\b(medicos|enfermeiros|professores|escolas|hospitais|tribunais|oficiais de justica|guardas prisionais|bombeiros|jornalistas|futebol|ryanair|easyjet)\b/;
 
@@ -451,7 +459,7 @@ export function diasSemDataDaDecisao(dias: DateTime[], texto: string, publicada:
   const pub = publicada.setZone(ZONA).startOf('day');
   const t = semAcentos(texto);
   const soDecisao = new RegExp(`\\b(?:decisao|proferida|acordao)\\b.{0,40}\\b${pub.day}\\s+de\\s+${MESES[pub.month - 1]}\\b`);
-  const greveNesseDia = new RegExp(`\\b(?:greve|paralisac\\w*)\\b.{0,50}\\b${pub.day}\\s+de\\s+${MESES[pub.month - 1]}\\b`);
+  const greveNesseDia = new RegExp(`\\b(?:greve|paralisac\\w*)\\b(?:(?!decisao|proferida|acordao).){0,40}\\b${pub.day}\\s+de\\s+${MESES[pub.month - 1]}\\b`);
   if (!soDecisao.test(t) || greveNesseDia.test(t)) return dias;
   return dias.filter((d) => !d.hasSame(pub, 'day'));
 }
@@ -544,7 +552,7 @@ export function operadoresNoTitulo(titulo: string): Array<typeof OPERADORES[0]> 
 }
 
 /** Peso das fontes (a primeira com o mesmo operador e dia fica como fonte do aviso) */
-const PRIORIDADE = ['RTP Notícias', 'Observador', 'Público', 'SAPO 24', 'Lusa', 'Jornal de Notícias', 'Renascença', 'SIC Notícias', 'ECO', 'Diário de Notícias', 'Expresso', 'Correio da Manhã'];
+const PRIORIDADE = ['RTP Notícias', 'Observador', 'Público', 'Lusa', 'Jornal de Notícias', 'SIC Notícias', 'Expresso', 'ECO', 'Diário de Notícias', 'CNN Portugal', 'TSF', 'SAPO 24', 'Renascença', 'Correio da Manhã'];
 
 /**
  * Avisos de greve tirados das notícias. Puro (sem rede), para testar.
@@ -552,8 +560,9 @@ const PRIORIDADE = ['RTP Notícias', 'Observador', 'Público', 'SAPO 24', 'Lusa'
  */
 export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Date(), oficiais: CentralAlert[] = []): CentralAlert[] {
   const agoraL = DateTime.fromJSDate(agora).setZone(ZONA);
-  const candidatos = new Map<string, { n: NoticiaBruta; operador: typeof OPERADORES[0]; dias: DateTime[]; inicio: DateTime; fim: DateTime; fontes: Set<string>; vago: boolean; textos: string[]; segura: boolean }>();
+  const candidatos = new Map<string, { n: NoticiaBruta; operador: typeof OPERADORES[0]; dias: DateTime[]; inicio: DateTime; fim: DateTime; fontes: Set<string>; vago: boolean; textos: string[]; segura: boolean; espec: number; publicada: DateTime }>();
   const anuladas = new Set<string>();
+  const adiadasPara = new Map<string, string>();
   const ordenadas = [...noticias].sort((a, b) => {
     const pa = PRIORIDADE.indexOf(a.fonte), pb = PRIORIDADE.indexOf(b.fonte);
     return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb) || String(a.data).localeCompare(String(b.data));
@@ -564,14 +573,17 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
     // na app depois de a notícia sair do RSS; o que conta é a greve ainda não ter acabado (visto abaixo)
     if (!publicada.isValid || publicada < agoraL.minus({ days: DIAS_NA_MEMORIA }) || publicada > agoraL.plus({ hours: 1 })) continue;
     const titulo = semAcentos(n.titulo);
-    if (!RE_GREVE.test(titulo) || RE_NAO_E.test(titulo)) continue;
+    if ((!RE_GREVE.test(titulo) && !eEncerramentoDeGreve(`${n.titulo}. ${n.resumo || ''}`)) || RE_NAO_E.test(titulo)) continue;
     // todos os operadores do título («Maquinistas convocam greves na CP, Metro do Porto e Metro Sul…»), cada um uma vez
-    const operadores = operadoresNoTitulo(n.titulo);
+    const operadores = operadoresNoTitulo(`${n.titulo} ${n.resumo || ''}`);
     if (!operadores.length) continue;
     // Facebook/X não criam aviso (já deram a greve da Metro do Porto a «31 de janeiro»); as horas ficam para o fim
     if (eFonteSoHoras(n.fonte)) continue;
     const texto = `${n.titulo}. ${n.resumo || ''}`;
-    const anulada = RE_ANULADA.test(semAcentos(texto));
+    if (eRumorDeGreve(texto)) continue;
+    const ciclo = classificarCiclo(texto);
+    const anulada = ciclo === 'desconvocada' || ciclo === 'terminou_cedo' || ciclo === 'normalizada';
+    const adiada = ciclo === 'adiada';
     for (const operador of operadores) {
       // o dia vem primeiro do título (é o que a notícia anuncia), depois do resumo. Com vários operadores, do resumo só contam
       // as frases que falam deste (cada um costuma ter datas suas).
@@ -589,7 +601,17 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
         dias = diasSemDataDaDecisao(diasDaGreve(`${n.titulo}. ${n.resumo || ''}`, publicada), `${n.titulo}. ${n.resumo || ''}`, publicada);
       }
       const vago = vagoNoTitulo && soPassagemDeAno(`${n.titulo}. ${n.resumo || ''}`, dias);
-      if (!dias.length) continue;
+      if (adiada) {
+        const nova = novaDataAdiada(texto, publicada);
+        const originais = dias.filter((d) => !nova || d.toISODate() !== nova.toISODate());
+        for (const d of originais) anuladas.add(`${operador.nome}|${d.toISODate()}`);
+        if (!originais.length) anuladas.add(`${operador.nome}|*`);
+        if (nova) { dias = [nova]; adiadasPara.set(operador.nome, nova.toISODate()!); }
+        else continue;
+      } else if (!dias.length) {
+        if (anulada) anuladas.add(`${operador.nome}|*`);
+        continue;
+      }
       if (anulada) { for (const d of dias) anuladas.add(`${operador.nome}|${d.toISODate()}`); continue; }
       // dias que não seguem uns aos outros são greves à parte (17–23/12 e 31/12–1/1 não é uma greve de 15 dias)
       periodosDosDias(dias).forEach((periodo, i) => {
@@ -597,19 +619,22 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
         if (fim < agoraL) return;
         const chave = `${operador.nome}|${primeiro.toISODate()}`;
         const atual = candidatos.get(chave);
+        const espec = especificidadeDaJanela(texto, vago);
         if (atual) {
           atual.fontes.add(n.fonte);
           atual.textos.push(texto);
           atual.segura ||= anunciaGreve(n);
           // uma data escrita vale mais do que «passagem de ano»
           if (vago && !atual.vago) return;
-          if (!vago && atual.vago) { atual.fim = fim; atual.dias = periodo; atual.vago = false; return; }
-          // outra notícia diz que a mesma greve dura mais dias: fica o período mais longo
-          if (fim > atual.fim) { atual.fim = fim; atual.dias = periodo; }
+          if (!vago && atual.vago) { atual.fim = fim; atual.dias = periodo; atual.vago = false; atual.espec = espec; atual.n = n; atual.publicada = publicada; return; }
+          // a mais específica manda; em empate, a mais recente. Nunca a janela mais larga.
+          if (espec > atual.espec || (espec === atual.espec && publicada > atual.publicada)) {
+            atual.fim = fim; atual.dias = periodo; atual.espec = espec; atual.n = n; atual.publicada = publicada; atual.vago = vago;
+          }
           return;
         }
         const inicio = (i === 0 ? inicioNaVespera(texto, primeiro, publicada) : null) || primeiro;
-        candidatos.set(chave, { n, operador, dias: periodo, inicio, fim, fontes: new Set([n.fonte]), vago, textos: [texto], segura: anunciaGreve(n) });
+        candidatos.set(chave, { n, operador, dias: periodo, inicio, fim, fontes: new Set([n.fonte]), vago, textos: [texto], segura: anunciaGreve(n), espec, publicada });
       });
     }
   }
@@ -621,7 +646,9 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
     if (ant && c.dias[0].toMillis() <= ant.fim.toMillis() + 1000) {
       for (const f of c.fontes) ant.fontes.add(f);
       ant.textos.push(...c.textos); ant.segura ||= c.segura;
+      // períodos que se tocam (uma notícia diz «quinta», outra «sexta»): um só aviso, com os dias todos
       if (c.fim > ant.fim) { ant.fim = c.fim; ant.dias = [...ant.dias, ...c.dias.filter((d) => d > ant.dias[ant.dias.length - 1])]; }
+      if (c.espec > ant.espec) ant.espec = c.espec;
       continue;
     }
     lista.push(c);
@@ -639,10 +666,13 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
   }
   const out: CentralAlert[] = [];
   for (const c of [...porOperador.values()].flat()) {
-    // Consenso: uma só fonte, com o dia adivinhado («sábado», «dia 18») num texto que não anuncia greve nenhuma, não chega. A
-    // 25/12/2026 dois balanços de greves passadas davam greves falsas da CP a 26/12 e a 18/1.
-    if (c.fontes.size < 2 && !c.segura) continue;
-    if (c.dias.some((d) => anuladas.has(`${c.operador.nome}|${d.toISODate()}`))) continue;
+    // Só greve confirmada: operador/CES/DGERT, pré-aviso num órgão credível, ou dois órgãos credíveis.
+    // Um rumor («possível greve», «ameaça») nunca chega. Um balanço de uma fonte só também não.
+    if (!confirmacaoSuficiente(c.fontes, c.textos, c.segura)) continue;
+    if (c.fontes.size < 2 && !c.segura && ![...c.fontes].some(eFonteCredivel)) continue;
+    const novaAdiada = adiadasPara.get(c.operador.nome);
+    if (novaAdiada && c.dias[0].toISODate() === novaAdiada) { /* a data nova da greve adiada fica */ }
+    else if (anuladas.has(`${c.operador.nome}|*`) || c.dias.some((d) => anuladas.has(`${c.operador.nome}|${d.toISODate()}`))) continue;
     // aviso oficial do mesmo operador que cobre o mesmo dia: fica o oficial (e se o operador o cancelou, a notícia também não
     // volta a pôr a greve)
     const coberto = oficiais.some((a) => a.tipo === 'greve' && semAcentos(a.operador) === semAcentos(c.operador.nome)
@@ -665,6 +695,14 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
       const inicios = c.textos.map((x) => horaInicioEscrita(x, publicadaC)).filter((d): d is DateTime => !!d && d.hasSame(c.dias[0], 'day'));
       if (inicios.length) startDt = inicios.sort((a, b) => a.toMillis() - b.toMillis())[0];
     }
+    // greve de poucas horas no próprio dia («entre as 10h00 e as 14h00»)
+    if (c.dias.length === 1) {
+      const janelas = c.textos.map((x) => janelaHorariaNoDia(x, c.dias[0])).filter((j): j is { inicio: DateTime; fim: DateTime } => !!j);
+      if (janelas.length) {
+        const melhor = janelas.sort((a, b) => (a.fim.toMillis() - a.inicio.toMillis()) - (b.fim.toMillis() - b.inicio.toMillis()))[0];
+        startDt = melhor.inicio; endDt = melhor.fim;
+      }
+    }
     // «até às 04h00 de 9 de janeiro»: o dia 9 já não é dia de greve. Um título sem hora («até 9 de janeiro») não volta a
     // esticar o aviso até às 23:59 quando outra notícia traz a hora.
     // Entre várias horas de madrugada, fica a mais tardia (o fim da greve, não o da parte total).
@@ -683,6 +721,11 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
         const ultimo = madrugada.sort((a, b) => a.toMillis() - b.toMillis()).at(-1)!;
         if (ultimo < endDt || ultimo > endDt) endDt = ultimo;
       }
+    }
+    // duas fontes com horas de fim diferentes: fica a mais específica (a que escreveu a hora)
+    if (endDt.hour >= 23) {
+      const horas = c.textos.map((x) => horaFimNoUltimoDia(x, c.dias[c.dias.length - 1])).filter((d): d is DateTime => !!d && d > startDt);
+      if (horas.length) endDt = horas.sort((a, b) => a.toMillis() - b.toMillis())[0];
     }
     const start = startDt.toUTC().toISO()!;
     const end = endDt.toUTC().toISO()!;
@@ -717,6 +760,42 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
   return out;
 }
 
+/** Encerramentos, adiamentos e fins antecipados lidos nas notícias (para aplicar aos avisos já em memória). */
+export function encerramentosDasNoticias(noticias: NoticiaBruta[], agora: Date = new Date()): EncerramentoGreve[] {
+  const agoraL = DateTime.fromJSDate(agora).setZone(ZONA);
+  const out: EncerramentoGreve[] = [];
+  for (const n of noticias) {
+    const publicada = DateTime.fromISO(n.data, { zone: 'utc' });
+    if (!publicada.isValid || publicada < agoraL.minus({ days: DIAS_NA_MEMORIA })) continue;
+    if (eFonteSoHoras(n.fonte)) continue;
+    const texto = `${n.titulo}. ${n.resumo || ''}`;
+    const ciclo = classificarCiclo(texto);
+    if (ciclo !== 'desconvocada' && ciclo !== 'adiada' && ciclo !== 'terminou_cedo' && ciclo !== 'normalizada') continue;
+    if (!eFonteCredivel(n.fonte) && !FONTES_DE_QUEM_CONVOCA.has(n.fonte)) continue;
+    const operadores = operadoresNoTitulo(`${n.titulo} ${n.resumo || ''}`);
+    if (!operadores.length) continue;
+    let dias = diasDaGreve(n.titulo, publicada);
+    if (!dias.length) dias = diasDaGreve(texto, publicada);
+    const diasIso = dias.length ? dias.map((d) => d.toISODate()!) : ['*'];
+    const fim = (ciclo === 'terminou_cedo' || ciclo === 'normalizada') ? horaFimAntecipado(texto, publicada) : null;
+    const nova = ciclo === 'adiada' ? novaDataAdiada(texto, publicada) : null;
+    for (const operador of operadores) {
+      out.push({
+        operador: operador.nome,
+        dias: diasIso,
+        tipo: ciclo,
+        ...(fim ? { fim: fim.toUTC().toISO()! } : {}),
+        ...(nova ? { novoInicio: nova.toUTC().toISO()!, novoFim: nova.endOf('day').toUTC().toISO()! } : {}),
+        fonte: n.fonte,
+        url: n.url,
+        publicada: n.data,
+        oficial: FONTES_DE_QUEM_CONVOCA.has(n.fonte),
+      });
+    }
+  }
+  return out;
+}
+
 /**
  * Aviso de greve tirado de um aviso oficial do operador (página de notícias do próprio operador, como a Metro do Porto).
  * Mesmas regras de leitura das notícias (dias, véspera, o que funciona); devolve null se não anuncia uma greve com dia,
@@ -728,13 +807,22 @@ export function avisoGreveOficial(o: { operador: string; regiao: string; municip
   if (!publicada.isValid) return null;
   const titulo = o.titulo.replace(/\s+/g, ' ').trim();
   const texto = `${titulo}. ${o.texto}`.replace(/\s+/g, ' ').trim();
-  if (!RE_GREVE.test(semAcentos(texto))) return null;
+  if (!RE_GREVE.test(semAcentos(texto)) && !eEncerramentoDeGreve(texto)) return null;
+  if (eRumorDeGreve(texto)) return null;
   // sem data de publicação na página, só valem datas com o mês («2 de dezembro»): «sexta-feira» podia ser qualquer uma
   if (o.semData && !new RegExp(`\\b\\d{1,2}\\s+de\\s+(?:${MESES.join('|')})\\b`).test(semAcentos(texto))) return null;
   let dias = diasDaGreve(titulo, publicada);
   if (!dias.length) dias = diasDaGreve(texto, publicada);
+  const cicloOficial = classificarCiclo(texto);
+  if (cicloOficial === 'desconvocada' || cicloOficial === 'terminou_cedo' || cicloOficial === 'normalizada') {
+    return { anulada: dias.length ? dias.map((d) => d.toISODate()!) : ['*'] };
+  }
+  if (cicloOficial === 'adiada') {
+    const nova = novaDataAdiada(texto, publicada);
+    if (!nova) return { anulada: dias.length ? dias.map((d) => d.toISODate()!) : ['*'] };
+    dias = [nova];
+  }
   if (!dias.length) return null;
-  if (RE_ANULADA.test(semAcentos(texto))) return { anulada: dias.map((d) => d.toISODate()!) };
   const primeiro = dias[0], fim = dias[dias.length - 1].endOf('day');
   if (fim.toMillis() < agora.getTime()) return null;
   const desde = inicioNaVespera(texto, primeiro, publicada);
@@ -744,8 +832,14 @@ export function avisoGreveOficial(o: { operador: string; regiao: string; municip
   const id = `oficial-greve-${semAcentos(o.operador).replace(/[^a-z0-9]+/g, '-')}-${primeiro.toISODate()}`;
   // com horas escritas, a greve começa e acaba nelas (as viagens da madrugada anterior não são da greve)
   const mesmoDia = (iso: string, d: DateTime) => DateTime.fromISO(iso, { zone: ZONA }).hasSame(d, 'day');
-  const start = totais.length && mesmoDia(totais[0][0], primeiro) ? totais[0][0] : primeiro.toUTC().toISO()!;
-  const end = totais.length && mesmoDia(totais[totais.length - 1][1], fim) ? totais[totais.length - 1][1] : fim.toUTC().toISO()!;
+  let start = totais.length && mesmoDia(totais[0][0], primeiro) ? totais[0][0] : primeiro.toUTC().toISO()!;
+  let end = totais.length && mesmoDia(totais[totais.length - 1][1], fim) ? totais[totais.length - 1][1] : fim.toUTC().toISO()!;
+  if (dias.length === 1) {
+    const janela = janelaHorariaNoDia(texto, primeiro);
+    if (janela) { start = janela.inicio.toUTC().toISO()!; end = janela.fim.toUTC().toISO()!; }
+  }
+  const fimCedo = horaFimAntecipado(texto, publicada);
+  if (fimCedo && Date.parse(end) > fimCedo.toMillis() && fimCedo.toMillis() >= Date.parse(start)) end = fimCedo.toUTC().toISO()!;
   if (Date.parse(end) < agora.getTime()) return null;
   return {
     ...(totais.length ? { greve_total: totais } : {}),
@@ -816,7 +910,7 @@ export function noticiasDoRss(xml: string, fonte: string): NoticiaBruta[] {
   const google = fonte === FONTE_GOOGLE_NOTICIAS;
   for (const it of (xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || []).slice(0, google ? 100 : 80)) {
     let titulo = limpar(campo(it, 'title'));
-    if (!titulo || !RE_GREVE.test(semAcentos(titulo))) continue;
+    if (!titulo || !tituloRelevanteParaGreve(titulo)) continue;
     let jornal = fonte;
     if (google) {
       const g = tituloDoGoogleNoticias(titulo);
@@ -878,8 +972,8 @@ export function juntarNaMemoria(novas: NoticiaBruta[], agora = Date.now(), guard
   // (publicadas a 14/12) tinham sido empurradas por 600 mais recentes, e a app dizia que o metro circulava na passagem de ano.
   if (m.size > MAX_MEMORIA) {
     const hoje = DateTime.fromMillis(agora).setZone(ZONA).startOf('day');
-    const porAcabar = (n: NoticiaBruta) => operadoresNoTitulo(n.titulo).length > 0 && diasDaGreve(`${n.titulo}. ${n.resumo || ''}`, DateTime.fromISO(n.data, { zone: 'utc' })).some((d) => d >= hoje);
-    const ordem = [...m.values()].map((n) => ({ n, fica: porAcabar(n) || RE_ANULADA.test(semAcentos(n.titulo)) }))
+    const porAcabar = (n: NoticiaBruta) => operadoresNoTitulo(`${n.titulo} ${n.resumo || ''}`).length > 0 && diasDaGreve(`${n.titulo}. ${n.resumo || ''}`, DateTime.fromISO(n.data, { zone: 'utc' })).some((d) => d >= hoje);
+    const ordem = [...m.values()].map((n) => ({ n, fica: porAcabar(n) || eEncerramentoDeGreve(`${n.titulo} ${n.resumo || ''}`) }))
       .sort((x, y) => Number(y.fica) - Number(x.fica) || y.n.data.localeCompare(x.n.data));
     for (const { n } of ordem.slice(Math.max(MAX_MEMORIA, Math.min(ordem.filter((x) => x.fica).length, 3 * MAX_MEMORIA)))) m.delete(n.url);
   }

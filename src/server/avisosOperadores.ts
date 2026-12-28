@@ -3,7 +3,7 @@
 //
 // Muitos operadores só anunciam as greves e os serviços mínimos no seu site (SMTUC: «02/12: GREVE FESINAP»; MTS: «pré-aviso
 // de greve do SMAQ … será assegurada a circulação na Linha 3 entre as 07h00 e as 09h00»). Aqui lê-se a página de avisos ou
-// de notícias de cada um, de 10 em 10 minutos: as ligações que falam de greve abrem-se e o texto passa pelas mesmas regras
+// de notícias de cada um, de 10 em 10 minutos (cada página de aviso volta a ler-se ao fim de 10 min): as ligações que falam de greve abrem-se e o texto passa pelas mesmas regras
 // das notícias (dias, véspera, o que funciona e a que horas). O leitor é genérico (título, data e texto de qualquer página),
 // para continuar a funcionar quando um site muda de aspeto; se uma página deixar de responder, os avisos com data de fim
 // mantêm-se até essa data e as notícias dos jornais continuam a cobrir o operador.
@@ -459,11 +459,11 @@ let ultimaLeitura = 0;
  */
 /** Operador cuja página de avisos respondeu: as ligações que lá estavam e as páginas de aviso que se leram bem */
 export interface LeituraOperador { operador: string; ligacoes: string[]; lidas: string[] }
-export async function lerAvisosDosOperadores(agora: Date = new Date(), forcar = false): Promise<{ avisos: CentralAlert[]; anuladas: Array<{ operador: string; dias: string[] }>; falhas: string[]; lidos: LeituraOperador[] } | null> {
+export async function lerAvisosDosOperadores(agora: Date = new Date(), forcar = false): Promise<{ avisos: CentralAlert[]; anuladas: Array<{ operador: string; dias: string[]; url?: string }>; falhas: string[]; lidos: LeituraOperador[] } | null> {
   if (!forcar && Date.now() - ultimaLeitura < 10 * 60_000) return null;
   ultimaLeitura = Date.now();
   const avisos: CentralAlert[] = [];
-  const anuladas: Array<{ operador: string; dias: string[] }> = [];
+  const anuladas: Array<{ operador: string; dias: string[]; url?: string }> = [];
   const falhas: string[] = [];
   const lidos: LeituraOperador[] = [];
   await Promise.all(SITES_OPERADORES.map(async (site) => {
@@ -492,12 +492,12 @@ export async function lerAvisosDosOperadores(agora: Date = new Date(), forcar = 
         const url = fila.shift();
         if (!url) return;
         try {
-          const html = await pagina(url, 30 * 60_000);
+          const html = await pagina(url, 10 * 60_000);
           if (!html) continue;
           lidas.push(url);
           const a = avisoDoSite(site, url, html, agora);
           if (!a) continue;
-          if ('anulada' in a) anuladas.push({ operador: site.operador, dias: a.anulada });
+          if ('anulada' in a) anuladas.push({ operador: site.operador, dias: a.anulada, url });
           else if (!avisos.some((x) => x.id === a.id)) avisos.push(a);
         } catch { /* um aviso que falha não estraga os outros */ }
       }

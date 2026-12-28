@@ -56,6 +56,8 @@ export interface CentralAlert {
   plenario?: boolean;
   /** Tirado porque a fonte deixou de responder e o aviso não tinha data de fim */
   sem_confirmacao?: boolean;
+  /** URL da fonte que desconvocou, adiou ou deu a greve por terminada mais cedo */
+  encerrada_por?: string;
 }
 
 export interface AlertCenterDiagnostic {
