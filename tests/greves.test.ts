@@ -46,8 +46,8 @@ test('uma greve que «iniciaram no dia 17» não é uma greve no dia 17 do mês 
 });
 
 test('«passagem de ano» num título não junta o dia 1 a uma greve de 24 horas a 31 de dezembro', () => {
-  const sol = { titulo: 'Passagem de ano com greve no Metro de Lisboa. Trabalhadores dizem que empresa não resolveu problemas', resumo: 'Os trabalhadores anunciaram uma greve de 24 horas para 31 de dezembro.', data: '2026-12-21T14:12:00.000Z', url: 'https://sol/x', fonte: 'Jornal SOL' } as any;
-  const vaga = { titulo: 'Passagem de ano com greve no Metro de Lisboa', resumo: '', data: '2026-12-18T09:00:00.000Z', url: 'https://x/y', fonte: 'Outro' } as any;
+  const sol = { titulo: 'Passagem de ano com greve no Metro de Lisboa. Trabalhadores dizem que empresa não resolveu problemas', resumo: 'Os trabalhadores anunciaram uma greve de 24 horas para 31 de dezembro.', data: '2026-12-21T14:12:00.000Z', url: 'https://sol/x', fonte: 'Público' } as any;
+  const vaga = { titulo: 'Passagem de ano com greve no Metro de Lisboa', resumo: '', data: '2026-12-18T09:00:00.000Z', url: 'https://x/y', fonte: 'Observador' } as any;
   const rtp = { titulo: 'Metro de Lisboa com pré-aviso de greve para 31 de dezembro', resumo: '', data: '2026-12-17T21:21:55.000Z', url: 'https://rtp/x', fonte: 'RTP Notícias' } as any;
   for (const lista of [[sol], [rtp, sol, vaga], [vaga, rtp]]) {
     const [a, ...mais] = grevesDasNoticias(lista, agora);
@@ -114,13 +114,13 @@ test('jornal com os acentos noutro formato (ISO-8859-1) lê-se bem', async () =>
 test('com o aviso da CP só para 31/12 e 1/1, uma notícia sobre os dias antes não traz a greve de volta ao Natal', async () => {
   const { avisoDaCp } = await import('../src/server/centralAlertsEngine');
   const oficial = avisoDaCp(itemCp('Circulação nos dias 31 de dezembro e 1 de janeiro.', CP_FIM_DE_ANO))!;
-  const n = { titulo: 'Greve da CP esta semana em Lisboa, sem serviços mínimos: comboios urbanos suprimidos até 23 de dezembro e como te deslocares até ao dia de Natal', resumo: '', data: '2026-12-21T09:00:00.000Z', url: 'https://x/z', fonte: 'Outro' } as any;
+  const n = { titulo: 'Greve da CP esta semana em Lisboa, sem serviços mínimos: comboios urbanos suprimidos até 23 de dezembro e como te deslocares até ao dia de Natal', resumo: '', data: '2026-12-21T09:00:00.000Z', url: 'https://x/z', fonte: 'Público' } as any;
   const natal = new Date('2026-12-25T15:00:00Z');
   assert.deepEqual(grevesDasNoticias([n], natal, [oficial]).map((x) => x.start_datetime), []);
   assert.deepEqual(grevesDasNoticias([n], natal).map((x) => x.start_datetime), [], '«até ao dia de Natal» é um fim, não um dia de greve');
   const outra = { ...n, titulo: 'Greve dos maquinistas da CP a 26 de dezembro' };
   assert.deepEqual(grevesDasNoticias([outra], natal, [oficial]).map((x) => x.start_datetime), [], 'o aviso oficial cobre o período inteiro');
-  assert.equal(grevesDasNoticias([{ ...n, titulo: 'Greve na Carris no dia de Natal' }], natal).length, 1);
+  assert.equal(grevesDasNoticias([{ ...n, titulo: 'Greve na Carris no dia de Natal', fonte: 'RTP Notícias' }], natal).length, 1);
 });
 
 test('600 notícias mais recentes não apagam a greve do Metro do Porto anunciada a 14/12 para a passagem de ano', async () => {
@@ -146,17 +146,22 @@ test('consenso: um balanço de uma só fonte com o dia adivinhado não faz greve
   const natal = new Date('2026-12-25T15:00:00Z');
   const um = { titulo: 'Greve de maquinistas da CP altera manhã de sábado na Grande Lisboa', resumo: '', data: '2026-12-21T09:00:00.000Z', url: 'https://rr/1', fonte: 'Renascença' } as any;
   assert.equal(grevesDasNoticias([um], natal).length, 0);
-  assert.equal(grevesDasNoticias([um, { ...um, url: 'https://jn/1', fonte: 'Jornal de Notícias' }], natal).length, 1);
-  const tub = (titulo: string) => grevesDasNoticias([{ ...um, titulo, data: '2026-12-24T09:00:00.000Z', url: 'https://ominho/1', fonte: 'O Minho' }], natal).length;
+  assert.equal(grevesDasNoticias([um, { ...um, url: 'https://jn/1', fonte: 'Jornal de Notícias' }], natal).length, 0, 'um balanço sem anúncio não vira greve só com duas fontes');
+  assert.equal(grevesDasNoticias([
+    { ...um, titulo: 'Greve de maquinistas da CP convocada para sábado na Grande Lisboa', url: 'https://jn/1', fonte: 'Jornal de Notícias' },
+    { ...um, titulo: 'Maquinistas da CP convocam greve para sábado', url: 'https://rtp/1', fonte: 'RTP Notícias' },
+  ], natal).length, 1);
+  const tub = (titulo: string, fonte = 'RTP Notícias') => grevesDasNoticias([{ ...um, titulo, data: '2026-12-24T09:00:00.000Z', url: 'https://rtp/tub', fonte }], natal).length;
   assert.equal(tub('Trabalhadores dos TUB convocam greve para segunda-feira'), 1);
   assert.equal(tub('Greve nos TUB na próxima segunda-feira'), 1);
   assert.equal(tub('Greve na STCP a 28 de dezembro'), 1);
+  assert.equal(tub('Trabalhadores dos TUB convocam greve para segunda-feira', 'O Minho'), 0, 'um jornal regional sozinho não confirma');
 });
 
 test('Metro do Porto: total até 2 de janeiro (4h, quando há horas) e parcial até dia 9', () => {
   const natal = new Date('2026-12-25T15:00:00Z');
-  const a = { titulo: 'Greve no Metro do Porto de 31 de dezembro a 9 de janeiro: paralisação total até 2 de janeiro e greve parcial no regresso ao trabalho e às aulas', resumo: '', data: '2026-12-15T08:00:00.000Z', url: 'https://ps/1', fonte: 'Porto Secreto' } as any;
-  const b = { titulo: 'Metro do Porto terá greve total na passagem de ano e paralisação parcial até 9 de janeiro', resumo: 'O SMAQ convocou uma greve total no Metro do Porto, entre as 04h00 de 31 de dezembro e as 04h00 de 2 de janeiro de 2027. Segue-se uma greve parcial até às 04h00 de 9 de janeiro.', data: '2026-12-14T18:00:00.000Z', url: 'https://sapo/1', fonte: 'SAPO 24' } as any;
+  const a = { titulo: 'Greve no Metro do Porto de 31 de dezembro a 9 de janeiro: paralisação total até 2 de janeiro e greve parcial no regresso ao trabalho e às aulas', resumo: '', data: '2026-12-15T08:00:00.000Z', url: 'https://ps/1', fonte: 'Público' } as any;
+  const b = { titulo: 'Metro do Porto terá greve total na passagem de ano e paralisação parcial até 9 de janeiro', resumo: 'O SMAQ convocou uma greve total no Metro do Porto, entre as 04h00 de 31 de dezembro e as 04h00 de 2 de janeiro de 2027. Segue-se uma greve parcial até às 04h00 de 9 de janeiro.', data: '2026-12-14T18:00:00.000Z', url: 'https://obs/1', fonte: 'Observador' } as any;
   const e = (l: any[], q: string) => { const g = grevesDasNoticias(l, natal); assert.equal(g.length, 1); const r = greveDoTroco('metro_porto', lx(q), grevesDosAvisos(g, natal.getTime()), { linha: 'D' }); return !r ? 'normal' : r.previsto ? 'previsto' : 'greve'; };
   for (const l of [[a], [b], [a, b]]) assert.deepEqual([e(l, '2026-12-30T12:00'), e(l, '2026-12-31T21:00'), e(l, '2027-01-01T12:00'), e(l, '2027-01-05T12:00'), e(l, '2027-01-11T12:00')], ['normal', 'greve', 'greve', 'previsto', 'normal'], l.map((x) => x.fonte).join('+'));
   assert.equal(e([a, b], '2027-01-02T10:00'), 'previsto', 'a greve total acaba às 4h de dia 2');
@@ -174,7 +179,7 @@ test('Metro do Porto: o lead com «31 de janeiro» (Observador/Lusa, 14/12/2026)
   assert.deepEqual(periodosTotais(lead, publicada, true), [['2026-12-31T04:00:00.000Z', '2027-01-02T04:00:00.000Z']]);
   const rtp = { titulo: 'Maquinistas convocam greve total no Metro do Porto no período da passagem de ano', resumo: '', data: '2026-12-15T08:00:00.000Z', url: 'https://rtp/1', fonte: 'RTP Notícias' };
   const obs = { titulo: lead, resumo: '', data: '2026-12-14T18:25:00.000Z', url: 'https://obs/lead', fonte: 'Observador' };
-  const longo = { titulo: 'Greve no Metro do Porto de 31 de dezembro a 9 de janeiro: paralisação total até 2 de janeiro e greve parcial no regresso ao trabalho e às aulas', resumo: '', data: '2026-12-15T08:00:00.000Z', url: 'https://ps/1', fonte: 'Porto Secreto' };
+  const longo = { titulo: 'Greve no Metro do Porto de 31 de dezembro a 9 de janeiro: paralisação total até 2 de janeiro e greve parcial no regresso ao trabalho e às aulas', resumo: '', data: '2026-12-15T08:00:00.000Z', url: 'https://ps/1', fonte: 'Público' };
   const g = grevesDasNoticias([rtp, obs, longo] as any, natal).filter((x) => x.operador === 'Metro do Porto');
   assert.equal(g.length, 1, g.map((x) => `${x.start_datetime} ${x.end_datetime}`).join(' | '));
   assert.equal(g[0].start_datetime, '2026-12-31T04:00:00.000Z');
@@ -187,7 +192,7 @@ test('Metro do Porto: o lead com «31 de janeiro» (Observador/Lusa, 14/12/2026)
 test('Metro do Porto: RTP sem hora + Porto Secreto até dia 9 + lead com 4h00 (mesmo vindo do Facebook) acaba às 04:00 de 9 de janeiro', () => {
   const natal = new Date('2026-12-28T20:00:00Z');
   const rtp = { titulo: 'Maquinistas convocam greve total no Metro do Porto no período da passagem de ano', resumo: '', data: '2026-12-15T08:00:00.000Z', url: 'https://rtp/1', fonte: 'RTP Notícias' };
-  const ps = { titulo: 'Greve no Metro do Porto de 31 de dezembro a 9 de janeiro: paralisação total até 2 de janeiro e greve parcial no regresso ao trabalho e às aulas', resumo: '', data: '2026-12-15T08:00:00.000Z', url: 'https://ps/1', fonte: 'Porto Secreto' };
+  const ps = { titulo: 'Greve no Metro do Porto de 31 de dezembro a 9 de janeiro: paralisação total até 2 de janeiro e greve parcial no regresso ao trabalho e às aulas', resumo: '', data: '2026-12-15T08:00:00.000Z', url: 'https://ps/1', fonte: 'Público' };
   const fb = { titulo: 'Metro do Porto tem prevista greve total entre as 4h00 de dia 31 de janeiro e as 4h00 de 2 de janeiro, seguindo-se uma greve parcial entre as 4h00 de 2 de janeiro e as 4h00 de 9 de janeiro.', resumo: '', data: '2026-12-14T08:00:00.000Z', url: 'https://fb/1', fonte: 'Facebook' };
   const soJornais = grevesDasNoticias([rtp, ps] as any, natal).filter((x) => x.operador === 'Metro do Porto');
   assert.equal(soJornais.length, 1);
