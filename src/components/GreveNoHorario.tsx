@@ -6,6 +6,7 @@ import { TriangleAlert, ArrowUpRight } from 'lucide-react';
 import { semGritar } from '../utils/semGritar';
 import { t } from '../i18n';
 import { proximosDias } from './HorarioDoDia';
+import { urlHttpSeguro } from '../utils/urlHttpSeguro';
 
 export type EstadoGreve = 'sem-servico' | 'incerta' | 'reduzido' | 'garantido' | 'desvio';
 
@@ -56,15 +57,16 @@ export const AvisosGreve: React.FC<{ greves?: ResumoGreve[]; className?: string 
             : g.minimos
               ? t('Só os comboios dos serviços mínimos estão garantidos. Os outros podem não se realizar.')
               : t('Algumas viagens podem não se realizar.');
+        const url = urlHttpSeguro(g.url);
         return (
           <div key={`${g.titulo}-${g.vespera ? 'v' : 'g'}`} className="flex items-start gap-2 text-[13px] leading-snug text-[#111111]">
             <TriangleAlert className={`w-4 h-4 mt-px shrink-0 stroke-[2.25] ${g.aviso === 'desvio' ? 'text-[#111111]' : 'text-[#B42318]'}`} aria-hidden="true" />
             <div className="min-w-0">
               <p className="font-semibold">{titulo}</p>
               <p className="mt-0.5 text-[#111111]">{texto}</p>
-              {g.url && (
+              {url && (
                 <a
-                  href={g.url}
+                  href={url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-0.5 min-h-[40px] -mb-2 font-semibold underline underline-offset-2 decoration-[#6B6B6B] hover:decoration-[#111111] rounded-[4px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"

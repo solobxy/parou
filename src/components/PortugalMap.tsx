@@ -16,6 +16,7 @@ import { ClusterDetailModal } from './ClusterDetailModal';
 import { PontoMapa, TipoPontoMapa, GrupoCamada, grupoDoPonto } from '../types/mapa';
 import { formatarQuando } from '../utils/quando';
 import { t, tn } from '../i18n';
+import { urlHttpSeguro } from '../utils/urlHttpSeguro';
 
 // Símbolos (desenhos dos ícones Lucide) para os pontos do mapa
 const SVG_ICONES: Record<TipoPontoMapa, string> = {
@@ -601,8 +602,9 @@ export const PortugalMap: React.FC<PortugalMapProps> = ({
         marcador = marker;
         // A janela só se monta quando alguém toca no ponto (antes montava-se uma por ponto, a cada zoom)
         marker.bindPopup(() => {
-          const ligacao = p.url
-            ? `<a href="${escaparHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="pp-a" style="font-weight:600;text-decoration:underline">${escaparHtml(p.fonte)}</a>`
+          const url = urlHttpSeguro(p.url);
+          const ligacao = url
+            ? `<a href="${escaparHtml(url)}" target="_blank" rel="noopener noreferrer" class="pp-a" style="font-weight:600;text-decoration:underline">${escaparHtml(p.fonte)}</a>`
             : escaparHtml(p.fonte);
           return `<div style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;min-width:200px;max-width:260px">
           <div class="pp-t" style="font-size:14px;font-weight:700;line-height:1.25">${escaparHtml(p.titulo)}</div>

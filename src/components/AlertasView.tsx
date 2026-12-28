@@ -45,6 +45,7 @@ import { Occurrence } from '../types';
 import { ultimaPosicaoConhecida } from '../hooks/useUserLocation';
 import { t, LOCALE, idioma, naLingua } from '../i18n';
 import { FONTES_OFICIAIS, AVISO_NAO_GOVERNAMENTAL } from '../utils/fontesOficiais';
+import { urlHttpSeguro } from '../utils/urlHttpSeguro';
 
 // ---------------------------------------------------------------------------------
 // Tipos da resposta de /api/alertas
@@ -913,11 +914,12 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
         ) : (
           <div className="space-y-2">
             {(verMaisDestaques ? destaquesFiltrados : destaquesFiltrados.slice(0, 6)).map((d) => {
-              const Wrapper: React.ElementType = d.onClick ? 'button' : d.url ? 'a' : 'div';
+              const url = urlHttpSeguro(d.url);
+              const Wrapper: React.ElementType = d.onClick ? 'button' : url ? 'a' : 'div';
               const wrapperProps: Record<string, unknown> = d.onClick
                 ? { onClick: d.onClick, type: 'button' }
-                : d.url
-                  ? { href: d.url, target: '_blank', rel: 'noopener noreferrer' }
+                : url
+                  ? { href: url, target: '_blank', rel: 'noopener noreferrer' }
                   : {};
               return (
                 <Wrapper
@@ -934,7 +936,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
                         </span>
                         <span className="flex items-center gap-1.5 shrink-0">
                           {eNovo(d.id) && <span className="text-[12px] font-bold uppercase tracking-wide px-1.5 min-h-[22px] py-0.5 inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
-                          {d.url && <ExternalLink className="w-3.5 h-3.5 text-[#5C5C5C] shrink-0" />}
+                          {url && <ExternalLink className="w-3.5 h-3.5 text-[#5C5C5C] shrink-0" />}
                           {d.onClick && <Users className="w-3.5 h-3.5 text-[#5C5C5C] shrink-0" />}
                         </span>
                       </div>
@@ -1027,28 +1029,38 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
           </div>
         ) : (
           <div className="rounded-[14px] border border-[#E6E6E3] bg-[#FFFFFF] divide-y divide-[#E6E6E3] overflow-hidden">
-            {(verMaisNoticias ? noticiasFiltradas : noticiasFiltradas.slice(0, 8)).map((n) => (
-              <a
-                key={n.id}
-                href={n.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block px-3.5 py-3 active:bg-[#F4F4F2] transition-colors"
-              >
-                <div className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-[#5C5C5C]">
-                  <span className={n.categoria === 'greve' || n.categoria === 'incendio' ? 'text-[#B42318]' : n.categoria === 'tempo' ? 'text-[#8A4B00]' : 'text-[#C2410C]'}>
-                    {t(CATEGORIAS_NOTICIA[n.categoria]?.rotulo || '')}
-                  </span>
-                  {n.local && <span className="text-[#111111]">· {dados?.local.distrito}</span>}
-                  {eNovo(n.id) && <span className="ml-auto text-[12px] font-bold uppercase tracking-wide px-1.5 min-h-[22px] py-0.5 inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
-                </div>
-                <div className="text-[15px] font-semibold text-[#111111] leading-snug mt-0.5 line-clamp-2">{naLingua(n.titulo, (n as any).titulos)}</div>
-                <div className="text-[12px] text-[#5C5C5C] mt-1 flex items-center gap-1">
-                  {n.fonte} · {haQuanto(Date.parse(n.data))}
-                  <ExternalLink className="w-3 h-3 ml-0.5" />
-                </div>
-              </a>
-            ))}
+            {(verMaisNoticias ? noticiasFiltradas : noticiasFiltradas.slice(0, 8)).map((n) => {
+              const url = urlHttpSeguro(n.url);
+              const corpo = (
+                <>
+                  <div className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-[#5C5C5C]">
+                    <span className={n.categoria === 'greve' || n.categoria === 'incendio' ? 'text-[#B42318]' : n.categoria === 'tempo' ? 'text-[#8A4B00]' : 'text-[#C2410C]'}>
+                      {t(CATEGORIAS_NOTICIA[n.categoria]?.rotulo || '')}
+                    </span>
+                    {n.local && <span className="text-[#111111]">· {dados?.local.distrito}</span>}
+                    {eNovo(n.id) && <span className="ml-auto text-[12px] font-bold uppercase tracking-wide px-1.5 min-h-[22px] py-0.5 inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
+                  </div>
+                  <div className="text-[15px] font-semibold text-[#111111] leading-snug mt-0.5 line-clamp-2">{naLingua(n.titulo, (n as any).titulos)}</div>
+                  <div className="text-[12px] text-[#5C5C5C] mt-1 flex items-center gap-1">
+                    {n.fonte} · {haQuanto(Date.parse(n.data))}
+                    {url && <ExternalLink className="w-3 h-3 ml-0.5" />}
+                  </div>
+                </>
+              );
+              return url ? (
+                <a
+                  key={n.id}
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block px-3.5 py-3 active:bg-[#F4F4F2] transition-colors"
+                >
+                  {corpo}
+                </a>
+              ) : (
+                <div key={n.id} className="block px-3.5 py-3">{corpo}</div>
+              );
+            })}
           </div>
         )}
         {noticiasFiltradas.length > 8 && (

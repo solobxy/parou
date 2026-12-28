@@ -8,6 +8,7 @@ import { nomeReservado, problemaNoTexto } from './textoPublico';
 import { calculateConfidence } from '../../utils/confidenceUtils';
 import { distritoDaDescricaoANEPC } from '../../utils/distritos';
 import { posicaoDaOcorrencia, dentroDePortugal } from './posicaoOcorrencia';
+import { caminhoImagemParou } from '../../utils/imagemParou';
 
 /** Nas listas públicas ninguém vê quem votou: mostra-se só um resumo (SHA-256) de cada identificador.
  *  A app calcula o mesmo resumo do próprio id (src/utils/resumo.ts) para saber se já votaste. */
@@ -104,7 +105,7 @@ function paraOcorrencia(id: string, d: any) {
     reportsCount: typeof d.reportsCount === 'number' ? d.reportsCount : 0,
     isCommunityVerified: !!d.isCommunityVerified || confirmacoes >= 3,
     isBreaking: !!d.isBreaking,
-    imageUrl: d.imageUrl || undefined,
+    imageUrl: caminhoImagemParou(d.imageUrl) ? d.imageUrl : '',
     authorId: d.authorId || undefined,
     authorName: d.authorName || undefined,
     sourceName: d.sourceName || undefined,

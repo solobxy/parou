@@ -316,6 +316,6 @@ export async function fazerCopia(): Promise<void> {
 }
 
 export function iniciarCopiasDeSeguranca() {
-  setTimeout(() => void fazerCopia(), 2 * 60_000);
-  setInterval(() => void fazerCopia(), 6 * 3600_000);
+  setTimeout(() => void fazerCopia(), 2 * 60_000).unref?.();
+  setInterval(() => void fazerCopia(), 6 * 3600_000).unref?.();
 }

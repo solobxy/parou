@@ -10,6 +10,7 @@ import { AutorLinha, EtiquetaTipo, Etiqueta, NotaTraducao, VotoPilula, textoDeEr
 import { postNaMinhaLingua, type Feitas } from '../../utils/postNaMinhaLingua';
 import { AcoesConteudo, AlvoAcoes } from './AcoesConteudo';
 import { ImagensPost } from './ImagensPost';
+import { CampoIsco } from '../CampoIsco';
 
 interface DiscussaoProps {
   id: string;
@@ -85,6 +86,7 @@ const CaixaResposta: React.FC<{
 
   return (
     <form onSubmit={enviar} className="flex gap-2.5 items-start">
+      <CampoIsco />
       <span className="mt-1 hidden min-[380px]:block"><Avatar config={utilizador.avatar} tamanho={36} /></span>
       <div className="flex-1 min-w-0">
         <label className="sr-only" htmlFor={`resp-${rotulo}`}>{placeholder}</label>
