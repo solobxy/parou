@@ -54,16 +54,27 @@ jobs:
             fi
             exit 0
           fi
-          BODY=$(node -e '
-            const r = JSON.parse(require("fs").readFileSync("sentinela-resultado.json","utf8"));
+          node -e '
+            const fs = require("fs");
+            const r = JSON.parse(fs.readFileSync("sentinela-resultado.json","utf8"));
+            const ids = [...new Set((r.falhas||[]).map(f => f.id))].sort();
+            const marcador = "<!-- falhas:" + ids.join(",") + " -->";
             const linhas = (r.falhas||[]).map(f => `- **${f.id}**: observado \`${String(f.observado||"").replace(/`/g,"'")}\`; esperado \`${String(f.esperado||"").replace(/`/g,"'")}\`${f.url ? ` — ${f.url}` : ""}`);
             const avisos = (r.avisos||[]).map(f => `- ${f.id}: ${f.observado||""}${f.url ? ` — ${f.url}` : ""}`);
-            console.log(["Corrida de " + (r.quando_lisboa || r.quando) + " contra " + r.parou + ".", "", "Falhas:", ...(linhas.length?linhas:["- (sem JSON de falhas)"]), "", "Avisos (APIs oficiais em baixo, não contam como falha):", ...(avisos.length?avisos:["- nenhum"])].join("\n"));
-          ')
+            const body = [marcador, "Corrida de " + (r.quando_lisboa || r.quando) + " contra " + r.parou + ".", "", "Falhas:", ...(linhas.length?linhas:["- (sem JSON de falhas)"]), "", "Avisos (não contam como falha):", ...(avisos.length?avisos:["- nenhum"])].join("\n");
+            fs.writeFileSync("sentinela-issue.md", body);
+            fs.writeFileSync("sentinela-marcador.txt", marcador);
+          '
+          MARCA=$(cat sentinela-marcador.txt)
           if [ -n "$NUM" ]; then
-            gh issue comment "$NUM" --body "$BODY"
-            gh issue edit "$NUM" --add-label "$LABEL" >/dev/null || true
+            ACTUAL=$(gh issue view "$NUM" --json body --jq .body)
+            if printf '%s' "$ACTUAL" | grep -Fq "$MARCA"; then
+              gh issue edit "$NUM" --body-file sentinela-issue.md >/dev/null
+            else
+              gh issue edit "$NUM" --body-file sentinela-issue.md --add-label "$LABEL" >/dev/null
+              gh issue comment "$NUM" --body-file sentinela-issue.md
+            fi
           else
-            gh issue create --title "$TITULO" --label "$LABEL" --body "$BODY"
+            gh issue create --title "$TITULO" --label "$LABEL" --body-file sentinela-issue.md
           fi
           exit 1

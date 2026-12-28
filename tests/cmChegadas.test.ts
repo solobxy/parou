@@ -108,6 +108,26 @@ test('as partidas directas da CM tiram o fim de carreira e uma lista vazia (404)
     }, new Date(agora * 1000), 5);
     assert.deepEqual(perto.departures.map((d) => d.headsign), ['Amadora (Hospital)', 'Linda-a-Velha']);
     assert.equal(perto.tempo_real_indisponivel, false);
+
+    RealtimeEngine.clearCaches();
+    limparFinsDeCarreiraCM();
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/v2/patterns/')) {
+        return new Response(JSON.stringify([{ path: [{ stop_sequence: 1, stop_id: '020959' }, { stop_sequence: 14, stop_id: '020512' }, { stop_sequence: 36, stop_id: '020967' }] }]), { status: 200 });
+      }
+      if (url.endsWith('/020512')) {
+        return new Response(JSON.stringify([
+          { line_id: '[YA15B]3041', headsign: 'Lazarim (Pilotos)', stop_sequence: 14, scheduled_arrival: '23:26:00', scheduled_arrival_unix: agora - 60, estimated_arrival: '23:37:43', estimated_arrival_unix: agora + 180, pattern_id: '[YA15B]3041_0_1', vehicle_id: '2383' },
+        ]), { status: 200 });
+      }
+      return new Response('nope', { status: 500 });
+    }) as typeof fetch;
+    const atrasado = await RealtimeEngine.getCarrisMetropolitanaDirectDepartures('cm:020512', agora, 'FEIJÓ');
+    assert.equal(atrasado.length, 1);
+    assert.equal(atrasado[0].route_short_name, '3041');
+    assert.equal(atrasado[0].state, 'TEMPO REAL');
+    assert.ok((atrasado[0].realtime_epoch_secs || 0) >= agora);
   } finally {
     globalThis.fetch = original;
     RealtimeEngine.clearCaches();

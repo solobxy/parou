@@ -169,10 +169,34 @@ async function saude() {
   const idadeH = Number.isFinite(built) ? (Date.now() - built) / 3_600_000 : Infinity;
   const carregados = Number(st.loadedOperators);
   const total = Number(st.totalOperators);
-  registar('saude.operadores', Boolean(l?.ok && st.isLoading === false && carregados === total && total > 0), {
+  const emFaltaStatus = Array.isArray(st.unloadedOperators) ? st.unloadedOperators : [];
+  let emFalta = emFaltaStatus;
+  if (!emFalta.length && carregados < total) {
+    const manifesto = await pedir('https://github.com/solobxy/parou-dados/releases/download/dados/manifest.json', { oficial: true, timeoutMs: 20_000 });
+    const feeds = manifesto?.json?.feeds || [];
+    emFalta = feeds
+      .filter((f) => String(f.status || 'OK').toUpperCase() !== 'OK')
+      .map((f) => ({ id: f.id, operador: f.operator_name || f.id, estado: f.status, motivo: f.last_error || f.status }));
+    if (!manifesto?.ok) {
+      avisar('saude.manifesto', { url: 'https://github.com/solobxy/parou-dados/releases/download/dados/manifest.json', observado: manifesto?.erro || `HTTP ${manifesto?.status}`, esperado: 'manifesto para saber que operador faltou' });
+    }
+  }
+  const vazio = (o) => /sem dados|ficheiro vazio|ficheiro sem paragens|upstream source is empty|no data|sem paragens/i.test(`${o.estado || ''} ${o.motivo || ''} ${o.status || ''}`);
+  const falhasCarga = emFalta.filter((o) => !vazio(o));
+  const avisosCarga = emFalta.filter((o) => vazio(o));
+  for (const o of avisosCarga) {
+    avisar(`saude.operador.${o.id}`, {
+      url: loadUrl,
+      observado: `${o.id} ${o.operador || ''}: ${o.motivo || o.estado}`,
+      esperado: 'operador com fonte vazia conta como aviso, não como falha',
+    });
+  }
+  const emFaltaN = Math.max(0, total - carregados);
+  const cargaOk = Boolean(l?.ok && st.isLoading === false && total > 0 && falhasCarga.length === 0 && (emFaltaN === 0 || avisosCarga.length >= emFaltaN));
+  registar('saude.operadores', cargaOk, {
     url: loadUrl,
-    observado: `isLoading=${st.isLoading} loaded=${carregados}/${total} message=${st.message || ''}`,
-    esperado: 'todos os operadores esperados carregados (loadedOperators === totalOperators)',
+    observado: `isLoading=${st.isLoading} loaded=${carregados}/${total} message=${st.message || ''} emFalta=${emFalta.map((o) => `${o.id}:${o.estado || o.motivo || ''}`).join(',') || 'nenhum'}`,
+    esperado: 'todos os operadores com dados carregados; fonte vazia/SEM DADOS é aviso',
   });
   registar('saude.dataset', Boolean(l?.ok && Number.isFinite(idadeH) && idadeH < 36), {
     url: loadUrl,
@@ -300,9 +324,25 @@ async function tempoReal() {
     const nome = parouStop.json?.stop?.name || '';
     const agora = Date.now();
     const limite = agora + 60 * 60_000;
+    const ultimoPorLinha = new Map();
+    for (const a of oficial.json) {
+      const linha = String(a.line_id || a.route_id || '').replace(/^\[[^\]]+\]/, '');
+      const sched = Number(a.scheduled_arrival_unix || 0) * 1000;
+      if (!linha || !sched) continue;
+      ultimoPorLinha.set(linha, Math.max(ultimoPorLinha.get(linha) || 0, sched));
+    }
     const oficiais = oficial.json.filter((a) => {
       const t = Number(a.estimated_arrival_unix || a.scheduled_arrival_unix || 0) * 1000;
-      if (!t || t < agora - 60_000 || t > limite) return false;
+      const sched = Number(a.scheduled_arrival_unix || 0) * 1000;
+      if (!t || t > limite) return false;
+      // corrida: um autocarro à hora de agora (±3 min) pode já ter saído da Parou entre os dois pedidos
+      if (Math.abs(t - agora) <= 3 * 60_000 || (sched && Math.abs(sched - agora) <= 3 * 60_000)) return false;
+      if (t < agora - 60_000) return false;
+      // depois da última hora marcada da linha nesta paragem, e sem estimativa ainda futura, já não é partida
+      const linha = String(a.line_id || a.route_id || '').replace(/^\[[^\]]+\]/, '');
+      const ultimo = ultimoPorLinha.get(linha) || 0;
+      if (sched && ultimo && sched > ultimo) return false;
+      if (sched && ultimo && agora > ultimo + 3 * 60_000 && !(Number(a.estimated_arrival_unix) * 1000 > agora)) return false;
       const head = String(a.headsign || '');
       if (nome && head && head.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() === nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()) return false;
       return true;
@@ -329,14 +369,14 @@ async function tempoReal() {
     }
     const emFaltaLinha = [];
     for (const [linha, a] of porLinha) {
-      const t = Number(a.estimated_arrival_unix || a.scheduled_arrival_unix) * 1000;
+      const temposOf = [a.estimated_arrival_unix, a.scheduled_arrival_unix].map((x) => Number(x) * 1000).filter((x) => Number.isFinite(x) && x > 0);
       const bate = parouDeps.some((p) => {
-        const pt = partidaMs(p);
-        if (!Number.isFinite(pt) || Math.abs(pt - t) > 2 * 60_000) return false;
+        const temposP = [partidaMs(p), p.realtime_epoch_secs ? Number(p.realtime_epoch_secs) * 1000 : NaN, p.scheduled_time_iso ? Date.parse(p.scheduled_time_iso) : NaN].filter((x) => Number.isFinite(x));
+        if (!temposP.some((pt) => temposOf.some((t) => Math.abs(pt - t) <= 2 * 60_000))) return false;
         const pl = String(p.route_short_name || p.route_id || '').replace(/^cm:/, '');
         return pl.includes(linha) || linha.includes(pl);
       });
-      if (!bate) emFaltaLinha.push(`${linha} ${new Date(t).toISOString()}`);
+      if (!bate) emFaltaLinha.push(`${linha} ${new Date(temposOf[0] || 0).toISOString()}`);
     }
     registar(`live.cm.chegadas.${id}`, emFaltaLinha.length === 0, {
       url: `${pUrl} vs ${ofUrl}`,

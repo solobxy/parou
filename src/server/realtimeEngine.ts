@@ -885,8 +885,10 @@ export class RealtimeEngine {
           if (arr.observed_arrival || arr.observed_arrival_unix) return false;
 
           // Match by line or pattern
-          const lineMatch = arr.line_id && (dep.route_short_name === arr.line_id || dep.route_id.includes(arr.line_id));
-          const timeMatch = arr.scheduled_arrival && arr.scheduled_arrival.slice(0, 5) === dep.scheduled_time.slice(0, 5);
+          const linhaArr = semVersaoCM(arr.line_id || arr.route_id);
+          const lineMatch = Boolean(linhaArr) && (dep.route_short_name === linhaArr || dep.route_id === `cm:${linhaArr}` || dep.route_id.endsWith(`:${linhaArr}`));
+          const horaArr = String(arr.scheduled_arrival || '').replace(/^24:/, '00:').slice(0, 5);
+          const timeMatch = Boolean(horaArr) && horaArr === dep.scheduled_time.slice(0, 5);
           return lineMatch && (timeMatch || !dep.scheduled_time);
         });
 
