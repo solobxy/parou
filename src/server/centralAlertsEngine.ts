@@ -16,7 +16,7 @@ import { getTmlAlerts, getTmlAgencies, getTmlLines, TmlAlertRaw, alertasTmlEmFal
 import { DateTime } from 'luxon';
 import { arquivarAvisos } from './historico';
 import { grevesDasNoticias, noticiasDeGreves, avisoGreveOficial, estadoDasFontesDeGreves, encerramentosDasNoticias, afinarFimOficialComFontes } from './grevesNoticias';
-import { avisosFixos, FONTE_AVISOS_FIXOS } from './avisosFixos';
+import { avisosFixos, completarDaImagem, FONTE_AVISOS_FIXOS } from './avisosFixos';
 import { aplicarEncerramentos, classificarCiclo, horaFimAntecipado } from './cicloGreves';
 import { podarMapa } from './cacheLimitada';
 import { diasDaCp, diasDoTexto } from './grevesPlaneador';
@@ -1438,6 +1438,7 @@ async function sincronizarAlertas(): Promise<ResultadoSincronizacao> {
     comPrazo(FONTE_AVISOS_FIXOS, ingestFixos),
   ]);
   await comPrazo(FONTE_NOTICIAS, ingestGrevesNoticias);
+  for (const a of centralState.alerts.values()) completarDaImagem(a);
 
   reevaluateAllAlertStatuses();
   // fontes que falharam nesta leitura (só se conta a fonte de cada aviso: as que têm avisos ou erros)

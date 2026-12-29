@@ -152,6 +152,7 @@ function greveDoTrocoDaPartida(db: any, p: PartidaParaGreve, greves: AvisoGreve[
   return greveDoTroco(p.feed, p.partidaMs, greves, {
     linha: p.linha,
     viagem: p.trip,
+    ...(p.paragem ? { estacoes: [p.paragem] } : {}),
     dentroDe: (a, b) => {
       if (!db || !p.trip) return { dentro: false, passa: false };
       const nomes = viagemNomes(db, p.trip);

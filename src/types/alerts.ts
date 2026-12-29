@@ -44,6 +44,8 @@ export interface CentralAlert {
   servico_na_greve?: { linhas: string[]; trocos: Array<[string, string]>; frequencia?: string; horas?: [number, number]; janelas?: Array<[number, number]>; diasMinimos?: string[]; porDia?: Record<string, { horas?: [number, number]; frequencia?: string; trocos?: Array<[string, string]> }> };
   /** Greve: períodos em que o operador diz que está encerrado [início, fim]; no resto do dia há serviço reduzido */
   sem_servico_entre?: Array<[string, string]>;
+  /** Greve: neste período só abrem estas estações (lidas do mapa que o operador publicou); nas outras não se entra nem se sai */
+  so_nestas_estacoes?: { de: string; ate: string; estacoes: string[] };
   /** Greve: períodos em que para tudo [início, fim]; fora deles é parcial */
   greve_total?: Array<[string, string]>;
   /** Período inteiro do aviso do operador, quando os dias de greve são só parte dele: aí as notícias não acrescentam greves */

@@ -50,3 +50,20 @@ export function avisosFixos(agora: Date = new Date()): CentralAlert[] {
     source: FONTE_AVISOS_FIXOS, last_update: agora.toISOString(), status: Date.parse(start) > agora.getTime() ? 'Futuro' : 'Ativo', severity: 'Moderada',
   } as CentralAlert));
 }
+
+/** Metro de Lisboa, 31/12/2026: as estações abertas das 19h às 2h só vêm no mapa (imagem) do aviso; as outras ficam fechadas */
+const ESTACOES_ABERTAS_ML = {
+  Azul: ['Reboleira', 'Pontinha', 'Colégio Militar/Luz', 'Jardim Zoológico', 'São Sebastião', 'Marquês de Pombal', 'Baixa / Chiado', 'Santa Apolónia'],
+  Amarela: ['Odivelas', 'Campo Grande', 'Saldanha', 'Marquês de Pombal', 'Rato'],
+  Verde: ['Telheiras', 'Campo Grande', 'Alameda', 'Rossio', 'Baixa / Chiado', 'Cais do Sodré'],
+  Vermelha: ['São Sebastião', 'Saldanha', 'Alameda', 'Oriente', 'Aeroporto'],
+};
+
+/** Junta a um aviso lido sozinho o que o operador só publicou em imagem (se o aviso deixar de existir, isto também) */
+export function completarDaImagem(a: CentralAlert): CentralAlert {
+  if (a.tipo !== 'greve' || !/metrolisboa\.pt\/2026\/12\/29\/servico-minimos-greve-31-de-dezembro/.test(String(a.source_url || ''))) return a;
+  const lista = Object.entries(ESTACOES_ABERTAS_ML).map(([l, e]) => `Linha ${l}: ${e.join(', ').replace(/ \/ /g, '-')}`).join('. ');
+  a.so_nestas_estacoes = { de: '2026-12-31T19:00:00.000Z', ate: '2027-01-01T02:00:00.000Z', estacoes: [...new Set(Object.values(ESTACOES_ABERTAS_ML).flat())] };
+  if (!a.descrição.startsWith('Estações abertas')) a.descrição = `Estações abertas das 19h00 às 2h00: ${lista}. Todas as outras estão fechadas. ${a.descrição}`;
+  return a;
+}

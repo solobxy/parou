@@ -21,7 +21,7 @@ import { atualizarTempoReal, camadaTempoReal, horaPrevista } from './tempoRealPl
 import { janelaTalvez } from './atrasosMedidos';
 import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
 import { tarifaDaViagem } from './tarifaAndante';
-import { grevesParaPlaneador, greveDoTroco } from './grevesPlaneador';
+import { grevesParaPlaneador, greveDoTroco, estacaoFechada } from './grevesPlaneador';
 import { mesmaEstacao, chaveEstacao, viagemNomes, estacoesEntre } from './grevesEstacoes';
 import type { TransitRouteOption, RouteLeg, CandidatoUnir, HibridaUnir, PonteUnir, DuplaUnir, CadeiaUnir, LigacaoUnir } from '../types/perto';
 import { autocarrosDe, ordemDasOpcoes, maisRapidaDe, greveNaOpcao, aPeLongoAtrasDoTransporte } from '../utils/escolhaOpcoes';
@@ -628,7 +628,7 @@ export async function planearViagem(
       arrivalTime: hm(p.chega - desvio),
       // Greve confirmada pelo operador no dia e hora deste troço (sem greve fica undefined e não vai na resposta)
       // (na CP vai o nome do serviço, «IC» ou «Linha de Braga», não o «CP» do chip: a greve pode ser só de alguns serviços)
-      greve: greveDoTroco(p.feed, (epocaMeiaNoite + p.parte - desvio) * 1000, greves, { linha: p.feed === 'cp' ? (l?.short || l?.long || codigo) : codigo, viagem: p.trip, dentroDe: (a, b) => trocoNaGreve(p, a, b) }),
+      greve: greveDoTroco(p.feed, (epocaMeiaNoite + p.parte - desvio) * 1000, greves, { linha: p.feed === 'cp' ? (l?.short || l?.long || codigo) : codigo, viagem: p.trip, estacoes: [de, para], dentroDe: (a, b) => trocoNaGreve(p, a, b) }),
       // Para o «Avisar-me» acompanhar o transporte em direto
       tripId: p.trip,
       fromStopId: p.de,
@@ -638,7 +638,13 @@ export async function planearViagem(
   let janela = 3 * 3600; // até onde se procuram partidas (o resto do dia e a manhã seguinte, se não houver nada)
   /** Viagens no máximo por percurso (transbordos + 1); 6 só para viagens longas sem resposta (aldeia → Lisboa → Algarve) */
   let maxKAtual = 4;
+  // Estações fechadas pela greve: não se começa nem se acaba nelas (procura-se logo a aberta mais perto)
+  const fechada = estacaoFechada(greves, agora.getTime());
   const executar = async () => {
+  if (fechada) {
+    O = O.filter((p) => !fechada(p.feed, p.nome));
+    D = D.filter((p) => !fechada(p.feed, p.nome));
+  }
   if (O.length && D.length) {
     const comCmh = (ps: Paragem[]) => ps.flatMap((p) => (p.id.startsWith('cm:') ? [p.id, `cmh:${p.id.slice(3)}`] : p.id.startsWith('unir:') ? [p.id, `unirh:${p.id.slice(5)}`] : [p.id]));
     const idsO = comCmh(O), idsD = comCmh(D);

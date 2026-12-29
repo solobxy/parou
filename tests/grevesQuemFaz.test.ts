@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { avisoGreveOficial, grevesDasNoticias, operadoresEmGreve, servicoNaGreve } from '../src/server/grevesNoticias';
 import { servicoDoDia } from '../src/server/greveServico';
-import { avisosFixos } from '../src/server/avisosFixos';
+import { avisosFixos, completarDaImagem } from '../src/server/avisosFixos';
 import { classificarCiclo } from '../src/server/cicloGreves';
-import { greveDoTroco, grevesDosAvisos } from '../src/server/grevesPlaneador';
+import { estacaoFechada, greveDoTroco, grevesDosAvisos } from '../src/server/grevesPlaneador';
 
 const agora = new Date('2026-12-29T21:30:00Z');
 const DN = {
@@ -84,6 +84,24 @@ test('Metro de Lisboa fechado entre as 6h30 e as 19h de 31 de dezembro; à noite
   assert.equal(greveDoTroco('metro_lisboa', Date.parse('2026-12-31T12:00:00Z'), g, { linha: 'Az' })?.semServico, true);
   const noite = greveDoTroco('metro_lisboa', Date.parse('2026-12-31T21:00:00Z'), g, { linha: 'Az' });
   assert.ok(noite); assert.equal(noite?.semServico, undefined); assert.equal(noite?.total, undefined);
+});
+
+test('Metro de Lisboa das 19h às 2h: só as estações do mapa oficial', () => {
+  const texto = 'Assim, o Metro estará encerrado entre as 06h30 e as 19h00 do dia 31 de dezembro. A partir das 19h00, de dia 31 de dezembro, e até às 02h00, de dia 1 de janeiro , está prevista a circulação de comboios nas quatro linhas, em regime de serviço reduzido, com paragem apenas nas estações indicadas abaixo.';
+  const a = completarDaImagem(completarDaImagem(avisoGreveOficial({ operador: 'Metro de Lisboa', regiao: 'AML', municipios: ['Lisboa'], titulo: 'Serviço mínimos | Greve | 31 de dezembro', texto, publicada: '2026-12-29T10:00:00.000Z', url: 'https://www.metrolisboa.pt/2026/12/29/servico-minimos-greve-31-de-dezembro/', fonte: 'x' }, agora) as any)) as any;
+  assert.equal(a.so_nestas_estacoes.estacoes.length, 18);
+  assert.equal(a.descrição.match(/Estações abertas/g).length, 1);
+  const g = grevesDosAvisos([a], agora.getTime());
+  const as = (h: string, ...estacoes: string[]) => greveDoTroco('metro_lisboa', Date.parse(h), g, { linha: 'Az', estacoes });
+  assert.equal(as('2026-12-31T21:00:00Z', 'Baixa / Chiado', 'Santa Apolónia')?.reduzido, true);
+  assert.equal(as('2026-12-31T21:00:00Z', 'Baixa-Chiado')?.reduzido, true);
+  assert.equal(as('2026-12-31T21:00:00Z', 'Terreiro do Paço')?.semServico, true);
+  assert.equal(as('2027-01-01T00:30:00Z', 'Rato', 'Picoas')?.semServico, true);
+  assert.equal(as('2026-12-31T12:00:00Z', 'Rato')?.semServico, true);
+  assert.equal(as('2027-01-01T10:00:00Z', 'Picoas'), undefined);
+  const f = estacaoFechada(g, Date.parse('2026-12-31T18:30:00Z'))!;
+  assert.equal(f('metro_lisboa', 'Avenida'), true); assert.equal(f('metro_lisboa', 'Rossio'), false); assert.equal(f('carris', 'Avenida'), false);
+  assert.equal(estacaoFechada(g, Date.parse('2026-12-30T18:30:00Z')), null);
 });
 
 test('o serviço por exceção não estraga os avisos antigos', () => {

@@ -12,6 +12,7 @@ import { avisosEmMemoria } from './centralAlertsEngine';
 import { FONTE_AVISOS_FIXOS } from './avisosFixos';
 import { operadorDoAviso } from './alertasEngine';
 import { diaDeServico, servicoDoDia } from './greveServico';
+import { chaveEstacao } from './grevesEstacoes';
 import { getDatabase } from './db/gtfsDatabase';
 import type { GreveTroco } from '../types/perto';
 
@@ -123,6 +124,8 @@ export interface AvisoGreve {
   servico?: { linhas: string[]; trocos: Array<[string, string]>; frequencia?: string; horas?: [number, number]; janelas?: Array<[number, number]>; diasMinimos?: string[]; porDia?: Record<string, { horas?: [number, number]; frequencia?: string; trocos?: Array<[string, string]> }> };
   /** Períodos em que o operador diz que está encerrado [início, fim] em ms (Metro de Lisboa, 31/12/2026: 6h30 às 19h) */
   encerrados?: Array<[number, number]>;
+  /** Entre estas horas (ms) só abrem estas estações (chaveEstacao): Metro de Lisboa, 31/12/2026, das 19h às 2h */
+  abertas?: { deMs: number; ateMs: number; estacoes: Set<string> };
   /** Períodos de greve total [início, fim] em ms, quando o aviso os separa: fora deles é parcial (pode haver falhas, mas há serviço) */
   totais?: Array<[number, number]>;
   /** CP: dias de perturbação por serviço (longo, regional, urb-lisboa, urb-porto, urb-coimbra), quando o aviso os separa */
@@ -150,6 +153,8 @@ export interface TrocoParaGreve {
   /** O troço em relação ao troço anunciado [a, b] (nomes sem acentos): `dentro` = as duas estações do troço ficam entre a e b
    *  (em qualquer linha que lá passe); `passa` = a viagem deste troço passa por a e por b (o troço anunciado é desta linha) */
   dentroDe?: (a: string, b: string) => { dentro: boolean; passa: boolean };
+  /** Nomes das estações onde se entra e onde se sai (numa partida, só a de entrada) */
+  estacoes?: string[];
   /** Viagem (trip_id): na CP dá o número do comboio, para os serviços mínimos */
   viagem?: string;
 }
@@ -263,7 +268,7 @@ export function grevesDosAvisos(alertas: any[], agoraMs = Date.now()): AvisoGrev
     // a Carris Metropolitana avisa da greve do Metro Sul do Tejo: os autocarros dela não estão em greve (25/12/2026)
     if (a.tipo === 'greve' && greveDeOutro(String(a.operador || ''), String(a.título || ''))) continue;
     const porServico = norm(String(a.operador || '')) === 'cp' ? diasDaCp(String(a.descrição || a.descricao || ''), inicioMs) : null;
-    out.push({ operador: String(a.operador || ''), titulo: String(a.título || '').replace(/\s+/g, ' ').trim(), url: String(a.source_url || ''), inicioMs, fimMs, dias, ...(porServico ? porServico : {}), ...(/^Not[ií]cia/.test(String(a.source || '')) ? { noticia: true } : {}), ...(a.servico_na_greve ? { servico: a.servico_na_greve } : {}), ...(Array.isArray(a.sem_servico_entre) && a.sem_servico_entre.length ? { encerrados: a.sem_servico_entre.map((p: [string, string]) => [Date.parse(p[0]), Date.parse(p[1])] as [number, number]) } : {}), ...(Array.isArray(a.greve_total) && a.greve_total.length ? { totais: a.greve_total.map(([x, y]: [string, string]) => [Date.parse(x), Date.parse(y)] as [number, number]).filter(([x, y]: [number, number]) => Number.isFinite(x) && Number.isFinite(y)) } : {}), ...(a.vespera_desde && Number.isFinite(Date.parse(a.vespera_desde)) ? { vesperaMs: Date.parse(a.vespera_desde) } : {}), ...(a.vespera_fim && Number.isFinite(Date.parse(a.vespera_fim)) ? { vesperaFimMs: Date.parse(a.vespera_fim) } : {}), ...(a.plenario && a.tipo !== 'greve' ? { plenario: true } : {}), ...(a.comboios_minimos && typeof a.comboios_minimos === 'object' && Object.keys(a.comboios_minimos).length ? { comboiosMinimos: a.comboios_minimos } : {}) });
+    out.push({ operador: String(a.operador || ''), titulo: String(a.título || '').replace(/\s+/g, ' ').trim(), url: String(a.source_url || ''), inicioMs, fimMs, dias, ...(porServico ? porServico : {}), ...(/^Not[ií]cia/.test(String(a.source || '')) ? { noticia: true } : {}), ...(a.servico_na_greve ? { servico: a.servico_na_greve } : {}), ...(Array.isArray(a.sem_servico_entre) && a.sem_servico_entre.length ? { encerrados: a.sem_servico_entre.map((p: [string, string]) => [Date.parse(p[0]), Date.parse(p[1])] as [number, number]) } : {}), ...(a.so_nestas_estacoes?.estacoes?.length ? { abertas: { deMs: Date.parse(a.so_nestas_estacoes.de), ateMs: Date.parse(a.so_nestas_estacoes.ate), estacoes: new Set<string>(a.so_nestas_estacoes.estacoes.map(chaveEstacao)) } } : {}), ...(Array.isArray(a.greve_total) && a.greve_total.length ? { totais: a.greve_total.map(([x, y]: [string, string]) => [Date.parse(x), Date.parse(y)] as [number, number]).filter(([x, y]: [number, number]) => Number.isFinite(x) && Number.isFinite(y)) } : {}), ...(a.vespera_desde && Number.isFinite(Date.parse(a.vespera_desde)) ? { vesperaMs: Date.parse(a.vespera_desde) } : {}), ...(a.vespera_fim && Number.isFinite(Date.parse(a.vespera_fim)) ? { vesperaFimMs: Date.parse(a.vespera_fim) } : {}), ...(a.plenario && a.tipo !== 'greve' ? { plenario: true } : {}), ...(a.comboios_minimos && typeof a.comboios_minimos === 'object' && Object.keys(a.comboios_minimos).length ? { comboiosMinimos: a.comboios_minimos } : {}) });
   }
   // avisos do dia a dia com linhas e prazo (supressões, interrupções, desvios): marcam só as partidas dessas linhas
   for (const a of alertas || []) {
@@ -339,7 +344,13 @@ export function greveDoTroco(feed: string, partidaMs: number, greves: AvisoGreve
       if (minimo === false) return base;
       // o operador disse quando está fechado; no resto do dia circula com menos comboios e nem em todas as estações
       if (g.encerrados?.length) {
-        return g.encerrados.some(([a, b]) => partidaMs >= a && partidaMs < b) ? { ...base, semServico: true, total: true } : base;
+        if (g.encerrados.some(([a, b]) => partidaMs >= a && partidaMs < b)) return { ...base, semServico: true, total: true };
+        // com a lista das estações abertas já não é «pode ser»: nas outras o metro passa sem parar
+        const ab = g.abertas;
+        if (ab && partidaMs >= ab.deMs && partidaMs < ab.ateMs && troco?.estacoes?.length) {
+          return troco.estacoes.every((n) => ab.estacoes.has(chaveEstacao(n))) ? { ...base, reduzido: true } : { ...base, semServico: true };
+        }
+        return base;
       }
       const servico = servicoDoDia(g.servico, diaDeServico(partidaMs));
       // greve parcial (fora dos períodos de greve total): pode falhar, mas não se diz que não há
@@ -388,4 +399,12 @@ export async function grevesParaPlaneador(): Promise<AvisoGreve[]> {
   } catch {
     return [];
   }
+}
+
+/** Estações fechadas a esta hora por causa da greve (o planeador nem começa nem acaba nelas), ou null se não há nenhuma */
+export function estacaoFechada(greves: AvisoGreve[], quandoMs: number): ((feed: string, nome: string) => boolean) | null {
+  // até 1 h antes já conta: quem sai às 18h30 chega ao metro às 19h
+  const g = greves.filter((x) => x.abertas && quandoMs >= x.abertas.deMs - 3600_000 && quandoMs < x.abertas.ateMs);
+  if (!g.length) return null;
+  return (feed, nome) => g.some((x) => nomesDoOperador(feed).includes(norm(x.operador)) && !x.abertas!.estacoes.has(chaveEstacao(nome)));
 }
