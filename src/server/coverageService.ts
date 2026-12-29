@@ -74,8 +74,18 @@ export const CONCRETE_REALTIME_SOURCES: Record<string, string> = {
   carris_metropolitana: 'https://api.carrismetropolitana.pt/v2',
   stcp: 'https://api.stcp.pt:8443/v1/real',
   unir: 'https://paragens.amp.pt/geoserver/paragens/ows',
-  metro_lisboa: 'https://api.metrolisboa.pt',
+  metro_lisboa: 'https://go.tmlmobilidade.pt/hub/api/v1/Y4FLB/vehicles/positions',
   tub_braga: 'https://mobibus-gateway.fleetaware.pt/gtfs-rt/feed/',
+  mobicascais: 'https://go.tmlmobilidade.pt/hub/api/v1/Y4FLB/vehicles/positions',
+  fertagus: 'https://go.tmlmobilidade.pt/hub/api/v1/Y4FLB/vehicles/positions',
+  transtejo_soflusa: 'https://go.tmlmobilidade.pt/hub/api/v1/Y4FLB/vehicles/positions',
+  horarios_funchal: 'https://go.tmlmobilidade.pt/hub/api/v1/Y4FLB/vehicles/positions',
+  cam_madeira: 'https://go.tmlmobilidade.pt/hub/api/v1/Y4FLB/vehicles/positions',
+  siga_rodoeste: 'https://go.tmlmobilidade.pt/hub/api/v1/Y4FLB/vehicles/positions',
+  smtuc: 'https://api.planner.agit.pt/v1/datasets/smtuc/realtime/vehicles',
+  azoresbus: 'https://azb.elevensystems.pt/api/locations',
+  mobicab: 'https://mcb.elevensystems.pt/api/locations',
+  cp: 'https://www.cp.pt (quadro da estação, só atrasos)',
 };
 
 /**

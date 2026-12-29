@@ -309,7 +309,13 @@ export const PerguntaABordo: React.FC<{ controlo: ControloABordo }> = ({ control
 export const CartaoAutocarro: React.FC<{ veiculo: VeiculoLeve; agoraS: number; aoConfirmar: () => void; aoFechar: () => void }> = ({ veiculo, agoraS, aoConfirmar, aoFechar }) => {
   const idade = Math.max(0, Math.round(agoraS - veiculo.t));
   // A cor da roda no mapa já diz o operador; aqui diz-se por extenso (a cor não é a única pista)
-  const operador = veiculo.op === 'cm' ? 'Carris Metropolitana' : veiculo.op === 'tub' ? 'TUB' : veiculo.op === 'unir' ? 'UNIR' : veiculo.op === 'carris' ? 'Carris' : 'STCP';
+  const NOMES_OP: Record<string, string> = {
+    cm: 'Carris Metropolitana', tub: 'TUB', unir: 'UNIR', carris: 'Carris', stcp: 'STCP',
+    ml: 'Metro de Lisboa', mobi: 'MobiCascais', ttsl: 'Transtejo Soflusa', fertagus: 'Fertagus',
+    siga: 'SIGA Rodoeste', cam: 'CAM', hf: 'Horários do Funchal', smtuc: 'SMTUC',
+    azb: 'AzoresBus', mcb: 'MobiCaB', tcb: 'TCB', mts: 'Metro Sul do Tejo', scotturb: 'Scotturb', cp: 'CP',
+  };
+  const operador = NOMES_OP[veiculo.op] || veiculo.op;
   return (
     <div
       role="group"
