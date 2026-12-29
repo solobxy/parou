@@ -1323,7 +1323,7 @@ export async function planearViagem(
     }
     if (maisRapida && o.id === maisRapida.id && greveNaOpcao(o) < 2) return { ...o, highlight: 'mais_rapido' as const, badgeLabel: o.transfersCount ? `Mais rápido · ${o.transfersCount} ${o.transfersCount === 1 ? 'transbordo' : 'transbordos'}` : 'Mais rápido' };
     if (melhor && o.id === melhor.id) {
-      const haMaisRapidaComGreve = !!(maisRapida && maisRapida.id !== o.id && greveNaOpcao(maisRapida) === 2);
+      const haMaisRapidaComGreve = !!(maisRapida && maisRapida.id !== o.id && greveNaOpcao(maisRapida) === 2 && greveNaOpcao(o) === 0);
       if (haMaisRapidaComGreve) return { ...o, highlight: 'sem_greve' as const, badgeLabel: 'Sem greve' };
       return { ...o, highlight: 'melhor' as const, badgeLabel: 'Melhor opção' };
     }

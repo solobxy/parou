@@ -93,7 +93,7 @@ export function ordenarOpcoes(lista: TransitRouteOption[]): TransitRouteOption[]
   const melhor = garantidas.find((r) => r.id !== 'a-pe' && greveNaOpcao(r) < 2) || garantidas.find((r) => r.id !== 'a-pe');
   const rapida = maisRapidaDe(garantidas);
   return escolhidas.map((r) => {
-    const haMaisRapidaComGreve = !!(rapida && melhor && rapida.id !== melhor.id && greveNaOpcao(rapida) === 2);
+    const haMaisRapidaComGreve = !!(rapida && melhor && rapida.id !== melhor.id && greveNaOpcao(rapida) === 2 && greveNaOpcao(melhor) === 0);
     const highlight: TransitRouteOption['highlight'] = r.id === 'a-pe' ? undefined
       : r.id === rapida?.id && greveNaOpcao(r) < 2 ? 'mais_rapido'
       : r.id === melhor?.id ? (haMaisRapidaComGreve ? 'sem_greve' : 'melhor') : undefined;
