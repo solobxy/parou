@@ -14,7 +14,7 @@
 import { DateTime } from 'luxon';
 import { getDatabase, getActiveServiceIds, getAllFeeds } from './db/gtfsDatabase';
 import { caminhoDoTroco, caminhoDoTrocoUnir } from './caminhos';
-import { caminhoAPe, distanciasAPe, type CaminhoAPe } from './caminhoAPe';
+import { caminhoAPe, distanciasAPe, semRuasPeloMeio, type CaminhoAPe } from './caminhoAPe';
 import { podarMapa } from './cacheLimitada';
 import { AEROPORTOS } from '../seo/aeroportos';
 import { atualizarTempoReal, camadaTempoReal, horaPrevista } from './tempoRealPlaneador';
@@ -1291,6 +1291,11 @@ export async function planearViagem(
     return planearViagem(oLat, oLon, dLat, dLon, destNome, agora, { ...extras, repetida: (extras.repetida || 0) + 1 });
   }
   if (pelasRuas.length !== escolhidas.length) escolhidas.splice(0, escolhidas.length, ...pelasRuas);
+  // «A pé» que ficou em linha reta (sem caminho pelas ruas) por cima de um rio ou do mar não é uma opção
+  for (let i = escolhidas.length - 1; i >= 0; i--) {
+    const o = escolhidas[i];
+    if (o.id === 'a-pe' && (o.legs[0] as any)?.pontos?.length === 2 && semRuasPeloMeio(oLat, oLon, dLat, dLon)) escolhidas.splice(i, 1);
+  }
   escolhidas.sort(ordemDasOpcoes);
   escolhidas.splice(0, escolhidas.length, ...aPeLongoAtrasDoTransporte(escolhidas));
   depoisDaRecomendada(escolhidas);

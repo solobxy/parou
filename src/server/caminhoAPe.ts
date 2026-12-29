@@ -348,6 +348,45 @@ export function caminhoAPe(aLat: number, aLon: number, bLat: number, bLon: numbe
 }
 
 /**
+ * A linha reta entre dois pontos passa 900 m ou mais sem nenhuma rua a menos de 300 m: água, ou serra sem caminhos. Serve para as
+ * distâncias que não se calculam pelas ruas: num dia sem barcos, Setúbal → Tróia dava «A pé, 55 min» por cima do Sado (29/12/2026).
+ */
+export function semRuasPeloMeio(aLat: number, aLon: number, bLat: number, bLon: number): boolean {
+  if (![aLat, aLon, bLat, bLon].every(Number.isFinite)) return false;
+  base();
+  if (!temTabela) return false;
+  const { mLat, mLon } = metrosPorGrau((aLat + bLat) / 2);
+  const reta = Math.hypot((aLat - bLat) * mLat, (aLon - bLon) * mLon);
+  if (reta < 900 || reta > 12_000) return false;
+  const PERTO = 300, PASSO_M = 150;
+  const haRua = (lat: number, lon: number): boolean => {
+    const cy = Math.floor((lat - LAT0) * PASSO), cx = Math.floor((lon - LON0) * PASSO);
+    for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) {
+      for (const p of lerMosaico(y * LARGURA + x)) {
+        for (let k = 0; k + 3 < p.length; k += 2) {
+          const x1 = (p[k + 1] / 1e6 - lon) * mLon, y1 = (p[k] / 1e6 - lat) * mLat;
+          const dx = (p[k + 3] - p[k + 1]) / 1e6 * mLon, dy = (p[k + 2] - p[k]) / 1e6 * mLat;
+          const q = dx * dx + dy * dy;
+          const f = q ? Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / q)) : 0;
+          if (Math.hypot(x1 + f * dx, y1 + f * dy) <= PERTO) return true;
+        }
+      }
+    }
+    return false;
+  };
+  // sem ruas numa das pontas não se sabe nada da zona: não se tira a opção
+  if (!haRua(aLat, aLon) || !haRua(bLat, bLon)) return false;
+  const n = Math.ceil(reta / PASSO_M);
+  let seguidos = 0;
+  for (let i = 1; i < n; i++) {
+    const f = i / n;
+    seguidos = haRua(aLat + (bLat - aLat) * f, aLon + (bLon - aLon) * f) ? 0 : seguidos + 1;
+    if (seguidos * (reta / n) >= 900) return true;
+  }
+  return false;
+}
+
+/**
  * Metros a pé pelas ruas de um ponto até vários (as paragens à volta de onde se parte ou aonde se chega), numa só
  * pesquisa. Para cada alvo: os metros; Infinity quando os dois estão na rede mas o caminho é uma volta enorme (outro lado
  * de um rio, de uma linha de comboio ou de uma autoestrada); null quando não se sabe (sem rede na base ou longe das vias).
