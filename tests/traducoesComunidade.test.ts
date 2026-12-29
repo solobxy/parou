@@ -42,7 +42,7 @@ describe('publicações automáticas noutras línguas', () => {
         if (p.cartaz) traduzirCartaz(textosDoCartaz(p.cartaz), i, falta, linhaDeNomes(p.cartaz));
       }
       // o texto das novidades também: a 23/12/2026 só o título estava traduzido, e a tradução automática tinha acabado por esse dia
-      for (const n of NOVIDADES) { traduzirCartaz(textosDoCartaz(cartazDaNovidade(n.titulo)!), i, falta); if (n.comunidade) traduzirTexto(n.comunidade, i, falta); }
+      for (const n of NOVIDADES) { const cartaz = cartazDaNovidade(n.titulo); if (cartaz) traduzirCartaz(textosDoCartaz(cartaz), i, falta); else traduzirTexto(n.titulo, i, falta); if (n.comunidade) traduzirTexto(n.comunidade, i, falta); }
       for (const m of MODELOS) if (!i.tem(m)) faltam.add(m);
       assert.deepEqual([...faltam], []);
     });

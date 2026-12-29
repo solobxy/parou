@@ -46,6 +46,8 @@ const POR_TITULO = new Map(NOVIDADES.map((n) => [n.titulo, n]));
 export function cartazDaNovidade(titulo: string): DadosCartaz | null {
   const n = POR_TITULO.get(titulo);
   if (!n) return null;
+  // Novidades com imagem própria: a imagem guardada é o conteúdo e não é substituída pelo cartaz desenhado
+  if (n.imagemPropria && n.imagens?.length) return null;
   return {
     zona: { nome: 'PORTUGAL', silhueta: 'portugal' }, modo: null, tipo: { rotulo: 'NOVIDADE', cor: '#FF6B1A', icone: 'info' }, operador: '', quando: '', titulo: '', destaque: null,
     cena: CENAS[n.id] || 'telemovel', grande: cortar(n.titulo), linha: '',

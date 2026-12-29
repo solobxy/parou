@@ -25,6 +25,11 @@ export interface NovidadeCanal {
    * num post só dela, pela conta do Criador, uma única vez. Só as mais úteis ou mais giras levam este texto.
    */
   comunidade?: string;
+  /**
+   * Mostra na Comunidade a imagem própria da novidade (imagens[0]) em vez do cartaz desenhado a partir do título.
+   * Para novidades cuja imagem é o próprio conteúdo (por exemplo, uma lista com números).
+   */
+  imagemPropria?: boolean;
 }
 
 export const NOVIDADES: NovidadeCanal[] = [
@@ -559,5 +564,19 @@ Se abrires uma linha e nenhum autocarro dela estiver a enviar a posição, o map
 
 parou.pt`,
     comunidade: 'Se abrires uma linha e nenhum autocarro dela estiver a enviar a posição, o mapa diz-te isso em vez de ficar vazio. Os horários previstos continuam a valer.',
+  },
+  {
+    id: 'maiores-redes',
+    data: '2026-12-29',
+    etiqueta: 'Comunidade',
+    titulo: 'As maiores redes na Parou',
+    texto: `🚏 *As maiores redes na Parou*
+
+Quais as maiores redes de autocarros que a Parou acompanha? Contámos as paragens nos horários oficiais 👀
+
+parou.pt`,
+    imagens: ['/novidades/maiores-redes-1.jpg'],
+    comunidade: 'Quais as maiores redes de autocarros que a Parou acompanha? Contámos as paragens nos horários oficiais 👀',
+    imagemPropria: true,
   },
 ];
