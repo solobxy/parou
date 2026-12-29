@@ -9,11 +9,14 @@ import type { LiveVehicle } from './realtimeEngine';
 import { emPortugal } from './posicaoValida';
 import { pedirJsonLive } from './pedidoLive';
 import { marcarFonteErro, marcarFonteOk } from './estadoFonteLive';
+import { EsperaFonte } from './esperaFonte';
 
 const TIMEOUT_MS = 7_000;
 const linhaPorVeiculo = new Map<string, string>();
+/** Quando se leu a linha de cada veículo: só se volta a pedir o detalhe ao fim deste tempo (a lista traz as posições todas) */
+const detalheLido = new Map<string, number>();
+const DETALHE_MS = 3 * 60_000;
 const TTL_MS = 8_000;
-const ESPERA_APOS_FALHA_MS = 25_000;
 const PARADO_MAX_S = 300;
 
 export interface FonteEleven {
@@ -83,6 +86,9 @@ async function lerFonte(fonte: FonteEleven): Promise<LiveVehicle[]> {
   const lista = await json(`${fonte.base}/locations?passengerInfo=true`);
   if (!Array.isArray(lista) || lista.length === 0) return [];
   const detalhes = await Promise.all(lista.slice(0, 40).map(async (v: any) => {
+    const chave = `${fonte.id}:${String(v?.id || '')}`;
+    if (linhaPorVeiculo.has(chave) && Date.now() - (detalheLido.get(chave) || 0) < DETALHE_MS) return null;
+    detalheLido.set(chave, Date.now());
     try { return await pedirJsonLive(`${fonte.base}/locations/${encodeURIComponent(String(v.id))}`, { timeoutMs: 4_000, tentativas: 2 }); }
     catch { return null; }
   }));
@@ -91,15 +97,15 @@ async function lerFonte(fonte: FonteEleven): Promise<LiveVehicle[]> {
     const veic = veiculoEleven(fonte, lista[i], detalhes[i], agoraS);
     if (veic) saida.push(veic);
   }
-  for (const [id, m] of visto) if (agoraS - m.visto > 15 * 60) visto.delete(id);
+  for (const [id, m] of visto) if (agoraS - m.visto > 15 * 60) { visto.delete(id); linhaPorVeiculo.delete(id); detalheLido.delete(id); }
   return saida;
 }
 
-const caches = new Map<string, { quando: number; dados: LiveVehicle[]; falha: number; curso: Promise<LiveVehicle[]> | null }>();
+const caches = new Map<string, { quando: number; dados: LiveVehicle[]; espera: EsperaFonte; curso: Promise<LiveVehicle[]> | null }>();
 
 function estado(id: string) {
   let c = caches.get(id);
-  if (!c) { c = { quando: 0, dados: [], falha: 0, curso: null }; caches.set(id, c); }
+  if (!c) { c = { quando: 0, dados: [], espera: new EsperaFonte(), curso: null }; caches.set(id, c); }
   return c;
 }
 
@@ -107,17 +113,16 @@ export async function veiculosEleven(fonte: FonteEleven): Promise<LiveVehicle[]>
   const c = estado(fonte.id);
   const agora = Date.now();
   if (agora - c.quando < TTL_MS) return c.dados;
-  if (agora - c.falha < ESPERA_APOS_FALHA_MS && c.dados.length) return c.dados;
+  if (c.espera.descansa(agora)) return c.dados;
   c.curso ??= lerFonte(fonte).then((dados) => {
     c!.quando = Date.now();
     c!.dados = dados;
-    c!.falha = 0;
+    c!.espera.correu();
     marcarFonteOk(fonte.id, dados.length);
     return dados;
   }).catch((e) => {
-    c!.falha = Date.now();
     marcarFonteErro(fonte.id, e);
-    console.warn(`[${fonte.operator}] Posições indisponíveis:`, e?.message || e);
+    if (c!.espera.falhou(e)) console.warn(`[${fonte.operator}] Posições indisponíveis:`, e?.message || e);
     return c!.dados;
   }).finally(() => { c!.curso = null; });
   return c.curso;
@@ -134,4 +139,5 @@ export function limparCacheEleven(): void {
   caches.clear();
   visto.clear();
   linhaPorVeiculo.clear();
+  detalheLido.clear();
 }

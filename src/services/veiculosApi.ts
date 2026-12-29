@@ -13,7 +13,7 @@ export async function fetchVeiculos(o: { linhas?: string[]; caixa?: Caixa; orige
   if (o.caixa) params.set('caixa', [o.caixa.sul, o.caixa.oeste, o.caixa.norte, o.caixa.leste].map((x) => x.toFixed(5)).join(','));
   const prazo = signal || AbortSignal.timeout(12_000);
   // O pedido regional corre ao mesmo tempo: se a fonte pública falhar, o mapa fica com o que o servidor enviou.
-  const regional = veiculosDaRegiaoNoCliente(o.caixa, prazo).catch(() => [] as VeiculoLeve[]);
+  const regional = veiculosDaRegiaoNoCliente(o.caixa).catch(() => [] as VeiculoLeve[]);
   const res = await fetch(`/api/transit/veiculos?${params.toString()}`, { cache: 'no-store', signal: prazo, ...(o.origem ? { headers: { 'X-Parou-Origem': o.origem } } : {}) });
   if (!res.ok) throw new Error(`Falha ao obter os autocarros (${res.status})`);
   const data = await res.json();

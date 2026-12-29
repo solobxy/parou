@@ -30,6 +30,29 @@ const CAIXA_SMTUC: Caixa = { sul: 40.05, norte: 40.35, oeste: -8.65, leste: -8.2
 
 const visto = new Map<string, { lat: number; lon: number; visto: number; desde: number }>();
 const linhaPorVeiculo = new Map<string, string>();
+// O mapa pede de poucos em poucos segundos: a lista traz as posições, e o detalhe (que só dá a linha) lê-se de 3 em 3 minutos.
+// Antes eram até 41 pedidos de cada telemóvel em cada atualização, a um operador pequeno.
+const detalheLido = new Map<string, number>();
+const DETALHE_MS = 3 * 60_000;
+/** Última leitura de cada região: o mapa nunca espera por ela, entra na atualização seguinte */
+const REGIAO_MS = 15_000;
+const ESPERA_NO_MAPA_MS = 1_500;
+const guardadas = new Map<string, { quando: number; dados: VeiculoLeve[]; curso: Promise<VeiculoLeve[]> | null; ate: number }>();
+
+function regiao(id: string, ler: () => Promise<VeiculoLeve[]>): Promise<VeiculoLeve[]> {
+  let g = guardadas.get(id);
+  if (!g) { g = { quando: 0, dados: [], curso: null, ate: 0 }; guardadas.set(id, g); }
+  const r = g;
+  const agora = Date.now();
+  const frescos = () => r.dados.filter((v) => posicaoFresca(v.t, Date.now() / 1000));
+  if (agora - r.quando < REGIAO_MS || agora < r.ate) return Promise.resolve(frescos());
+  r.curso ??= ler()
+    .then((dados) => { r.dados = dados; r.quando = Date.now(); return dados; })
+    // sem resposta: descansa um minuto (o mapa fica com o que o servidor enviou)
+    .catch(() => { r.ate = Date.now() + 60_000; return frescos(); })
+    .finally(() => { r.curso = null; });
+  return Promise.race([r.curso, new Promise<VeiculoLeve[]>((ok) => { setTimeout(() => ok(frescos()), ESPERA_NO_MAPA_MS); })]);
+}
 
 export function caixasCruzam(a: Caixa, b: Caixa): boolean {
   return a.sul <= b.norte && a.norte >= b.sul && a.oeste <= b.leste && a.leste >= b.oeste;
@@ -85,6 +108,9 @@ async function lerEleven(fonte: FonteElevenCliente, signal: AbortSignal): Promis
   const lista = await json(`${fonte.base}/locations?passengerInfo=true`, signal);
   if (!Array.isArray(lista) || lista.length === 0) return [];
   const detalhes = await Promise.all(lista.slice(0, 40).map(async (v: any) => {
+    const chave = `${fonte.id}:${String(v?.id || '')}`;
+    if (linhaPorVeiculo.has(chave) && Date.now() - (detalheLido.get(chave) || 0) < DETALHE_MS) return null;
+    detalheLido.set(chave, Date.now());
     try { return await json(`${fonte.base}/locations/${encodeURIComponent(String(v.id))}`, signal); }
     catch { return null; }
   }));
@@ -107,15 +133,13 @@ async function lerSmtuc(signal: AbortSignal): Promise<VeiculoLeve[]> {
     }));
 }
 
-export async function veiculosDaRegiaoNoCliente(caixa: Caixa | undefined, signal?: AbortSignal): Promise<VeiculoLeve[]> {
+export async function veiculosDaRegiaoNoCliente(caixa: Caixa | undefined): Promise<VeiculoLeve[]> {
   const regioes = regioesNoEcra(caixa);
   if (!regioes.eleven.length && !regioes.smtuc) return [];
-  const prazo = AbortSignal.timeout(PRAZO_MS);
-  const sinal = signal ? AbortSignal.any([signal, prazo]) : prazo;
-  const pedidos: Promise<VeiculoLeve[]>[] = regioes.eleven.map((f) => lerEleven(f, sinal).catch(() => []));
-  if (regioes.smtuc) pedidos.push(lerSmtuc(sinal).catch(() => []));
-  const partes = await Promise.all(pedidos);
-  return partes.flat();
+  // cada leitura tem o seu prazo e não morre quando o mapa mexe: o resultado serve na atualização seguinte
+  const pedidos: Promise<VeiculoLeve[]>[] = regioes.eleven.map((f) => regiao(f.id, () => lerEleven(f, AbortSignal.timeout(PRAZO_MS))));
+  if (regioes.smtuc) pedidos.push(regiao('smtuc', () => lerSmtuc(AbortSignal.timeout(PRAZO_MS))));
+  return (await Promise.all(pedidos)).flat();
 }
 
 export function juntarVeiculosDoCliente(servidor: VeiculoLeve[], cliente: VeiculoLeve[], caixa?: Caixa): VeiculoLeve[] {

@@ -12,6 +12,7 @@
 import { DateTime } from 'luxon';
 import type { AvisoGreve } from './grevesPlaneador';
 import { greveDoTroco } from './grevesPlaneador';
+import { diaDeServico, servicoDoDia } from './greveServico';
 import { viagemNomes, estacoesEntre, mesmaEstacao, chaveEstacao } from './grevesEstacoes';
 import type { GreveTroco } from '../types/perto';
 
@@ -129,7 +130,7 @@ export function greveDaPartida(db: any, p: PartidaParaGreve, greves: AvisoGreve[
  * comum Senhora da Hora–Dragão a funcionar): a última estação dentro do troço, onde a viagem acaba nesse dia.
  */
 function ateOndeVai(db: any, p: PartidaParaGreve, aviso: AvisoGreve | undefined): string | undefined {
-  const trocos = aviso?.servico?.trocos || [];
+  const trocos = servicoDoDia(aviso?.servico, diaDeServico(p.partidaMs))?.trocos || [];
   if (!trocos.length || !p.trip || !p.paragem) return undefined;
   const nomes = viagemNomes(db, p.trip);
   const aqui = chaveEstacao(p.paragem);
@@ -189,9 +190,9 @@ const nomeBonito = (db: any, feed: string, procurado: string): string => {
 };
 
 /** Resumo de um aviso para a lista (com os nomes das estações como aparecem na app) */
-export function resumoDaGreve(db: any, feed: string, g: AvisoGreve, vespera: boolean): ResumoGreve {
+export function resumoDaGreve(db: any, feed: string, g: AvisoGreve, vespera: boolean, ms?: number): ResumoGreve {
   const funciona: string[] = [];
-  const s = g.servico;
+  const s = servicoDoDia(g.servico, ms === undefined ? null : diaDeServico(ms));
   if (s) {
     const vistos = new Set<string>();
     for (const [a, b] of s.trocos) {
@@ -228,7 +229,7 @@ export function juntarResumo(resumos: Map<string, ResumoGreve>, db: any, feed: s
   if (!aviso) return;
   const vespera = !!g.previsto && aviso.vesperaMs !== undefined && ms < aviso.inicioMs;
   const k = `${aviso.operador}|${aviso.titulo}|${vespera ? 'v' : 'g'}`;
-  if (!resumos.has(k)) resumos.set(k, resumoDaGreve(db, feed, aviso, vespera));
+  if (!resumos.has(k)) resumos.set(k, resumoDaGreve(db, feed, aviso, vespera, ms));
 }
 
 /**

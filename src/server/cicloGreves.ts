@@ -56,6 +56,9 @@ export const RE_RUMOR = /\bpossive(?:l|is) greves?\b|\bameaca(?:m|r)?(?: de)? gr
 /** Desconvocada, suspensa, cancelada, levantada, acordo, sem efeito — a greve deixa de existir */
 export const RE_DESCONVOCADA = /\bdesconvoc|\bsuspend\w* (?:a |da |o |do )?(?:greve|paralisacao)|\b(?:greve|paralisacao) (?:foi |e |esta )?(?:suspensa|cancelada|desconvocada|levantada|anulada)|\bcancela\w* (?:a |o )?(?:greve|paralisacao)|\bsem greve\b|\bnao (?:havera|vai haver|ha) greve|\bfim da greve|\bacordo (?:poe fim|evita|para por fim)|\blevanta(?:m|ram)? (?:a |o )?(?:greve|paralisacao)|\bsem efeito\b|\bgreve (?:fica |foi )?sem efeito|\bdesist(?:e|em|iu|iram) da greve/;
 
+/** Quem pede, espera ou admite o fim da greve não a acabou */
+export const RE_PEDIDO_DE_FIM = /\b(?:pede\w*|pediu|pediram|apela\w*|apelo|exige\w*|exigiu|quer|querem|espera\w*|tenta\w*|admite\w*|pode|podem|podera\w*|caso)\b[^.;:]{0,45}?\b(?:desconvo[cq]\w*|(?:suspend|cancel|levant)\w* (?:a |as |da |das )?(?:greves?|paralisac\w*)|(?:greves?|paralisac\w*) (?:seja\w*|ser) \w+)/g;
+
 /** Adiada: a janela muda para outra data */
 export const RE_ADIADA = /\b(?:greve|paralisacao)\b.{0,40}\badiad|\badiad[ao]s?\b.{0,40}\b(?:greve|paralisacao|para)\b|\badiam (?:a |o )?(?:greve|paralisacao)|\bgreve passa para\b|\bnova data (?:da |para a )?greve/;
 
@@ -70,7 +73,9 @@ export function classificarCiclo(texto: string): TipoCiclo {
   if (RE_ADIADA.test(t)) return 'adiada';
   // «até 10 dias após o fim da greve» (reembolsos da CP) não é uma greve desconvocada
   const semFimAdministrativo = t.replace(/\b(?:apos|depois d[eo]|ate(?:\s+\d+\s+dias)?(?:\s+apos)?)\s+(?:o\s+)?fim da greve\b/g, ' ');
-  if (RE_DESCONVOCADA.test(semFimAdministrativo)) return 'desconvocada';
+  // «CP alerta para fortes perturbações e pede que greve seja desconvocada» (Lusa, 29/12/2026) é um pedido: a greve mantém-se
+  const semPedidos = semFimAdministrativo.replace(RE_PEDIDO_DE_FIM, ' ');
+  if (RE_DESCONVOCADA.test(semPedidos)) return 'desconvocada';
   if (RE_FIM_ANTECIPADO.test(t)) {
     // «circulação retomada» também se diz de avarias e do fim da fase total: só conta se o mesmo texto falar de greve
     if (!/\bmais cedo\b/.test(t) && !/\bgreves?\b|\bparalisac/.test(t)) return null;

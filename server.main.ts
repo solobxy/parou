@@ -724,7 +724,7 @@ app.get('/api/transit/sources', async (req: Request, res: Response) => {
   let liveVehiclesList: any[] = [];
   let alertsList: any[] = [];
   try {
-    liveVehiclesList = await comPrazo(RealtimeEngine.getLiveVehicles(), 12000, []);
+    liveVehiclesList = await comPrazo(RealtimeEngine.getLiveVehicles(), 8000, []);
   } catch {}
   try {
     alertsList = await getCentralAlerts();
@@ -838,11 +838,12 @@ app.get('/api/transit/sources', async (req: Request, res: Response) => {
   });
 });
 
-app.get('/api/transit/loading-status', async (_req: Request, res: Response) => {
+app.get('/api/transit/loading-status', (_req: Request, res: Response) => {
   const estado = getEstadoDadosProntos();
   let live: { total: number; by_operator: Record<string, number>; sources: ReturnType<typeof estadoFontesLive> } | undefined;
   try {
-    const veiculos = await comPrazo(RealtimeEngine.getLiveVehicles(), 12000, []);
+    // a app pede isto em cada abertura: só diz o que já está em memória, nunca espera pelos operadores
+    const veiculos = RealtimeEngine.veiculosEmMemoria();
     live = {
       total: veiculos.length,
       by_operator: veiculos.reduce((acc: Record<string, number>, v) => {
@@ -2254,7 +2255,7 @@ app.get('/api/transit/stops', async (req: Request, res: Response) => {
 // 3. Live Vehicles API (Rule 3 & 4: server cache 15s, vehicles on map only, no invented ETAs)
 app.get('/api/transit/vehicles', async (_req: Request, res: Response) => {
   try {
-    const vehicles = await comPrazo(RealtimeEngine.getLiveVehicles(), 12000, []);
+    const vehicles = await comPrazo(RealtimeEngine.getLiveVehicles(), 8000, []);
     res.setHeader('Cache-Control', 'public, max-age=5');
     return res.json({ vehicles, total: vehicles.length, live_sources: estadoFontesLive(), timestamp: new Date().toISOString() });
   } catch (err: any) {
@@ -2284,7 +2285,7 @@ app.get('/api/transit/veiculos', async (req: Request, res: Response) => {
     const linhas = lerLinhas(req.query.linhas);
     const caixa = lerCaixa(req.query.caixa);
     if (!linhas.size && !caixa) return res.status(400).json({ error: 'Indica as linhas ou uma caixa do mapa.' });
-    const todos = await comPrazo(RealtimeEngine.getLiveVehicles(), 12000, []);
+    const todos = await comPrazo(RealtimeEngine.getLiveVehicles(), 8000, []);
     const veiculos = filtrarVeiculos(todos, { linhas, caixa });
     res.set('Cache-Control', 'no-store');
     return res.json({ veiculos, agora: Math.floor(Date.now() / 1000) });

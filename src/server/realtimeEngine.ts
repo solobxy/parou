@@ -22,6 +22,7 @@ import { veiculosAzoresBus, veiculosMobicab, limparCacheEleven } from './elevenT
 import { juntarVeiculos } from './juntarVeiculos';
 import { atrasoCpMinutos, quadroEstacaoCp, limparCacheCp } from './cpAtrasos';
 import { marcarFonteOk } from './estadoFonteLive';
+import { IDADE_MAXIMA_POSICAO_S } from './posicaoValida';
 import { etaParaPartida, etasHorariosFunchal } from './tmlEtaFunchal';
 
 registerCacheClearCallback(() => RealtimeEngine.clearCaches());
@@ -91,9 +92,16 @@ const vehiclesCache: { data: LiveVehicle[]; timestamp: number } = { data: [], ti
 let vehiclesInFlight: Promise<LiveVehicle[]> | null = null;
 let vehiclesInFlightDesde = 0;
 /** Um operador pendurado não pode deixar o mapa sem autocarros: cada fonte e o pedido conjunto têm prazo. */
-const VEICULOS_PRAZO_OPERADOR_MS = 6_000;
-const VEICULOS_PRAZO_LENTO_MS = 12_000;
-const VEICULOS_PRAZO_TOTAL_MS = 12_000;
+const VEICULOS_PRAZO_TOTAL_MS = 8_000;
+/**
+ * O mapa espera por cada fonte no máximo isto. Quem demora mais fica a acabar em fundo e entra no pedido seguinte.
+ * A 29/12/2026 a fonte de Coimbra (AGIT) não respondia e o mapa do país inteiro demorava 12 s a mostrar o primeiro autocarro.
+ */
+export const ESPERA_POR_FONTE_MS = 2_500;
+/** Resposta que chegou tarde: ainda serve no pedido seguinte se tiver menos disto (a idade de cada posição vê-se à parte) */
+const GUARDA_FONTE_MS = 60_000;
+/** Uma fonte que nunca acaba (sem prazo próprio) não pode ficar «em curso» para sempre */
+const LIMITE_FONTE_MS = 15_000;
 
 /** Se a promise não assentar a tempo, devolve a alternativa em vez de prender o mapa. */
 function comPrazoVeiculos<T>(pedido: Promise<T>, ms: number, alternativa: T): Promise<T> {
@@ -122,6 +130,30 @@ function comPrazoVeiculos<T>(pedido: Promise<T>, ms: number, alternativa: T): Pr
       },
     );
   });
+}
+
+const fontesEmCurso = new Map<string, Promise<unknown>>();
+const fontesGuardadas = new Map<string, { dados: unknown; quando: number }>();
+
+/** Lê uma fonte sem prender as outras: responde dentro de `espera` com os dados novos, os últimos guardados ou o valor vazio. */
+export function fonteSemPrender<T>(chave: string, ler: () => Promise<T>, vazio: T, espera = ESPERA_POR_FONTE_MS): Promise<T> {
+  let pedido = fontesEmCurso.get(chave) as Promise<T> | undefined;
+  if (!pedido) {
+    const novo: Promise<T> = new Promise<T>((resolve, reject) => {
+      const limite = setTimeout(() => reject(new Error('fonte sem resposta')), LIMITE_FONTE_MS);
+      limite.unref?.();
+      Promise.resolve().then(ler).then(
+        (dados) => { clearTimeout(limite); fontesGuardadas.set(chave, { dados, quando: Date.now() }); resolve(dados); },
+        (e) => { clearTimeout(limite); reject(e); },
+      );
+    }).finally(() => { if (fontesEmCurso.get(chave) === novo) fontesEmCurso.delete(chave); });
+    novo.catch(() => { /* quem espera trata do erro; em fundo não há ninguém a ouvir */ });
+    fontesEmCurso.set(chave, novo);
+    pedido = novo;
+  }
+  const g = fontesGuardadas.get(chave);
+  const reserva = g && Date.now() - g.quando < GUARDA_FONTE_MS ? (g.dados as T) : vazio;
+  return comPrazoVeiculos(pedido, espera, reserva);
 }
 const arrivalsCache = new Map<string, CacheEntry<any[]> & { ok: boolean }>();
 const metroStatusCache: { data: any; timestamp: number } = { data: null, timestamp: 0 };
@@ -205,6 +237,8 @@ export class RealtimeEngine {
     vehiclesCache.timestamp = 0;
     vehiclesInFlight = null;
     vehiclesInFlightDesde = 0;
+    fontesEmCurso.clear();
+    fontesGuardadas.clear();
     limparCacheTmlMapa();
     limparCacheSmtuc();
     limparCacheEleven();
@@ -222,6 +256,9 @@ export class RealtimeEngine {
    * Server cache: 15 seconds.
    * Vehicle positions without trip updates are shown on the map only (Rule 3: do NOT invent ETAs).
    */
+  /** O que já está em memória, sem pedir nada a ninguém (ecrãs de estado). */
+  public static veiculosEmMemoria(): LiveVehicle[] { return vehiclesCache.data; }
+
   public static async getLiveVehicles(): Promise<LiveVehicle[]> {
     const now = Date.now();
     if (vehiclesCache.timestamp > 0 && now - vehiclesCache.timestamp < VEHICLES_CACHE_TTL_MS) {
@@ -253,7 +290,7 @@ export class RealtimeEngine {
     // Parallel execution of all operators with complete fault tolerance (Requirement 3 & 4)
     const [cmResult, stcpResult, tubResult, unirResult, carrisResult, tmlResult, smtucResult, azbResult, mcbResult] = await Promise.allSettled([
       // 1. Carris Metropolitana
-      comPrazoVeiculos((async () => {
+      fonteSemPrender('cm', async () => {
         const res = await fetch('https://api.carrismetropolitana.pt/v2/vehicles', {
           headers: { 'User-Agent': 'PAROU.PT/2.0' },
           signal: AbortSignal.timeout(5000),
@@ -281,17 +318,17 @@ export class RealtimeEngine {
           }
         }
         return list;
-      })(), VEICULOS_PRAZO_OPERADOR_MS, []),
+      }, [] as LiveVehicle[]),
 
       // 2. STCP (Porto Open Data: urban-platform-bus-location)
-      comPrazoVeiculos(getStcpLiveVehicles(), VEICULOS_PRAZO_OPERADOR_MS, []),
+      fonteSemPrender('stcp', getStcpLiveVehicles, [] as Awaited<ReturnType<typeof getStcpLiveVehicles>>),
 
       // 3. TUB (Braga): GTFS-Realtime cedido pela TUB, pedido partilhado e com cache (tubTempoReal.ts)
-      comPrazoVeiculos(posicoesTub(4000), VEICULOS_PRAZO_OPERADOR_MS, null),
+      fonteSemPrender('tub', () => posicoesTub(4000), null),
 
       // 4. UNIR (Grande Porto): posições da plataforma GO da TML (organização 53JAZ, a mesma das previsões).
       // Antes a UNIR não aparecia no mapa: só se lia o ficheiro das previsões (15/12/2026).
-      comPrazoVeiculos((async () => {
+      fonteSemPrender('unir', async () => {
         const res = await fetch('https://go.tmlmobilidade.pt/hub/api/v1/53JAZ/vehicles/positions', {
           headers: { 'User-Agent': 'PAROU.PT/2.0', Accept: 'application/json' },
           signal: AbortSignal.timeout(5000),
@@ -322,20 +359,20 @@ export class RealtimeEngine {
           });
         }
         return saida;
-      })(), VEICULOS_PRAZO_OPERADOR_MS, []),
+      }, [] as LiveVehicle[]),
 
       // 5. Carris (cidade de Lisboa): autocarros e elétricos, dados abertos da Carris (carrisTempoReal.ts)
-      comPrazoVeiculos(veiculosCarris(), VEICULOS_PRAZO_OPERADOR_MS, []),
+      fonteSemPrender('carris', veiculosCarris, [] as LiveVehicle[]),
 
       // 6. TML GO: Metro de Lisboa, MobiCascais, Fertagus, Transtejo, Funchal, CAM, SIGA e outros, sem duplicar CM/Carris/UNIR
-      comPrazoVeiculos(veiculosTmlMapa(), VEICULOS_PRAZO_OPERADOR_MS, []),
+      fonteSemPrender('tml', veiculosTmlMapa, [] as LiveVehicle[]),
 
       // 7. SMTUC (Coimbra): posições AGIT; a viagem ainda não casa com o horário
-      comPrazoVeiculos(veiculosSmtuc(), VEICULOS_PRAZO_LENTO_MS, []),
+      fonteSemPrender('smtuc', veiculosSmtuc, [] as LiveVehicle[]),
 
       // 8. AzoresBus e MobiCaB (Eleven Systems)
-      comPrazoVeiculos(veiculosAzoresBus(), VEICULOS_PRAZO_LENTO_MS, []),
-      comPrazoVeiculos(veiculosMobicab(), VEICULOS_PRAZO_LENTO_MS, []),
+      fonteSemPrender('azb', veiculosAzoresBus, [] as LiveVehicle[]),
+      fonteSemPrender('mcb', veiculosMobicab, [] as LiveVehicle[]),
     ]);
 
     if (cmResult.status === 'fulfilled' && Array.isArray(cmResult.value)) {
@@ -396,15 +433,16 @@ export class RealtimeEngine {
       validVehicles.push(...mcbResult.value);
     }
 
-    const juntos = juntarVeiculos([validVehicles]);
+    // uma fonte que ficou a meio pode ter devolvido a leitura anterior: nenhuma posição velha chega ao mapa
+    const juntos = juntarVeiculos([validVehicles]).filter((v) => Date.now() / 1000 - v.timestamp <= IDADE_MAXIMA_POSICAO_S);
     validVehicles.length = 0;
     validVehicles.push(...juntos);
+    // «ok» só quando a fonte respondeu mesmo agora (senão uma fonte morta aparecia sempre com hora de sucesso)
     const conta = (nome: string) => juntos.filter((v) => v.operator === nome).length;
-    marcarFonteOk('carris_metropolitana', conta('Carris Metropolitana'));
-    marcarFonteOk('stcp', conta('STCP'));
-    marcarFonteOk('tub', conta('TUB'));
-    marcarFonteOk('unir', conta('UNIR'));
-    marcarFonteOk('carris', conta('Carris'));
+    for (const [id, chave, nome] of [['carris_metropolitana', 'cm', 'Carris Metropolitana'], ['stcp', 'stcp', 'STCP'], ['tub', 'tub', 'TUB'], ['unir', 'unir', 'UNIR'], ['carris', 'carris', 'Carris']] as const) {
+      const lida = fontesGuardadas.get(chave);
+      if (lida && lida.quando >= now && conta(nome) > 0) marcarFonteOk(id, conta(nome));
+    }
 
     if (validVehicles.length > 0) anotarAnteriores(validVehicles, now);
     const comRecentes = manterRecentes(validVehicles, vehiclesCache.data, Date.now(), MAX_STALE_AGE_SECS);

@@ -41,7 +41,9 @@ export interface CentralAlert {
   /** Greves: outros dias com perturbações previstas que o operador refere (AAAA-MM-DD), fora do período da greve */
   dias_perturbacao?: string[];
   /** Greves: o que continua a funcionar (linhas inteiras e troços entre duas estações), quando o operador o diz */
-  servico_na_greve?: { linhas: string[]; trocos: Array<[string, string]>; frequencia?: string; horas?: [number, number]; janelas?: Array<[number, number]>; diasMinimos?: string[] };
+  servico_na_greve?: { linhas: string[]; trocos: Array<[string, string]>; frequencia?: string; horas?: [number, number]; janelas?: Array<[number, number]>; diasMinimos?: string[]; porDia?: Record<string, { horas?: [number, number]; frequencia?: string; trocos?: Array<[string, string]> }> };
+  /** Greve: períodos em que o operador diz que está encerrado [início, fim]; no resto do dia há serviço reduzido */
+  sem_servico_entre?: Array<[string, string]>;
   /** Greve: períodos em que para tudo [início, fim]; fora deles é parcial */
   greve_total?: Array<[string, string]>;
   /** Período inteiro do aviso do operador, quando os dias de greve são só parte dele: aí as notícias não acrescentam greves */

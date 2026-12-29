@@ -6,12 +6,12 @@ import type { LiveVehicle } from './realtimeEngine';
 import { emPortugal, IDADE_MAXIMA_POSICAO_S, posicaoFresca } from './posicaoValida';
 import { pedirJsonLive } from './pedidoLive';
 import { marcarFonteErro, marcarFonteOk } from './estadoFonteLive';
+import { EsperaFonte } from './esperaFonte';
 
 export const URL_POSICOES_SMTUC = 'https://api.planner.agit.pt/v1/datasets/smtuc/realtime/vehicles';
 export const URL_POSICOES_SMTUC_FEED = 'https://api.planner.agit.pt/v1/datasets/smtuc/realtime/vehicles/feed/json';
 const TIMEOUT_MS = 8_000;
 const TTL_MS = 8_000;
-const ESPERA_APOS_FALHA_MS = 25_000;
 
 export function linhaSmtuc(routeId: unknown): string {
   return String(routeId ?? '').replace(/\[[^\]]*\]/g, '').trim().slice(0, 12);
@@ -57,15 +57,15 @@ export function veiculosDeSmtuc(corpo: any, agoraS: number): LiveVehicle[] {
 
 let cache: { quando: number; dados: LiveVehicle[] } = { quando: 0, dados: [] };
 let emCurso: Promise<LiveVehicle[]> | null = null;
-let ultimaFalha = 0;
+const espera = new EsperaFonte();
 
 async function pedir(): Promise<LiveVehicle[]> {
   const agoraS = Date.now() / 1000;
   try {
-    return veiculosDeSmtuc(await pedirJsonLive(URL_POSICOES_SMTUC, { timeoutMs: TIMEOUT_MS, tentativas: 2 }), agoraS);
+    return veiculosDeSmtuc(await pedirJsonLive(URL_POSICOES_SMTUC, { timeoutMs: TIMEOUT_MS, tentativas: 1 }), agoraS);
   } catch (primeiro) {
     try {
-      return veiculosDeSmtuc(await pedirJsonLive(URL_POSICOES_SMTUC_FEED, { timeoutMs: TIMEOUT_MS, tentativas: 2 }), agoraS);
+      return veiculosDeSmtuc(await pedirJsonLive(URL_POSICOES_SMTUC_FEED, { timeoutMs: TIMEOUT_MS, tentativas: 1 }), agoraS);
     } catch (segundo) {
       const a = primeiro instanceof Error ? primeiro.message : String(primeiro);
       const b = segundo instanceof Error ? segundo.message : String(segundo);
@@ -77,18 +77,17 @@ async function pedir(): Promise<LiveVehicle[]> {
 export async function veiculosSmtuc(): Promise<LiveVehicle[]> {
   const agora = Date.now();
   if (agora - cache.quando < TTL_MS) return cache.dados;
-  if (agora - ultimaFalha < ESPERA_APOS_FALHA_MS && cache.dados.length) {
+  if (espera.descansa(agora)) {
     return cache.dados.filter((v) => posicaoFresca(v.timestamp, agora / 1000));
   }
   emCurso ??= pedir().then((dados) => {
     cache = { quando: Date.now(), dados };
-    ultimaFalha = 0;
+    espera.correu();
     marcarFonteOk('smtuc', dados.length);
     return dados;
   }).catch((e) => {
-    ultimaFalha = Date.now();
     marcarFonteErro('smtuc', e);
-    if (Date.now() - (cache.quando || 0) > 10 * 60_000) console.warn('[SMTUC] Posições indisponíveis:', e?.message || e);
+    if (espera.falhou(e)) console.warn('[SMTUC] Posições indisponíveis:', e?.message || e);
     return cache.dados.filter((v) => posicaoFresca(v.timestamp, Date.now() / 1000));
   }).finally(() => { emCurso = null; });
   return emCurso;
@@ -97,5 +96,5 @@ export async function veiculosSmtuc(): Promise<LiveVehicle[]> {
 export function limparCacheSmtuc(): void {
   cache = { quando: 0, dados: [] };
   emCurso = null;
-  ultimaFalha = 0;
+  espera.limpar();
 }

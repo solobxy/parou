@@ -9,11 +9,11 @@ import { corDaLinha } from '../data/coresOperadores';
 import { emPortugal, epochDeTml, IDADE_MAXIMA_POSICAO_S, posicaoFresca, semPrefixoTml } from './posicaoValida';
 import { pedirJsonLive } from './pedidoLive';
 import { marcarFonteErro, marcarFonteOk } from './estadoFonteLive';
+import { EsperaFonte } from './esperaFonte';
 
 const URL_POSICOES = `https://go.tmlmobilidade.pt/hub/api/v1/${ORGANIZACAO_TML}/vehicles/positions`;
 const TIMEOUT_MS = 5_000;
 const TTL_MS = 6_000;
-const ESPERA_APOS_FALHA_MS = 20_000;
 
 /** Operadores que o mapa já lê noutro sítio: não se duplicam. */
 const JA_NO_MAPA = new Set([
@@ -90,7 +90,7 @@ export function veiculoDeTml(v: any, agoraS: number): LiveVehicle | null {
 
 let cache: { quando: number; dados: LiveVehicle[] } = { quando: 0, dados: [] };
 let emCurso: Promise<LiveVehicle[]> | null = null;
-let ultimaFalha = 0;
+const espera = new EsperaFonte({ teto: 60_000 });
 
 async function pedir(): Promise<LiveVehicle[]> {
   const agoraS = Date.now() / 1000;
@@ -107,16 +107,15 @@ async function pedir(): Promise<LiveVehicle[]> {
 export async function veiculosTmlMapa(): Promise<LiveVehicle[]> {
   const agora = Date.now();
   if (agora - cache.quando < TTL_MS) return cache.dados;
-  if (agora - ultimaFalha < ESPERA_APOS_FALHA_MS && cache.dados.length) return cache.dados;
+  if (espera.descansa(agora)) return cache.dados.filter((v) => posicaoFresca(v.timestamp, agora / 1000));
   emCurso ??= pedir().then((dados) => {
     cache = { quando: Date.now(), dados };
-    ultimaFalha = 0;
+    espera.correu();
     marcarFonteOk('tml', dados.length);
     return dados;
   }).catch((e) => {
-    ultimaFalha = Date.now();
     marcarFonteErro('tml', e);
-    if (Date.now() - (cache.quando || 0) > 10 * 60_000) console.warn('[TML mapa] Posições indisponíveis:', e?.message || e);
+    if (espera.falhou(e)) console.warn('[TML mapa] Posições indisponíveis:', e?.message || e);
     return cache.dados.filter((v) => posicaoFresca(v.timestamp, Date.now() / 1000));
   }).finally(() => { emCurso = null; });
   return emCurso;
@@ -125,7 +124,7 @@ export async function veiculosTmlMapa(): Promise<LiveVehicle[]> {
 export function limparCacheTmlMapa(): void {
   cache = { quando: 0, dados: [] };
   emCurso = null;
-  ultimaFalha = 0;
+  espera.limpar();
 }
 
 export function corDoVeiculoMapa(v: LiveVehicle): string {

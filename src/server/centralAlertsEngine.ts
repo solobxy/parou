@@ -16,6 +16,7 @@ import { getTmlAlerts, getTmlAgencies, getTmlLines, TmlAlertRaw, alertasTmlEmFal
 import { DateTime } from 'luxon';
 import { arquivarAvisos } from './historico';
 import { grevesDasNoticias, noticiasDeGreves, avisoGreveOficial, estadoDasFontesDeGreves, encerramentosDasNoticias, afinarFimOficialComFontes } from './grevesNoticias';
+import { avisosFixos, FONTE_AVISOS_FIXOS } from './avisosFixos';
 import { aplicarEncerramentos, classificarCiclo, horaFimAntecipado } from './cicloGreves';
 import { podarMapa } from './cacheLimitada';
 import { diasDaCp, diasDoTexto } from './grevesPlaneador';
@@ -71,6 +72,19 @@ export function semAvisosRepetidos<T extends { id?: string }>(lista: T[]): T[] {
     if (t) (a as any).titulos = t;
     return true;
   });
+}
+
+/** O texto do aviso é o mesmo, mas a leitura dele pode ter melhorado (versão nova da app): os campos da greve seguem a leitura nova */
+function atualizarLeituraDaGreve(existente: CentralAlert, lido: CentralAlert): void {
+  existente.status = lido.status;
+  if (lido.tipo !== 'greve') return;
+  existente.greve_total = lido.greve_total;
+  existente.servico_na_greve = lido.servico_na_greve;
+  existente.sem_servico_entre = lido.sem_servico_entre;
+  existente.dias_perturbacao = lido.dias_perturbacao;
+  existente.periodo_do_aviso = lido.periodo_do_aviso;
+  existente.vespera_desde = lido.vespera_desde;
+  existente.vespera_fim = lido.vespera_fim;
 }
 
 const pesoFonteGreve = (source: string) => {
@@ -1077,7 +1091,7 @@ async function ingestMetroPortoAvisos(inicio: string): Promise<void> {
     const existing = centralState.alerts.get(key);
     if (existing?.status === 'Cancelado') continue;
     aviso.content_hash = generateContentHash(aviso.título, aviso.descrição, aviso.start_datetime, aviso.end_datetime);
-    if (existing && existing.content_hash === aviso.content_hash) { existing.status = aviso.status; continue; }
+    if (existing && existing.content_hash === aviso.content_hash) { atualizarLeituraDaGreve(existing, aviso); continue; }
     centralState.alerts.set(key, aviso);
   }
 }
@@ -1229,7 +1243,7 @@ async function ingestAvisosOperadores(): Promise<number> {
     const existing = centralState.alerts.get(key);
     if (existing?.status === 'Cancelado') continue;
     a.content_hash = generateContentHash(a.título, a.descrição, a.start_datetime, a.end_datetime);
-    if (existing && existing.content_hash === a.content_hash) { existing.status = a.status; continue; }
+    if (existing && existing.content_hash === a.content_hash) { atualizarLeituraDaGreve(existing, a); continue; }
     centralState.alerts.set(key, a);
     if (!existing) imported++;
   }
@@ -1250,6 +1264,18 @@ async function ingestAvisosOperadores(): Promise<number> {
     fonte: FONTE_AVISOS_OPERADORES, url: an.url || '', publicada: agora, oficial: true,
   })), new Date());
   return imported;
+}
+
+// Avisos oficiais que só existem em imagem (avisosFixos.ts): entram com fim marcado e saem sozinhos
+async function ingestFixos(): Promise<number> {
+  const avisos = avisosFixos();
+  const vivos = new Set(avisos.map((a) => `${FONTE_AVISOS_FIXOS}:${a.external_id}`));
+  for (const chave of [...centralState.alerts.keys()]) if (chave.startsWith(`${FONTE_AVISOS_FIXOS}:`) && !vivos.has(chave)) centralState.alerts.delete(chave);
+  for (const a of avisos) {
+    a.content_hash = generateContentHash(a.título, a.descrição, a.start_datetime, a.end_datetime);
+    centralState.alerts.set(`${FONTE_AVISOS_FIXOS}:${a.external_id}`, a);
+  }
+  return avisos.length;
 }
 
 // Horários especiais de dias festivos que a base de dados já aplica (festivosAvisos.ts): um aviso por operador e por dia
@@ -1333,7 +1359,7 @@ async function ingestGrevesNoticias(): Promise<number> {
       vistos.add(key);
       a.content_hash = generateContentHash(a.título, a.descrição, a.start_datetime, a.end_datetime);
       const existing = centralState.alerts.get(key);
-      if (existing && existing.content_hash === a.content_hash && existing.status !== 'Cancelado') { existing.status = a.status; existing.greve_total = a.greve_total; existing.servico_na_greve = a.servico_na_greve; existing.vespera_desde = a.vespera_desde; existing.vespera_fim = a.vespera_fim; continue; }
+      if (existing && existing.content_hash === a.content_hash && existing.status !== 'Cancelado') { atualizarLeituraDaGreve(existing, a); continue; }
       centralState.alerts.set(key, a);
       if (!existing) imported++;
     }
@@ -1409,6 +1435,7 @@ async function sincronizarAlertas(): Promise<ResultadoSincronizacao> {
     comPrazo(FONTE_AVISOS_OPERADORES, ingestAvisosOperadores, Math.max(PRAZO_FONTE_MS, 120_000)),
     comPrazo(FONTE_AVISOS_TUB, ingestTubAlerts),
     comPrazo(FONTE_FESTIVOS, ingestFestivos),
+    comPrazo(FONTE_AVISOS_FIXOS, ingestFixos),
   ]);
   await comPrazo(FONTE_NOTICIAS, ingestGrevesNoticias);
 
