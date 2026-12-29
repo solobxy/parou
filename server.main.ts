@@ -46,6 +46,7 @@ import { comFiabilidade } from './src/server/fiabilidade';
 import { registarIndexNow } from './src/server/seo/indexnow';
 import { iniciarFogos, obterIncidentes } from './src/server/fogosEngine';
 import { getAllFeeds, logFetch, reloadDatabaseConnection, getSentidoParagem } from './src/server/db/gtfsDatabase';
+import { eAliasAntigoVazio } from './src/server/coverageService';
 import { iniciarMoradas } from './src/server/moradasDescarga';
 import { iniciarDadosProntos, getEstadoDadosProntos, isDadosProntosPronto, atualizarDados, getManifestFeedsMap, zonaDoPonto } from './src/server/dadosProntos';
 import { iniciarMedicaoAtrasos } from './src/server/atrasosMedidos';
@@ -715,7 +716,9 @@ app.get('/api/transit/diagnostic/national', exigirAdmin, async (req: Request, re
 // API: Registo de Fontes de Transporte (Expandido por fonte oficial com métricas completas e totais nacionais)
 
 app.get('/api/transit/sources', async (req: Request, res: Response) => {
-  const feeds = getAllFeeds();
+  const feedsBrutos = getAllFeeds();
+  // Aliases antigos sem dados (giro_albufeira, smtuc_coimbra, …) repetem o operador que já está OK
+  const feeds = feedsBrutos.filter((f) => !eAliasAntigoVazio(f));
 
   let liveVehiclesList: any[] = [];
   let alertsList: any[] = [];

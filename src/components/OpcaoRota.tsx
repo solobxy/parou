@@ -140,7 +140,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
   // Greve oficial num dos troços: aparece já no resumo (pode não haver esse transporte)
   const greve = route.legs.find((l) => l.mode === 'TRANSIT' && l.greve)?.greve;
   // A que chega primeiro e a que se recomenda (tempo e esforço); "Mais rápido" vinha só pelo texto, que muda com a língua
-  const destaque = route.highlight || (/^Mais rápido/.test(route.badgeLabel || '') ? 'mais_rapido' : undefined);
+  const destaque = route.highlight || (/^Mais rápido/.test(route.badgeLabel || '') ? 'mais_rapido' : route.badgeLabel === 'Sem greve' ? 'sem_greve' : undefined);
 
   return (
     <div
@@ -169,7 +169,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
             <span className="ml-auto shrink-0 flex items-center gap-1.5 min-h-[22px]">
               {destaque && (
                 <span className="text-xs font-semibold text-[#5C5C5C] uppercase tracking-wide" data-teste="destaque-rota">
-                  {destaque === 'melhor' ? t('Melhor opção') : t('Mais rápido')}
+                  {destaque === 'melhor' ? t('Melhor opção') : destaque === 'sem_greve' ? t('Sem greve') : t('Mais rápido')}
                 </span>
               )}
               {podeAbrir && (

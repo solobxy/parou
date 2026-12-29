@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ordemDasOpcoes, custoDaOpcao } from '../src/utils/escolhaOpcoes.ts';
+import { ordemDasOpcoes, custoDaOpcao, maisRapidaDe, aPeLongoAtrasDoTransporte } from '../src/utils/escolhaOpcoes.ts';
 
 const perna = (modo: 'Autocarro' | 'Metro' = 'Autocarro') => ({ mode: 'TRANSIT' as const, transportMode: modo, instruction: 'Andar', durationMinutes: 10 });
 
@@ -55,4 +55,44 @@ test('chegar 10 min mais cedo continua a poder ganhar, mesmo com transbordo', ()
   // diferença > 2 min: volta a mandar o custo / a hora de chegada, sem a regra do empate
   const lista = [tarde, cedo].sort(ordemDasOpcoes);
   assert.equal(lista[0].id, 'cedo');
+});
+
+test('Portimão 29/12: o direto CP que chega mais cedo fica à frente do transbordo que sai antes', () => {
+  const transbordo = {
+    id: 't-flix', totalDurationMinutes: 217, walkingMinutes: 15, transfersCount: 1,
+    departureTime: '09:50', arrivalTime: '12:07',
+    legs: [perna(), perna()],
+  };
+  const diretoCp = {
+    id: 'd-cp', totalDurationMinutes: 201, walkingMinutes: 28, transfersCount: 0,
+    departureTime: '10:22', arrivalTime: '11:51',
+    legs: [{ mode: 'TRANSIT' as const, transportMode: 'Comboio' as const, instruction: 'Andar', durationMinutes: 61 }],
+  };
+  const lista = [transbordo, diretoCp].sort(ordemDasOpcoes);
+  assert.equal(lista[0].id, 'd-cp');
+  assert.equal(lista[1].id, 't-flix');
+});
+
+test('greve total: a opção sem greve fica à frente mesmo que o metro chegue antes', () => {
+  const metro = {
+    id: 'metro', totalDurationMinutes: 34, walkingMinutes: 4, transfersCount: 0,
+    departureTime: '00:33', arrivalTime: '01:04',
+    legs: [{ mode: 'TRANSIT' as const, transportMode: 'Metro' as const, instruction: 'Andar', durationMinutes: 27, greve: { titulo: 'greve total', url: '', operador: 'Metro do Porto', total: true } }],
+  };
+  const stcp = {
+    id: 'stcp', totalDurationMinutes: 46, walkingMinutes: 8, transfersCount: 0,
+    departureTime: '00:41', arrivalTime: '01:15',
+    legs: [perna()],
+  };
+  const lista = [metro, stcp].sort(ordemDasOpcoes);
+  assert.equal(lista[0].id, 'stcp');
+  assert.equal(maisRapidaDe(lista)?.id, 'metro', 'a mais rápida continua a ser a que chega primeiro');
+});
+
+test('caminhada com mais de 45 min não fica em primeiro quando há transporte', () => {
+  const pe = { id: 'a-pe', totalDurationMinutes: 132, walkingMinutes: 132, transfersCount: 0, legs: [{ mode: 'WALK' as const, instruction: 'Andar', durationMinutes: 132 }] };
+  const bus = { id: 'bus', totalDurationMinutes: 279, walkingMinutes: 16, transfersCount: 0, departureTime: '12:36', arrivalTime: '13:09', legs: [perna()] };
+  const lista = aPeLongoAtrasDoTransporte([pe, bus].sort(ordemDasOpcoes));
+  assert.equal(lista[0].id, 'bus');
+  assert.equal(lista[1].id, 'a-pe');
 });

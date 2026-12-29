@@ -74,9 +74,39 @@ test('CM área YA15B sem dia útil usa o weekday seguinte; feriado e dia retirad
   exc.run('cmh', '[NQL9S][YA15B]FER_DU', '20270208', 1);
   const ativos = getActiveServiceIds('cmh', '20261229', 'tuesday');
   assert.ok(ativos.has('[0YAF4][LA77N]4'), 'a outra área continua');
-  assert.ok(ativos.has('[NQL9S][YA15B]ESC_DU'), 'YA15B usa o weekday com viagens');
+  assert.equal(ativos.has('[NQL9S][YA15B]ESC_DU'), false, 'nas férias de Natal não se copia o dia útil escolar');
   assert.deepEqual([...getActiveServiceIds('cmh', '20270101', 'friday')].filter((s) => s.includes('YA15B')), [], 'Ano Novo YA15B vazio');
   exc.run('cmh', '[NQL9S][YA15B]ESC_DU', '20261230', 2);
   assert.equal(getActiveServiceIds('cmh', '20261230', 'wednesday').has('[NQL9S][YA15B]ESC_DU'), false, 'dia retirado pelo operador');
+  _fecharDbParaTeste();
+});
+
+test('CM YA15B nas férias usa FER_DU com viagens e não mexe num dia que já tem serviço', async () => {
+  const { getDatabase, getActiveServiceIds, _fecharDbParaTeste, periodoEscolarYmd, clearAllCaches } = await import('../src/server/db/gtfsDatabase');
+  assert.equal(periodoEscolarYmd('20261228'), 'ferias');
+  assert.equal(periodoEscolarYmd('20270104'), 'aulas');
+  assert.equal(periodoEscolarYmd('20270209'), 'ferias');
+  const db = getDatabase();
+  const exc = db.prepare('INSERT OR IGNORE INTO calendar_dates (feed_id, service_id, date, exception_type) VALUES (?,?,?,?)');
+  const trip = db.prepare('INSERT OR IGNORE INTO trips (trip_id, feed_id, route_id, service_id) VALUES (?,?,?,?)');
+  exc.run('cmh', '[0YAF4][LA77N]4', '20261228', 1);
+  trip.run('cm-a2', 'cmh', 'r1', '[0YAF4][LA77N]4');
+  trip.run('cm-fer', 'cmh', 'r2', '[S3LWY][YA15B]FER_DU');
+  trip.run('cm-esc', 'cmh', 'r2', '[NQL9S][YA15B]ESC_DU');
+  exc.run('cmh', '[NQL9S][YA15B]ESC_DU', '20270104', 1);
+  clearAllCaches();
+  const ativos = getActiveServiceIds('cmh', '20261228', 'monday');
+  assert.ok(ativos.has('[S3LWY][YA15B]FER_DU'), 'férias: FER_DU');
+  assert.equal(ativos.has('[NQL9S][YA15B]ESC_DU'), false, 'férias: não ESC_DU');
+  // dia em que o feed oficial já tem viagens YA15B: fica o que o calendário diz
+  exc.run('cmh2', '[S3LWY][YA15B]FER_DU', '20261228', 1);
+  trip.run('cm-fer2', 'cmh2', 'r2', '[S3LWY][YA15B]FER_DU');
+  trip.run('cm-esc2', 'cmh2', 'r2', '[NQL9S][YA15B]ESC_DU');
+  exc.run('cmh2', '[0YAF4][LA77N]4', '20261228', 1);
+  trip.run('cm-a3', 'cmh2', 'r1', '[0YAF4][LA77N]4');
+  clearAllCaches();
+  const ja = getActiveServiceIds('cmh2', '20261228', 'monday');
+  assert.ok(ja.has('[S3LWY][YA15B]FER_DU'));
+  assert.equal(ja.has('[NQL9S][YA15B]ESC_DU'), false, 'não acrescenta ESC por cima do FER oficial');
   _fecharDbParaTeste();
 });

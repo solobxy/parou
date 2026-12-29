@@ -250,7 +250,11 @@ export async function testFeedConnection(feedId: string, customUrl?: string): Pr
 
 /** Entradas antigas do catálogo que repetem um operador com outra entrada (só estas podem sair da lista; um operador
  *  que deixe de ter dados continua a aparecer, com o erro) */
-const ENTRADAS_ANTIGAS = new Set(['mobicascais', 'tut_torres_vedras', 'mobiave_famalicao', 'smtuc_coimbra', 'vamus_algarve', 'sobe_e_desce_tavira', 'giro_albufeira']);
+export const ENTRADAS_ANTIGAS = new Set(['mobicascais', 'tut_torres_vedras', 'mobiave_famalicao', 'smtuc_coimbra', 'vamus_algarve', 'sobe_e_desce_tavira', 'giro_albufeira']);
+/** Alias antigo sem paragens nem viagens: a lista pública mostra só o operador que tem dados. */
+export function eAliasAntigoVazio(f: { id: string; lines_count?: number; stops_count?: number; trips_count?: number }): boolean {
+  return ENTRADAS_ANTIGAS.has(f.id) && !(Number(f.lines_count) > 0) && !(Number(f.stops_count) > 0) && !(Number(f.trips_count) > 0);
+}
 const viagensCache = new Map<string, { n: number; em: number }>();
 /** Viagens de um feed de horários (cmh, unirh), contadas na base uma vez por hora */
 function viagensDoFeed(feed: string): number {

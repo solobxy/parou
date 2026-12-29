@@ -93,22 +93,41 @@ const minutosRelogio = (h?: string, dia = 0) => {
 };
 const pernasTransporte = (o: ParaCusto) => o.legs.filter((l) => l.mode === 'TRANSIT').length;
 
-/** `pior` é estritamente dominada por `melhor`: sai à mesma hora ou mais tarde, chega à mesma hora ou mais tarde,
- *  e tem pelo menos tantos transbordos e pernas. Faro → Portimão, 29/12/2026: o direto 08:32–10:02 ficava atrás
- *  do transbordo 08:32–10:06 porque este andava menos a pé. */
+/** `pior` é estritamente dominada por `melhor`: chega mais tarde (ou à mesma hora), tem mais transbordos
+ *  e a viagem em si é mais longa. Sair mais cedo ou andar menos a pé não chega para ficar à frente.
+ *  Faro → Portimão, 29/12/2026: o transbordo 09:50–12:07 ficava à frente do direto CP 10:22–11:51. */
 export function estritamenteDominada(pior: ParaCusto, melhor: ParaCusto): boolean {
   if (pior.id === 'a-pe' || melhor.id === 'a-pe' || pior.id === melhor.id) return false;
+  // Uma opção em greve total não domina outra sem greve, mesmo que no horário chegue antes
+  if (greveNaOpcao(melhor) === 2 && greveNaOpcao(pior) < 2) return false;
   const saiP = minutosRelogio(pior.departureTime, pior.departureDayOffset || 0);
   const saiM = minutosRelogio(melhor.departureTime, melhor.departureDayOffset || 0);
   const chegaP = minutosRelogio(pior.arrivalTime, pior.arrivalDayOffset || 0);
   const chegaM = minutosRelogio(melhor.arrivalTime, melhor.arrivalDayOffset || 0);
-  const saidaOk = Number.isFinite(saiP) && Number.isFinite(saiM) ? saiM <= saiP : melhor.totalDurationMinutes <= pior.totalDurationMinutes;
   const chegadaOk = Number.isFinite(chegaP) && Number.isFinite(chegaM) ? chegaM <= chegaP : melhor.totalDurationMinutes <= pior.totalDurationMinutes;
-  if (!saidaOk || !chegadaOk) return false;
+  if (!chegadaOk) return false;
   if (melhor.transfersCount > pior.transfersCount) return false;
   if (pernasTransporte(melhor) > pernasTransporte(pior)) return false;
-  return saiM < saiP || chegaM < chegaP || melhor.transfersCount < pior.transfersCount
-    || pernasTransporte(melhor) < pernasTransporte(pior) || melhor.totalDurationMinutes < pior.totalDurationMinutes;
+  if (duracao(melhor) > duracao(pior)) return false;
+  const saidaMaisCedoOuIgual = !Number.isFinite(saiP) || !Number.isFinite(saiM) || saiM <= saiP;
+  if (saidaMaisCedoOuIgual) {
+    return (Number.isFinite(saiM) && Number.isFinite(saiP) && saiM < saiP) || (Number.isFinite(chegaM) && Number.isFinite(chegaP) && chegaM < chegaP)
+      || melhor.transfersCount < pior.transfersCount || pernasTransporte(melhor) < pernasTransporte(pior)
+      || melhor.totalDurationMinutes < pior.totalDurationMinutes || duracao(melhor) < duracao(pior);
+  }
+  // Sai mais tarde, mas chega antes (ou à mesma hora) com menos transbordos e viagem mais curta: a outra fica atrás
+  return melhor.transfersCount < pior.transfersCount && duracao(melhor) < duracao(pior)
+    && ((Number.isFinite(chegaM) && Number.isFinite(chegaP) && chegaM < chegaP) || melhor.totalDurationMinutes < pior.totalDurationMinutes);
+}
+
+/** Caminhada longa: mais de 45 min a pé nunca fica à frente de transporte no mesmo dia. */
+export const A_PE_LONGO_MIN = 45;
+export function aPeLongoAtrasDoTransporte<T extends { id: string; totalDurationMinutes: number }>(lista: T[]): T[] {
+  const i = lista.findIndex((o) => o.id === 'a-pe' && o.totalDurationMinutes > A_PE_LONGO_MIN);
+  if (i !== 0) return lista;
+  if (!lista.some((o) => o.id !== 'a-pe')) return lista;
+  const [pe, ...resto] = lista;
+  return [...resto, pe];
 }
 
 /** Ordem da lista: a melhor primeiro; com o mesmo custo, a que chega antes, depois a que demora menos (sai mais tarde com a mesma
@@ -116,6 +135,13 @@ export function estritamenteDominada(pior: ParaCusto, melhor: ParaCusto): boolea
 export const ordemDasOpcoes = (a: ParaCusto, b: ParaCusto): number => {
   if (estritamenteDominada(a, b)) return 1;
   if (estritamenteDominada(b, a)) return -1;
+  // Greve total: a opção sem greve fica à frente, mesmo que o horário da outra seja mais curto
+  const ga = a.id === 'a-pe' ? 0 : greveNaOpcao(a), gb = b.id === 'a-pe' ? 0 : greveNaOpcao(b);
+  if (ga === 2 && gb < 2) return 1;
+  if (gb === 2 && ga < 2) return -1;
+  // Greve parcial: fica atrás de uma alternativa sem greve comparável (chega até 20 min depois)
+  if (ga === 1 && gb === 0 && b.totalDurationMinutes <= a.totalDurationMinutes + 20) return 1;
+  if (gb === 1 && ga === 0 && a.totalDurationMinutes <= b.totalDurationMinutes + 20) return -1;
   if (dominadaNaMesmaChegada(a, b)) return 1;
   if (dominadaNaMesmaChegada(b, a)) return -1;
   if (a.id !== 'a-pe' && b.id !== 'a-pe' && empatamNaChegada(a, b) && a.transfersCount !== b.transfersCount) {
@@ -128,10 +154,8 @@ export const ordemDasOpcoes = (a: ParaCusto, b: ParaCusto): number => {
 /** A que chega primeiro (sem contar ir a pé); com a mesma chegada, a com menos transbordos e menos a pé */
 export function maisRapidaDe<T extends ParaCusto>(lista: T[]): T | undefined {
   let m: T | undefined;
-  // Com greve à hora da viagem num troço, só é a «mais rápida» se todas as outras também tiverem greve
-  // (perturbações previstas ou serviço reduzido não contam: circula)
-  const semGreve = lista.filter((o) => o.id !== 'a-pe' && greveNaOpcao(o) < 2);
-  for (const o of semGreve.length ? semGreve : lista) {
+  // «Mais rápido» é a que chega primeiro entre as opções mostradas, com ou sem greve
+  for (const o of lista) {
     if (o.id === 'a-pe') continue;
     if (!m || o.totalDurationMinutes < m.totalDurationMinutes
       || (o.totalDurationMinutes === m.totalDurationMinutes && (duracao(o) < duracao(m)
@@ -140,6 +164,9 @@ export function maisRapidaDe<T extends ParaCusto>(lista: T[]): T | undefined {
   }
   return m;
 }
+
+/** Opção em greve total (pode não circular) */
+export const emGreveTotal = (o: Pick<TransitRouteOption, 'id' | 'legs'>): boolean => o.id !== 'a-pe' && greveNaOpcao(o) === 2;
 
 /** Uma opção que chega mais tarde do que a melhor por mais do que isto (20 min ou metade da viagem) não se força na lista */
 const toleranciaMin = (melhorMin: number) => Math.max(20, 0.5 * melhorMin);

@@ -24,7 +24,7 @@ import { tarifaDaViagem } from './tarifaAndante';
 import { grevesParaPlaneador, greveDoTroco } from './grevesPlaneador';
 import { mesmaEstacao, chaveEstacao, viagemNomes, estacoesEntre } from './grevesEstacoes';
 import type { TransitRouteOption, RouteLeg, CandidatoUnir, HibridaUnir, PonteUnir, DuplaUnir, CadeiaUnir, LigacaoUnir } from '../types/perto';
-import { autocarrosDe, ordemDasOpcoes, maisRapidaDe, greveNaOpcao } from '../utils/escolhaOpcoes';
+import { autocarrosDe, ordemDasOpcoes, maisRapidaDe, greveNaOpcao, aPeLongoAtrasDoTransporte } from '../utils/escolhaOpcoes';
 import { indicePronto, esperarIndice, indiceAPreparar, procurar, procurarSemPrender, procurarComUnir, aprenderTransbordo, paragensProximas, classeDeTransporte, MODO_RODOVIARIO, MODO_METRO, MODO_COMBOIO, MODO_BARCO, BIT_METRO, BIT_COMBOIO, BIT_BARCO, type Indice, type Jornada } from './planeadorIndice';
 
 export type { CandidatoUnir };
@@ -1072,6 +1072,15 @@ export async function planearViagem(
   const voltas = opcoes.filter((o) => eVoltaSemSentido(o, distTotal <= 8000 ? minutosAPe(distTotal) : Infinity));
   for (const o of voltas) opcoes.splice(opcoes.indexOf(o), 1);
 
+  // Greve total sem serviços mínimos conhecidos a esta hora: não há comboios, a opção sai da lista.
+  // Com serviços mínimos e a viagem dentro deles, fica marcada como incerta (reduzido).
+  for (let i = opcoes.length - 1; i >= 0; i--) {
+    const o = opcoes[i];
+    if (o.id === 'a-pe') continue;
+    const cortada = o.legs.some((l) => l.mode === 'TRANSIT' && l.greve && (l.greve.semServico || (l.greve.total && !l.greve.reduzido && !l.greve.garantido)));
+    if (cortada) opcoes.splice(i, 1);
+  }
+
   // ------------------------------------------------------------------ escolha das melhores
   // Ordena pela hora de chegada (cada transbordo "custa" 6 min) e evita repetir a mesma linha
   opcoes.sort((a, b) => a._pontos - b._pontos);
@@ -1220,6 +1229,7 @@ export async function planearViagem(
   // Mostra-se pela melhor opção (tempo até chegar mais o esforço: a pé, transbordos, autocarros; ver custoDaOpcao), não só pela
   // hora de chegada: "metro F + C, 6 min a pé" à frente de "autocarro + comboio + autocarro, 21 min a pé" que chega 6 min antes
   escolhidas.sort(ordemDasOpcoes);
+  escolhidas.splice(0, escolhidas.length, ...aPeLongoAtrasDoTransporte(escolhidas));
   depoisDaRecomendada(escolhidas);
   // Percursos para desenhar no mapa (só das opções escolhidas): as paragens de cada viagem e os troços a pé
   const qPontos = db.prepare(
@@ -1282,11 +1292,13 @@ export async function planearViagem(
   }
   if (pelasRuas.length !== escolhidas.length) escolhidas.splice(0, escolhidas.length, ...pelasRuas);
   escolhidas.sort(ordemDasOpcoes);
+  escolhidas.splice(0, escolhidas.length, ...aPeLongoAtrasDoTransporte(escolhidas));
   depoisDaRecomendada(escolhidas);
 
   // a "pode ainda não ter passado" nunca é a recomendada nem a mais rápida (não é garantida)
   const garantidasFinais = escolhidas.filter((o) => !o._talvez);
-  const melhor = garantidasFinais.filter((o) => o.id !== 'a-pe')[0];
+  const melhor = garantidasFinais.filter((o) => o.id !== 'a-pe' && greveNaOpcao(o) < 2)[0]
+    || garantidasFinais.filter((o) => o.id !== 'a-pe')[0];
   const maisRapida = maisRapidaDe(garantidasFinais);
   const routes = escolhidas.map(({ _chegada, _pontos, _assinatura, _saida, _seguinte, _talvez, ...resto }) => {
     // Só aparecem quando a viagem sai ou chega noutro dia (0 = hoje): "Sair amanhã às 07:10"
@@ -1298,8 +1310,12 @@ export async function planearViagem(
       if (dc > 0) o.arrivalDayOffset = dc;
       if (ds > 0) o.departureDayOffset = ds;
     }
-    if (maisRapida && o.id === maisRapida.id) return { ...o, highlight: 'mais_rapido' as const, badgeLabel: o.transfersCount ? `Mais rápido · ${o.transfersCount} ${o.transfersCount === 1 ? 'transbordo' : 'transbordos'}` : 'Mais rápido' };
-    if (melhor && o.id === melhor.id) return { ...o, highlight: 'melhor' as const, badgeLabel: 'Melhor opção' };
+    if (maisRapida && o.id === maisRapida.id && greveNaOpcao(o) < 2) return { ...o, highlight: 'mais_rapido' as const, badgeLabel: o.transfersCount ? `Mais rápido · ${o.transfersCount} ${o.transfersCount === 1 ? 'transbordo' : 'transbordos'}` : 'Mais rápido' };
+    if (melhor && o.id === melhor.id) {
+      const haMaisRapidaComGreve = !!(maisRapida && maisRapida.id !== o.id && greveNaOpcao(maisRapida) === 2);
+      if (haMaisRapidaComGreve) return { ...o, highlight: 'sem_greve' as const, badgeLabel: 'Sem greve' };
+      return { ...o, highlight: 'melhor' as const, badgeLabel: 'Melhor opção' };
+    }
     return o;
   });
 

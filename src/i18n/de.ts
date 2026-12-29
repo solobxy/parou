@@ -125,6 +125,7 @@ export const DE: Record<string, string> = {
   'Direto': 'Direkt',
   'Mais rápido': 'Am schnellsten',
   'Melhor opção': 'Beste Option',
+  'Sem greve': 'Ohne Streik',
   'Menos a pé': 'Weniger Fußweg',
   'Sem transbordos': 'Ohne Umstieg',
   'Sentido {d}': 'Richtung {d}',

@@ -1334,6 +1334,63 @@ function empresaRetiradaNesseDia(db: ReturnType<typeof getDatabase>, feedId: str
   }
 }
 
+/**
+ * Interrupções letivas do continente (Despacho n.º 8368/2024 e alterações). A Carris Metropolitana
+ * usa FER_* nas férias escolares, VER_* no verão e ESC_* no período de aulas. 1–3 de janeiro
+ * ficam nas férias de Natal: as aulas só recomeçam no primeiro dia útil seguinte.
+ */
+const INTERRUPCOES_ESCOLARES: Array<[string, string]> = [
+  ['20251216', '20260105'],
+  ['20260216', '20260218'],
+  ['20260323', '20260406'],
+  ['20261216', '20270103'],
+  ['20270208', '20270210'],
+  ['20270322', '20270402'],
+  ['20271217', '20280103'],
+];
+const VERAO_ESCOLAR: Array<[string, string]> = [
+  ['20250701', '20250912'],
+  ['20260701', '20260914'],
+  ['20270701', '20270914'],
+];
+
+export function periodoEscolarYmd(dateStr: string): 'ferias' | 'verao' | 'aulas' {
+  if (!/^\d{8}$/.test(dateStr)) return 'aulas';
+  if (VERAO_ESCOLAR.some(([a, b]) => dateStr >= a && dateStr <= b)) return 'verao';
+  if (INTERRUPCOES_ESCOLARES.some(([a, b]) => dateStr >= a && dateStr <= b)) return 'ferias';
+  return 'aulas';
+}
+
+function sufixoServico(serviceId: string): string {
+  const i = serviceId.lastIndexOf(']');
+  return (i >= 0 ? serviceId.slice(i + 1) : serviceId).toUpperCase();
+}
+
+/** Serviços da empresa adequados ao dia: férias → FER/F31DEZ, verão → VER, aulas → ESC. Nunca o contrário. */
+function servicosDoPeriodo(servicos: string[], dateStr: string, periodo: 'ferias' | 'verao' | 'aulas'): string[] {
+  const especial = dateStr.slice(4) === '1231' ? 'F31DEZ' : dateStr.slice(4) === '1224' ? 'F24DEZ' : dateStr.slice(4) === '0101' ? 'F01JAN' : '';
+  const quer = periodo === 'verao' ? /^VER_/ : periodo === 'ferias' ? /^(FER_|F\d{2}[A-Z]{3}$)/ : /^ESC_/;
+  const exactos = especial ? servicos.filter((s) => sufixoServico(s) === especial) : [];
+  if (exactos.length) return exactos;
+  return servicos.filter((s) => quer.test(sufixoServico(s)));
+}
+
+function padraoDasOutrasAreas(active: Set<string>, empresa: string): 'ferias' | 'verao' | 'aulas' | null {
+  let fer = 0, ver = 0, esc = 0;
+  for (const sid of active) {
+    const emp = empresaDoServico(sid);
+    if (!emp || emp === empresa) continue;
+    const s = sufixoServico(sid);
+    if (/^(FER_|F\d{2})/.test(s)) fer++;
+    else if (/^VER_/.test(s)) ver++;
+    else if (/^ESC_/.test(s)) esc++;
+  }
+  if (fer > esc && fer >= ver) return 'ferias';
+  if (ver > esc && ver > fer) return 'verao';
+  if (esc > fer && esc > ver) return 'aulas';
+  return null;
+}
+
 /** Dia mais próximo (antes ou depois) da mesma classe em que esta empresa tem viagens. Prefere FER_DU se tiver viagens. */
 function dataFallbackEmpresa(db: ReturnType<typeof getDatabase>, feedId: string, dateStr: string, dayOfWeekName: string, servicos: string[]): string | null {
   const classe = classeDoDia(dayOfWeekName);
@@ -1384,17 +1441,24 @@ function completarEmpresasSemDiaUtil(db: ReturnType<typeof getDatabase>, feedId:
   for (const [emp, servicos] of porEmpresa) {
     if (empresasAtivas.has(emp)) continue;
     if (empresaRetiradaNesseDia(db, feedId, dateStr, servicos)) continue;
-    const ferDu = servicos.filter((s) => /FER_DU$/i.test(s) && nViagensDoServico(db, feedId, s) > 0);
-    if (ferDu.length) {
-      for (const s of ferDu) out.add(s);
-      console.warn(`[GTFS] ${feedId} ${emp}: sem dia útil em ${dateStr}; a usar ${ferDu.join(',')}.`);
+    // Já há viagens desta empresa neste dia: o calendário oficial manda, o fallback não mexe.
+    if (servicos.some((s) => nViagensDoServico(db, feedId, s) > 0 && active.has(s))) continue;
+    const periodoCalendario = periodoEscolarYmd(dateStr);
+    const periodoOutras = padraoDasOutrasAreas(active, emp);
+    const periodo = periodoOutras && periodoOutras !== periodoCalendario && periodoCalendario === 'aulas' ? periodoOutras : periodoCalendario;
+    const preferidos = servicosDoPeriodo(servicos, dateStr, periodo).filter((s) => nViagensDoServico(db, feedId, s) > 0);
+    if (preferidos.length) {
+      for (const s of preferidos) out.add(s);
+      console.warn(`[GTFS] ${feedId} ${emp}: sem dia útil em ${dateStr}; a usar ${preferidos.join(',')} (${periodo}).`);
       continue;
     }
+    // Nas férias não se copia o dia útil escolar: isso inventava horas que o operador não faz.
+    if (periodo !== 'aulas') continue;
     const fallback = dataFallbackEmpresa(db, feedId, dateStr, dayOfWeekName, servicos);
     if (!fallback) continue;
     const extra = servicosComViagens(db, feedId, servicosNaData(db, feedId, fallback, nomeDoDiaUtc(fallback)));
     let n = 0;
-    for (const sid of extra) if (servicos.includes(sid)) { out.add(sid); n++; }
+    for (const sid of extra) if (servicos.includes(sid) && /^ESC_/i.test(sufixoServico(sid))) { out.add(sid); n++; }
     if (n) console.warn(`[GTFS] ${feedId} ${emp}: sem dia útil em ${dateStr}; a usar ${fallback} (mesma classe de dia).`);
   }
   return out;
