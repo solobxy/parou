@@ -7,6 +7,8 @@ import type { LiveVehicle } from './realtimeEngine';
 import { ORGANIZACAO_TML, UNIR_AGENCIES_INFO } from './tmlGoHubService';
 import { corDaLinha } from '../data/coresOperadores';
 import { emPortugal, epochDeTml, IDADE_MAXIMA_POSICAO_S, posicaoFresca, semPrefixoTml } from './posicaoValida';
+import { pedirJsonLive } from './pedidoLive';
+import { marcarFonteErro, marcarFonteOk } from './estadoFonteLive';
 
 const URL_POSICOES = `https://go.tmlmobilidade.pt/hub/api/v1/${ORGANIZACAO_TML}/vehicles/positions`;
 const TIMEOUT_MS = 5_000;
@@ -92,12 +94,7 @@ let ultimaFalha = 0;
 
 async function pedir(): Promise<LiveVehicle[]> {
   const agoraS = Date.now() / 1000;
-  const res = await fetch(URL_POSICOES, {
-    headers: { 'User-Agent': 'PAROU.PT/2.0', Accept: 'application/json' },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const corpo = await res.json() as { data?: any[] } | any[];
+  const corpo = await pedirJsonLive(URL_POSICOES, { timeoutMs: TIMEOUT_MS, tentativas: 2 }) as { data?: any[] } | any[];
   const lista = Array.isArray(corpo) ? corpo : Array.isArray(corpo?.data) ? corpo.data : [];
   const saida: LiveVehicle[] = [];
   for (const v of lista) {
@@ -114,9 +111,11 @@ export async function veiculosTmlMapa(): Promise<LiveVehicle[]> {
   emCurso ??= pedir().then((dados) => {
     cache = { quando: Date.now(), dados };
     ultimaFalha = 0;
+    marcarFonteOk('tml', dados.length);
     return dados;
   }).catch((e) => {
     ultimaFalha = Date.now();
+    marcarFonteErro('tml', e);
     if (Date.now() - (cache.quando || 0) > 10 * 60_000) console.warn('[TML mapa] Posições indisponíveis:', e?.message || e);
     return cache.dados.filter((v) => posicaoFresca(v.timestamp, Date.now() / 1000));
   }).finally(() => { emCurso = null; });

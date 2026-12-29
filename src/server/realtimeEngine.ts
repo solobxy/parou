@@ -21,6 +21,8 @@ import { veiculosSmtuc, limparCacheSmtuc } from './smtucTempoReal';
 import { veiculosAzoresBus, veiculosMobicab, limparCacheEleven } from './elevenTempoReal';
 import { juntarVeiculos } from './juntarVeiculos';
 import { atrasoCpMinutos, quadroEstacaoCp, limparCacheCp } from './cpAtrasos';
+import { marcarFonteOk } from './estadoFonteLive';
+import { etaParaPartida, etasHorariosFunchal } from './tmlEtaFunchal';
 
 registerCacheClearCallback(() => RealtimeEngine.clearCaches());
 
@@ -90,7 +92,8 @@ let vehiclesInFlight: Promise<LiveVehicle[]> | null = null;
 let vehiclesInFlightDesde = 0;
 /** Um operador pendurado não pode deixar o mapa sem autocarros: cada fonte e o pedido conjunto têm prazo. */
 const VEICULOS_PRAZO_OPERADOR_MS = 6_000;
-const VEICULOS_PRAZO_TOTAL_MS = 8_000;
+const VEICULOS_PRAZO_LENTO_MS = 12_000;
+const VEICULOS_PRAZO_TOTAL_MS = 12_000;
 
 /** Se a promise não assentar a tempo, devolve a alternativa em vez de prender o mapa. */
 function comPrazoVeiculos<T>(pedido: Promise<T>, ms: number, alternativa: T): Promise<T> {
@@ -328,11 +331,11 @@ export class RealtimeEngine {
       comPrazoVeiculos(veiculosTmlMapa(), VEICULOS_PRAZO_OPERADOR_MS, []),
 
       // 7. SMTUC (Coimbra): posições AGIT; a viagem ainda não casa com o horário
-      comPrazoVeiculos(veiculosSmtuc(), VEICULOS_PRAZO_OPERADOR_MS, []),
+      comPrazoVeiculos(veiculosSmtuc(), VEICULOS_PRAZO_LENTO_MS, []),
 
       // 8. AzoresBus e MobiCaB (Eleven Systems)
-      comPrazoVeiculos(veiculosAzoresBus(), VEICULOS_PRAZO_OPERADOR_MS, []),
-      comPrazoVeiculos(veiculosMobicab(), VEICULOS_PRAZO_OPERADOR_MS, []),
+      comPrazoVeiculos(veiculosAzoresBus(), VEICULOS_PRAZO_LENTO_MS, []),
+      comPrazoVeiculos(veiculosMobicab(), VEICULOS_PRAZO_LENTO_MS, []),
     ]);
 
     if (cmResult.status === 'fulfilled' && Array.isArray(cmResult.value)) {
@@ -396,6 +399,12 @@ export class RealtimeEngine {
     const juntos = juntarVeiculos([validVehicles]);
     validVehicles.length = 0;
     validVehicles.push(...juntos);
+    const conta = (nome: string) => juntos.filter((v) => v.operator === nome).length;
+    marcarFonteOk('carris_metropolitana', conta('Carris Metropolitana'));
+    marcarFonteOk('stcp', conta('STCP'));
+    marcarFonteOk('tub', conta('TUB'));
+    marcarFonteOk('unir', conta('UNIR'));
+    marcarFonteOk('carris', conta('Carris'));
 
     if (validVehicles.length > 0) anotarAnteriores(validVehicles, now);
     const comRecentes = manterRecentes(validVehicles, vehiclesCache.data, Date.now(), MAX_STALE_AGE_SECS);
@@ -907,6 +916,9 @@ export class RealtimeEngine {
     const quadroCp = departures.some((d) => d.feed_id === 'cp')
       ? await comPrazoVeiculos(quadroEstacaoCp(stop.member_stop_ids.find((id) => id.startsWith('cp:')) || stop.id), 4500, [])
       : [];
+    const etasHf = departures.some((d) => d.feed_id === 'horarios_funchal')
+      ? await comPrazoVeiculos(etasHorariosFunchal(), 6000, [])
+      : [];
 
     // Group departures by feed
     for (const dep of departures) {
@@ -1073,6 +1085,22 @@ export class RealtimeEngine {
           mergedDep.state = 'PROGRAMADO';
           mergedDep.is_realtime = false;
           mergedDep.state_reason = 'Horário oficial programado da CP';
+        }
+      }
+
+      else if (dep.feed_id === 'horarios_funchal' && etasHf.length) {
+        const eta = etaParaPartida(etasHf, dep, stop.name, stop.member_stop_ids || []);
+        if (eta && eta.etaEpoch >= nowEpochSecs - 30) {
+          const atraso = eta.etaEpoch - dep.dep_epoch_secs;
+          mergedDep.state = 'TEMPO REAL';
+          mergedDep.is_realtime = true;
+          mergedDep.realtime_epoch_secs = eta.etaEpoch;
+          mergedDep.realtime_time = DateTime.fromSeconds(eta.etaEpoch, { zone: 'Europe/Lisbon' }).toFormat('HH:mm');
+          mergedDep.delay_seconds = atraso;
+          mergedDep.is_delayed = atraso > 90;
+          mergedDep.state_reason = atraso > 90
+            ? `Atraso de ${Math.round(atraso / 60)} min, pela previsão da TML`
+            : 'Hora prevista em direto pela TML';
         }
       }
 
