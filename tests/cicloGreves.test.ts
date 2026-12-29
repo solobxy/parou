@@ -192,3 +192,65 @@ test('ciclo: duas greves do mesmo operador e desconvocação sem data — ambíg
   assert.equal(a.encerrada_por, undefined);
   assert.equal(b.encerrada_por, undefined);
 });
+
+test('produção: o aviso oficial do Metro de Lisboa acaba às 02:00 de 1 de janeiro quando o CES o diz', async () => {
+  const { afinarFimOficialComFontes } = await import('../src/server/grevesNoticias');
+  const oficial: any = {
+    id: 'oficial-greve-metro-de-lisboa-2026-12-31', tipo: 'greve', status: 'Futuro', operador: 'Metro de Lisboa',
+    título: 'Greve | 31 de dezembro', descrição: 'paralisação do seu serviço no dia 31 de dezembro',
+    start_datetime: '2026-12-31T00:00:00.000Z', end_datetime: '2026-12-31T23:59:59.999Z',
+    source: 'Operadores — avisos oficiais', published_datetime: '2026-12-17T20:27:55.000Z',
+  };
+  const ces = {
+    titulo: 'Decisão de serviços mínimos para greve na METROPOLITANO DE LISBOA, EPE | VÁRIOS SINDICATOS',
+    resumo: 'Greve de 24H00 a todos os horários do dia 31 de dezembro de 2026. Serviços mínimos entre as 19h00 de dia 31 de dezembro e as 02h00 de dia 1 de janeiro.',
+    data: '2026-12-28T22:26:31.000Z', url: 'https://ces.pt/ml', fonte: 'Conselho Económico e Social',
+  };
+  afinarFimOficialComFontes([oficial], [ces] as any);
+  assert.equal(oficial.end_datetime, '2027-01-01T02:00:00.000Z');
+});
+
+test('produção: a mesma greve do Metro Sul do Tejo fica uma só, a do site oficial', async () => {
+  const { semGrevesDuplicadas } = await import('../src/server/centralAlertsEngine');
+  const oficial = { tipo: 'greve', status: 'Ativo', operador: 'Metro Sul do Tejo', start_datetime: '2026-12-22T04:00:00.000Z', end_datetime: '2027-01-01T08:00:00.000Z', source: 'Operadores — avisos oficiais' };
+  const cortesia = { ...oficial, source: 'Carris Metropolitana (GTFS-RT)' };
+  const out = semGrevesDuplicadas([cortesia, oficial]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].source, 'Operadores — avisos oficiais');
+});
+
+test('produção: «após o fim da greve» no aviso da CP não encolhe a janela a zero', async () => {
+  const { avisoDaCp } = await import('../src/server/centralAlertsEngine');
+  const { classificarCiclo } = await import('../src/server/cicloGreves');
+  const corpo = 'Na sequência da greve convocada pelo SMAQ, preveem-se perturbações nos dias 31 de dezembro e 1 de janeiro. Reembolso até 10 dias após o fim da greve.';
+  assert.equal(classificarCiclo(`Greve - Atualização. Circulação nos dias 31 de dezembro e 1 de janeiro. ${corpo}`), null);
+  const item = { friendlyUrlPath: 'greve-17dezembro-1janeiro', contentFields: { 'pt-PT': [
+    { name: 'Text48691729', contentFieldValue: { data: 'Greve - Atualização - 23-12-2026' } },
+    { name: 'Campo69402820', contentFieldValue: { data: 'Circulação nos dias 31 de dezembro e 1 de janeiro.' } },
+    { name: 'RichText98970637', contentFieldValue: { data: corpo } },
+    { name: 'Date35268359', contentFieldValue: { data: '2026-12-17T00:00:00Z' } },
+    { name: 'Field40441023', contentFieldValue: { data: '2027-01-01T00:00:00Z' } },
+  ] } };
+  const a = avisoDaCp(item, '2026-12-28T23:54:00.000Z')!;
+  assert.ok(a);
+  assert.equal(a.start_datetime, '2026-12-31T00:00:00.000Z');
+  assert.equal(a.end_datetime, '2027-01-01T23:59:59.999Z');
+  assert.ok(Date.parse(a.end_datetime!) > Date.parse(a.start_datetime));
+});
+
+test('produção: uma janela de greve com início igual ao fim não se mostra', async () => {
+  const { janelaDeGreveValida } = await import('../src/server/centralAlertsEngine');
+  assert.equal(janelaDeGreveValida({ tipo: 'greve', start_datetime: '2026-12-31T00:00:00.000Z', end_datetime: '2026-12-31T00:00:00.000Z' }), false);
+  assert.equal(janelaDeGreveValida({ tipo: 'greve', start_datetime: '2026-12-31T04:00:00.000Z', end_datetime: '2027-01-09T04:00:00.000Z' }), true);
+});
+
+test('produção: a greve do Metro do Porto mantém total até 2 de janeiro e parcial até 9', () => {
+  const natal = new Date('2026-12-28T20:00:00Z');
+  const rtp = { titulo: 'Maquinistas convocam greve total no Metro do Porto no período da passagem de ano', resumo: '', data: '2026-12-15T08:00:00.000Z', url: 'https://rtp/1', fonte: 'RTP Notícias' };
+  const obs = { titulo: 'Metro do Porto tem prevista greve total entre as 4h00 de dia 31 de dezembro e as 4h00 de 2 de janeiro, seguindo-se uma greve parcial entre as 4h00 de 2 de janeiro e as 4h00 de 9 de janeiro.', resumo: '', data: '2026-12-14T18:25:00.000Z', url: 'https://obs/lead', fonte: 'Observador' };
+  const g = grevesDasNoticias([rtp, obs] as any, natal).filter((x) => x.operador === 'Metro do Porto');
+  assert.equal(g.length, 1);
+  assert.equal(g[0].start_datetime, '2026-12-31T04:00:00.000Z');
+  assert.equal(g[0].end_datetime, '2027-01-09T04:00:00.000Z');
+  assert.deepEqual(g[0].greve_total, [['2026-12-31T04:00:00.000Z', '2027-01-02T04:00:00.000Z']]);
+});
