@@ -2,7 +2,7 @@
 // mão, com a fonte e com fim marcado: saem sozinhos quando acabam, sem ninguém ter de os tirar.
 import type { CentralAlert } from '../types/alerts';
 
-export const FONTE_AVISOS_FIXOS = 'Avisos oficiais em imagem';
+export const FONTE_AVISOS_FIXOS = 'Avisos oficiais do operador';
 
 type Aviso = Pick<CentralAlert, 'id' | 'tipo' | 'título' | 'descrição' | 'operador' | 'linhas' | 'região' | 'municípios' | 'source_url'> & { start: string; end: string; publicado: string };
 
