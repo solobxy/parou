@@ -13,7 +13,10 @@ export async function pedirJsonLive(url: string, o: { timeoutMs?: number; tentat
         },
         signal: AbortSignal.timeout(timeoutMs),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        const corpo = (await res.text()).replace(/\s+/g, ' ').slice(0, 80);
+        throw new Error(corpo ? `HTTP ${res.status}: ${corpo}` : `HTTP ${res.status}`);
+      }
       return await res.json();
     } catch (e) {
       ultimo = e;
