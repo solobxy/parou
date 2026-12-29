@@ -7,8 +7,11 @@
 
 import type { LiveVehicle } from './realtimeEngine';
 import { emPortugal } from './posicaoValida';
+import { pedirJsonLive } from './pedidoLive';
+import { marcarFonteErro, marcarFonteOk } from './estadoFonteLive';
 
-const TIMEOUT_MS = 5_000;
+const TIMEOUT_MS = 7_000;
+const linhaPorVeiculo = new Map<string, string>();
 const TTL_MS = 8_000;
 const ESPERA_APOS_FALHA_MS = 25_000;
 const PARADO_MAX_S = 300;
@@ -53,8 +56,10 @@ export function veiculoEleven(fonte: FonteEleven, bruto: any, detalhe: any, agor
   if (!emPortugal(lat, lon) || !naCaixa(lat, lon, fonte.caixa)) return null;
   const id = String(bruto?.id || '').trim();
   if (!id) return null;
-  const linha = linhaEleven(detalhe, bruto);
+  const chaveLinha = `${fonte.id}:${id}`;
+  const linha = linhaEleven(detalhe, bruto) || linhaPorVeiculo.get(chaveLinha) || '';
   if (!linha) return null;
+  linhaPorVeiculo.set(chaveLinha, linha);
   const desde = marcar(`${fonte.id}:${id}`, lat, lon, agoraS);
   if (agoraS - desde > PARADO_MAX_S) return null;
   const speed = Number(bruto?.speed);
@@ -70,12 +75,7 @@ export function veiculoEleven(fonte: FonteEleven, bruto: any, detalhe: any, agor
 }
 
 async function json(url: string): Promise<any> {
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'PAROU.PT/2.0', Accept: 'application/json' },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+  return pedirJsonLive(url, { timeoutMs: TIMEOUT_MS, tentativas: 2 });
 }
 
 async function lerFonte(fonte: FonteEleven): Promise<LiveVehicle[]> {
@@ -83,7 +83,7 @@ async function lerFonte(fonte: FonteEleven): Promise<LiveVehicle[]> {
   const lista = await json(`${fonte.base}/locations?passengerInfo=true`);
   if (!Array.isArray(lista) || lista.length === 0) return [];
   const detalhes = await Promise.all(lista.slice(0, 40).map(async (v: any) => {
-    try { return await json(`${fonte.base}/locations/${encodeURIComponent(String(v.id))}`); }
+    try { return await pedirJsonLive(`${fonte.base}/locations/${encodeURIComponent(String(v.id))}`, { timeoutMs: 4_000, tentativas: 2 }); }
     catch { return null; }
   }));
   const saida: LiveVehicle[] = [];
@@ -112,9 +112,11 @@ export async function veiculosEleven(fonte: FonteEleven): Promise<LiveVehicle[]>
     c!.quando = Date.now();
     c!.dados = dados;
     c!.falha = 0;
+    marcarFonteOk(fonte.id, dados.length);
     return dados;
   }).catch((e) => {
     c!.falha = Date.now();
+    marcarFonteErro(fonte.id, e);
     console.warn(`[${fonte.operator}] Posições indisponíveis:`, e?.message || e);
     return c!.dados;
   }).finally(() => { c!.curso = null; });
@@ -131,4 +133,5 @@ export async function veiculosMobicab(): Promise<LiveVehicle[]> {
 export function limparCacheEleven(): void {
   caches.clear();
   visto.clear();
+  linhaPorVeiculo.clear();
 }

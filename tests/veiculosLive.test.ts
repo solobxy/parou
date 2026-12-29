@@ -9,6 +9,8 @@ import { operadorDoVeiculo, paraVeiculoLeve, lerLinhas } from '../src/server/vei
 import { numeroComboioCp, codigoEstacaoCp, atrasoCpMinutos } from '../src/server/cpAtrasos.ts';
 import { chaveDaPartida } from '../src/utils/chaveLinha.ts';
 import { corDaLinha } from '../src/data/coresOperadores.ts';
+import { etaParaPartida, prefixoViagemHf } from '../src/server/tmlEtaFunchal.ts';
+import { estadoFontesLive, marcarFonteErro, marcarFonteOk, limparEstadoFontesLive } from '../src/server/estadoFonteLive.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -103,9 +105,28 @@ describe('posições em direto extra', () => {
     assert.equal(atrasoCpMinutos([{ trainNumber: 1, delay: 3, departureTime: '10:00' }], 'cp:4440_20261225', '00:04'), null);
   });
 
+  it('casa a viagem do Funchal sem o sufixo de calendário e só com uma ETA', () => {
+    assert.equal(prefixoViagemHf('[RYZ6S][REUCE]019_0_1_2400_2429_0_UNE_046'), '019_0_1_2400_2429_0');
+    assert.equal(prefixoViagemHf('horarios_funchal:019_0_1_2400_2429_0_UNE_044'), '019_0_1_2400_2429_0');
+    const etas = [{ trip: '019_0_1_2400_2429_0', stop: '00010', stopName: 'Hotel Savoy (00010)', etaEpoch: agora + 120 }];
+    const eta = etaParaPartida(etas, { trip_id: 'horarios_funchal:019_0_1_2400_2429_0_UNE_044', stop_id: 'horarios_funchal:00010' }, 'Hotel Savoy  D (10)', ['horarios_funchal:00010']);
+    assert.equal(eta?.etaEpoch, agora + 120);
+    assert.equal(etaParaPartida(etas, { trip_id: 'horarios_funchal:008_0_1_2400_2429_0_UNE_044', stop_id: 'horarios_funchal:00010' }, 'Hotel Savoy', ['horarios_funchal:00010']), null);
+  });
+
+  it('cada fonte em direto guarda sucesso, erro e contagem', () => {
+    limparEstadoFontesLive();
+    marcarFonteOk('azb', 4);
+    marcarFonteErro('smtuc', new Error('fetch failed'));
+    const fontes = estadoFontesLive();
+    assert.equal(fontes.find((f) => f.id === 'azb')?.veiculos, 4);
+    assert.match(fontes.find((f) => f.id === 'smtuc')?.ultimo_erro || '', /fetch failed/);
+    limparEstadoFontesLive();
+  });
+
   it('a sentinela verifica cada fonte nova', () => {
     const s = readFileSync(resolve(import.meta.dirname, '../scripts/sentinela.mjs'), 'utf8');
-    for (const id of ['metro_lisboa', 'mobicascais', 'fertagus', 'transtejo', 'horarios_funchal', 'cam', 'siga', 'smtuc', 'azoresbus', 'mobicab', 'live.cp.sem_posicoes_inventadas']) {
+    for (const id of ['metro_lisboa', 'mobicascais', 'fertagus', 'transtejo', 'horarios_funchal', 'cam', 'siga', 'smtuc', 'azoresbus', 'mobicab', 'live.cp.sem_posicoes_inventadas', '15 min']) {
       assert.match(s, new RegExp(id.replace('.', '\\.')));
     }
   });

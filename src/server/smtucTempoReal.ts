@@ -4,9 +4,12 @@
 
 import type { LiveVehicle } from './realtimeEngine';
 import { emPortugal, IDADE_MAXIMA_POSICAO_S, posicaoFresca } from './posicaoValida';
+import { pedirJsonLive } from './pedidoLive';
+import { marcarFonteErro, marcarFonteOk } from './estadoFonteLive';
 
 export const URL_POSICOES_SMTUC = 'https://api.planner.agit.pt/v1/datasets/smtuc/realtime/vehicles';
-const TIMEOUT_MS = 5_000;
+export const URL_POSICOES_SMTUC_FEED = 'https://api.planner.agit.pt/v1/datasets/smtuc/realtime/vehicles/feed/json';
+const TIMEOUT_MS = 8_000;
 const TTL_MS = 8_000;
 const ESPERA_APOS_FALHA_MS = 25_000;
 
@@ -15,23 +18,27 @@ export function linhaSmtuc(routeId: unknown): string {
 }
 
 export function veiculosDeSmtuc(corpo: any, agoraS: number): LiveVehicle[] {
-  const lista = Array.isArray(corpo?.data) ? corpo.data : Array.isArray(corpo) ? corpo : [];
+  const bruto = Array.isArray(corpo?.data) ? corpo.data
+    : Array.isArray(corpo?.entity) ? corpo.entity.map((e: any) => e?.vehicle || e)
+    : Array.isArray(corpo) ? corpo : [];
   const saida: LiveVehicle[] = [];
-  for (const v of lista) {
+  for (const v of bruto) {
+    const pos = v?.position || {};
     const loc = Array.isArray(v?.locations) ? v.locations[0] : v;
-    const lat = Number(loc?.lat ?? v?.latitude), lon = Number(loc?.lon ?? v?.longitude);
+    const lat = Number(loc?.lat ?? pos.latitude ?? v?.latitude), lon = Number(loc?.lon ?? pos.longitude ?? v?.longitude);
     if (!emPortugal(lat, lon)) continue;
     // Coimbra e arredores: uma coordenada fora disto não é um autocarro da SMTUC
     if (lat < 40.05 || lat > 40.35 || lon < -8.65 || lon > -8.20) continue;
+    const ts = Number(v?.timestamp);
     const observado = Date.parse(String(v?.observedAt || corpo?.source?.observedAt || ''));
-    const t = Number.isFinite(observado) ? observado / 1000 : agoraS;
+    const t = Number.isFinite(observado) ? observado / 1000 : (Number.isFinite(ts) && ts > 1e9 ? ts : agoraS);
     if (!posicaoFresca(t, agoraS, IDADE_MAXIMA_POSICAO_S)) continue;
-    const linha = linhaSmtuc(v?.routeId || v?.route_id);
+    const linha = linhaSmtuc(v?.routeId || v?.trip?.routeId || v?.route_id);
     if (!linha) continue;
-    const id = String(v?.vehicleId || v?.details?.label || v?.id || '').trim();
+    const id = String(v?.vehicleId || v?.vehicle?.id || v?.details?.label || v?.id || '').trim();
     if (!id) continue;
-    const bearing = Number(v?.details?.bearing ?? v?.bearing);
-    const ms = Number(v?.details?.speedMetresPerSecond);
+    const bearing = Number(v?.details?.bearing ?? pos.bearing ?? v?.bearing);
+    const ms = Number(v?.details?.speedMetresPerSecond ?? pos.speed);
     saida.push({
       id: `smtuc:${id}`,
       line_id: linha,
@@ -42,7 +49,7 @@ export function veiculosDeSmtuc(corpo: any, agoraS: number): LiveVehicle[] {
       ...(Number.isFinite(ms) && ms >= 0 && ms < 40 ? { speed: Math.round(ms * 3.6) } : {}),
       timestamp: Math.round(t),
       // Sem trip_id: a AGIT marca a viagem como não resolvida; não se cola a uma partida do horário.
-      ...(v?.routeId ? { route_id: String(v.routeId) } : {}),
+      ...((v?.routeId || v?.trip?.routeId) ? { route_id: String(v.routeId || v.trip.routeId) } : {}),
     });
   }
   return saida;
@@ -53,12 +60,18 @@ let emCurso: Promise<LiveVehicle[]> | null = null;
 let ultimaFalha = 0;
 
 async function pedir(): Promise<LiveVehicle[]> {
-  const res = await fetch(URL_POSICOES_SMTUC, {
-    headers: { 'User-Agent': 'PAROU.PT/2.0', Accept: 'application/json' },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return veiculosDeSmtuc(await res.json(), Date.now() / 1000);
+  const agoraS = Date.now() / 1000;
+  try {
+    return veiculosDeSmtuc(await pedirJsonLive(URL_POSICOES_SMTUC, { timeoutMs: TIMEOUT_MS, tentativas: 2 }), agoraS);
+  } catch (primeiro) {
+    try {
+      return veiculosDeSmtuc(await pedirJsonLive(URL_POSICOES_SMTUC_FEED, { timeoutMs: TIMEOUT_MS, tentativas: 2 }), agoraS);
+    } catch (segundo) {
+      const a = primeiro instanceof Error ? primeiro.message : String(primeiro);
+      const b = segundo instanceof Error ? segundo.message : String(segundo);
+      throw new Error(`SMTUC AGIT: ${a}; reserva: ${b}`);
+    }
+  }
 }
 
 export async function veiculosSmtuc(): Promise<LiveVehicle[]> {
@@ -70,9 +83,11 @@ export async function veiculosSmtuc(): Promise<LiveVehicle[]> {
   emCurso ??= pedir().then((dados) => {
     cache = { quando: Date.now(), dados };
     ultimaFalha = 0;
+    marcarFonteOk('smtuc', dados.length);
     return dados;
   }).catch((e) => {
     ultimaFalha = Date.now();
+    marcarFonteErro('smtuc', e);
     if (Date.now() - (cache.quando || 0) > 10 * 60_000) console.warn('[SMTUC] Posições indisponíveis:', e?.message || e);
     return cache.dados.filter((v) => posicaoFresca(v.timestamp, Date.now() / 1000));
   }).finally(() => { emCurso = null; });

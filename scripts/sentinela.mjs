@@ -317,10 +317,22 @@ async function tempoReal() {
       console.log(`[OK] live.${id}.contagem: oficial=0 Parou=${obs}`);
       continue;
     }
-    registar(`live.${id}.contagem`, obs > 0 && dentroTolerancia(obs, oficialN), {
+    if (obs === 0) {
+      const fontes = parou?.json?.live_sources || [];
+      const fonte = fontes.find((s) => String(s.id || '').includes(id === 'horarios_funchal' ? 'tml' : id === 'azoresbus' ? 'azb' : id === 'mobicab' ? 'mcb' : id));
+      const sucesso = fonte?.ultimo_sucesso ? Date.parse(fonte.ultimo_sucesso) : 0;
+      const idadeMin = sucesso ? (Date.now() - sucesso) / 60000 : Infinity;
+      registar(`live.${id}.zero`, false, {
+        url: `${parouUrl} vs ${url}`,
+        observado: `Parou=0 oficial=${oficialN} último sucesso há ${Number.isFinite(idadeMin) ? idadeMin.toFixed(1) : 'nunca'} min erro=${fonte?.ultimo_erro || '—'}`,
+        esperado: 'se a fonte oficial tem veículos, o Parou não pode ficar a 0 mais de 15 min',
+      });
+      continue;
+    }
+    registar(`live.${id}.contagem`, dentroTolerancia(obs, oficialN), {
       url: `${parouUrl} vs ${url}`,
       observado: `Parou=${obs}`,
-      esperado: `oficial=${oficialN} e Parou>0 (±10% ou ±15)`,
+      esperado: `oficial=${oficialN} (±10% ou ±15)`,
     });
   }
 
