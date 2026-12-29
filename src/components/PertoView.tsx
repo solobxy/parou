@@ -1848,7 +1848,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const [veiculosDaLinha, setVeiculosDaLinha] = useState<number | null>(null);
   const chaveLinhasVeiculos = linhasVeiculos.join(',');
   useEffect(() => { setVeiculosDaLinha(null); }, [chaveLinhasVeiculos]);
-  const linhaComDireto = !todosVeiculos && aBordo.fase !== 'a-bordo' && linhasVeiculos.length > 0 && linhasVeiculos.every((c) => /^(stcp|cm|tub|unir):/.test(c));
+  const linhaComDireto = !todosVeiculos && aBordo.fase !== 'a-bordo' && linhasVeiculos.length > 0 && linhasVeiculos.every((c) => /^(stcp|cm|tub|unir|carris|ml|mobi|ttsl|fertagus|siga|cam|hf|smtuc|azb|mcb|tcb|mts|scotturb):/.test(c));
   const semPosicaoDaLinha = linhaComDireto && veiculosDaLinha === 0;
 
   // Ao abrir o percurso, a lista fica na paragem onde estou

@@ -25,7 +25,7 @@ export interface Trajeto {
   rejeitadas: number;
 }
 
-export type OperadorTrajeto = 'stcp' | 'cm' | 'tub' | 'unir' | 'carris';
+export type OperadorTrajeto = string;
 
 const MAX_FIXES = 4;
 /** Intervalo habitual de cada operador, até haver medidas deste autocarro (s) */

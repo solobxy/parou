@@ -20,6 +20,10 @@ export interface VeiculoLeve {
   ant?: { lat: number; lon: number; t: number };
   /** Viagem do tempo real, se o operador a indica */
   viagem?: string;
+  /** Cor da marca (ou da linha, no Metro de Lisboa) */
+  cor?: string;
+  /** Cor do número em cima de `cor` */
+  tinta?: string;
 }
 
 export interface ParagemABordo {

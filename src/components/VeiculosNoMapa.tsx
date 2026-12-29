@@ -100,7 +100,7 @@ function iconeAutocarro(v: VeiculoLeve): L.DivIcon {
   return L.divIcon({
     className: 'parou-bus-icone',
     // A ponta existe sempre (escondida até se saber o rumo): a rotação faz-se com transform e transição CSS, sem refazer o ícone
-    html: `<div class="bus-pin bus-pin--${v.op}"><i class="bus-pin__seta bus-pin__seta--oculta"></i><b class="bus-pin__num${n >= 3 ? ` bus-pin__num--${n}` : ''}">${escapar(v.linha)}</b></div>`,
+    html: `<div class="bus-pin bus-pin--${v.op}"${v.cor ? ` style="--bus-fundo:${escapar(v.cor)};--bus-texto:${escapar(v.tinta || '#FFFFFF')}"` : ''}><i class="bus-pin__seta bus-pin__seta--oculta"></i><b class="bus-pin__num${n >= 3 ? ` bus-pin__num--${n}` : ''}">${escapar(v.linha)}</b></div>`,
     iconSize: [48, 48],
     iconAnchor: [24, 24],
   });

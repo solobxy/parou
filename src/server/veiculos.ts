@@ -1,22 +1,43 @@
-// Lista leve de autocarros em direto para o mapa e para o "A bordo": só o que a app precisa, filtrado por linhas e/ou por uma caixa no mapa.
-// Não inventa nada: são as posições que os operadores enviam (Carris Metropolitana, STCP, TUB, UNIR e Carris), com a hora a que cada uma foi medida.
+// Lista leve de veículos em direto para o mapa e para o "A bordo": só o que a app precisa, filtrado por linhas e/ou por uma caixa no mapa.
+// Não inventa nada: são as posições que os operadores enviam, com a hora a que cada uma foi medida.
 
 import type { LiveVehicle } from './realtimeEngine';
 import { chaveDeLinha, type OperadorVeiculos } from '../utils/chaveLinha';
 import type { VeiculoLeve } from '../types/aBordo';
 import { LADO_MAX_GRAUS, LIMITES_PORTUGAL, TOLERANCIA_GRAUS, type Caixa } from '../utils/caixaVeiculos';
+import { corDoVeiculoMapa } from './tmlPosicoesMapa';
+import { tintaSobre } from './posicaoValida';
 
 export type { VeiculoLeve, Caixa };
 
-/** Quantos autocarros no máximo numa resposta: com o mapa muito afastado ficam os mais perto do centro do ecrã (resposta leve) */
+/** Quantos veículos no máximo numa resposta: com o mapa muito afastado ficam os mais perto do centro do ecrã (resposta leve) */
 export const MAX_VEICULOS_RESPOSTA = 700;
 
+const OPERADOR_POR_NOME: Record<string, OperadorVeiculos> = {
+  STCP: 'stcp',
+  'Carris Metropolitana': 'cm',
+  TUB: 'tub',
+  UNIR: 'unir',
+  Carris: 'carris',
+  'Metro de Lisboa': 'ml',
+  MobiCascais: 'mobi',
+  'Transtejo Soflusa': 'ttsl',
+  Fertagus: 'fertagus',
+  'SIGA Rodoeste': 'siga',
+  CAM: 'cam',
+  'Horários do Funchal': 'hf',
+  SMTUC: 'smtuc',
+  AzoresBus: 'azb',
+  MobiCaB: 'mcb',
+  TCB: 'tcb',
+  'Metro Sul do Tejo': 'mts',
+  Scotturb: 'scotturb',
+  CP: 'cp',
+};
+
 export function operadorDoVeiculo(v: Pick<LiveVehicle, 'operator'>): OperadorVeiculos | null {
-  if (v.operator === 'STCP') return 'stcp';
-  if (v.operator === 'Carris Metropolitana') return 'cm';
-  if (v.operator === 'TUB') return 'tub';
-  if (v.operator === 'UNIR') return 'unir';
-  if (v.operator === 'Carris') return 'carris';
+  if (OPERADOR_POR_NOME[v.operator]) return OPERADOR_POR_NOME[v.operator];
+  if (v.operator.startsWith('TML ')) return null;
   return null;
 }
 
@@ -40,6 +61,7 @@ export function paraVeiculoLeve(v: LiveVehicle): VeiculoLeve | null {
   if (!op || !Number.isFinite(v.lat) || !Number.isFinite(v.lon)) return null;
   const linha = String(v.line_id ?? '').replace(/\[[^\]]*\]/g, '').trim();
   if (!linha) return null;
+  const cor = corDoVeiculoMapa(v);
   return {
     id: v.id,
     op,
@@ -52,12 +74,14 @@ export function paraVeiculoLeve(v: LiveVehicle): VeiculoLeve | null {
     ...(v.prev && Number.isFinite(v.prev.lat) && Number.isFinite(v.prev.lon) && v.prev.timestamp < v.timestamp
       ? { ant: { lat: arredondar(v.prev.lat, 5), lon: arredondar(v.prev.lon, 5), t: Math.round(v.prev.timestamp) } } : {}),
     ...(v.trip_id ? { viagem: v.trip_id } : {}),
+    cor,
+    tinta: tintaSobre(cor),
   };
 }
 
 /**
  * Veículos que pertencem a uma das linhas (chaves "stcp:803") e/ou estão dentro da caixa.
- * Só caixa = TODOS os autocarros de todos os operadores e linhas dentro dela (é o que o mapa pede para mostrar o que se vê).
+ * Só caixa = TODOS os veículos de todos os operadores e linhas dentro dela (é o que o mapa pede para mostrar o que se vê).
  * Sem linhas nem caixa devolve vazio: ninguém pede "todos os autocarros do país".
  * Se houver mais do que `max`, ficam os que estão mais perto do centro da caixa.
  */
@@ -85,13 +109,16 @@ export function filtrarVeiculos(lista: LiveVehicle[], o: { linhas?: Set<string> 
   return saida.sort((a, b) => distancia(a) - distancia(b)).slice(0, max);
 }
 
+const OPS_LINHA = 'STCP|CM|TUB|UNIR|CARRIS|ML|MOBI|TTSL|FERTAGUS|SIGA|CAM|HF|SMTUC|AZB|MCB|TCB|MTS|SCOTTURB|CP';
+
 /** Chaves de linha vindas do pedido ("stcp:803,cm:4436"): máximo 40, só o que tem o feitio certo */
 export function lerLinhas(texto: unknown): Set<string> {
   const saida = new Set<string>();
   if (typeof texto !== 'string') return saida;
+  const re = new RegExp(`^(${OPS_LINHA}):([A-Z0-9 ._-]{1,12})$`);
   for (const parte of texto.split(',')) {
     const p = parte.trim().toUpperCase();
-    const m = /^(STCP|CM|TUB|UNIR|CARRIS):([A-Z0-9 ._-]{1,12})$/.exec(p);
+    const m = re.exec(p);
     if (m) saida.add(`${m[1].toLowerCase()}:${m[2]}`);
     if (saida.size >= 40) break;
   }

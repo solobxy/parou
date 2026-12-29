@@ -20,6 +20,9 @@ describe('autocarros em direto no mapa', () => {
     assert.match(css, /\.bus-pin\s*\{[^}]*display:\s*flex/);
     assert.match(css, /\.bus-pin\s*\{[^}]*--bus-fundo:\s*#0072C6/);
     assert.match(css, /\.bus-pin--unir\s*\{[^}]*--bus-fundo:\s*#EAB308/);
+    assert.match(css, /\.bus-pin--fertagus\s*\{[^}]*--bus-fundo:\s*#005AA9/);
+    assert.match(css, /\.bus-pin--hf\s*\{[^}]*--bus-fundo:\s*#EAB308/);
+    assert.match(css, /\.bus-pin--cp\s*\{[^}]*--bus-fundo:\s*#00843D/);
     assert.match(css, /\.bus-pin__num\s*\{[^}]*background:\s*var\(--bus-fundo\)/);
     assert.doesNotMatch(css, /\.bus-pin\s*\{[^}]*opacity:\s*0/);
     assert.doesNotMatch(css, /\.parou-bus-icone\s*\{[^}]*display:\s*none/);

@@ -9,6 +9,12 @@ import { getDatabase, registerCacheClearCallback } from './db/gtfsDatabase';
 import { caminhoDaLinhaUnir, caminhoDaViagem } from './caminhos';
 import { pontuarPercurso } from '../utils/geoPercurso';
 import type { OperadorVeiculos } from '../utils/chaveLinha';
+
+const FEED_DO_OP: Partial<Record<OperadorVeiculos, string>> = {
+  ml: 'metro_lisboa', mobi: 'mdb-1272', ttsl: 'transtejo_soflusa', fertagus: 'fertagus',
+  siga: 'siga_rodoeste', cam: 'cam_madeira', hf: 'horarios_funchal', smtuc: 'smtuc',
+  azb: 'azoresbus', mcb: 'mobicab', tcb: 'tcb_barreiro', mts: 'mts', cp: 'cp',
+};
 import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
 
 export interface ParagemDoPercurso {
@@ -219,10 +225,16 @@ export function rotasDaLinha(op: OperadorVeiculos, linha: string, rotaDoOperador
     if (rotaDoOperador) ids.add(`tub_braga:${rotaDoOperador}`);
     const rows = db.prepare("SELECT route_id AS id FROM routes WHERE route_id LIKE 'tub_braga:%' AND UPPER(route_short_name) = ? LIMIT 8").all(linha.toUpperCase()) as Array<{ id: string }>;
     for (const r of rows) ids.add(r.id);
-  } else {
+  } else if (op === 'stcp') {
     if (rotaDoOperador) ids.add(`stcp:${rotaDoOperador}`);
     const rows = db.prepare("SELECT route_id AS id FROM routes WHERE route_id LIKE 'stcp:%' AND UPPER(route_short_name) = ? LIMIT 8").all(linha.toUpperCase()) as Array<{ id: string }>;
     for (const r of rows) ids.add(r.id);
+  } else {
+    const feed = FEED_DO_OP[op];
+    if (feed) {
+      const rows = db.prepare('SELECT route_id AS id FROM routes WHERE feed_id = ? AND UPPER(route_short_name) = ? LIMIT 8').all(feed, linha.toUpperCase()) as Array<{ id: string }>;
+      for (const r of rows) ids.add(r.id);
+    }
   }
   return [...ids].slice(0, 8);
 }
@@ -250,8 +262,9 @@ export function percursoPorVeiculo(
 ): { percurso: PercursoLinha; origem: 'viagem' | 'posicao' } | null {
   const mover = (v.vel ?? 0) >= 3;
   const ponto = { lat: v.lat, lon: v.lon };
-  if (v.viagem) {
-    const ids = v.op === 'stcp' ? [`stcp:${v.viagem}`, v.viagem] : v.op === 'tub' ? [`tub_braga:${v.viagem}`, v.viagem] : v.op === 'unir' ? [`unirh:${v.viagem}`, v.viagem] : v.op === 'carris' ? [`carris:${v.viagem}`, v.viagem] : [v.viagem, `cmh:${v.viagem}`];
+  if (v.viagem && v.op !== 'smtuc') {
+    const feed = FEED_DO_OP[v.op];
+    const ids = v.op === 'stcp' ? [`stcp:${v.viagem}`, v.viagem] : v.op === 'tub' ? [`tub_braga:${v.viagem}`, v.viagem] : v.op === 'unir' ? [`unirh:${v.viagem}`, v.viagem] : v.op === 'carris' ? [`carris:${v.viagem}`, v.viagem] : v.op === 'cm' ? [v.viagem, `cmh:${v.viagem}`] : feed ? [`${feed}:${v.viagem}`, v.viagem] : [];
     for (const id of ids) {
       const p = percursoDeViagemEmCache(id);
       if (p) return { percurso: p, origem: 'viagem' };

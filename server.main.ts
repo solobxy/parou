@@ -738,6 +738,19 @@ app.get('/api/transit/sources', async (req: Request, res: Response) => {
       if (!vOp) return false;
       if (fId === 'carris_metropolitana' && (vOp.includes('carris metropolitana') || vOp === 'cm')) return true;
       if (fId === 'stcp' && vOp.includes('stcp')) return true;
+      if (fId === 'metro_lisboa' && vOp.includes('metro de lisboa')) return true;
+      if ((fId === 'mdb-1272' || fId === 'mobicascais') && vOp.includes('mobicascais')) return true;
+      if (fId === 'fertagus' && vOp.includes('fertagus')) return true;
+      if ((fId === 'transtejo_soflusa' || fId === 'transtejo-soflusa') && (vOp.includes('transtejo') || vOp.includes('soflusa'))) return true;
+      if ((fId === 'horarios_funchal' || fId === 'horarios-do-funchal') && vOp.includes('funchal')) return true;
+      if ((fId === 'cam_madeira' || fId === 'cam-madeira') && (vOp === 'cam' || vOp.includes('madeira'))) return true;
+      if ((fId === 'siga_rodoeste' || fId === 'siga-rodoeste') && vOp.includes('siga')) return true;
+      if ((fId === 'smtuc' || fId === 'smtuc-coimbra') && vOp.includes('smtuc')) return true;
+      if (fId === 'azoresbus' && vOp.includes('azores')) return true;
+      if (fId === 'mobicab' && (vOp.includes('mobicab') || vOp.includes('castelo branco'))) return true;
+      if (fId === 'carris' && (vOp === 'carris' || (vOp.includes('carris') && !vOp.includes('metropolitana')))) return true;
+      if (fId === 'tub_braga' && (vOp === 'tub' || vOp.includes('braga'))) return true;
+      if (fId === 'unir' && vOp.includes('unir')) return true;
       return vOp.includes(fId) || (fName.length > 3 && vOp.includes(fName));
     }).length;
 
@@ -762,7 +775,7 @@ app.get('/api/transit/sources', async (req: Request, res: Response) => {
       url: f.url,
       feed_url: f.latest_url || f.url,
       source_type: (f.feed_type === 'api' ? 'API' : 'GTFS') as any,
-      realtime_available: Boolean(f.realtime_entities && f.realtime_entities !== 'Nenhum'),
+      realtime_available: Boolean(f.realtime_entities && f.realtime_entities !== 'Nenhum') || opVehicles > 0,
       alerts_available: Boolean(f.realtime_entities?.includes('Alertas')),
       auth_required: Boolean(f.auth_type && f.auth_type !== 'none'),
       sync_status: (f.status === 'OK'
@@ -811,12 +824,32 @@ app.get('/api/transit/sources', async (req: Request, res: Response) => {
     totals,
     total: sources.length,
     loading_status: getEstadoDadosProntos(),
+    live_vehicles: {
+      total: liveVehiclesList.length,
+      by_operator: liveVehiclesList.reduce((acc: Record<string, number>, v: { operator?: string }) => {
+        const op = String(v.operator || 'desconhecido');
+        acc[op] = (acc[op] || 0) + 1;
+        return acc;
+      }, {}),
+    },
     timestamp: Date.now(),
   });
 });
 
-app.get('/api/transit/loading-status', (_req: Request, res: Response) => {
-  return res.json(getEstadoDadosProntos());
+app.get('/api/transit/loading-status', async (_req: Request, res: Response) => {
+  const estado = getEstadoDadosProntos();
+  let live: { total: number; by_operator: Record<string, number> } | undefined;
+  try {
+    const veiculos = await comPrazo(RealtimeEngine.getLiveVehicles(), 8000, []);
+    live = {
+      total: veiculos.length,
+      by_operator: veiculos.reduce((acc: Record<string, number>, v) => {
+        acc[v.operator] = (acc[v.operator] || 0) + 1;
+        return acc;
+      }, {}),
+    };
+  } catch { /* o estado dos horários continua a ser a resposta principal */ }
+  return res.json({ ...estado, live_vehicles: live });
 });
 
 // ==========================================

@@ -275,6 +275,80 @@ async function tempoReal() {
     });
   }
 
+  const tmlUrl = 'https://go.tmlmobilidade.pt/hub/api/v1/Y4FLB/vehicles/positions';
+  const smtucUrl = 'https://api.planner.agit.pt/v1/datasets/smtuc/realtime/vehicles';
+  const azbUrl = 'https://azb.elevensystems.pt/api/locations?passengerInfo=true';
+  const mcbUrl = 'https://mcb.elevensystems.pt/api/locations?passengerInfo=true';
+  const [tml, smtuc, azb, mcb] = await Promise.all([
+    pedir(tmlUrl, { oficial: true, timeoutMs: 15_000 }),
+    pedir(smtucUrl, { oficial: true, timeoutMs: 15_000 }),
+    pedir(azbUrl, { oficial: true, timeoutMs: 12_000 }),
+    pedir(mcbUrl, { oficial: true, timeoutMs: 12_000 }),
+  ]);
+  const tmlLista = Array.isArray(tml?.json?.data) ? tml.json.data : Array.isArray(tml?.json) ? tml.json : [];
+  const agoraS = Date.now() / 1000;
+  const frescoTml = (ag) => tmlLista.filter((v) => {
+    if (v.agency_id !== ag) return false;
+    const ms = Number(v.created_at || v.received_at || 0);
+    const t = ms > 1e11 ? ms / 1000 : ms;
+    return t && agoraS - t <= 180 && v.latitude && v.longitude;
+  }).length;
+
+  const fontesNovas = [
+    ['metro_lisboa', ['metro de lisboa'], frescoTml('IA2N9'), tmlUrl, tml?.ok],
+    ['mobicascais', ['mobicascais'], frescoTml('HF16N'), tmlUrl, tml?.ok],
+    ['fertagus', ['fertagus'], frescoTml('7NTB1'), tmlUrl, tml?.ok],
+    ['transtejo', ['transtejo'], frescoTml('LTP61'), tmlUrl, tml?.ok],
+    ['horarios_funchal', ['funchal'], frescoTml('REUCE'), tmlUrl, tml?.ok],
+    ['cam', ['cam'], frescoTml('GFQYB'), tmlUrl, tml?.ok],
+    ['siga', ['siga'], frescoTml('4R614'), tmlUrl, tml?.ok],
+    ['smtuc', ['smtuc'], Array.isArray(smtuc?.json?.data) ? smtuc.json.data.length : 0, smtucUrl, smtuc?.ok],
+    ['azoresbus', ['azores'], Array.isArray(azb?.json) ? azb.json.length : 0, azbUrl, azb?.ok],
+    ['mobicab', ['mobicab'], Array.isArray(mcb?.json) ? mcb.json.length : 0, mcbUrl, mcb?.ok],
+  ];
+  for (const [id, chaves, oficialN, url, oficialOk] of fontesNovas) {
+    if (!oficialOk) {
+      avisar(`live.${id}.oficial`, { url, observado: 'API oficial falhou', esperado: 'lista oficial (aviso se a API falhar)' });
+      continue;
+    }
+    const obs = contaOp(porOp, chaves);
+    if (oficialN === 0) {
+      checks.push({ id: `live.${id}.contagem`, ok: true, observado: `Parou=${obs} oficial=0`, esperado: 'sem veículos oficiais neste momento' });
+      console.log(`[OK] live.${id}.contagem: oficial=0 Parou=${obs}`);
+      continue;
+    }
+    registar(`live.${id}.contagem`, obs > 0 && dentroTolerancia(obs, oficialN), {
+      url: `${parouUrl} vs ${url}`,
+      observado: `Parou=${obs}`,
+      esperado: `oficial=${oficialN} e Parou>0 (±10% ou ±15)`,
+    });
+  }
+
+  const cpUrl = `${PAROU}/api/transit/stop/cp:94_31039?linhas=1`;
+  const cpStop = await pedir(cpUrl, { timeoutMs: 15_000 });
+  if (!cpStop?.ok) {
+    avisar('live.cp.quadro', { url: cpUrl, observado: cpStop?.erro || `HTTP ${cpStop?.status}`, esperado: 'partidas CP' });
+  } else {
+    const deps = cpStop.json?.departures || [];
+    const comAtraso = deps.filter((d) => d.is_realtime).length;
+    checks.push({
+      id: 'live.cp.quadro',
+      ok: true,
+      observado: `${deps.length} partidas, ${comAtraso} com atraso CP (posições CP no mapa: ${contaOp(porOp, ['cp'])})`,
+      esperado: 'atrasos só quando o quadro casa; zero posições CP inventadas',
+    });
+    if (contaOp(porOp, ['cp']) > 0) {
+      registar('live.cp.sem_posicoes_inventadas', false, {
+        url: parouUrl,
+        observado: `${contaOp(porOp, ['cp'])} veículos CP no mapa`,
+        esperado: '0 posições CP (a TML não publica GPS da CP)',
+      });
+    } else {
+      checks.push({ id: 'live.cp.sem_posicoes_inventadas', ok: true, observado: '0 veículos CP no mapa', esperado: 'sem posições inventadas' });
+    }
+    console.log(`[OK] live.cp.quadro: ${deps.length} partidas, ${comAtraso} em direto`);
+  }
+
   const h = horaLisboa();
   if (h >= 7 && h < 21) {
     for (const [nome, chaves] of [
@@ -283,6 +357,9 @@ async function tempoReal() {
       ['STCP', ['stcp']],
       ['UNIR', ['unir']],
       ['TUB', ['tub']],
+      ['MetroLisboa', ['metro de lisboa']],
+      ['MobiCascais', ['mobicascais']],
+      ['Funchal', ['funchal']],
     ]) {
       let n = 0;
       for (const [k, v] of Object.entries(porOp)) {

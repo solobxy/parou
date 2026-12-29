@@ -16,6 +16,11 @@ import { aindaNaOrigem, horaEstimada, soHorario } from './stcpFantasmas';
 import { paragensStcpDoGrupo, pedeTempoReal } from './paragensGrupo';
 import { eChegadaAoPosteSeguinteDoMesmoSitio } from './chegadaTerminal';
 import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
+import { veiculosTmlMapa, limparCacheTmlMapa } from './tmlPosicoesMapa';
+import { veiculosSmtuc, limparCacheSmtuc } from './smtucTempoReal';
+import { veiculosAzoresBus, veiculosMobicab, limparCacheEleven } from './elevenTempoReal';
+import { juntarVeiculos } from './juntarVeiculos';
+import { atrasoCpMinutos, quadroEstacaoCp, limparCacheCp } from './cpAtrasos';
 
 registerCacheClearCallback(() => RealtimeEngine.clearCaches());
 
@@ -197,6 +202,10 @@ export class RealtimeEngine {
     vehiclesCache.timestamp = 0;
     vehiclesInFlight = null;
     vehiclesInFlightDesde = 0;
+    limparCacheTmlMapa();
+    limparCacheSmtuc();
+    limparCacheEleven();
+    limparCacheCp();
     arrivalsCache.clear();
     stcpArrivalsCache.clear();
     stcpFalhouSemReserva.clear();
@@ -239,7 +248,7 @@ export class RealtimeEngine {
     const validVehicles: LiveVehicle[] = [];
 
     // Parallel execution of all operators with complete fault tolerance (Requirement 3 & 4)
-    const [cmResult, stcpResult, tubResult, unirResult, carrisResult] = await Promise.allSettled([
+    const [cmResult, stcpResult, tubResult, unirResult, carrisResult, tmlResult, smtucResult, azbResult, mcbResult] = await Promise.allSettled([
       // 1. Carris Metropolitana
       comPrazoVeiculos((async () => {
         const res = await fetch('https://api.carrismetropolitana.pt/v2/vehicles', {
@@ -314,6 +323,16 @@ export class RealtimeEngine {
 
       // 5. Carris (cidade de Lisboa): autocarros e elétricos, dados abertos da Carris (carrisTempoReal.ts)
       comPrazoVeiculos(veiculosCarris(), VEICULOS_PRAZO_OPERADOR_MS, []),
+
+      // 6. TML GO: Metro de Lisboa, MobiCascais, Fertagus, Transtejo, Funchal, CAM, SIGA e outros, sem duplicar CM/Carris/UNIR
+      comPrazoVeiculos(veiculosTmlMapa(), VEICULOS_PRAZO_OPERADOR_MS, []),
+
+      // 7. SMTUC (Coimbra): posições AGIT; a viagem ainda não casa com o horário
+      comPrazoVeiculos(veiculosSmtuc(), VEICULOS_PRAZO_OPERADOR_MS, []),
+
+      // 8. AzoresBus e MobiCaB (Eleven Systems)
+      comPrazoVeiculos(veiculosAzoresBus(), VEICULOS_PRAZO_OPERADOR_MS, []),
+      comPrazoVeiculos(veiculosMobicab(), VEICULOS_PRAZO_OPERADOR_MS, []),
     ]);
 
     if (cmResult.status === 'fulfilled' && Array.isArray(cmResult.value)) {
@@ -361,6 +380,22 @@ export class RealtimeEngine {
     if (carrisResult.status === 'fulfilled' && Array.isArray(carrisResult.value)) {
       validVehicles.push(...carrisResult.value);
     }
+    if (tmlResult.status === 'fulfilled' && Array.isArray(tmlResult.value)) {
+      validVehicles.push(...tmlResult.value);
+    }
+    if (smtucResult.status === 'fulfilled' && Array.isArray(smtucResult.value)) {
+      validVehicles.push(...smtucResult.value);
+    }
+    if (azbResult.status === 'fulfilled' && Array.isArray(azbResult.value)) {
+      validVehicles.push(...azbResult.value);
+    }
+    if (mcbResult.status === 'fulfilled' && Array.isArray(mcbResult.value)) {
+      validVehicles.push(...mcbResult.value);
+    }
+
+    const juntos = juntarVeiculos([validVehicles]);
+    validVehicles.length = 0;
+    validVehicles.push(...juntos);
 
     if (validVehicles.length > 0) anotarAnteriores(validVehicles, now);
     const comRecentes = manterRecentes(validVehicles, vehiclesCache.data, Date.now(), MAX_STALE_AGE_SECS);
@@ -868,8 +903,10 @@ export class RealtimeEngine {
     // Carris (Lisboa): atraso de cada viagem em curso, pela posição do veículo
     const carrisViagens = departures.some((d) => d.feed_id === 'carris') ? await comPrazoVeiculos(viagensCarris(), 2500, null) : null;
 
-    // Check CP feature flag (Rule 3: CP real-time unofficial endpoints only behind feature flag, OFF by default)
-    const cpRealtimeEnabled = process.env.ENABLE_CP_REALTIME === 'true';
+    // CP: atrasos do quadro público da estação, só quando o número do comboio casa com a viagem do horário.
+    const quadroCp = departures.some((d) => d.feed_id === 'cp')
+      ? await comPrazoVeiculos(quadroEstacaoCp(stop.member_stop_ids.find((id) => id.startsWith('cp:')) || stop.id), 4500, [])
+      : [];
 
     // Group departures by feed
     for (const dep of departures) {
@@ -1017,13 +1054,25 @@ export class RealtimeEngine {
         }
       }
 
-      // Case C: CP (Comboios de Portugal)
+      // Case C: CP (Comboios de Portugal) — atraso do quadro da estação; sem posição inventada
       else if (dep.feed_id === 'cp') {
-        if (!cpRealtimeEnabled) {
-          // Strictly comply with Rule 3: unofficial endpoints only behind feature flag, OFF by default
+        const atrasoMin = quadroCp.length ? atrasoCpMinutos(quadroCp, dep.trip_id, dep.scheduled_time) : null;
+        if (atrasoMin !== null) {
+          const atraso = atrasoMin * 60;
+          const estEpoch = dep.dep_epoch_secs + atraso;
+          mergedDep.state = 'TEMPO REAL';
+          mergedDep.is_realtime = true;
+          mergedDep.delay_seconds = atraso;
+          mergedDep.is_delayed = atraso > 90;
+          mergedDep.realtime_epoch_secs = estEpoch;
+          mergedDep.realtime_time = DateTime.fromSeconds(estEpoch, { zone: 'Europe/Lisbon' }).toFormat('HH:mm');
+          mergedDep.state_reason = atraso > 90
+            ? `Atraso de ${atrasoMin} min indicado pela CP`
+            : 'Hora em direto indicada pela CP';
+        } else {
           mergedDep.state = 'PROGRAMADO';
           mergedDep.is_realtime = false;
-          mergedDep.state_reason = 'Horário oficial programado da CP (dados em tempo real não oficiais desativados por omissão)';
+          mergedDep.state_reason = 'Horário oficial programado da CP';
         }
       }
 
