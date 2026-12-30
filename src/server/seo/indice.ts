@@ -59,6 +59,7 @@ const SLUG_OPERADOR: Record<string, string> = {
   sit_coimbra: 'sit-regiao-de-coimbra', busway_aveiro: 'busway-regiao-de-aveiro', ave_mobilidade: 'ave-mobilidade', mov_cavado: 'mov-cavado',
   transdev_cavado: 'transdev-avic-cavado', flaviamobil: 'flaviamobil', cim_ttm: 'terras-de-tras-os-montes', tamega_sousa: 'tamega-e-sousa',
   barraqueiro_oeste: 'tut-torres-vedras', rodoviaria_lis: 'rodoviaria-do-lis', mobilis_leiria: 'mobilis-leiria', pombus: 'pombus', toma_caldas: 'toma-caldas-da-rainha',
+  trevo_evora: 'trevo-evora', urbanas_beja: 'urbanas-de-beja', guarda: 'urbanos-da-guarda', covilha: 'covilha-mobilidade',
   azoresbus: 'azoresbus-sao-miguel', farias_faial: 'farias-faial', utc_pico: 'utc-pico', tsm_santa_maria: 'tsm-santa-maria',
   mobi_vdl: 'mobi-viseu-dao-lafoes', lamego: 'transportes-de-lamego', mobicab: 'mobicab-castelo-branco',
   urbanos_vila_real: 'urbanos-de-vila-real',
@@ -75,6 +76,7 @@ const NOME_OPERADOR: Record<string, string> = {
   sit_coimbra: 'SIT Metropolitano (Região de Coimbra)', busway_aveiro: 'Busway (Região de Aveiro)', ave_mobilidade: 'Ave Mobilidade',
   mov_cavado: 'Mov Cávado', transdev_cavado: 'Transdev & Avic Cávado', flaviamobil: 'Flaviamobil', cim_ttm: 'Terras de Trás-os-Montes',
   tamega_sousa: 'Tâmega e Sousa', barraqueiro_oeste: 'TUT Torres Vedras', rodoviaria_lis: 'Rodoviária do Lis', mobilis_leiria: 'Mobilis',
+  trevo_evora: 'TREVO (Évora)', urbanas_beja: 'Urbanas de Beja', guarda: 'Transportes Urbanos da Guarda', covilha: 'Covilhã Mobilidade',
   toma_caldas: 'TOMA (Caldas da Rainha)', pombus: 'Pombus', azoresbus: 'AzoresBus', farias_faial: 'Farias (Faial)', utc_pico: 'UTC Pico', tsm_santa_maria: 'TSM (Santa Maria)',
   mobi_vdl: 'MobiViseuDãoLafões', lamego: 'Transportes de Lamego', mobicab: 'Mobicab (Castelo Branco)',
   urbanos_vila_real: 'Urbanos de Vila Real',
@@ -88,7 +90,8 @@ export const REGIAO_OPERADOR: Record<string, string> = {
   smtuc: 'Coimbra', metro_mondego: 'Coimbra', sit_coimbra: 'Coimbra', busway_aveiro: 'Aveiro',
   ave_mobilidade: 'Minho', mov_cavado: 'Minho', transdev_cavado: 'Minho',
   flaviamobil: 'Norte', cim_ttm: 'Norte', tamega_sousa: 'Norte',
-  rodoviaria_lis: 'Leiria', mobilis_leiria: 'Leiria', pombus: 'Leiria', toma_caldas: 'Leiria', barraqueiro_oeste: 'Leiria',
+  rodoviaria_lis: 'Leiria', mobilis_leiria: 'Leiria', pombus: 'Leiria', toma_caldas: 'Leiria',
+  trevo_evora: 'Alentejo', urbanas_beja: 'Alentejo', guarda: 'Guarda', covilha: 'Castelo Branco', barraqueiro_oeste: 'Leiria',
   vamus: 'Algarve', proximo_faro: 'Algarve', giro: 'Algarve', sobe_desce_tavira: 'Algarve', 'tld-4319': 'Algarve',
   horarios_funchal: 'Madeira', siga_rodoeste: 'Madeira', cam_madeira: 'Madeira',
   azoresbus: 'Açores', farias_faial: 'Açores', utc_pico: 'Açores', tsm_santa_maria: 'Açores',
@@ -105,6 +108,9 @@ export const NOME_REGIAO: Record<string, string> = {
   Viseu: 'Viseu e Dão Lafões',
   'Castelo Branco': 'Castelo Branco',
   Leiria: 'Região de Leiria e Oeste',
+  Alentejo: 'Alentejo (Évora, Beja, Portalegre e litoral)',
+  Guarda: 'Guarda e Serra da Estrela',
+  Ribatejo: 'Médio Tejo e Lezíria do Tejo',
   Norte: 'Tâmega e Sousa, Alto Tâmega, Trás-os-Montes, Vila Real e Douro',
   Algarve: 'Algarve',
   Madeira: 'Madeira',
@@ -251,7 +257,7 @@ function construir(): Indice {
     operadores.push(op);
     porSlugOperador.set(opSlug, op);
   }
-  const ordemRegiao = ['Lisboa', 'Porto', 'Todo o país', 'Minho', 'Norte', 'Aveiro', 'Viseu', 'Coimbra', 'Castelo Branco', 'Leiria', 'Algarve', 'Madeira', 'Açores', 'Outros'];
+  const ordemRegiao = ['Lisboa', 'Porto', 'Todo o país', 'Minho', 'Norte', 'Aveiro', 'Viseu', 'Coimbra', 'Castelo Branco', 'Guarda', 'Leiria', 'Ribatejo', 'Alentejo', 'Algarve', 'Madeira', 'Açores', 'Outros'];
   operadores.sort((a, b) => ordemRegiao.indexOf(a.regiao) - ordemRegiao.indexOf(b.regiao) || b.linhas.length - a.linhas.length);
   console.log(`[SEO] Índice: ${operadores.length} operadores, ${linhaPorRoute.size} linhas, ${paragemPorSlug.size} paragens (${Date.now() - t0} ms)`);
   return { versao: versaoAtual(), operadores, porSlugOperador, linhaPorSlug, linhaPorRoute, paragemPorSlug, grupoPorStop, grelha };

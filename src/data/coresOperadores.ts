@@ -56,6 +56,10 @@ export const COR_MARCA_OPERADOR: Record<string, string> = {
   rodoviaria_lis: '#E30613',
   pombus: '#C8102E',
   toma_caldas: '#F39200',
+  trevo_evora: '#017682',
+  urbanas_beja: '#E30613',
+  guarda: '#1D6F42',
+  covilha: '#00558C',
   barraqueiro_oeste: '#0055A4',
   mobicab: '#C2410C',
 
