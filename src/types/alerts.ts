@@ -30,6 +30,10 @@ export interface CentralAlert {
   municípios: string[];
   start_datetime: string;
   end_datetime?: string | null;
+  /** Aviso que só vale a certas horas de certos dias: todas as vezes [início, fim]; start/end são os da vez atual ou da próxima (janelasAviso.ts) */
+  janelas?: Array<[string, string]>;
+  /** Com janelas: do primeiro ao último dia do aviso */
+  periodo_inteiro?: [string, string];
   published_datetime: string;
   source: string;
   source_url: string;

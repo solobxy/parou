@@ -1203,7 +1203,9 @@ export async function candidatosLinhas(lerAvisos: () => Promise<any[]> = () => g
     if (linhas.length === 0 || linhas.length > 30) continue;
     const fimMs = a.end_datetime ? Date.parse(String(a.end_datetime)) : NaN;
     if (Number.isFinite(fimMs) && fimMs < agora) continue;
-    const inicioMs = a.start_datetime ? Date.parse(String(a.start_datetime)) : NaN;
+    // um aviso que volta todos os dias à mesma hora avisa uma vez, da primeira, e não todas as manhãs
+    const primeira = a.janelas?.[0]?.[0] || a.start_datetime;
+    const inicioMs = primeira ? Date.parse(String(primeira)) : NaN;
     if (Number.isFinite(inicioMs) && (inicioMs - agora > 12 * 3600_000 || agora - inicioMs > 6 * 3600_000)) continue;
     const o = operadorPush(String(a.operador || ''));
     if (o?.chave === 'aviacao') continue;
@@ -1223,7 +1225,7 @@ export async function candidatosLinhas(lerAvisos: () => Promise<any[]> = () => g
     const corpo = `${greve && !/greve/i.test(titulo) ? 'Greve: ' : ''}${titulo.length > 140 ? `${titulo.slice(0, 137).trimEnd()}…` : titulo}${quando}`;
     lista.push({
       // Com o início no id: no Metro de Lisboa o aviso de cada linha volta a abrir com o mesmo id a cada perturbação
-      id: `linha:${a.id}@${a.start_datetime || ''}`,
+      id: `linha:${a.id}@${a.janelas?.[0]?.[0] || a.start_datetime || ''}`,
       // Contra avisos que piscam (abre, fecha, abre) e o mesmo aviso vindo da segunda fonte noutro ciclo
       grupo: `linha:${k}`,
       pausaHoras: op === 'metro-lisboa' ? 2 : 12,

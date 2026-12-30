@@ -131,6 +131,8 @@ const ENT: Record<string, string> = {
 export function textoLimpo(html: string): string {
   return html
     .replace(/<(script|style|noscript|svg|nav|footer|header|form)\b[\s\S]*?<\/\1>/gi, ' ')
+    // «previs<b>to de</b> duas semanas»: a etiqueta parte a palavra, não a separa
+    .replace(/([a-zà-ÿ])(?:<\/?(?:span|strong|b|em|i|u|font)\b[^>]*>)+(?=[a-zà-ÿ])/g, '$1')
     .replace(/<\/(p|h\d|li|div|br|tr)>/gi, '. ')
     .replace(/<br\s*\/?>/gi, '. ')
     .replace(/<[^>]+>/g, ' ')
@@ -430,16 +432,27 @@ export function tipoDoAvisoDeServico(t: string): CentralAlert['tipo'] {
   return 'outros alertas oficiais';
 }
 
-/** Linhas citadas («linhas 200, 201 e 300», «Linha 204», «linhas 072, 073», «carreira 3») */
+/** Linhas citadas («linhas 200, 201 e 300», «Linha 204», «linhas 072, 073», «carreira 3», «Linhas 200 – 201 – 208», «701 | 702 | 5M . IDA») */
 export function linhasCitadas(texto: string): string[] {
   const out = new Set<string>();
-  const juntar = (n: string) => out.add(/^\d+$/.test(n) ? String(Number(n)) : n.toUpperCase());
-  for (const m of String(texto || '').matchAll(/\b(?:linhas?|carreiras?|carreira\(s\))\s*(?:n\.?\s*[ºo°]s?\s*:?\s*)?((?:[A-Z]?\d{1,3}[A-Z]{0,2}(?:\s*\([^)]{1,6}\))?\s*(?:,|\be\b|\/|-(?=\s*[A-Z]?\d))?\s*)+)/gi)) {
-    for (const n of m[1].replace(/\([^)]*\)/g, ' ').match(/\b[A-Z]?\d{1,3}[A-Z]{0,2}\b/gi) || []) juntar(n);
-  }
-  // STCP: «402 IDA … VOLTA» (o percurso de cada linha)
-  for (const m of String(texto || '').matchAll(/\b([A-Z]{0,2}\d{1,3}[A-Z]?)\s*\.?\s+(?:IDA|VOLTA)\b/g)) juntar(m[1]);
-  return [...out].slice(0, 30);
+  const x = String(texto || '');
+  const COD = '[A-Z]?\\d{1,4}[A-Z]{0,2}';
+  const juntar = (n: string, depois = '') => {
+    // «linhas 200 e 201, 4 de janeiro», «18H», «linhas 2027»: não são linhas
+    if (/^\d{1,2}H$/i.test(n) || /^20[23]\d$/.test(n) || new RegExp(`^\\s*(?:de\\s+)?(?:${MESES_RE})\\b`).test(semAc(depois))) return;
+    out.add(/^\d+$/.test(n) ? String(Number(n)) : n.toUpperCase());
+  };
+  const daLista = (lista: string, depois: string) => {
+    const semParenteses = lista.replace(/\([^)]*\)/g, (p) => ' '.repeat(p.length));
+    for (const n of semParenteses.matchAll(new RegExp(`\\b${COD}\\b`, 'gi'))) juntar(n[0], `${semParenteses.slice((n.index || 0) + n[0].length)}${depois}`);
+  };
+  for (const m of x.matchAll(new RegExp(`\\b(?:linhas?|carreiras?|carreira\\(s\\))\\s*(?:n\\.?\\s*[ºo°]s?\\s*:?\\s*)?((?:${COD}\\b(?:\\s*\\([^)]{1,6}\\))?\\s*(?:,|\\be\\b|\\/|\\||[-–—](?=\\s*[A-Z]?\\d))?\\s*)+)`, 'gi'))) daLista(m[1], x.slice((m.index || 0) + m[0].length, (m.index || 0) + m[0].length + 20));
+  // STCP: «402 IDA … VOLTA», «701 | 702 | 703 | 5M . IDA», «904 - 905 . IDA», «201 | 208 | 501 . Fazem término» (o percurso de cada grupo de linhas)
+  const grupo = `(?:${COD}\\s*(?:\\||\\/|,|[-–—])\\s*)*${COD}`;
+  for (const m of x.matchAll(new RegExp(`\\b(${grupo})\\s*\\.?\\s+(?:IDA|VOLTA|CIRCULAR)\\b`, 'g'))) daLista(m[1], '');
+  // e a tabela da Carris: «Carreira. 708 . Percurso alterado … 709 . Funciona apenas entre …»
+  if (/\bIDA\b[\s\S]*\bVOLTA\b|\bCarreiras?\s*\.\s*\d{2,3}[A-Z]?\s*\./.test(x)) for (const m of x.matchAll(new RegExp(`(?<=[.:;]\\s{0,2})(${grupo})\\s*\\.\\s+(?=[A-ZÀ-Ú])`, 'g'))) daLista(m[1], '');
+  return [...out].slice(0, 60);
 }
 
 /** «Carreira nº: 045» não diz o que muda: «Alteração de percurso na carreira 45» */
@@ -459,8 +472,20 @@ export function descricaoLimpa(texto: string): string {
     .replace(/\s*←\s*Voltar à Lista\.?\s*$/i, '').trim().slice(0, 1500);
 }
 
-/** «a partir de 4 de janeiro» (uma mudança que fica), não «a partir das 20h00» */
-const RE_A_PARTIR_DE = /a partir d(?!as?\s+\d{1,2}\s*(?:h|:|horas))/;
+/** «a partir de 4 de janeiro» (uma mudança que fica), não «a partir das 20h00» nem «a partir da R. Belém, circulam via» (30/12/2026: cortes da
+ *  Carris de um só dia, 2, 5, 9 e 12 de dezembro, ficaram três meses na app por causa da rua) */
+const RE_A_PARTIR_DE = new RegExp(`\\ba partir d(?:e|o|a|os|as|est[ae]s?)?\\s+(?:de\\s+)?(?:(?:a\\s+|o\\s+)?(?:manha|tarde|noite|madrugada|inicio|principio|meados|final|fim)\\s+d[eoa]\\s+)?(?:proxim[oa]s?\\b|hoje\\b|amanha\\b|agora\\b|dias?\\b|(?:segunda|terca|quarta|quinta|sexta)\\b|[2-6]\\s*[aª.º]*\\s*-?\\s*feira|sabado\\b|domingo\\b|\\d{1,2}\\s+(?:de\\s+)?(?:${MESES_RE})\\b|\\d{1,2}[/.-]\\d{1,2}\\b|(?:${MESES_RE})\\b)`);
+const NUMEROS: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, doze: 12 };
+/** «até meados de dezembro», «até julho de 2027», «até ao final de janeiro»: o último dia provável */
+function fimPorMes(t: string, ref: DateTime): DateTime | null {
+  const m = new RegExp(`\\bate\\s+(?:(?:ao?|aos)\\s+)?(?:(inicios?|principios?|meados|fim|fins|final|finais)\\s+d[eo]\\s+(?:mes\\s+de\\s+)?)?(${MESES_RE})\\b(?:\\s+de\\s+(20\\d{2}))?`).exec(t);
+  if (!m) return null;
+  const dia = /^(?:inicio|principio)/.test(m[1] || '') ? 10 : m[1] === 'meados' ? 20 : 0;
+  let d = diaDe('1', m[2], m[3], ref);
+  if (!d) return null;
+  if (!m[3] && d.endOf('month') < ref) d = d.plus({ years: 1 });
+  return (dia ? d.set({ day: dia }) : d.endOf('month')).endOf('day');
+}
 export function avisoServicoOficial(site: SiteOperador, url: string, titulo: string, texto: string, publicada: string | null, agora: Date = new Date()): CentralAlert | null {
   const hoje = DateTime.fromJSDate(agora, { zone: 'Europe/Lisbon' });
   const tTit = semAc(titulo);
@@ -523,7 +548,8 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
   }
   if (!fim) fim = inicio.plus({ days: 21 }).endOf('day');
   // «a partir do dia 9 de novembro e com uma duração estimada de 2 semanas»
-  const dura = /(?:duracao|periodo) (?:estimad[oa]|previst[oa]|aproximad[oa])?\s*(?:de|:)?\s*(\d{1,2})\s*(semanas?|dias|meses|mes)\b/.exec(t);
+  const duraTexto = /(?:duracao|periodo|prazo) (?:estimad[oa]|previst[oa]|aproximad[oa]|maxim[oa])?\s*(?:de|:)?\s*(?:cerca de |aproximadamente )?(\d{1,2}|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|doze)\s*(semanas?|dias|meses|mes)\b/.exec(t);
+  const dura = duraTexto ? [duraTexto[0], String(NUMEROS[duraTexto[1]] ?? Number(duraTexto[1])), duraTexto[2]] : null;
   // «a partir do próximo dia 28» (sem mês): o dia 28 mais perto da publicação
   const semMes = !doTexto ? /a partir d[eo]\s+(?:proximo\s+)?dia\s+(\d{1,2})\b(?!\s*(?:de\s|\/|h))/.exec(t.slice(0, 1500)) : null;
   let desdeDia: DateTime | null = null;
@@ -534,7 +560,9 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
   }
   // vários dias soltos («nos dias 1, 5, 6, 8, 12, 13 de dezembro e 3 de janeiro»): o aviso vale até ao último.
   // A data de publicação não conta como dia do evento.
-  const diasEvento = datasCitadas.filter((d) => doTexto || !d.hasSame(pub, 'day'));
+  // A não ser que o aviso o diga («nos dias 24 e 31 de dezembro», publicado a 31): aí conta.
+  const dizODiaPub = new RegExp(`\\bdias?\\s+(?:\\d{1,2}\\s*(?:,|e|a)\\s*)*0?${pub.day}\\b(?:\\s*(?:,|e|a)\\s*\\d{1,2})*\\s+de\\s+${MESES[pub.month - 1]}\\b`).test(t);
+  const diasEvento = datasCitadas.filter((d) => doTexto || dizODiaPub || !d.hasSame(pub, 'day'));
   if (comHoras) {
     // já tem o início e o fim escritos
   } else if ((dura || desdeDia) && !intervalo) {
@@ -556,6 +584,8 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
   } else if (ultimaCitada && ultimaCitada.endOf('day') > fim) {
     fim = ultimaCitada.endOf('day');
   }
+  const ateMes = !comHoras && !intervalo && !dura ? fimPorMes(t.slice(0, 1500), pub) : null;
+  if (ateMes && ateMes > inicio) fim = ateMes;
   // horas num só dia: «entre as 22h00 e as 6h00 do dia seguinte», «das 9h às 17h», «a partir das 15h30»
   const hh = (h: string, m?: string) => ({ hour: Math.min(23, Number(h)), minute: Math.min(59, Number(m || 0)) });
   const corpo = t.slice(0, 1500);
@@ -581,7 +611,7 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
   const start = inicio.toUTC().toISO()!, end = fim.toUTC().toISO()!;
   return {
     id, external_id: id, tipo, título: tituloQueDiz(titulo, tipo), descrição: descricaoLimpa(texto),
-    operador: site.operador, linhas: linhasCitadas(`${titulo}. ${texto.slice(0, 1500)}`), paragens: [],
+    operador: site.operador, linhas: linhasCitadas(`${titulo}. ${texto.slice(0, 5000)}`), paragens: [],
     região: site.regiao, municípios: site.municipios,
     start_datetime: start, end_datetime: end, published_datetime: pub.toUTC().toISO() || start,
     source: FONTE_AVISOS_OPERADORES, source_url: url, last_update: agora.toISOString(),
@@ -665,7 +695,7 @@ export async function lerAvisosDosOperadores(agora: Date = new Date(), forcar = 
           const a = avisoDoSite(site, url, html, agora);
           if (!a) { if (eGreveQueAcabou(site, url, html, agora)) acabadas.push(url); continue; }
           if ('anulada' in a) anuladas.push({ operador: site.operador, dias: a.anulada, url });
-          else if (!avisos.some((x) => x.id === a.id)) avisos.push(a);
+          else if (!avisos.some((x) => x.id === a.id || (x.operador === a.operador && x.título === a.título && x.start_datetime === a.start_datetime && x.descrição === a.descrição))) avisos.push(a);
         } catch { /* um aviso que falha não estraga os outros */ }
       }
     });

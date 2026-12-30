@@ -1,4 +1,5 @@
 import { getDatabase } from './db/gtfsDatabase';
+import { aplicarJanelaAtual, lerJanelas } from './janelasAviso';
 import { avisosFestivos, FONTE_FESTIVOS, type RegraFestiva } from './festivosAvisos';
 import { estadoDoMetro, textoDeHtml } from './metroLisboaEstado';
 import { semVersaoCM } from './codigosCM';
@@ -1401,6 +1402,7 @@ async function ingestGrevesNoticias(): Promise<number> {
 // Re-evaluate statuses dynamically on every access
 function reevaluateAllAlertStatuses(): void {
   for (const [, alert] of centralState.alerts) {
+    aplicarJanelaAtual(alert, Date.now());
     alert.status = computeAlertStatus(alert.start_datetime, alert.end_datetime, alert.status === 'Cancelado');
   }
 }
@@ -1456,7 +1458,7 @@ async function sincronizarAlertas(): Promise<ResultadoSincronizacao> {
     comPrazo(FONTE_AVISOS_FIXOS, ingestFixos),
   ]);
   await comPrazo(FONTE_NOTICIAS, ingestGrevesNoticias);
-  for (const a of centralState.alerts.values()) completarDaImagem(a);
+  for (const a of centralState.alerts.values()) { completarDaImagem(a); lerJanelas(a); }
 
   reevaluateAllAlertStatuses();
   // fontes que falharam nesta leitura (só se conta a fonte de cada aviso: as que têm avisos ou erros)

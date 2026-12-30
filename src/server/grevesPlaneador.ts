@@ -177,6 +177,8 @@ export interface AvisoGreve {
   /** Aviso do dia a dia de algumas linhas (supressão, interrupção, desvio): só essas linhas, entre inicioMs e fimMs */
   linhasAfetadas?: string[];
   efeito?: 'suprimido' | 'desvio';
+  /** Só vale nestes períodos (ms), dentro de inicioMs–fimMs */
+  janelas?: Array<[number, number]>;
 }
 
 /** Código de linha para comparar avisos e partidas: maiúsculas, sem zeros à esquerda («072» = «72», «6f» = «6F») */
@@ -324,12 +326,14 @@ export function grevesDosAvisos(alertas: any[], agoraMs = Date.now()): AvisoGrev
     if (!a || a.tipo === 'greve' || a.plenario || (a.status !== 'Ativo' && a.status !== 'Futuro')) continue;
     const efeito = TIPOS_SUPRIMIDO.has(a.tipo) ? 'suprimido' : TIPOS_DESVIO.has(a.tipo) ? 'desvio' : null;
     const linhas = Array.isArray(a.linhas) ? [...new Set(a.linhas.map(codigoLinha).filter(Boolean))] as string[] : [];
-    if (!efeito || !linhas.length || (linhas.length > 30 && a.source !== FONTE_AVISOS_FIXOS) || /^Not[ií]cia/.test(String(a.source || ''))) continue;
-    const inicioMs = Date.parse(String(a.start_datetime || ''));
-    const fimMs = a.end_datetime ? Date.parse(String(a.end_datetime)) : NaN;
+    if (!efeito || !linhas.length || (linhas.length > 60 && a.source !== FONTE_AVISOS_FIXOS) || /^Not[ií]cia/.test(String(a.source || ''))) continue;
+    // aviso com horas em vários dias (janelasAviso.ts): valem todas as vezes, não só a que está a decorrer
+    const janelas = Array.isArray(a.janelas) && a.janelas.length ? (a.janelas as Array<[string, string]>).map(([x, y]) => [Date.parse(x), Date.parse(y)] as [number, number]) : null;
+    const inicioMs = janelas ? janelas[0][0] : Date.parse(String(a.start_datetime || ''));
+    const fimMs = janelas ? janelas[janelas.length - 1][1] : a.end_datetime ? Date.parse(String(a.end_datetime)) : NaN;
     // sem fim não se sabe até quando: fica na lista de avisos, mas não marca horários
-    if (!Number.isFinite(inicioMs) || !Number.isFinite(fimMs) || fimMs < agoraMs || fimMs - inicioMs > 62 * 24 * 3600_000) continue;
-    out.push({ operador: String(a.operador || ''), titulo: String(a.título || '').replace(/\s+/g, ' ').trim(), url: String(a.source_url || ''), inicioMs, fimMs, dias: [], linhasAfetadas: linhas, efeito });
+    if (!Number.isFinite(inicioMs) || !Number.isFinite(fimMs) || fimMs < agoraMs || (!janelas && fimMs - inicioMs > 62 * 24 * 3600_000)) continue;
+    out.push({ operador: String(a.operador || ''), titulo: String(a.título || '').replace(/\s+/g, ' ').trim(), url: String(a.source_url || ''), inicioMs, fimMs, dias: [], linhasAfetadas: linhas, efeito, ...(janelas ? { janelas } : {}) });
   }
   // avisos que dizem o que funciona primeiro (o «Estado das Linhas» pode dizer só «greve» na mesma altura); os avisos de
   // linhas no fim (uma greve manda)
@@ -369,7 +373,7 @@ export function greveDoTroco(feed: string, partidaMs: number, greves: AvisoGreve
     const g = METROS.has(feed) && !g0.efeito && !g0.plenario ? { ...g0, inicioMs: inicioParaMetros(g0.inicioMs) } : g0;
     // aviso de algumas linhas: só a linha do troço, nas horas do aviso (uma greve, se houver, manda)
     if (g.efeito) {
-      if (!deLinha && troco?.linha && g.linhasAfetadas?.includes(codigoLinha(troco.linha)) && partidaMs >= g.inicioMs && partidaMs < g.fimMs) {
+      if (!deLinha && troco?.linha && g.linhasAfetadas?.includes(codigoLinha(troco.linha)) && partidaMs >= g.inicioMs && partidaMs < g.fimMs && (!g.janelas || g.janelas.some(([x, y]) => partidaMs >= x && partidaMs < y))) {
         deLinha = { titulo: g.titulo, url: g.url, operador: g.operador, aviso: g.efeito };
       }
       continue;
