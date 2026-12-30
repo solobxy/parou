@@ -523,15 +523,24 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
   }
   if (!fim) fim = inicio.plus({ days: 21 }).endOf('day');
   // «a partir do dia 9 de novembro e com uma duração estimada de 2 semanas»
-  const dura = /duracao (?:estimada|prevista|aproximada)?\s*(?:de|:)?\s*(\d{1,2})\s*(semanas?|dias|meses|mes)\b/.exec(t);
+  const dura = /(?:duracao|periodo) (?:estimad[oa]|previst[oa]|aproximad[oa])?\s*(?:de|:)?\s*(\d{1,2})\s*(semanas?|dias|meses|mes)\b/.exec(t);
+  // «a partir do próximo dia 28» (sem mês): o dia 28 mais perto da publicação
+  const semMes = !doTexto ? /a partir d[eo]\s+(?:proximo\s+)?dia\s+(\d{1,2})\b(?!\s*(?:de\s|\/|h))/.exec(t.slice(0, 1500)) : null;
+  let desdeDia: DateTime | null = null;
+  if (semMes && Number(semMes[1]) >= 1 && Number(semMes[1]) <= 31) {
+    let d = pub.startOf('day').set({ day: Math.min(Number(semMes[1]), pub.daysInMonth || 28) });
+    if (pub.diff(d, 'days').days > 10) d = d.plus({ months: 1 });
+    desdeDia = d;
+  }
   // vários dias soltos («nos dias 1, 5, 6, 8, 12, 13 de dezembro e 3 de janeiro»): o aviso vale até ao último.
   // A data de publicação não conta como dia do evento.
   const diasEvento = datasCitadas.filter((d) => doTexto || !d.hasSame(pub, 'day'));
   if (comHoras) {
     // já tem o início e o fim escritos
-  } else if (dura && !intervalo) {
-    if (diasEvento.length) inicio = diasEvento[0].startOf('day');
-    fim = inicio.plus(dura[2].startsWith('sem') ? { weeks: +dura[1] } : dura[2].startsWith('dia') ? { days: +dura[1] } : { months: +dura[1] }).endOf('day');
+  } else if ((dura || desdeDia) && !intervalo) {
+    if (desdeDia) inicio = desdeDia;
+    else if (diasEvento.length) inicio = diasEvento[0].startOf('day');
+    fim = !dura ? inicio.plus({ days: 90 }).endOf('day') : inicio.plus(dura[2].startsWith('sem') ? { weeks: +dura[1] } : dura[2].startsWith('dia') ? { days: +dura[1] } : { months: +dura[1] }).endOf('day');
   } else if (intervalo) {
     // o intervalo manda; um dia solto depois dele («e no dia 12 de dezembro») ainda conta
     if (ultimaCitada && ultimaCitada > intervalo.ate) fim = ultimaCitada.plus({ days: 1 }).set({ hour: 6, minute: 0 });

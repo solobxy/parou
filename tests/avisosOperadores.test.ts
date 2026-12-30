@@ -170,3 +170,10 @@ test('mudanças que ficam: contam 90 dias; «duração estimada de 2 semanas» a
   assert.equal(avisoServicoOficial(st, 'https://x.pt/a', 'ALTERAÇÃO TEMPORÁRIA DE HORÁRIO LINHA 100', l100[0], l100[1], dia30), null);
   assert.equal(avisoServicoOficial(st, 'https://x.pt/a', 'NORMALIZAÇÃO DE PARAGEM - OBRAS - R. CONSTITUIÇÃO', 'A partir de 15 de dezembro a paragem volta ao sítio.', '2026-12-14T12:00:00Z', dia30), null);
 });
+
+test('Metro de Lisboa: «a partir do próximo dia 28… por um período estimado de 14 meses» começa a 28 e dura 14 meses', () => {
+  const a: any = avisoServicoOficial(site('Metro de Lisboa'), 'https://www.metrolisboa.pt/institucional/2026/12/28/obras/', 'Obras externas ao Metro obrigam ao encerramento do acesso norte da estação Campo Grande',
+    'O Metropolitano de Lisboa informa que, a partir do próximo dia 28, o acesso norte da estação Campo Grande será temporariamente encerrado, por um período estimado de 14 meses. Em dias de jogo, como o de 31 de dezembro, há sinalização.', '2026-12-28T10:16:22Z', dia30);
+  assert.deepEqual([hora(a.start_datetime), hora(a.end_datetime)], ['2026-12-28T00:00', '2028-02-28T23:59']);
+  assert.equal(a.status, 'Ativo', 'aparecia como «futuro» com o acesso já fechado');
+});
