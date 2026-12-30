@@ -32,7 +32,8 @@ test('a hora prevista de uma viagem numa paragem', () => {
   assert.equal(D.estadoNaParagem(v([[10, E0 + 60]]), 9, E0 + 86400), null, 'a viagem de amanhã não passou');
   assert.equal(D.estadoNaParagem(v([[10, E0 + 60]]), 10, E0 + 1500), null, '24 min adiantado: é o veículo na viagem errada');
   assert.equal(D.estadoNaParagem(v([[1, E0 + 300], [2, E0 + 400]]), 2, E0 + 400)?.tipo, 'horario', 'ainda não saiu e vem à tabela: não é uma medição');
-  assert.deepEqual(D.estadoNaParagem(v([[1, E0 + 60], [2, E0 + 400]]), 1, E0 + 300), { tipo: 'hora', epoch: E0 + 300, atrasoS: 0 }, 'na origem espera pela hora');
+  assert.equal(D.estadoNaParagem(v([[1, E0 + 60], [5, E0 + 400]]), 5, E0 + 700)?.tipo, 'horario', 'parado na origem não anda 5 min adiantado');
+  assert.equal(D.estadoNaParagem(v([[1, E0 + 60], [5, E0 + 400]]), 5, E0 + 100)?.tipo, 'hora', 'parado na origem mas já atrasado');
   assert.equal(D.estadoNaParagem(v([], { cancelada: true }), 1, E0)?.tipo, 'suprimida');
   assert.equal((D.estadoNaParagem(v([[4, E0 + 500], [5, E0 + 100]]), 5, E0 + 60) as any).epoch, E0 + 500, 'as horas não andam para trás');
 });
@@ -46,6 +47,10 @@ test('sem sinal: só numa linha que costuma dar, e só depois de o autocarro ter
   assert.equal(D.semSinal({ ...o, saidaDaOrigem: E0 - 120 }), false);
   assert.equal(D.semSinal({ ...o, linhaComSinal: D.linhaDaSinal('stcp', '603') }), false, 'a 603 nunca dá sinal');
   assert.equal(D.linhaDaSinal('stcp', '305', Date.now() + 27 * 3600_000), false);
+  // com a medição feita: a 605 deu sinal hoje uma vez mas quase nunca dá; a 205 dá quase sempre, mesmo sem nenhum neste momento
+  D.anotarLinhas('stcp', {}, ['605']);
+  D.definirCobertura('stcp', new Map([['605', 0.15], ['205', 0.8]]));
+  assert.deepEqual(['605', '205', '305'].map((l) => D.linhaDaSinal('stcp', l)), [false, true, true]);
 });
 
 test('paragem da UNIR: o atrasado continua na lista, o adiantado sai, o que não dá sinal vem marcado', { skip: s0 < 3600 * 2 || s0 > 3600 * 22 }, async () => {
@@ -77,4 +82,16 @@ test('paragem da UNIR: o atrasado continua na lista, o adiantado sai, o que não
   const { juntarPartidasUnir } = await import('../src/services/unirAmp');
   const [linha, hora, paragem] = r.ja_passaram![0].split('|');
   assert.deepEqual(juntarPartidasUnir([], [{ lineCode: linha, scheduledTime: hora, unirParagem: paragem }], r.ja_passaram), [], 'o horário da AMP não o volta a pôr');
+});
+
+test('cobertura de GPS medida pelo horário: uma linha sem leituras não conta como tendo sinal', { skip: s0 < 3600 * 2 || s0 > 3600 * 22 }, async () => {
+  const { registarAmostras } = await import('../src/server/atrasosMedidos');
+  const ontem = agora.minus({ days: 1 });
+  registarAmostras(Array.from({ length: 20 }, () => ({ feed: 'unirh', linha: 'unirh:8013', atrasoS: 60 })), ontem);
+  D.limparLinhasVistas();
+  const { medirCobertura } = await import('../src/server/coberturaGps');
+  await medirCobertura(agora);
+  assert.equal(D.linhaDaSinal('unir', '8013'), true);
+  D.anotarLinhas('unir', {}, ['9001']);
+  assert.equal(D.linhaDaSinal('unir', '9001'), false);
 });

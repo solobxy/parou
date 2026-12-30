@@ -46,13 +46,12 @@ export function estadoNaParagem(v: ViagemTub, seq: number, marcada: number): Est
   if (naParagem.saltada) return { tipo: 'suprimida' };
   const prevista = hora(naParagem);
   if (!prevista) return null;
-  let epoch = Math.max(prevista, anterior);
+  const epoch = Math.max(prevista, anterior);
   const atrasoS = epoch - marcada;
   if (atrasoS < -ADIANTO_MAXIMO_S || atrasoS > ATRASO_MAXIMO_S) return null;
-  // Na 1.ª paragem o autocarro espera pela hora de saída
-  if (primeira <= 1 && seq <= 1 && atrasoS < 0) epoch = marcada;
-  // Ainda não saiu da origem e vem à tabela: é o horário, não uma medição
-  if (primeira <= 1 && Math.abs(atrasoS) <= 30) return { tipo: 'horario' };
+  // Ainda não saiu da origem: não sai antes da hora (a previsão dava-o «5 min adiantado» por não contar com a espera), e à tabela
+  // é o horário, não uma medição
+  if (primeira <= 1 && atrasoS <= 30) return { tipo: 'horario' };
   return { tipo: 'hora', epoch: Math.round(epoch), atrasoS: Math.round(epoch - marcada), ...(v.veiculo ? { veiculo: v.veiculo } : {}) };
 }
 
@@ -67,7 +66,15 @@ export function anotarLinhas(feed: string, ficheiro: unknown, linhas: Iterable<s
   for (const l of linhas) if (l) linhasVistas.set(`${feed}|${l}`, agora);
   if (linhasVistas.size > 5000) for (const [k, t] of linhasVistas) if (agora - t > MEMORIA_LINHA_MS) linhasVistas.delete(k);
 }
+/** Parte das viagens de cada linha que aparece em direto (coberturaGps.ts) */
+const cobertura = new Map<string, Map<string, number>>();
+export function definirCobertura(feed: string, porLinha: Map<string, number>): void { cobertura.set(feed, porLinha); }
+export const COBERTURA_MINIMA = 0.2;
+
 export function linhaDaSinal(feed: string, linha: string, agora = Date.now()): boolean {
+  const c = cobertura.get(feed)?.get(linha);
+  if (c !== undefined) return c >= COBERTURA_MINIMA;
+  // Sem medição (servidor acabado de arrancar ou linha nova): vale o que se viu hoje
   const t = linhasVistas.get(`${feed}|${linha}`);
   return t !== undefined && agora - t < MEMORIA_LINHA_MS;
 }
@@ -81,4 +88,4 @@ export function semSinal(o: { noFicheiro: boolean; linhaComSinal: boolean; saida
 }
 
 /** Só para os testes */
-export function limparLinhasVistas(): void { linhasVistas.clear(); vistoDe.clear(); }
+export function limparLinhasVistas(): void { linhasVistas.clear(); vistoDe.clear(); cobertura.clear(); }

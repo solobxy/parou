@@ -62,6 +62,12 @@ function bd(): DatabaseSync {
   return b;
 }
 
+/** Leituras em direto de cada linha (route_id) nesse dia (aaaammdd) */
+export function amostrasPorLinha(feed: string, dia: string): Map<string, number> {
+  const r = bd().prepare('SELECT linha, SUM(n) AS n FROM atrasos WHERE dia = ? AND feed = ? GROUP BY linha').all(dia, feed) as Array<{ linha: string; n: number }>;
+  return new Map(r.map((x) => [String(x.linha), Number(x.n)]));
+}
+
 export interface Amostra { feed: string; linha: string; atrasoS: number }
 
 /** Junta amostras (no instante `quando`) às contagens */

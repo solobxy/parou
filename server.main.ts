@@ -50,6 +50,7 @@ import { eAliasAntigoVazio } from './src/server/coverageService';
 import { iniciarMoradas } from './src/server/moradasDescarga';
 import { iniciarDadosProntos, getEstadoDadosProntos, isDadosProntosPronto, atualizarDados, getManifestFeedsMap, zonaDoPonto } from './src/server/dadosProntos';
 import { iniciarMedicaoAtrasos } from './src/server/atrasosMedidos';
+import { iniciarCoberturaGps } from './src/server/coberturaGps';
 import { iniciarArquivoHorarios } from './src/server/horariosArquivo';
 import { iniciarRelatorios } from './src/server/relatorios';
 import {
@@ -2539,6 +2540,7 @@ iniciarDadosProntos();
 iniciarMoradas();
 // Atrasos reais dos autocarros (de 5 em 5 min): dão a janela do "pode ainda não ter passado" a cada operador
 iniciarMedicaoAtrasos();
+iniciarCoberturaGps();
 // Horários de cada dia guardados para sempre (viagens por linha) e relatórios de cada período guardados às 05:30
 iniciarArquivoHorarios();
 iniciarRelatorios();

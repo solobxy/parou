@@ -16,7 +16,7 @@ import { DateTime } from 'luxon';
 import type { Indice } from './planeadorIndice';
 import { lerHoraDoFicheiro, lerViagensTub, viagensTub, type ViagemTub } from './tubTempoReal';
 import { registerCacheClearCallback } from './db/gtfsDatabase';
-import { comPosicao, redeStcp } from './stcpViagens';
+import { comPosicao, redeStcp, type RedeStcp } from './stcpViagens';
 
 /** Previsões em GTFS-Realtime da Carris Metropolitana (plataforma GO da TML; sem chave) */
 export const URL_PREVISOES_CM = 'https://go.tmlmobilidade.pt/hub/api/v1/LA3SO/eta/gtfs.pb';
@@ -93,7 +93,7 @@ export async function viagensUnir(maxEsperaMs = 1500): Promise<{ viagens: Map<st
 
 let tub: Fonte | null = null;
 let stcp: Fonte | null = null;
-let stcpDe: unknown = null;
+let stcpDe: RedeStcp | null = null;
 
 /**
  * Atualiza as previsões e espera por elas até `maxEsperaMs` (só se não houver nenhumas de há menos de 1 min: aí usa-se o
@@ -125,6 +125,13 @@ export async function atualizarTempoReal(maxEsperaMs = 800): Promise<void> {
   let t: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([Promise.all(espera), new Promise<void>((r) => { t = setTimeout(r, maxEsperaMs); })]);
   if (t) clearTimeout(t);
+}
+
+/** O operador tem esta viagem no ficheiro em direto? null = sem ficheiro recente (não se sabe) */
+export function viagemNoFicheiro(feed: string, tripId: string): boolean | null {
+  if (feed === 'unirh') { const f = fontesTml[1].dados; return f && idade(f) <= IDADE_MAXIMA_S ? f.viagens.has(tripId.replace(/^unirh:/, '')) : null; }
+  if (feed === 'stcp') return stcpDe && idade(stcpDe) <= IDADE_MAXIMA_S ? stcpDe.viagens.has(tripId.replace(/^stcp:/, '')) : null;
+  return null;
 }
 
 /** Atrasos de um padrão: viagem (posição no padrão) -> atraso em segundos em cada paragem (ou NAO) */
@@ -218,6 +225,8 @@ export function atrasosDaViagem(ix: Indice, p: number, t: number, v: ViagemTub, 
   }
   if (!marcas.size) return null;
   const primeira = Math.min(...marcas.keys());
+  // Ainda na 1.ª paragem: o autocarro não sai antes da hora, por isso não vem adiantado
+  if (primeira === 0) for (const m of marcas.values()) if (m.d !== null && m.d < 0) m.d = 0;
   let atual: number | null = null;
   let conhecida = false;
   // As horas previstas nunca andam para trás ao longo da viagem: a TML às vezes dá a uma paragem mais à frente uma hora antes da
