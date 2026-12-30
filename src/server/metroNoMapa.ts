@@ -6,6 +6,7 @@ import { corDaLinha } from '../data/coresOperadores';
 import { tintaSobre } from './posicaoValida';
 import { descodificarPolilinha } from '../utils/caminho';
 import { prepararCaminho, projetar, type Caminho } from '../utils/trajetoNoCaminho';
+import { fimDaGreveMs, inicioParaMetros } from './grevesPlaneador';
 import type { CentralAlert } from '../types/alerts';
 import type { PadraoMetro, RespostaMetroNoMapa } from '../types/metroNoMapa';
 
@@ -24,10 +25,11 @@ const TIPOS_QUE_PARAM = new Set(['greve', 'interrupção', 'atraso significativo
 export function linhasComProblemas(avisos: CentralAlert[], agora: number): Set<string> {
   const s = new Set<string>();
   for (const a of avisos) {
-    if (!/metro do porto/i.test(a.operador || '') || !TIPOS_QUE_PARAM.has(a.tipo) || a.status === 'Cancelado' || a.status === 'Terminado') continue;
+    if (!/metro do porto/i.test(a.operador || '') || !TIPOS_QUE_PARAM.has(a.tipo) || a.status === 'Cancelado' || (a.status === 'Terminado' && (a.tipo !== 'greve' || a.encerrada_por))) continue;
     const vespera = a.vespera_desde ? Date.parse(a.vespera_desde) : NaN;
-    const ini = Math.min(Date.parse(a.start_datetime), Number.isFinite(vespera) ? vespera : Infinity);
-    const fim = a.end_datetime ? Date.parse(a.end_datetime) : Infinity;
+    const comeca = Date.parse(a.start_datetime);
+    const ini = Math.min(a.tipo === 'greve' ? inicioParaMetros(comeca) : comeca, Number.isFinite(vespera) ? vespera : Infinity);
+    const fim = a.end_datetime ? (a.tipo === 'greve' ? fimDaGreveMs(Date.parse(a.end_datetime)) : Date.parse(a.end_datetime)) : Infinity;
     if (!(ini <= agora && agora <= fim)) continue;
     const letras = (a.linhas || []).map((l) => /\b(BX|[A-H])\b/.exec(String(l).toUpperCase().replace(/^LINHA\s+/, ''))?.[1]).filter((x): x is string => Boolean(x));
     if (a.tipo === 'greve' || !letras.length) s.add('*');

@@ -261,6 +261,11 @@ export function avisoDoSite(site: SiteOperador, url: string, html: string, agora
   if (RE_PLENARIO.test(semAcentosP(a.titulo)) && !/\bgreve/i.test(a.titulo)) {
     return avisoPlenarioOficial({ operador: site.operador, regiao: site.regiao, municipios: site.municipios, titulo: a.titulo, texto, publicada: a.publicada, url, fonte: FONTE_AVISOS_OPERADORES }, agora);
   }
+  // «Horários», «Tarifário»: páginas fixas do site que repetem um excerto do aviso da greve ao lado. Não são o aviso (a 1/1/2027 a
+  // página «Horários» do Metro Sul do Tejo punha a greve outra vez a decorrer depois de ela acabar)
+  const t0 = semAc(a.titulo);
+  if (/^(?:horarios?|tarif[a-z]+|precos?|bilhetes?|titulos?|contact[a-z]+|linhas?|mapas?|rede|percursos?|faqs?|perguntas frequentes|quem somos|sobre nos|servicos|informac(?:ao|oes)|apoio ao cliente|viajar)\b.{0,20}$/.test(t0.trim()) && !/greve|paralisa|minimos/.test(t0)
+    && /\bgreve|paralisac/.test(semAc(texto))) return null;
   const greve = avisoGreveOficial({ operador: site.operador, regiao: site.regiao, municipios: site.municipios, titulo: a.titulo, texto, publicada: a.publicada || agora.toISOString(),
     semData: !a.publicada, url, fonte: FONTE_AVISOS_OPERADORES }, agora);
   if (greve || /\bgreve|paralisa|pre-?aviso/.test(semAc(a.titulo))) return greve;
@@ -434,6 +439,15 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
   };
 }
 
+/** A página é o aviso de uma greve que já passou: lida à data em que saiu, dava o aviso */
+export function eGreveQueAcabou(site: SiteOperador, url: string, html: string, agora: Date): boolean {
+  const publicada = artigoGenerico(html)?.publicada;
+  const quando = publicada ? Date.parse(publicada) : NaN;
+  if (!Number.isFinite(quando) || quando > agora.getTime()) return false;
+  const a = avisoDoSite(site, url, html, new Date(quando + 60_000));
+  return Boolean(a && 'tipo' in a && a.tipo === 'greve');
+}
+
 const UA = { 'User-Agent': 'PAROU.PT/AlertCenter/2.0 (+https://parou.pt)' };
 const cache = new Map<string, { quando: number; html: string | null }>();
 async function pagina(url: string, validadeMs: number): Promise<string | null> {
@@ -457,8 +471,9 @@ let ultimaLeitura = 0;
  * Lê os sites dos operadores (no máximo de 10 em 10 min). Devolve os avisos de greve, as greves anuladas e os operadores cujo
  * site não respondeu (para os erros das fontes).
  */
-/** Operador cuja página de avisos respondeu: as ligações que lá estavam e as páginas de aviso que se leram bem */
-export interface LeituraOperador { operador: string; ligacoes: string[]; lidas: string[] }
+/** Operador cuja página de avisos respondeu: as ligações que lá estavam, as páginas de aviso que se leram bem e, dessas, as de
+ *  greves que já acabaram (o aviso continua no site, mas já não vale) */
+export interface LeituraOperador { operador: string; ligacoes: string[]; lidas: string[]; acabadas?: string[] }
 export async function lerAvisosDosOperadores(agora: Date = new Date(), forcar = false): Promise<{ avisos: CentralAlert[]; anuladas: Array<{ operador: string; dias: string[]; url?: string }>; falhas: string[]; lidos: LeituraOperador[] } | null> {
   if (!forcar && Date.now() - ultimaLeitura < 10 * 60_000) return null;
   ultimaLeitura = Date.now();
@@ -485,7 +500,8 @@ export async function lerAvisosDosOperadores(agora: Date = new Date(), forcar = 
     }
     const ligacoes = ligacoesDasPaginas(lidasPaginas);
     const lidas: string[] = [];
-    lidos.push({ operador: site.operador, ligacoes, lidas });
+    const acabadas: string[] = [];
+    lidos.push({ operador: site.operador, ligacoes, lidas, acabadas });
     const fila = [...ligacoes];
     const trabalhadores = Array.from({ length: Math.min(4, fila.length) }, async () => {
       while (fila.length) {
@@ -496,7 +512,7 @@ export async function lerAvisosDosOperadores(agora: Date = new Date(), forcar = 
           if (!html) continue;
           lidas.push(url);
           const a = avisoDoSite(site, url, html, agora);
-          if (!a) continue;
+          if (!a) { if (eGreveQueAcabou(site, url, html, agora)) acabadas.push(url); continue; }
           if ('anulada' in a) anuladas.push({ operador: site.operador, dias: a.anulada, url });
           else if (!avisos.some((x) => x.id === a.id)) avisos.push(a);
         } catch { /* um aviso que falha não estraga os outros */ }

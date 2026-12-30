@@ -11,7 +11,7 @@
 // =====================================================================================
 import { DateTime } from 'luxon';
 import type { AvisoGreve } from './grevesPlaneador';
-import { greveDoTroco } from './grevesPlaneador';
+import { fimDaGreveMs, greveDoTroco } from './grevesPlaneador';
 import { diaDeServico, servicoDoDia } from './greveServico';
 import { viagemNomes, estacoesEntre, mesmaEstacao, chaveEstacao } from './grevesEstacoes';
 import type { GreveTroco } from '../types/perto';
@@ -174,7 +174,7 @@ function greveDoTrocoDaPartida(db: any, p: PartidaParaGreve, greves: AvisoGreve[
 export function grevesDoIntervalo(greves: AvisoGreve[], iniMs: number, fimMs: number): AvisoGreve[] {
   return greves.filter((g) => {
     const comeca = Math.min(g.inicioMs, g.vesperaMs ?? Infinity);
-    const acaba = Number.isFinite(g.fimMs) ? g.fimMs : DateTime.fromMillis(g.inicioMs, { zone: 'Europe/Lisbon' }).endOf('day').toMillis();
+    const acaba = Number.isFinite(g.fimMs) ? fimDaGreveMs(g.fimMs) : DateTime.fromMillis(g.inicioMs, { zone: 'Europe/Lisbon' }).endOf('day').toMillis();
     const ultimoDia = g.dias.length ? DateTime.fromISO(g.dias.slice().sort().pop()!, { zone: 'Europe/Lisbon' }).endOf('day').toMillis() : 0;
     return comeca <= fimMs && Math.max(acaba, ultimoDia) >= iniMs;
   });

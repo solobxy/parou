@@ -462,8 +462,11 @@ export function horaFimEscrita(texto: string, publicada: DateTime): DateTime | n
   const t = semAcentos(corrigirTypoPassagemDeAno(texto, publicada));
   const base = publicada.setZone(ZONA);
   let melhor: DateTime | null = null;
-  const re = new RegExp(`\\b(?:ate(?:\\s+as|\\s+a)?|(?:e|a)\\s+as)\\s+(\\d{1,2})h(\\d{2})?\\s+(?:de\\s+|do\\s+)?(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MESES.join('|')})(?:\\s+de\\s+(\\d{4}))?`, 'g');
-  for (const m of t.matchAll(re)) {
+  const re = new RegExp(`\\b(?:ate(?:\\s+as|\\s+a)?|(?:e|a)\\s+as)\\s+(\\d{1,2})h(\\d{2})?,?\\s+(?:de\\s+|do\\s+)?(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MESES.join('|')})(?:\\s+de\\s+(\\d{4}))?`, 'g');
+  // «das 19h de 31 de dezembro às 2h de 1 de janeiro» (sem «até»: sozinho, «às 4h de 31 de dezembro» podia ser o princípio)
+  const dia = `(?:de\\s+|do\\s+)?(?:dia\\s+)?\\d{1,2}(?:\\s+de\\s+(?:${MESES.join('|')}))?`;
+  const re2 = new RegExp(`\\bdas\\s+\\d{1,2}h(?:\\d{2})?\\s+${dia},?\\s+as\\s+(\\d{1,2})h(\\d{2})?,?\\s+(?:de\\s+|do\\s+)?(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MESES.join('|')})(?:\\s+de\\s+(\\d{4}))?`, 'g');
+  for (const m of [...t.matchAll(re), ...t.matchAll(re2)]) {
     let d = DateTime.fromObject({ year: m[5] ? Number(m[5]) : base.year, month: MESES.indexOf(m[4]) + 1, day: Number(m[3]), hour: Number(m[1]) % 24, minute: Number(m[2] || 0) }, { zone: ZONA });
     if (!m[5] && d.isValid && d < base.minus({ months: 6 })) d = d.plus({ years: 1 });
     if (d.isValid && (!melhor || d > melhor)) melhor = d;
@@ -957,7 +960,6 @@ export function avisoGreveOficial(o: { operador: string; regiao: string; municip
   }
   if (!dias.length) return null;
   const primeiro = dias[0], fim = dias[dias.length - 1].endOf('day');
-  if (fim.toMillis() < agora.getTime()) return null;
   const desde = inicioNaVespera(texto, primeiro, publicada);
   const fimV = desde ? fimNaVespera(texto, primeiro, publicada) : null;
   const servico = servicoNaGreve(texto, publicada);
@@ -973,6 +975,9 @@ export function avisoGreveOficial(o: { operador: string; regiao: string; municip
     const janela = janelaHorariaNoDia(texto, primeiro);
     if (janela) { start = janela.inicio.toUTC().toISO()!; end = janela.fim.toUTC().toISO()!; }
   }
+  // «até às 02h00, de dia 1 de janeiro»: a greve do dia 31 só acaba na madrugada seguinte
+  const naMadrugada = horaFimEscrita(texto, publicada);
+  if (naMadrugada && naMadrugada.hour <= 6 && naMadrugada.hasSame(fim.plus({ days: 1 }), 'day') && end === fim.toUTC().toISO()) end = naMadrugada.toUTC().toISO()!;
   const fimCedo = horaFimAntecipado(texto, publicada);
   if (fimCedo && Date.parse(end) > fimCedo.toMillis() && fimCedo.toMillis() >= Date.parse(start)) end = fimCedo.toUTC().toISO()!;
   if (Date.parse(end) < agora.getTime()) return null;

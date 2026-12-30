@@ -1231,6 +1231,13 @@ async function ingestTubAlerts(): Promise<number> {
   }
 }
 
+/** Greve oficial que acabou (ou está nas últimas horas e o aviso já é lido como passado): guarda-se até 5 dias depois do fim */
+export function greveAcabada(a: Pick<CentralAlert, 'end_datetime' | 'start_datetime' | 'source_url'>, acabadas: string[], agoraMs: number): boolean {
+  const fim = Date.parse(a.end_datetime || '');
+  if (!Number.isFinite(fim) || agoraMs - fim > 5 * 86_400_000) return false;
+  return fim <= agoraMs || acabadas.includes(String(a.source_url || ''));
+}
+
 // Avisos de greve nos sites dos operadores do país todo e das ilhas (avisosOperadores.ts), de 10 em 10 minutos
 async function ingestAvisosOperadores(): Promise<number> {
   const r = await lerAvisosDosOperadores();
@@ -1242,6 +1249,8 @@ async function ingestAvisosOperadores(): Promise<number> {
     const key = `${FONTE_AVISOS_OPERADORES}:${a.external_id}`;
     const existing = centralState.alerts.get(key);
     if (existing?.status === 'Cancelado') continue;
+    // a greve já acabou pelo aviso dela: outra página do site que a cite não a põe a decorrer outra vez
+    if (existing && a.tipo === 'greve' && existing.source_url !== a.source_url && existing.end_datetime && Date.parse(existing.end_datetime) <= Date.now()) continue;
     a.content_hash = generateContentHash(a.título, a.descrição, a.start_datetime, a.end_datetime);
     if (existing && existing.content_hash === a.content_hash) { atualizarLeituraDaGreve(existing, a); continue; }
     centralState.alerts.set(key, a);
@@ -1256,6 +1265,9 @@ async function ingestAvisosOperadores(): Promise<number> {
     if (!chave.startsWith(`${FONTE_AVISOS_OPERADORES}:`) || produzidos.has(chave)) continue;
     const l = lidos.get(normOperador(a.operador));
     if (!l) continue;
+    // uma greve que já passou fica guardada como «Terminada» durante uns dias: é ela que impede as notícias, que muitas vezes só
+    // dizem «31 de dezembro e 1 de janeiro», de a porem outra vez a decorrer (Metro de Lisboa e Metro Sul do Tejo, ensaio de 30/12/2026)
+    if (a.tipo === 'greve' && greveAcabada(a, l.acabadas || [], Date.now())) continue;
     if (!l.ligacoes.includes(a.source_url) || l.lidas.includes(a.source_url)) centralState.alerts.delete(chave);
   }
   // greve desconvocada no site do operador: a desse dia deixa de contar (de qualquer fonte)

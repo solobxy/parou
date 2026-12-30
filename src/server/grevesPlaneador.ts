@@ -291,17 +291,28 @@ function greveDeOutro(operador: string, titulo: string): boolean {
   return Boolean(meu && dito && meu !== dito);
 }
 
+/**
+ * Fim de uma greve para quem viaja: «até 1 de janeiro» (23h59) inclui a noite desse dia de serviço, até às 3h. Às 0h20 os metros dessa
+ * noite continuam sem andar, mesmo que o aviso já esteja «Terminado».
+ */
+export function fimDaGreveMs(fimMs: number): number {
+  const l = DateTime.fromMillis(fimMs, { zone: 'Europe/Lisbon' });
+  return l.isValid && l.hour === 23 && l.minute === 59 ? l.plus({ hours: 3 }).toMillis() : fimMs;
+}
+const naUltimaNoite = (a: any, agoraMs: number) => a?.tipo === 'greve' && a.status === 'Terminado' && !a.encerrada_por && !a.sem_confirmacao
+  && agoraMs < fimDaGreveMs(Date.parse(String(a.end_datetime || '')));
+
 /** Avisos oficiais de greve ainda a valer (ativos ou futuros) */
 export function grevesDosAvisos(alertas: any[], agoraMs = Date.now()): AvisoGreve[] {
   const out: AvisoGreve[] = [];
   for (const a of alertas || []) {
-    if (!a || (a.tipo !== 'greve' && !a.plenario) || (a.status !== 'Ativo' && a.status !== 'Futuro')) continue;
+    if (!a || (a.tipo !== 'greve' && !a.plenario) || (a.status !== 'Ativo' && a.status !== 'Futuro' && !naUltimaNoite(a, agoraMs))) continue;
     const inicioMs = Date.parse(String(a.start_datetime || ''));
     const fimMs = a.end_datetime ? Date.parse(String(a.end_datetime)) : NaN;
     if (!Number.isFinite(inicioMs)) continue;
     const dias = Array.isArray(a.dias_perturbacao) ? a.dias_perturbacao.map(String) : [];
     const ultimoDia = dias.length ? DateTime.fromISO(dias.slice().sort().pop()!, { zone: 'Europe/Lisbon' }).endOf('day').toMillis() : NaN;
-    const acaba = Math.max(Number.isFinite(fimMs) ? fimMs : inicioMs + 30 * 3600_000, Number.isFinite(ultimoDia) ? ultimoDia : 0);
+    const acaba = Math.max(Number.isFinite(fimMs) ? fimDaGreveMs(fimMs) : inicioMs + 30 * 3600_000, Number.isFinite(ultimoDia) ? ultimoDia : 0);
     if (acaba < agoraMs) continue;
     // a Carris Metropolitana avisa da greve do Metro Sul do Tejo: os autocarros dela não estão em greve (25/12/2026)
     if (a.tipo === 'greve' && greveDeOutro(String(a.operador || ''), String(a.título || ''))) continue;
@@ -336,6 +347,16 @@ function minimoDaCp(g: AvisoGreve, partidaMs: number, viagem?: string): boolean 
   return dias.some((d) => lista[d].includes(n));
 }
 
+const METROS = new Set(['metro_porto', 'metro_lisboa', 'mts']);
+/**
+ * Quando a greve começa para os metros: «greve a 31 de dezembro», sem hora, é do dia de serviço. Os últimos metros da noite de 30, que
+ * passam depois da meia-noite, ainda andam (se o operador fechar mais cedo na véspera di-lo no aviso: vespera_fim).
+ */
+export function inicioParaMetros(inicioMs: number): number {
+  const l = DateTime.fromMillis(inicioMs, { zone: 'Europe/Lisbon' });
+  return l.hour === 0 && l.minute === 0 ? l.set({ hour: 3 }).toMillis() : inicioMs;
+}
+
 /** Greve que afeta um troço (operador da app e hora de partida), ou undefined */
 export function greveDoTroco(feed: string, partidaMs: number, greves: AvisoGreve[], troco?: TrocoParaGreve): GreveTroco | undefined {
   const nomes = nomesDoOperador(feed);
@@ -343,8 +364,9 @@ export function greveDoTroco(feed: string, partidaMs: number, greves: AvisoGreve
   const dia = DateTime.fromMillis(partidaMs, { zone: 'Europe/Lisbon' }).toISODate();
   let previsto: GreveTroco | undefined;
   let deLinha: GreveTroco | undefined;
-  for (const g of greves) {
-    if (!nomes.includes(norm(g.operador))) continue;
+  for (const g0 of greves) {
+    if (!nomes.includes(norm(g0.operador))) continue;
+    const g = METROS.has(feed) && !g0.efeito && !g0.plenario ? { ...g0, inicioMs: inicioParaMetros(g0.inicioMs) } : g0;
     // aviso de algumas linhas: só a linha do troço, nas horas do aviso (uma greve, se houver, manda)
     if (g.efeito) {
       if (!deLinha && troco?.linha && g.linhasAfetadas?.includes(codigoLinha(troco.linha)) && partidaMs >= g.inicioMs && partidaMs < g.fimMs) {
@@ -360,8 +382,7 @@ export function greveDoTroco(feed: string, partidaMs: number, greves: AvisoGreve
     // sem fim indicado: vale até ao fim do dia em que começa (como na página das greves)
     let fim = Number.isFinite(g.fimMs) ? g.fimMs : DateTime.fromMillis(g.inicioMs, { zone: 'Europe/Lisbon' }).endOf('day').toMillis();
     // greve até ao fim do dia: as viagens depois da meia-noite (até às 3h) ainda são do serviço desse dia
-    const fimL = DateTime.fromMillis(fim, { zone: 'Europe/Lisbon' });
-    if (fimL.hour === 23 && fimL.minute === 59) fim = fimL.plus({ hours: 3 }).toMillis();
+    fim = fimDaGreveMs(fim);
     // CP com dias por serviço: cada comboio só tem greve nos dias do seu serviço (ou nos dias de todos)
     if (g.diasPorServico && partidaMs >= g.inicioMs && partidaMs <= fim) {
       const l = DateTime.fromMillis(partidaMs, { zone: 'Europe/Lisbon' });

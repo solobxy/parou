@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avisoGreveOficial, grevesDasNoticias } from '../src/server/grevesNoticias';
+import { horaFimEscrita } from '../src/server/grevesNoticias';
 import { grevesDosAvisos, greveDoTroco, diasDaCp } from '../src/server/grevesPlaneador';
+import { avisoDoSite, eGreveQueAcabou } from '../src/server/avisosOperadores';
+import { greveAcabada } from '../src/server/centralAlertsEngine';
+import { DateTime } from 'luxon';
 
 // Textos verdadeiros de dezembro de 2026 (auditoria de 22/12)
 const MTS = 'A MTS recebeu um pré-aviso de greve, convocada pelo Sindicato Nacional dos Maquinistas dos Caminhos de Ferro Portugueses, para o período compreendido entre as 04h00 do dia 22 de dezembro de 2026 e as 08h00 do dia 1 de janeiro de 2027. A greve abrange a prestação de todo e qualquer trabalho nos seguintes períodos: . Das 04h00 do dia 22 de dezembro às 04h00 do dia 24 de dezembro;. Das 19h00 do dia 24 de dezembro às 08h00 do dia 25 de dezembro;. Das 20h00 do dia 31 de dezembro às 08h00 do dia 1 de janeiro de 2027. A MTS informa que poderão ocorrer fortes perturbações na circulação, com possíveis constrangimentos e alterações ao serviço ao longo deste período. Entre as 04h00 e as 19h00 do dia 24 de dezembro e, entre as 08h00 do dia 25 de dezembro e as 20h00 do dia 31 de dezembro, a greve abrange as duas últimas horas do período de trabalho. No âmbito dos serviços mínimos decretados, nos dias 22, 23, 28, 29 e 30 de dezembro será assegurada a circulação na Linha 3 (Cacilhas/Universidade) entre as 07h00 e as 09h00 e entre as 17h00 e as 19h00.';
@@ -290,4 +294,43 @@ test('outras maneiras de dizer que o serviço acaba mais cedo na véspera', () =
     ['No dia 30 de dezembro, o serviço termina às 22h30.', '22:30'], ['As últimas partidas de 30 de dezembro serão às 21h00.', '21:00'],
     ['O serviço fecha a 30 de dezembro pelas 23 horas.', '23:00'], ['A exploração encerra hoje, dia 30 de dezembro, cerca das 22:15.', '22:15'],
   ]) assert.equal(ml(`${frase} Greve no Metro de Lisboa a 31 de dezembro.`).vespera_fim, `2026-12-30T${fim}:00.000Z`, frase);
+});
+
+const SITE_ML: any = { operador: 'Metro de Lisboa', regiao: 'Área Metropolitana de Lisboa', municipios: ['Lisboa'], paginas: [] };
+const SITE_MTS: any = { operador: 'Metro Sul do Tejo', regiao: '', municipios: [], paginas: [] };
+const pagina = (titulo: string, texto: string, data: string) => `<html><head><title>${titulo}</title><meta property="article:published_time" content="${data}"></head><body><article><h1>${titulo}</h1><p>${texto}</p></article></body></html>`;
+
+test('a greve do Metro de Lisboa acaba às 2h de 1 de janeiro, e o aviso não a faz voltar nem a apaga', () => {
+  assert.equal(ml(ML).end_datetime, '2027-01-01T02:00:00.000Z');
+  const html = pagina('Serviço mínimos | Greve | 31 de dezembro', ML, '2026-12-29T11:44:05+00:00'), url = 'https://www.metrolisboa.pt/2026/12/29/x/';
+  const as = (s: string) => new Date(`${s}:00Z`);
+  // às 0h30 ainda decorre (as estações abertas são até às 2h); de manhã já não
+  assert.equal((avisoDoSite(SITE_ML, url, html, as('2027-01-01T00:30')) as any)?.status, 'Ativo');
+  assert.equal(avisoDoSite(SITE_ML, url, html, as('2027-01-01T06:40')), null);
+  assert.equal(eGreveQueAcabou(SITE_ML, url, html, as('2027-01-01T06:40')), true);
+  const a = { start_datetime: '2026-12-31T00:00:00.000Z', end_datetime: '2027-01-01T02:00:00.000Z', source_url: url };
+  assert.equal(greveAcabada(a, [url], lx('2027-01-01T06:40')), true, 'fica guardada: cala as notícias que só dizem os dias');
+  assert.equal(greveAcabada(a, [], lx('2027-01-08T06:40')), false, 'uma semana depois sai');
+  assert.equal(greveAcabada(a, [], lx('2026-12-30T12:00')), false, 'antes da greve, um aviso que deixou de o ser sai');
+});
+
+test('página fixa «Horários» com o excerto do aviso da greve não é um aviso', () => {
+  assert.equal(avisoDoSite(SITE_MTS, 'https://www.mts.pt/horarios/', pagina('Horários', MTS, '2026-12-17T14:54:31+00:00'), agora), null);
+  assert.equal((avisoDoSite(SITE_MTS, 'https://www.mts.pt/pre-aviso/', pagina('Pré-Aviso de Greve de 22 de Dezembro a 1 de Janeiro', MTS, '2026-12-17T14:54:31+00:00'), agora) as any)?.tipo, 'greve');
+});
+
+test('hora de fim: «das 19h de 31 de dezembro às 2h de 1 de janeiro», mas não «começa às 4h de 31 de dezembro»', () => {
+  const pub = DateTime.fromISO('2026-12-29T12:00:00Z', { zone: 'utc' });
+  assert.equal(horaFimEscrita('Metro de Lisboa vai funcionar das 19h de 31 de dezembro às 2h de 1 de janeiro', pub)?.toUTC().toISO(), '2027-01-01T02:00:00.000Z');
+  assert.equal(horaFimEscrita('A greve começa às 4h de 31 de dezembro', pub), null);
+});
+
+test('metros: os da noite de 30 que passam depois da meia-noite não são da greve de 31', () => {
+  const g = grevesDosAvisos([{ tipo: 'greve', status: 'Futuro', operador: 'Metro do Porto', 'título': 'Metro condicionado', source_url: 'x', start_datetime: '2026-12-31T00:00:00.000Z', end_datetime: '2027-01-01T23:59:59.999Z', servico_na_greve: { linhas: ['amarela'], trocos: [], porDia: { '2026-12-31': { horas: [360, 1080] } } } }], lx('2026-12-30T16:00'));
+  assert.equal(greveDoTroco('metro_porto', lx('2026-12-31T00:42'), g, { linha: 'E' }), undefined);
+  assert.equal(greveDoTroco('metro_porto', lx('2026-12-31T06:06'), g, { linha: 'E' })?.semServico, true);
+  assert.equal(greveDoTroco('metro_porto', lx('2027-01-02T00:42'), g, { linha: 'E' })?.semServico, true, 'a noite de 1 para 2 ainda é do dia 1');
+  // já depois da meia-noite, com o aviso «Terminado», continua a valer até às 3h; de manhã não, e uma greve desconvocada nunca
+  const depois = (extra: any, agoraIso: string) => grevesDosAvisos([{ tipo: 'greve', status: 'Terminado', operador: 'Metro do Porto', 'título': 'x', source_url: 'x', start_datetime: '2026-12-31T00:00:00.000Z', end_datetime: '2027-01-01T23:59:59.999Z', ...extra }], lx(agoraIso)).length;
+  assert.deepEqual([depois({}, '2027-01-02T00:20'), depois({}, '2027-01-02T03:10'), depois({ encerrada_por: 'y' }, '2027-01-02T00:20')], [1, 0, 0]);
 });
