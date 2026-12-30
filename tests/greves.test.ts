@@ -67,6 +67,7 @@ test('greve anunciada por outro operador: fica com o nome de quem faz greve', as
   assert.equal(operadorDoAviso({ operador: 'Carris Metropolitana', título: 'Aviso Geral: Greve Metro Transportes do Sul' }, true)?.nome, 'Metro Sul do Tejo');
   assert.equal(operadorDoAviso({ operador: 'Carris Metropolitana', título: 'Aviso Geral: Greve de 24 horas' }, true)?.nome, 'Carris Metropolitana');
   assert.equal(operadorDoAviso({ operador: 'CP', título: 'Perturbações na ligação ao Metro do Porto' }, false)?.nome, 'Metro do Porto');
+  assert.equal(operadorDoAviso({ id: 'noticia-greve-metro-do-porto-2026-12-31', operador: 'Metro do Porto', título: 'Comboios e metros parados na passagem do ano' }, true)?.nome, 'Metro do Porto');
 });
 
 // Verificação da passagem de ano (25/12/2026): três marcas de greve erradas que as pessoas viam

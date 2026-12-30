@@ -1148,9 +1148,11 @@ function operadorPush(texto: string) {
 
 /**
  * De quem é o aviso. Numa greve manda o operador que o título diz: a Carris Metropolitana também avisa das greves do Metro Sul
- * do Tejo, e a 22/12/2026 essa saiu na Comunidade como «Greve · Carris Metropolitana».
+ * do Tejo, e a 22/12/2026 essa saiu na Comunidade como «Greve · Carris Metropolitana». Nas greves tiradas de notícias manda o operador
+ * do aviso: o título fala de vários («Comboios e metros parados…») e a do Metro do Porto saiu como «Greve · CP» (30/12/2026).
  */
-export function operadorDoAviso(a: { operador?: string; título?: string }, greve: boolean) {
+export function operadorDoAviso(a: { id?: string; operador?: string; título?: string }, greve: boolean) {
+  if (greve && /^noticia-greve-/.test(String(a.id || ''))) { const o = operadorPush(String(a.operador || '')); if (o) return o; }
   return (greve ? operadorPush(String(a.título || '')) : undefined) || operadorPush(`${a.operador || ''} ${a.título || ''}`);
 }
 

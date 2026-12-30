@@ -663,8 +663,16 @@ export function operadoresEmGreve(titulo: string, resumo = ''): Array<typeof OPE
 function diaAdivinhado(texto: string, dia: DateTime, publicada: DateTime): boolean {
   const base = publicada.setZone(ZONA);
   if (dia.hasSame(base, 'month') || dia.day >= base.day) return false;
+  const t = semAcentos(corrigirTypoPassagemDeAno(texto, publicada)), mes = MESES[dia.month - 1];
+  // a mais de uma semana, o dia tem de estar escrito com o mês, ou caber num intervalo que acabe depois dele («até 9 de janeiro»).
+  // Haver um «janeiro» noutro sítio da notícia não chega: foi assim que a 30/12/2026 «os dias 17 e 23 deste mês» viraram janeiro.
+  if (dia.diff(base.startOf('day'), 'days').days > 7) {
+    if (/\bproximo mes\b|\bmes que vem\b/.test(t)) return false;
+    if (dia.month === 1 && dia.day === 1 && /\bpassagem (?:de|do) ano\b|\bano novo\b|\breveillon\b|\bfim de ano\b/.test(t)) return false;
+    return ![...t.matchAll(new RegExp(`\\b(\\d{1,2})\\b(?=[^.;]{0,25}\\bde ${mes}\\b)`, 'g'))].some((m) => Number(m[1]) >= dia.day && Number(m[1]) <= 31);
+  }
   // com o mês seguinte, a passagem de ano ou um dia da semana escritos, a data não foi adivinhada
-  return !new RegExp(`\\b(?:${MESES[dia.month - 1]}|passagem (?:de|do) ano|proximo mes|${Object.keys(DIAS_SEMANA).join('|')}|amanha)\\b`).test(semAcentos(texto));
+  return !new RegExp(`\\b(?:${mes}|passagem (?:de|do) ano|proximo mes|${Object.keys(DIAS_SEMANA).join('|')}|amanha)\\b`).test(t);
 }
 
 /** Peso das fontes (a primeira com o mesmo operador e dia fica como fonte do aviso) */

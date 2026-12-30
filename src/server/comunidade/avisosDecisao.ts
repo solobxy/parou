@@ -373,3 +373,28 @@ export function estadoTempoAposDecisao(
   if (anterior) return { ...anterior, ativo: aindaHaAvisos || anterior.ativo };
   return { publicacaoId: null, ultimoMs: 0, nivelMax: null, chaves: [], distritos: [], tipos: [], ativo: false };
 }
+
+// ---------------------------------------------------------------------------------
+// Greves que afinal não existem: um post tirado de uma notícia sai sozinho se a greve deixar de estar nos avisos antes de chegar.
+// Porquê: a 30/12/2026 uma data mal lida publicou «Greve · CP (sábado, 9 de janeiro)»; o aviso foi corrigido e o post ficava.
+// ---------------------------------------------------------------------------------
+export interface PostDeGreve { publicacaoId: string; ids: string[] }
+export interface GreveLike { id: string; operador: string; inicio: string; fim?: string | null; status?: string }
+const PREFIXO_NOTICIA = 'oficial:noticia-greve-';
+const slug = (s: string) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+/** Posts de greves tiradas de notícias, ainda por chegar, que já nenhum aviso confirma (`hoje` = aaaa-mm-dd em Lisboa) */
+export function postsDeGreveSemGreve(posts: PostDeGreve[], greves: GreveLike[], hoje: string): string[] {
+  const vivas = greves.filter((g) => g.status !== 'Cancelado');
+  return posts.filter((p) => {
+    const deNoticia = p.ids.filter((i) => i.startsWith(PREFIXO_NOTICIA));
+    // um post com uma greve oficial, ou de um dia que já chegou, não se mexe
+    if (!deNoticia.length || p.ids.some((i) => i.startsWith('oficial:') && !i.startsWith(PREFIXO_NOTICIA))) return false;
+    return deNoticia.every((i) => {
+      const m = /^(.+)-(\d{4}-\d{2}-\d{2})$/.exec(i.slice(PREFIXO_NOTICIA.length));
+      if (!m || m[2] <= hoje) return false;
+      return !vivas.some((g) => `oficial:${g.id}` === i
+        || (slug(g.operador) === m[1] && g.inicio.slice(0, 10) <= m[2] && String(g.fim || g.inicio).slice(0, 10) >= m[2]));
+    });
+  }).map((p) => p.publicacaoId);
+}

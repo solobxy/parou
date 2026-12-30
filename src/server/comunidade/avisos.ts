@@ -8,7 +8,8 @@ import { candidatosPush, feriadosNacionaisProximos, mudancasDeServico } from '..
 import { aprenderLinhas, type LinhaDaBase, type LinhasNovas } from './linhasNovas';
 import { getDatabase } from '../db/gtfsDatabase';
 import { obterIncidentes } from '../fogosEngine';
-import { decidirAvisos, EstadoAvisos, Proposta, avisoTempoDeCandidato, snapshotDosAvisos, estadoTempoAposDecisao } from './avisosDecisao';
+import { decidirAvisos, EstadoAvisos, Proposta, avisoTempoDeCandidato, snapshotDosAvisos, estadoTempoAposDecisao, postsDeGreveSemGreve } from './avisosDecisao';
+import { avisosEmMemoria, ultimaSincronizacao } from '../centralAlertsEngine';
 import { festasDoDia } from '../../utils/festas';
 import { garantirTabelaTempo, gravarEstadoTempo, lerEstadoTempo, reconstruirTempoDePublicados, type EstadoTempoEvento } from './avisosTempoEstado';
 
@@ -119,6 +120,34 @@ function persistirTempo(estado: EstadoTempoEvento) {
   gravarEstadoTempo(base(), estado);
 }
 
+/** Post de greve sem greve: só sai se continuar assim em duas passagens seguidas e com os avisos acabados de ler */
+const semGreveDesde = new Map<string, number>();
+const CONFIRMAR_MS = 9 * 60_000;
+export function retirarGrevesQueNaoExistem(agoraMs: number): number {
+  const lidos = Number(ultimaSincronizacao());
+  const avisos = avisosEmMemoria();
+  if (!lidos || agoraMs - lidos > 20 * 60_000 || !avisos.length) { semGreveDesde.clear(); return 0; }
+  const linhas = base().prepare(`SELECT a.id AS id, a.publicacao_id AS pub FROM avisos_publicados a JOIN publicacoes p ON p.id = a.publicacao_id
+    WHERE a.tipo IN ('greve', 'lembrete') AND p.estado = 'visivel' AND a.criado > ?`).all(agoraMs - 45 * 86_400_000) as Array<{ id: string; pub: string }>;
+  const posts = new Map<string, string[]>();
+  for (const l of linhas) posts.set(l.pub, [...(posts.get(l.pub) || []), l.id]);
+  const greves = avisos.filter((a) => a.tipo === 'greve').map((a) => ({ id: a.id, operador: a.operador, inicio: a.start_datetime, fim: a.end_datetime, status: a.status }));
+  const sobram = new Set(postsDeGreveSemGreve([...posts].map(([publicacaoId, ids]) => ({ publicacaoId, ids })), greves, diaEmLisboa(agoraMs)));
+  for (const id of [...semGreveDesde.keys()]) if (!sobram.has(id)) semGreveDesde.delete(id);
+  let n = 0;
+  for (const id of sobram) {
+    const desde = semGreveDesde.get(id);
+    if (desde === undefined) { semGreveDesde.set(id, agoraMs); continue; }
+    if (agoraMs - desde < CONFIRMAR_MS) continue;
+    // escondida como na moderação (o Criador continua a vê-la e pode repô-la)
+    base().prepare("UPDATE publicacoes SET estado = 'oculta', revisto = 1 WHERE id = ? AND estado = 'visivel'").run(id);
+    semGreveDesde.delete(id);
+    n++;
+    console.log(`[Comunidade] Post de greve retirado (a greve já não está nos avisos): ${id}`);
+  }
+  return n;
+}
+
 let aCorrer = false;
 
 /** Devolve quantas publicações criou. Não faz nada se ainda não existir a conta do Criador. */
@@ -131,6 +160,7 @@ export async function publicarAvisosDaComunidade(agoraMs = Date.now()): Promise<
     if (!criador) return 0;
     const candidatos = await candidatosPush({ canal: true }).catch(() => []);
     const mudancas = await mudancasDeServico().catch(() => []);
+    try { retirarGrevesQueNaoExistem(agoraMs); } catch (e: any) { console.warn('[Comunidade] Greves que não existem:', e?.message || e); }
     const estado = lerEstado(agoraMs);
     const hoje = diaEmLisboa(agoraMs);
     const propostas = decidirAvisos(

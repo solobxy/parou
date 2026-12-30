@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { decidirAvisos, type CandidatoLike, type EstadoAvisos } from '../src/server/comunidade/avisosDecisao.ts';
+import { decidirAvisos, postsDeGreveSemGreve, type CandidatoLike, type EstadoAvisos } from '../src/server/comunidade/avisosDecisao.ts';
 import { aprenderLinhas } from '../src/server/comunidade/linhasNovas.ts';
 import { celebracaoDoDia, celebracoesDoAno, festasDoDia } from '../src/utils/festas.ts';
 import { avisoDaCp } from '../src/server/centralAlertsEngine.ts';
@@ -71,4 +71,17 @@ test('a CP a falar de greve no meio de um aviso de mau tempo não é uma greve',
   const mau = aviso('Linha de Cascais, aviso meteorológico, 19 e 20 de dezembro', 'Possíveis perturbações na circulação devido ao mau tempo.', 'Recordamos que continua em vigor a greve anunciada.');
   assert.ok(mau); assert.notEqual(mau!.tipo, 'greve');
   assert.equal(aviso('Greve de 17 de dezembro a 1 de janeiro', '', 'Pode haver supressões.')!.tipo, 'greve');
+});
+
+test('um post sobre uma greve tirada de uma notícia sai se a greve deixar de existir; os outros ficam', () => {
+  const post = (publicacaoId: string, ...ids: string[]) => ({ publicacaoId, ids });
+  const falso = post('falso', 'oficial:noticia-greve-metro-do-porto-2027-01-09', 'greve-dia:greve:cp:2027-01-09');
+  const verdade = post('verdade', 'oficial:noticia-greve-metro-do-porto-2026-12-31', 'greve-dia:greve:metro-porto:2026-12-31');
+  const oficial = post('oficial', 'oficial:mp-667', 'greve-dia:greve:metro-porto:2027-01-20');
+  const mp = { id: 'mp-667', operador: 'Metro do Porto', inicio: '2026-12-31T00:00:00.000Z', fim: '2027-01-01T23:59:59.999Z', status: 'Futuro' };
+  const posts = [falso, verdade, oficial];
+  assert.deepEqual(postsDeGreveSemGreve(posts, [mp], '2026-12-30'), ['falso'], 'a verdadeira passou das notícias para o operador e fica');
+  assert.deepEqual(postsDeGreveSemGreve(posts, [mp, { id: 'noticia-greve-metro-do-porto-2027-01-09', operador: 'Metro do Porto', inicio: '2027-01-09T00:00:00.000Z', status: 'Futuro' }], '2026-12-30'), []);
+  assert.deepEqual(postsDeGreveSemGreve(posts, [{ ...mp, status: 'Cancelado' }], '2026-12-30'), ['falso', 'verdade'], 'desconvocada: sai');
+  assert.deepEqual(postsDeGreveSemGreve(posts, [], '2027-01-10'), [], 'dias que já passaram não se mexem');
 });

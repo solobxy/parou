@@ -159,3 +159,11 @@ test('horas em que o metro funciona não são o princípio da greve; dias de «r
   const pub = DateTime.fromISO('2026-12-30T13:20:00Z');
   assert.deepEqual(diasDaGreve('Greve da CP. A greve dos maquinistas afeta todos os serviços a 31 de dezembro e 1 de janeiro. A empresa admite reflexos já nesta quarta-feira, dia 30, e também no sábado, 2 de janeiro.', pub).map((d) => d.toISODate()), ['2026-12-31', '2027-01-01']);
 });
+
+test('a mais de uma semana, o dia da greve tem de estar escrito na notícia', () => {
+  const n = (titulo: string) => ({ titulo, resumo: '', fonte: 'RTP Notícias', data: '2026-12-26T10:00:00.000Z', url: `https://rtp.pt/${titulo.length}` });
+  const dias = (t: string) => grevesDasNoticias([n(t)], new Date('2026-12-26T12:00:00Z')).map((a) => a.start_datetime.slice(0, 10));
+  assert.deepEqual(dias('Greve na CP no dia 17 junta-se à do Metro em janeiro'), []);
+  assert.deepEqual(dias('Greve na CP nos dias 17 e 18 de janeiro'), ['2027-01-17']);
+  assert.deepEqual(dias('Greve na CP de 5 a 9 de janeiro'), ['2027-01-05']);
+});
