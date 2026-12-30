@@ -154,9 +154,29 @@ export async function viagensCarris(): Promise<Map<string, EmCurso>> {
   return saida;
 }
 
+/** Viagem encurtada num dia especial («…~festc12d20261231», festivos.py): o veículo continua a dizer a viagem inteira. null se não for uma. */
+export function viagemInteira(tripId: string): string | null {
+  const m = /^([^~]+)~festc\d+d\d{8}$/.exec(tripId);
+  return m ? m[1] : null; // (as partidas a mais, «~fest…h0117», são cópias a outra hora: essas não têm veículo)
+}
+const inicioDoPedaco = new Map<string, number>();
+registerCacheClearCallback(() => { inicioDoPedaco.clear(); });
+function primeiraParagem(tripId: string): number {
+  let n = inicioDoPedaco.get(tripId);
+  if (n === undefined) {
+    try { n = Number((getDatabase().prepare('SELECT MIN(stop_sequence) AS n FROM stop_times WHERE trip_id = ?').get(tripId) as { n: number | null } | undefined)?.n ?? Infinity); } catch { return Infinity; }
+    if (inicioDoPedaco.size > 4000) inicioDoPedaco.clear();
+    inicioDoPedaco.set(tripId, n);
+  }
+  return n;
+}
+
 /** Hora prevista de uma partida: a do horário mais o atraso do veículo; null se ainda não há veículo nesta viagem ou já passou por aqui. */
-export function estimativaCarris(dep: { trip_id: string; stop_id: string; dep_epoch_secs: number }, emDireto: Map<string, EmCurso>, agora: number): { epoch: number; veiculo: string } | null {
-  const v = emDireto.get(dep.trip_id);
+export function estimativaCarris(dep: { trip_id: string; stop_id: string; dep_epoch_secs: number }, emDireto: Map<string, EmCurso>, agora: number, primeira = primeiraParagem): { epoch: number; veiculo: string } | null {
+  const inteira = viagemInteira(dep.trip_id);
+  const v = emDireto.get(inteira || dep.trip_id);
+  // num pedaço só conta um veículo que já lá esteja: o que ainda anda do outro lado da zona cortada não chega aqui
+  if (v && inteira && v.sequencia < primeira(dep.trip_id)) return null;
   if (!v || Math.abs(dep.dep_epoch_secs - agora) > 3 * 3600) return null;
   const seqs = v.passagens.filter((x) => x.stop === dep.stop_id).map((x) => x.seq);
   if (!seqs.length || Math.max(...seqs) < v.sequencia) return null;
