@@ -28,7 +28,7 @@ export function chaveDoIndice(db: any, construidaEm: string | null): string | nu
 }
 
 export async function guardarIndice(ficheiro: string, chave: string, ix: Indice): Promise<void> {
-  const { db: _db, viz: _viz, vizS: _vizS, padroes, ...resto } = ix;
+  const { db: _db, viz: _viz, vizS: _vizS, vizTodas: _vizTodas, padroes, ...resto } = ix;
   const novo = `${ficheiro}.novo`;
   const f = await fs.promises.open(novo, 'w');
   try {

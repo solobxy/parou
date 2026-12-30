@@ -97,6 +97,8 @@ export interface Indice {
   grelhaS: Map<number, number[]>;
   viz: Map<number, { ids: Int32Array; min: Uint8Array }>;
   vizS: Map<number, { ids: Int32Array; min: Uint8Array }>;
+  /** As vizinhas de todas as paragens, seguidas (as da paragem s: de ini[s] a ini[s+1]); enche-se depois do arranque, até `ate` */
+  vizTodas?: { ini: Int32Array; ids: Int32Array; min: Uint8Array; ate: number };
   nRotas: number;
   /** 1 = a paragem tem pelo menos uma linha de metro, comboio ou barco */
   estacao: Uint8Array;
@@ -132,7 +134,7 @@ export function indicePronto(): Indice | null {
   if (!aConstruir && Date.now() - ultimaFalha > 60 * 1000) {
     aConstruir = true;
     lerOuConstruir(db)
-      .then((ix) => { atual = ix; estadoIndice = `pronto (${ix.padroes.length} padrões, ${ix.stopId.length} paragens, ${ix.construidoEm} ms)`; console.log(`[Planeador] índice ${estadoIndice}`); })
+      .then((ix) => { atual = ix; prepararVizinhos(ix).catch((e) => console.warn('[Planeador] vizinhas:', e?.message || e)); estadoIndice = `pronto (${ix.padroes.length} padrões, ${ix.stopId.length} paragens, ${ix.construidoEm} ms)`; console.log(`[Planeador] índice ${estadoIndice}`); })
       .catch((e) => { ultimaFalha = Date.now(); estadoIndice = `falhou: ${e?.message || e}`; console.warn('[Planeador] índice:', e?.message || e); })
       .finally(() => { aConstruir = false; });
   }
@@ -506,32 +508,95 @@ export function aprenderTransbordo(ix: Indice, de: string, para: string, minutos
       const i = v ? v.ids.indexOf(y) : -1;
       if (v && i >= 0 && v.min[i] !== min) { v.min[i] = min; mudou = true; }
     }
+    const T = ix.vizTodas;
+    if (T && x < T.ate) for (let i = T.ini[x]; i < T.ini[x + 1]; i++) if (T.ids[i] === y && T.min[i] !== min) { T.min[i] = min; mudou = true; }
   }
   return mudou;
 }
 
-function vizinhos(ix: Indice, s: number, sint = false): { ids: Int32Array; min: Uint8Array } {
-  const cache = sint ? ix.vizS : ix.viz;
-  const grade = sint ? ix.grelhaS : ix.grelha;
-  let v = cache.get(s);
-  if (v) return v;
-  const ids: number[] = [], mins: number[] = [];
-  if (Number.isFinite(ix.lat[s]) && Number.isFinite(ix.lon[s])) {
-    const cy = celulaY(ix.lat[s]), cx = celulaX(ix.lon[s]);
-    // Células de ~330 m: duas para cada lado chegam aos 500 m das estações
-    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-      for (const o of grade.get(chaveCelula(cy + dy, cx + dx)) || []) {
-        if (o === s) continue;
-        const m = distM(ix.lat[s], ix.lon[s], ix.lat[o], ix.lon[o]);
-        const raio = ix.estacao && (ix.estacao[s] || ix.estacao[o]) ? RAIO_VIZ_ESTACAO : RAIO_VIZ;
-        if (m <= raio) { ids.push(o); mins.push(minutosPelasRuas.get(`${ix.stopId[s]}|${ix.stopId[o]}`) ?? Math.min(255, minAPe(m))); }
-      }
+/** As paragens a que se vai a pé a partir de `s` e os minutos até cada uma (junta-as às listas `ids` e `mins`) */
+function juntarVizinhas(ix: Indice, grade: Map<number, number[]>, s: number, ids: number[], mins: number[]): void {
+  if (!Number.isFinite(ix.lat[s]) || !Number.isFinite(ix.lon[s])) return;
+  const cy = celulaY(ix.lat[s]), cx = celulaX(ix.lon[s]);
+  // Células de ~330 m: duas para cada lado chegam aos 500 m das estações
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const celula = grade.get(chaveCelula(cy + dy, cx + dx));
+    if (!celula) continue;
+    for (const o of celula) {
+      if (o === s) continue;
+      const m = distM(ix.lat[s], ix.lon[s], ix.lat[o], ix.lon[o]);
+      const raio = ix.estacao && (ix.estacao[s] || ix.estacao[o]) ? RAIO_VIZ_ESTACAO : RAIO_VIZ;
+      if (m <= raio) { ids.push(o); mins.push(minutosPelasRuas.get(`${ix.stopId[s]}|${ix.stopId[o]}`) ?? Math.min(255, minAPe(m))); }
     }
   }
-  v = { ids: Int32Array.from(ids), min: Uint8Array.from(mins) };
-  if (cache.size > 50000) cache.clear();
-  cache.set(s, v);
-  return v;
+}
+
+/**
+ * Calcula de uma vez as vizinhas de todas as paragens, aos bocados para não prender o servidor. Antes cada pesquisa calculava as que
+ * lhe faltavam e a memória só guardava 50 mil: com 98 mil paragens (30/12/2026) uma pesquisa pelo país todo enchia-a e esvaziava-a
+ * várias vezes, e Aveiro → Oliveirinha demorava 9 s. Em listas seguidas ocupa poucos MB, fora da memória do JavaScript.
+ */
+export async function prepararVizinhos(ix: Indice): Promise<void> {
+  if (ix.vizTodas) return;
+  const S = ix.stopId.length;
+  const T = ix.vizTodas = { ini: new Int32Array(S + 1), ids: new Int32Array(S * 16 + 1024), min: new Uint8Array(S * 16 + 1024), ate: 0 };
+  let n = 0, fatia = Date.now();
+  const ids: number[] = [], mins: number[] = [];
+  for (let s = 0; s < S; s++) {
+    ids.length = 0; mins.length = 0;
+    juntarVizinhas(ix, ix.grelha, s, ids, mins);
+    if (n + ids.length > T.ids.length) {
+      const maior = Math.max(T.ids.length * 2, n + ids.length);
+      const i2 = new Int32Array(maior), m2 = new Uint8Array(maior);
+      i2.set(T.ids); m2.set(T.min); T.ids = i2; T.min = m2;
+    }
+    T.ids.set(ids, n); T.min.set(mins, n);
+    n += ids.length; T.ini[s + 1] = n; T.ate = s + 1;
+    if ((s & 63) === 0 && Date.now() - fatia > 8) { await tick(); fatia = Date.now(); }
+  }
+  T.ids = T.ids.slice(0, n); T.min = T.min.slice(0, n);
+  ix.viz.clear();
+}
+
+/** As vizinhas de `s`: posições `de` a `fim` das listas `ids` e `min` */
+function vizinhos(ix: Indice, s: number, sint = false): { ids: Int32Array; min: Uint8Array; de: number; fim: number } {
+  const T = ix.vizTodas;
+  if (!sint && T && s < T.ate) return { ids: T.ids, min: T.min, de: T.ini[s], fim: T.ini[s + 1] };
+  const cache = sint ? ix.vizS : ix.viz;
+  let v = cache.get(s);
+  if (!v) {
+    const ids: number[] = [], mins: number[] = [];
+    juntarVizinhas(ix, sint ? ix.grelhaS : ix.grelha, s, ids, mins);
+    v = { ids: Int32Array.from(ids), min: Uint8Array.from(mins) };
+    if (cache.size > 50000) cache.clear();
+    cache.set(s, v);
+  }
+  return { ids: v.ids, min: v.min, de: 0, fim: v.ids.length };
+}
+
+/** Mais depressa do que qualquer transporte do país (o Alfa Pendular chega aos 220 km/h), para o corte não tirar percursos bons */
+const M_POR_SEG_MAX = 70;
+/**
+ * O que vale a pena visitar entre a partida e o destino. `fora`: paragens a que nenhum percurso sensato vai (ida e volta até lá mais
+ * comprida do que duas vezes a viagem e 150 km). `falta`: os segundos que, no mínimo, faltam de cada paragem ao destino. Sem isto,
+ * quando ao pé do destino passavam poucos autocarros, a pesquisa corria o país inteiro para ir de um lado ao outro da mesma cidade.
+ */
+function zonaDaViagem(ix: Indice, origem: number, destino: number): { fora: Uint8Array | null; falta: Int32Array } | null {
+  const la1 = ix.lat[origem], lo1 = ix.lon[origem], la2 = ix.lat[destino], lo2 = ix.lon[destino];
+  if (![la1, lo1, la2, lo2].every(Number.isFinite)) return null;
+  const S = ix.stopId.length, ky = 111_000, kx = 111_000 * Math.cos((((la1 + la2) / 2) * Math.PI) / 180);
+  const plano = (la: number, lo: number, lb: number, lc: number) => Math.hypot((la - lb) * ky, (lo - lc) * kx);
+  const limite = 2 * plano(la1, lo1, la2, lo2) + 150_000;
+  const fora = new Uint8Array(S), falta = new Int32Array(S);
+  for (let s = 0; s < S; s++) {
+    const la = ix.lat[s], lo = ix.lon[s];
+    if (!(la === la) || !(lo === lo)) continue;
+    const dy = (la - la2) * ky, dx = (lo - lo2) * kx, ey = (la - la1) * ky, ex = (lo - lo1) * kx;
+    const ate = Math.sqrt(dy * dy + dx * dx);
+    if (ate + Math.sqrt(ey * ey + ex * ex) > limite) fora[s] = 1;
+    if (ate > 5000) falta[s] = Math.floor((ate - 5000) / M_POR_SEG_MAX); // 5 km de folga: as várias paragens à volta do destino
+  }
+  return { fora, falta };
 }
 
 // ------------------------------------------------------------------------------------
@@ -618,6 +683,9 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
     }
     return m;
   };
+  // Só nas pesquisas com um destino (no modo «todos os alvos» os destinos estão espalhados)
+  const zona = !pedido.todosAlvos && origens.length && destinos.size ? zonaDaViagem(ix, origens[0].stop, destinos.keys().next().value as number) : null;
+  const fora = zona?.fora ?? new Uint8Array(S), falta = zona?.falta ?? new Int32Array(S);
   const podeSair = (pd: Padrao, t: number, pos: number) => !pd.drop || !pd.drop[t * pd.stops.length + pos];
 
   type ViagemAchada = { t: number; desvio: number; dep: number };
@@ -770,9 +838,10 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
           let t0 = 0, emb0 = 0, aBordo = false;
           for (let pos = qPos[p]; pos < nS; pos++) {
             const s = pd.stops[pos];
+            if (fora[s]) continue; // passa-se lá sentado, mas não se sai nem se entra
             if (aBordo) {
               const a = t0 + pos * PASSO_SINT;
-              if (a < bestTransit[s] && a < alvo) {
+              if (a < bestTransit[s] && a + falta[s] < alvo) {
                 bestTransit[s] = a; transitoNesta[s] = 1;
                 pPat[k][s] = p; pT[k][s] = t0; pB[k][s] = emb0; pA[k][s] = pos; pDesvio[k][s] = 0;
                 if (a < best[s]) { tau[k][s] = a; best[s] = a; kind[k][s] = 1; rk[k][s] = pd.routeIdx; }
@@ -793,9 +862,10 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
           let t = -1, emb = 0;
           for (let pos = qPos[p]; pos < nS; pos++) {
             const s = pd.stops[pos];
+            if (fora[s]) continue; // passa-se lá sentado, mas não se sai nem se entra
             if (t >= 0 && podeSair(pd, t, pos)) {
               const a = horaRt(pd, rp, t, pos, true);
-              if (a >= 0 && a < bestTransit[s] && a < alvo) {
+              if (a >= 0 && a < bestTransit[s] && a + falta[s] < alvo) {
                 bestTransit[s] = a; transitoNesta[s] = 1;
                 pPat[k][s] = p; pT[k][s] = t; pB[k][s] = emb; pA[k][s] = pos; pDesvio[k][s] = 0;
                 if (a < best[s]) { tau[k][s] = a; best[s] = a; kind[k][s] = 1; rk[k][s] = pd.routeIdx; }
@@ -825,9 +895,10 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
         let t = -1, emb = 0, desvio = 0;
         for (let pos = qPos[p]; pos < nS; pos++) {
           const s = pd.stops[pos];
+          if (fora[s]) continue; // passa-se lá sentado, mas não se sai nem se entra
           if (t >= 0 && podeSair(pd, t, pos)) {
             const a = pd.arr[t * nS + pos] - desvio;
-            if (a >= 0 && a < bestTransit[s] && a < alvo) {
+            if (a >= 0 && a < bestTransit[s] && a + falta[s] < alvo) {
               bestTransit[s] = a; transitoNesta[s] = 1;
               pPat[k][s] = p; pT[k][s] = t; pB[k][s] = emb; pA[k][s] = pos; pDesvio[k][s] = desvio;
               if (a < best[s]) { tau[k][s] = a; best[s] = a; kind[k][s] = 1; rk[k][s] = pd.routeIdx; }
@@ -859,10 +930,10 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
         if (!transitoNesta[s]) continue;
         const v = vizinhos(ix, s, sint);
         const saidaAPe = bestTransit[s], rota = ix.padroes[pPat[k][s]].routeIdx;
-        for (let j = 0; j < v.ids.length; j++) {
+        for (let j = v.de; j < v.fim; j++) {
           const o = v.ids[j];
           const c = saidaAPe + v.min[j] * 60;
-          if (c < best[o] && c < alvo) {
+          if (c < best[o] && c + falta[o] < alvo && !fora[o]) {
             tau[k][o] = c; best[o] = c; kind[k][o] = 2; pFrom[k][o] = s; rk[k][o] = rota;
             aPe.push(o);
           }
@@ -1139,7 +1210,7 @@ export function procurarComUnir(ix: Indice, pedido: Omit<PedidoPesquisa, 'sint' 
       if (kind[k][m] !== 1) continue;
       const lay = m >= S ? 1 : 0, s = m - lay * S;
       const v = vizinhos(ix, s, true);
-      for (let j = 0; j < v.ids.length; j++) {
+      for (let j = v.de; j < v.fim; j++) {
         const mo = v.ids[j] + lay * S;
         const c = tau[k][m] + v.min[j] * 60;
         if (c < best[mo] && c < alvo) {
