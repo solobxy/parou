@@ -31,4 +31,10 @@ export function textoDeAviso(s: string): string {
 }
 
 /** Título de um aviso: igual, e em letra normal quando o operador o escreveu TODO EM MAIÚSCULAS */
-export const tituloDeAviso = (s: string) => semGritar(textoDeAviso(s));
+export const tituloDeAviso = (s: string) => semGritar(semDataDaAtualizacao(textoDeAviso(s)));
+
+/** «Greve - Atualização - 23-12-2026» → «Greve»: a data em que o operador mexeu na página parecia a data da greve */
+export function semDataDaAtualizacao(t: string): string {
+  const curto = t.replace(/\s*[-–—|·(]?\s*(?:\(?(?:atuali[sz]a[çc][ãa]o|atualizado(?: a| em)?))\s*[-–—:|]?\s*(?:\d{1,2}[-/.]\d{1,2}(?:[-/.]\d{2,4})?)?\s*\)?\s*$/i, '').trim();
+  return curto.length >= 4 ? curto : t;
+}

@@ -15,3 +15,11 @@ test('título em maiúsculas passa a letra normal', () => {
   assert.equal(tituloDeAviso('ALTERAÇÃO PERCURSO - OBRAS - AV. DR. ANTÓNIO MACEDO'), 'Alteração percurso - obras - Av. Dr. António Macedo');
   assert.equal(tituloDeAviso('Metro do Porto com serviço condicionado'), 'Metro do Porto com serviço condicionado');
 });
+
+test('título: a data em que o operador atualizou a página não fica no título (parecia a data da greve)', () => {
+  assert.equal(tituloDeAviso('Greve - Atualização - 23-12-2026'), 'Greve');
+  assert.equal(tituloDeAviso('Greve Geral – Atualização 11/12/2026'), 'Greve Geral');
+  assert.equal(tituloDeAviso('Obras na Linha do Norte (atualizado a 02/12)'), 'Obras na Linha do Norte');
+  assert.equal(tituloDeAviso('Atualização de tarifários para 2027'), 'Atualização de tarifários para 2027');
+  assert.equal(tituloDeAviso('Atualização'), 'Atualização');
+});

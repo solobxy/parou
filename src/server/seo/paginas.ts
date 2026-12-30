@@ -12,6 +12,7 @@ import type { Express, Request, Response, NextFunction } from 'express';
 import { dentroDoLimite, ipDe } from '../limites';
 import { CIDADES, N_CIDADES_PRINCIPAIS, naCidade } from '../../data/cidades';
 import { linhasDasCidades } from '../linhasDasCidades';
+import { tituloDeAviso } from '../../utils/textoAviso';
 import { DateTime } from 'luxon';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { obterIndice, paragensPerto, modoDoTipo, NOME_REGIAO, type Linha, type GrupoParagem, type Operador } from './indice';
@@ -1710,6 +1711,11 @@ function diasDasGreves(gs: GreveResumo[]): string {
  * Título de /greves com o que as pessoas procuram nesse dia («greve cp hoje», «greve metro 31 dezembro»):
  * quem está em greve agora e as próximas datas; sem nada, o título geral
  */
+/** O título do operador entre aspas; quando é só «Greve» não acrescenta nada à frase e sai */
+function entreAspas(titulo: string, abre: string, fecha: string): string {
+  const t = tituloDeAviso(titulo);
+  return !t || /^greves?\.?$/i.test(t) ? '' : ` (${abre}${t}${fecha})`;
+}
 function tituloGreves(estados: Array<{ nome: string; estado: string; dias: string }>): string {
   const geral = L('Greves de transportes hoje: metro, CP, Carris e STCP | PAROU', 'Strikes in Portugal today: metro, CP trains, Carris, STCP | PAROU', 'Streiks im Nahverkehr heute: U-Bahn, CP, Carris und STCP | PAROU', 'Grèves dans les transports aujourd\'hui : métro, CP, Carris et STCP | PAROU');
   const ativas = estados.filter((e) => e.estado === 'ativa');
@@ -1961,14 +1967,14 @@ function cartaoGreve(g: GreveResumo): string {
     ? `<span class="estado" style="background:#F4F4F2;color:#111111">${L('Plenário / possíveis constrangimentos', 'Staff meeting / possible disruption', 'Betriebsversammlung / mögliche Einschränkungen', 'Assemblée du personnel / perturbations possibles')}</span> `
     : '';
   const url = urlHttpSeguro(g.url);
-  return `<div class="cartao">${selo}<b>${html(g.titulo)}</b><p class="nota" style="margin:4px 0">${[g.operador ? html(g.operador) : '', datas.filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p>${extra}${g.resumo ? `<p style="margin:6px 0 0">${html(g.resumo)}</p>` : ''}${url ? `<p class="nota" style="margin:6px 0 0"><a href="${html(url)}" rel="nofollow noopener" target="_blank">${g.origem === 'noticia' ? html(g.fonte) : L('Ver no site do operador', "See on the operator's website", 'Auf der Website des Verkehrsunternehmens ansehen', 'Voir sur le site de l\'opérateur')}</a></p>` : ''}</div>`;
+  return `<div class="cartao">${selo}<b>${html(tituloDeAviso(g.titulo))}</b><p class="nota" style="margin:4px 0">${[g.operador ? html(g.operador) : '', datas.filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p>${extra}${g.resumo ? `<p style="margin:6px 0 0">${html(g.resumo)}</p>` : ''}${url ? `<p class="nota" style="margin:6px 0 0"><a href="${html(url)}" rel="nofollow noopener" target="_blank">${g.origem === 'noticia' ? html(g.fonte) : L('Ver no site do operador', "See on the operator's website", 'Auf der Website des Verkehrsunternehmens ansehen', 'Voir sur le site de l\'opérateur')}</a></p>` : ''}</div>`;
 }
 /** Plenários e "possíveis constrangimentos": à parte das greves, sem o selo de greve */
 function seccaoConstrangimentos(lista: GreveResumo[]): string {
   if (!lista.length) return '';
   return `<h2>${L('Plenários e possíveis constrangimentos', 'Staff meetings and possible disruption', 'Betriebsversammlungen und mögliche Einschränkungen', 'Assemblées du personnel et perturbations possibles')}</h2><p class="nota">${L('Não são greves: o serviço continua, mas pode haver atrasos ou viagens suprimidas durante algumas horas.', 'These are not strikes: service continues, but there may be delays or cancelled trips for a few hours.', 'Das sind keine Streiks: Der Betrieb läuft weiter, aber es kann einige Stunden lang Verspätungen oder Ausfälle geben.', 'Ce ne sont pas des grèves : le service continue, mais il peut y avoir des retards ou des voyages supprimés pendant quelques heures.')}</p>${lista.map(cartaoGreve).join('')}`;
 }
-const linhaNoticiaGreve = (g: GreveResumo) => { const url = urlHttpSeguro(g.url); const corpo = `<span class="t">${html(g.titulo)}<small>${html(g.fonte)}${g.publicada ? ` · ${quandoHtml(g.publicada)}` : ''}</small></span>`; return url ? `<li><a href="${html(url)}" rel="nofollow noopener" target="_blank">${corpo}</a></li>` : `<li>${corpo}</li>`; };
+const linhaNoticiaGreve = (g: GreveResumo) => { const url = urlHttpSeguro(g.url); const corpo = `<span class="t">${html(tituloDeAviso(g.titulo))}<small>${html(g.fonte)}${g.publicada ? ` · ${quandoHtml(g.publicada)}` : ''}</small></span>`; return url ? `<li><a href="${html(url)}" rel="nofollow noopener" target="_blank">${corpo}</a></li>` : `<li>${corpo}</li>`; };
 
 async function paginaGrevesOperador(o: OperadorGreve): Promise<string> {
   const { greves, completo } = await grevesPartilhadas();
@@ -1983,18 +1989,18 @@ async function paginaGrevesOperador(o: OperadorGreve): Promise<string> {
   const resposta = (() => {
     if (estado === 'ativa') {
       return L(
-        `Sim: há uma greve ${o.de} a decorrer («${primeira.titulo}»)${primeira.fim ? `, prevista até ${quando(primeira.fim)}` : ''}.`,
-        `Yes: a strike is under way at ${o.nome} ("${primeira.titulo}")${primeira.fim ? `, expected until ${quando(primeira.fim)}` : ''}.`,
-        `Ja: Bei ${o.nome} läuft ein Streik („${primeira.titulo}“)${primeira.fim ? `, voraussichtlich bis ${quando(primeira.fim)}` : ''}.`,
-        `Oui : une grève est en cours chez ${o.nome} (« ${primeira.titulo} »)${primeira.fim ? `, prévue jusqu'à ${quando(primeira.fim)}` : ''}.`);
+        `Sim: há uma greve ${o.de} a decorrer${entreAspas(primeira.titulo, '«', '»')}${primeira.fim ? `, prevista até ${quando(primeira.fim)}` : ''}.`,
+        `Yes: a strike is under way at ${o.nome}${entreAspas(primeira.titulo, '"', '"')}${primeira.fim ? `, expected until ${quando(primeira.fim)}` : ''}.`,
+        `Ja: Bei ${o.nome} läuft ein Streik${entreAspas(primeira.titulo, '„', '“')}${primeira.fim ? `, voraussichtlich bis ${quando(primeira.fim)}` : ''}.`,
+        `Oui : une grève est en cours chez ${o.nome}${entreAspas(primeira.titulo, '« ', ' »')}${primeira.fim ? `, prévue jusqu'à ${quando(primeira.fim)}` : ''}.`);
     }
     if (estado === 'anunciada') {
       const mais = futuras.length > 1 ? L(` Há mais ${futuras.length - 1} anunciada${futuras.length > 2 ? 's' : ''} a seguir.`, ` ${futuras.length - 1} more ${futuras.length > 2 ? 'are' : 'is'} announced after that.`, ` Danach ${futuras.length > 2 ? 'sind' : 'ist'} noch ${futuras.length - 1} ${futuras.length > 2 ? 'weitere Streiks' : 'weiterer Streik'} angekündigt.`, ` ${futuras.length - 1} autre${futuras.length > 2 ? 's sont annoncées' : ' est annoncée'} ensuite.`) : '';
       return L(
-        `Há uma greve ${o.de} anunciada para ${quando(primeira.inicio)} («${primeira.titulo}»).${mais}`,
-        `A strike at ${o.nome} is announced for ${quando(primeira.inicio)} ("${primeira.titulo}").${mais}`,
-        `Für ${quando(primeira.inicio)} ist ein Streik bei ${o.nome} angekündigt („${primeira.titulo}“).${mais}`,
-        `Une grève chez ${o.nome} est annoncée pour ${quando(primeira.inicio)} (« ${primeira.titulo} »).${mais}`);
+        `Há uma greve ${o.de} anunciada para ${quando(primeira.inicio)}${entreAspas(primeira.titulo, '«', '»')}.${mais}`,
+        `A strike at ${o.nome} is announced for ${quando(primeira.inicio)}${entreAspas(primeira.titulo, '"', '"')}.${mais}`,
+        `Für ${quando(primeira.inicio)} ist ein Streik bei ${o.nome} angekündigt${entreAspas(primeira.titulo, '„', '“')}.${mais}`,
+        `Une grève chez ${o.nome} est annoncée pour ${quando(primeira.inicio)}${entreAspas(primeira.titulo, '« ', ' »')}.${mais}`);
     }
     if (estado === 'noticias') {
       return L(
