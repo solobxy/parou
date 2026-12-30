@@ -321,3 +321,39 @@ export async function viagemUnir(
     chegadaEpoch: chegadaFinal,
   };
 }
+
+const minutosDe = (h: unknown): number | null => { const m = /(\d{1,2}):(\d{2})/.exec(String(h || '')); return m ? (Number(m[1]) % 24) * 60 + Number(m[2]) : null; };
+const simples = (s: unknown): string => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * Junta as partidas da UNIR que vêm do servidor (GTFS oficial) com as da AMP (pedidas pelo telemóvel) sem repetir autocarros.
+ * São os mesmos, com nomes de destino diferentes («Circular P/ Marginal» e «Circular | Campanhã (Estação) (pela Marginal)»), e
+ * a app mostrava cada um duas vezes. Da AMP fica só o que o servidor não tem, com o nome que o servidor usa.
+ */
+export function juntarPartidasUnir(servidor: any[], amp: any[]): any[] {
+  if (!amp.length) return servidor;
+  const daUnir = servidor.filter((d) => d?.operatorId === 'unir' || /^unir\b/i.test(String(d?.operatorName || d?.operator || '')));
+  if (!daUnir.length) return [...servidor, ...amp];
+  const usadas = new Set<any>();
+  const nomeDe = new Map<string, any>();
+  const linha = (d: any) => String(d.lineCode || d.route_short_name || '');
+  const paragem = (d: any) => String(d.unirParagem || String(d.stopId || d.stop_id || '').replace(/^unirh?:/, ''));
+  const chave = (d: any) => `${linha(d)}|${paragem(d)}|${simples(d.destination)}`;
+  const novas: any[] = [];
+  for (const a of amp) {
+    const ma = minutosDe(a.scheduledTime);
+    let igual: any = null, melhor = 3;
+    for (const s of daUnir) {
+      if (usadas.has(s) || linha(s) !== linha(a)) continue;
+      const ps = paragem(s);
+      if (ps && paragem(a) && ps !== paragem(a)) continue;
+      const ms = minutosDe(s.scheduledTime || s.scheduled_time);
+      if (ma === null || ms === null) continue;
+      const d = Math.abs(ma - ms), dif = Math.min(d, 1440 - d) + (simples(s.destination) === simples(a.destination) ? 0 : 0.5);
+      if (dif < melhor) { melhor = dif; igual = s; }
+    }
+    if (igual) { usadas.add(igual); if (!nomeDe.has(chave(a))) nomeDe.set(chave(a), igual.destination); }
+    else novas.push(a);
+  }
+  return [...servidor, ...novas.map((a) => (nomeDe.has(chave(a)) ? { ...a, destination: nomeDe.get(chave(a)) } : a))];
+}

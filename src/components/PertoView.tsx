@@ -73,7 +73,7 @@ function partidasDoCartao(deps: any[]): Array<{ primeira: any; seguintes: string
 }
 import { agruparPartidas } from '../utils/agruparPartidas';
 import { ordenarPerto } from '../utils/ordemPerto';
-import { passagensUnir, partidasParaMostrar, codigosUnir, viagemUnir, motivosFalhaUnir, type PassagemUnir } from '../services/unirAmp';
+import { passagensUnir, juntarPartidasUnir, partidasParaMostrar, codigosUnir, viagemUnir, motivosFalhaUnir, type PassagemUnir } from '../services/unirAmp';
 import { 
   fetchNearbyTransit, 
   searchDestinations, 
@@ -2031,7 +2031,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
   // Primeiro a paragem onde se está, depois as mais perto; à mesma distância a pé, a que tem algo mais cedo (utils/ordemPerto)
   const paragensPorOrdem = useMemo(() => {
     const proxima = (stop: NearbyStopItem): number => {
-      const deps = [...(stop.nextDepartures || []), ...partidasUnirDe(stop)];
+      const deps = juntarPartidasUnir(stop.nextDepartures || [], partidasUnirDe(stop));
       let melhor = Infinity;
       for (const d of deps) {
         if ((d as any).greve === 'sem-servico') continue;
@@ -3241,7 +3241,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             <>
             {paragensVisiveis.map((stop, ordemStop) => {
               const isSelected = selectedStop?.id === stop.id;
-              const stopDeps = [...(stop.nextDepartures || []), ...partidasUnirDe(stop)];
+              const stopDeps = juntarPartidasUnir(stop.nextDepartures || [], partidasUnirDe(stop));
               const IconeModo = iconeModo(stop.transportMode);
 
               // Detetar aviso de desatualizado uma única vez por grupo/operador
@@ -3833,7 +3833,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 const proprias = selectedStop.nextDepartures || [];
                 const extra = partidasExtra?.id === selectedStop.id && !partidasExtra.modo ? partidasExtra : null;
                 const unir = codigosUnir(selectedStop as any).length ? unirPorParagem[selectedStop.id] : undefined;
-                const deps = [...((extra && extra.deps.length > 0) ? extra.deps : proprias), ...partidasUnirDe(selectedStop, true)];
+                const deps = juntarPartidasUnir((extra && extra.deps.length > 0) ? extra.deps : proprias, partidasUnirDe(selectedStop, true));
                 const sorted = escolherPartidas(sortDepartures(deps));
                 if (sorted.length === 0) {
                   const aCarregarUnir = Boolean(unir?.aCarregar) || (codigosUnir(selectedStop as any).length > 0 && !unir);
