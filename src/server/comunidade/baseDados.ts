@@ -1,6 +1,7 @@
 // Base de dados da comunidade (contas, sessões, favoritos na conta, ocorrências e reclamações).
 // Fica num ficheiro SQLite à parte (comunidade.db) na pasta de dados do servidor, separado dos
 // horários: os horários são refeitos todos os dias, estes dados nunca podem ser substituídos.
+import { copiasASair, esperaAteProximaCopia, INTERVALO_COPIAS } from './copias';
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'fs';
 import path from 'path';
@@ -227,18 +228,19 @@ export function emTransacao<T>(f: () => T): T {
 // ---------------------------------------------------------------------------------------------
 // Cópias de segurança: de 6 em 6 horas, uma cópia completa e consistente de cada base de dados
 // de pessoas (contas e comunidade, cópia dos favoritos de cada telemóvel, subscrições de avisos).
-// Guardam-se todas as dos últimos 2 dias e, para trás, a última de cada dia até ao número de dias de cada base.
+// Nos últimos 2 dias guarda-se uma de cada 6 horas e, para trás, a última de cada dia até ao número de dias de cada base
+// (copias.ts). Reiniciar a app (uma versão nova) não faz outra cópia se a última tiver menos de 6 horas.
 // A pasta copias/ultima tem sempre o conjunto mais recente, já verificado: é essa que o GitHub
 // vai buscar todas as noites (cifrada) para existir também fora do servidor.
 // ---------------------------------------------------------------------------------------------
 const BASES_A_COPIAR = [
-  { nome: 'comunidade', dias: 30, ficheiro: FICHEIRO_COMUNIDADE },
-  { nome: 'utilizadores', dias: 30, ficheiro: path.join(PASTA, 'utilizadores.db') },
-  { nome: 'push', dias: 30, ficheiro: path.join(PASTA, 'push.db') },
+  { nome: 'comunidade', dias: 30, porTurno: true, ficheiro: FICHEIRO_COMUNIDADE },
+  { nome: 'utilizadores', dias: 30, porTurno: true, ficheiro: path.join(PASTA, 'utilizadores.db') },
+  { nome: 'push', dias: 30, porTurno: true, ficheiro: path.join(PASTA, 'push.db') },
   // arquivo de avisos, greves e notícias e atrasos medidos: só crescem (cada cópia tem tudo o que as anteriores tinham), por
-  // isso bastam 3 dias aqui; o GitHub guarda as dos últimos 14 dias (copia-privada.yml em parou-dados)
-  { nome: 'historico', dias: 3, ficheiro: path.join(PASTA, 'historico.db') },
-  { nome: 'atrasos', dias: 3, ficheiro: path.join(PASTA, 'atrasos.db') },
+  // isso basta a última de cada um dos últimos 3 dias aqui; o GitHub guarda as dos últimos 14 dias (copia-privada.yml em parou-dados)
+  { nome: 'historico', dias: 2, porTurno: false, ficheiro: path.join(PASTA, 'historico.db') },
+  { nome: 'atrasos', dias: 2, porTurno: false, ficheiro: path.join(PASTA, 'atrasos.db') },
 ];
 
 // A cópia corre numa linha à parte (worker): com as bases a crescer durante anos, copiar e conferir demora segundos e não pode
@@ -271,18 +273,12 @@ async function copiarBase(ficheiro: string, destino: string): Promise<boolean> {
   return true;
 }
 
-function limparCopiasAntigas(nome: string, diasDeCopias: number) {
-  const re = new RegExp(`^${nome}-(\\d{4}-\\d{2}-\\d{2})(?:T\\d{2})?\\.db$`);
-  const todas = fs.readdirSync(PASTA_COPIAS).filter((f) => re.test(f)).sort();
-  const dias = [...new Set(todas.map((f) => f.match(re)![1]))].sort();
-  const recentes = new Set(dias.slice(-2));
-  const limite = new Date(Date.now() - diasDeCopias * 86400_000).toISOString().slice(0, 10);
-  const ultimaDoDia = new Map<string, string>();
-  for (const f of todas) ultimaDoDia.set(f.match(re)![1], f);
-  for (const f of todas) {
-    const dia = f.match(re)![1];
-    const manter = dia >= limite && (recentes.has(dia) || ultimaDoDia.get(dia) === f);
-    if (!manter) { try { fs.rmSync(path.join(PASTA_COPIAS, f), { force: true }); } catch {} }
+function limparCopiasAntigas(nome: string, dias: number, porTurno: boolean) {
+  const todos = fs.readdirSync(PASTA_COPIAS);
+  // cópias que ficaram a meio (disco cheio, servidor desligado): só uma corre de cada vez e esta já acabou
+  const aMeio = todos.filter((f) => f.startsWith(`${nome}-`) && f.endsWith('.db.novo'));
+  for (const f of [...copiasASair(todos, nome, dias, porTurno), ...aMeio]) {
+    try { fs.rmSync(path.join(PASTA_COPIAS, f), { force: true }); } catch {}
   }
 }
 
@@ -302,7 +298,7 @@ export async function fazerCopia(): Promise<void> {
         fs.copyFileSync(destino, path.join(PASTA_COPIAS, 'ultima', `${b.nome}.db.novo`));
         fs.renameSync(path.join(PASTA_COPIAS, 'ultima', `${b.nome}.db.novo`), path.join(PASTA_COPIAS, 'ultima', `${b.nome}.db`));
         resumo.push(`${b.nome}=ok(${fs.statSync(destino).size}b)`);
-        limparCopiasAntigas(b.nome, b.dias);
+        limparCopiasAntigas(b.nome, b.dias, b.porTurno);
       } catch (err: any) {
         resumo.push(`${b.nome}=ERRO`);
         console.warn(`[Cópias] Erro na cópia de ${b.nome}:`, err?.message || err);
@@ -316,6 +312,10 @@ export async function fazerCopia(): Promise<void> {
 }
 
 export function iniciarCopiasDeSeguranca() {
-  setTimeout(() => void fazerCopia(), 2 * 60_000).unref?.();
-  setInterval(() => void fazerCopia(), 6 * 3600_000).unref?.();
+  let info: string | null = null;
+  try { info = fs.readFileSync(path.join(PASTA_COPIAS, 'ultima', 'INFO.txt'), 'utf8'); } catch {}
+  setTimeout(() => {
+    void fazerCopia();
+    setInterval(() => void fazerCopia(), INTERVALO_COPIAS).unref?.();
+  }, esperaAteProximaCopia(info)).unref?.();
 }
