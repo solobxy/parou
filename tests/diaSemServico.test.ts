@@ -55,6 +55,13 @@ test('serviço publicado sem viagens não esvazia um dia útil; feriado e dia se
   assert.deepEqual([...getActiveServiceIds('stcp', '20270112', 'tuesday')], ['ferias'], 'terça oca usa o último dia útil com viagens');
   assert.deepEqual([...getActiveServiceIds('stcp', '20270116', 'saturday')], ['sabado'], 'sábado com viagens não muda');
   assert.deepEqual([...getActiveServiceIds('stcp', '20270125', 'monday')], ['ferias'], 'depois do fim salta a sexta oca');
+  // Elétricos do Porto: entram no mesmo feed com calendário próprio e não podem tapar os dias que os autocarros têm vazios
+  for (const d of ['20270111', '20270112', '20270116', '20270125', '20270201']) exc.run('stcp', 'ELETRICO_18_TODOANO', d, 1);
+  db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('e18','stcp','r18','ELETRICO_18_TODOANO')").run();
+  assert.deepEqual([...getActiveServiceIds('stcp', '20270111', 'monday')].sort(), ['ELETRICO_18_TODOANO', 'ferias']);
+  assert.deepEqual([...getActiveServiceIds('stcp', '20270112', 'tuesday')].sort(), ['ELETRICO_18_TODOANO', 'ferias'], 'terça oca: autocarros do último dia útil e os elétricos');
+  assert.deepEqual([...getActiveServiceIds('stcp', '20270125', 'monday')].sort(), ['ELETRICO_18_TODOANO', 'ferias'], 'depois do fim do calendário dos autocarros');
+  assert.deepEqual([...getActiveServiceIds('stcp', '20270113', 'wednesday')], ['ferias'], 'num dia sem elétricos só há autocarros');
 
   // TUBA a 1 de janeiro: serviço oco no feriado, sem inventar o domingo anterior
   exc.run('tuba', 'dom', '20261227', 1);

@@ -3,7 +3,7 @@
 // fim, como 00:05. Não conta a última paragem de cada viagem nem paragens onde não se pode entrar.
 // Se o operador ainda não publicou esse dia, usa o mesmo dia da semana mais perto que esteja publicado e diz «previsto».
 import { DateTime } from 'luxon';
-import { getDatabase } from './db/gtfsDatabase';
+import { getDatabase, SEM_APARTE } from './db/gtfsDatabase';
 import { getActiveServices, isServiceActive, getManifestData } from './dadosProntos';
 import { eChegadaAoPosteSeguinteDoMesmoSitio } from './chegadaTerminal';
 import type { AvisoGreve } from './grevesPlaneador';
@@ -177,7 +177,7 @@ export function horarioDoDia(routeId: string, stopId: string, sentido: number, d
   const limites = db.prepare(`
     SELECT MIN(a) AS ini, MAX(b) AS fim FROM (
       SELECT MIN(start_date) AS a, MAX(end_date) AS b FROM calendar WHERE feed_id = ?
-      UNION ALL SELECT MIN(date), MAX(date) FROM calendar_dates WHERE feed_id = ? AND exception_type = 1)
+      UNION ALL SELECT MIN(date), MAX(date) FROM calendar_dates WHERE feed_id = ? AND exception_type = 1 AND ${SEM_APARTE})
   `).get(feedId, feedId) as { ini: string | null; fim: string | null } | undefined;
   const publicado = (d: DateTime) => {
     const ymd = d.toFormat('yyyyMMdd');

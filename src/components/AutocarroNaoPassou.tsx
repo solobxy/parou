@@ -2,12 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { t } from '../i18n';
 
 /** Botão discreto na paragem: o passageiro avisa que um autocarro não passou. */
-/** O botão diz o meio de transporte da linha (na CP, «Comboio não passou?»; nos elétricos da Carris, «Elétrico…») */
+/** O botão diz o meio de transporte da linha (na CP, «Comboio não passou?»; nos elétricos da Carris e da STCP, «Elétrico…») */
 export function rotuloNaoPassou(lineId?: string, codigo?: string): string {
   const feed = String(lineId || '').split(':')[0];
   if (feed === 'cp' || feed === 'fertagus') return 'Comboio não passou?';
   if (/^metro_(porto|lisboa)$/.test(feed)) return 'Metro não passou?';
-  if (feed === 'mts' || feed === 'metro_sul_do_tejo' || (feed === 'carris' && /^\d+E$/i.test(String(codigo || '')))) return 'Elétrico não passou?';
+  if (feed === 'mts' || feed === 'metro_sul_do_tejo' || (feed === 'carris' && /^\d+E$/i.test(String(codigo || ''))) || (feed === 'stcp' && /^(1|18|22)$/.test(String(codigo || '')))) return 'Elétrico não passou?';
   return 'Autocarro não passou?';
 }
 

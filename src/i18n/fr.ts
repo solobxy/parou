@@ -1371,6 +1371,8 @@ export const FR: Record<string, string> = {
   'O Chrome não mostrou o aviso do Android para a ligar: faz uma pausa depois de alguém o recusar.': 'Chrome n’a pas affiché la demande d’Android pour l’activer : il la met en pause après un refus.',
   'Bilhete Andante Z{n}': 'Titre Andante Z{n}',
   'Andante Z{n}': 'Andante Z{n}',
+  'No elétrico compra-se bilhete a bordo': 'Dans le tramway, le billet s’achète à bord',
+  'O bilhete Andante simples não serve. Os passes Andante com as zonas PRT1 e PRT2 servem.': 'Le ticket Andante simple n’est pas valable. Les abonnements Andante couvrant les zones PRT1 et PRT2 le sont.',
   'Viagem simples: vale {d} desde a 1.ª validação.': 'Trajet simple : valable {d} après la première validation.',
   'Se ainda não tens cartão Andante Azul, custa mais {p}.': 'Sans carte Andante bleue, ajoutez {p}.',
   'Tarifário oficial': 'Tarifs officiels',

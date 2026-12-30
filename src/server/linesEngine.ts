@@ -14,6 +14,7 @@ import { minutosAte } from '../utils/minutos';
 import { origemDaPartida } from './grevesPartidas';
 import { corDaLinha } from '../data/coresOperadores';
 import { eChegadaAoPosteSeguinteDoMesmoSitio } from './chegadaTerminal';
+import { ordenarPorPesquisa, type LinhaPesquisavel } from './pesquisaLinhas';
 
 // Um dia de serviço GTFS vai até ~30h (viagens depois da meia-noite contam no dia anterior)
 const JANELA_DIA_SERVICO_SECS = 30 * 3600;
@@ -40,11 +41,14 @@ interface CacheEntry<T> {
   data: T;
   expiresAt: number;
 }
+/** Todas as linhas em memória para a pesquisa por texto (~5 mil); refeita quando a base muda */
+let pesquisaveis: LinhaPesquisavel[] | null = null;
 const nearLinesCache = new Map<string, CacheEntry<LineSummary[]>>();
 const stopDeparturesCache = new Map<string, CacheEntry<any>>();
 
 export function clearLinesEngineCache(): void {
   nearLinesCache.clear();
+  pesquisaveis = null;
   stopDeparturesCache.clear();
 }
 // Base nova: as respostas guardadas vêm da base antiga
@@ -328,6 +332,22 @@ function modeFromRouteType(routeType: number, feedMode?: string, shortName?: str
   if (routeType === 3) return 'Autocarro';
   if (routeType === 4) return 'Barco';
   return feedMode || 'Autocarro';
+}
+
+function linhasPesquisaveis(db: ReturnType<typeof getDatabase>): LinhaPesquisavel[] {
+  if (pesquisaveis) return pesquisaveis;
+  const linhas = db.prepare(`
+    SELECT r.route_id, r.feed_id, r.route_short_name, r.route_long_name, r.route_type, f.operator_name, f.mode
+    FROM routes r JOIN feeds f ON r.feed_id = f.id
+    ORDER BY CASE WHEN r.route_short_name GLOB '[0-9]*' THEN CAST(r.route_short_name AS INTEGER) ELSE 999999 END, r.route_short_name
+  `).all() as Array<{ route_id: string; feed_id: string; route_short_name: string; route_long_name: string; route_type: number; operator_name: string; mode: string }>;
+  const lista = linhas.map((r) => ({
+    id: r.route_id, feed: r.feed_id, codigo: r.route_short_name || '', nome: r.route_long_name || '',
+    modo: modeFromRouteType(r.route_type, r.mode, r.route_short_name, r.feed_id), operador: r.operator_name || '',
+  }));
+  // Base ainda a carregar: não guardar uma lista vazia
+  if (lista.length > 0) pesquisaveis = lista;
+  return lista;
 }
 
 function formatCountdown(minutes: number): string {
@@ -1269,19 +1289,14 @@ export class LinesEngine {
       }
     }
 
-    // «CP» é um operador: antes vinham primeiro as linhas da STCP e da Cascais Próxima, que têm «cp» lá no meio
-    let ordemPesquisa = '';
-    const ordemParams: any[] = [];
+    // Texto livre, palavra a palavra e sem acentos (pesquisaLinhas.ts). «CP» é um operador e vem antes das linhas que têm «cp» lá no meio
+    let porTexto: Map<string, number> | null = null;
     if (q && q.trim()) {
-      const exato = q.trim();
-      ordemPesquisa = `CASE WHEN r.route_short_name = ? COLLATE NOCASE THEN 0
-          WHEN r.feed_id = ? COLLATE NOCASE OR f.operator_name = ? COLLATE NOCASE THEN 1
-          WHEN f.operator_name LIKE ? OR r.route_short_name LIKE ? OR r.route_long_name LIKE ? THEN 2
-          ELSE 3 END ASC,`;
-      ordemParams.push(exato, exato, exato, `${exato} %`, `${exato}%`, `${exato}%`);
-      const term = `%${q.trim()}%`;
-      whereClause += ` AND (r.route_short_name LIKE ? OR r.route_long_name LIKE ? OR f.operator_name LIKE ? OR r.feed_id LIKE ?)`;
-      params.push(term, term, term, term);
+      const ids = ordenarPorPesquisa(linhasPesquisaveis(db), q.trim().slice(0, 80));
+      if (ids.length === 0) return { lines: [], total: 0, page, total_pages: 0 };
+      porTexto = new Map(ids.map((id, i) => [id, i]));
+      whereClause += ` AND r.route_id IN (SELECT value FROM json_each(?))`;
+      params.push(JSON.stringify(ids));
     }
 
     if (mode && mode !== 'Todos' && mode !== 'todos') {
@@ -1306,12 +1321,12 @@ export class LinesEngine {
       FROM routes r
       JOIN feeds f ON r.feed_id = f.id
       ${whereClause}
-      ORDER BY ${ordemPesquisa}
+      ORDER BY
         CASE WHEN r.route_short_name GLOB '[0-9]*' THEN CAST(r.route_short_name AS INTEGER) ELSE 999999 END ASC,
         r.route_short_name ASC
-      LIMIT ? OFFSET ?
+      ${porTexto ? '' : 'LIMIT ? OFFSET ?'}
     `;
-    const rows = db.prepare(dataSql).all(...params, ...ordemParams, pageSize, offset) as Array<{
+    let rows = db.prepare(dataSql).all(...params, ...(porTexto ? [] : [pageSize, offset])) as Array<{
       route_id: string;
       feed_id: string;
       route_short_name: string;
@@ -1321,6 +1336,8 @@ export class LinesEngine {
       operator_name: string;
       feed_mode: string;
     }>;
+
+    if (porTexto) rows = rows.sort((x, y) => porTexto!.get(x.route_id)! - porTexto!.get(y.route_id)!).slice(offset, offset + pageSize);
 
     const lines: LineSummary[] = [];
     const seenCpNames = new Set<string>();

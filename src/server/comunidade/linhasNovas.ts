@@ -18,6 +18,8 @@ export function garantirTabelaLinhas(b: DatabaseSync): void {
 // linha nova): aprende-se, mas não se anuncia. O mesmo para qualquer viagem de reforço.
 const SEM_ANUNCIO = new Set(['flixbus_pt']);
 const eReforco = (l: Pick<LinhaDaBase, 'nome'>) => /^\s*(?:booster|refor[cç]o|extra)\b/i.test(l.nome);
+// Os elétricos do Porto andam há muito: a PAROU é que só os juntou a 30/12/2026. Não são novidade da STCP.
+const jaExistia = (feed: string, l: Pick<LinhaDaBase, 'numero'>) => feed === 'stcp' && /^(1|18|22)$/.test(l.numero);
 const chaveDe = (l: Pick<LinhaDaBase, 'numero' | 'nome'>) => (l.numero || l.nome).trim().toLowerCase();
 
 /** Junta as linhas de hoje ao que já se conhece e devolve as que são novas. Chamar uma vez por dia (ou mais: o dia só conta uma vez). */
@@ -41,7 +43,7 @@ export function aprenderLinhas(b: DatabaseSync, hoje: string, linhas: LinhaDaBas
       const operadorNovo = ![...antes.values()].some((x) => x.anunciada);
       // já vista num dia anterior e ainda por anunciar: é mesmo nova
       const vistas = [...agora].filter(([k]) => { const x = antes.get(k); return x && !x.anunciada && x.ultimo !== hoje; });
-      const calar = vistas.filter(([, l]) => SEM_ANUNCIO.has(feed) || eReforco(l));
+      const calar = vistas.filter(([, l]) => SEM_ANUNCIO.has(feed) || eReforco(l) || jaExistia(feed, l));
       for (const [k] of calar) marcar.run(feed, k);
       const novas = vistas.filter((v) => !calar.includes(v));
       if (!novas.length) continue;

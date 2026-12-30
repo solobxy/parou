@@ -90,7 +90,7 @@ test('viagens de reforço e os números da FlixBus não são linhas novas', () =
   const b = new DatabaseSync(':memory:');
   const l = (feed: string, numero: string, nome: string) => ({ feed, operador: feed, numero, nome });
   const antes = [l('flixbus_pt', '1012', 'Lisboa - Lagos'), l('stcp', '200', 'Bolhão')];
-  const depois = [...antes, l('flixbus_pt', 'N1155B', 'Booster'), l('flixbus_pt', '1099', 'Porto - Faro'), l('stcp', '200R', 'Reforço 200'), l('stcp', '998', 'Nova')];
+  const depois = [...antes, l('flixbus_pt', 'N1155B', 'Booster'), l('flixbus_pt', '1099', 'Porto - Faro'), l('stcp', '200R', 'Reforço 200'), l('stcp', '998', 'Nova'), l('stcp', '22', 'Carmo - Batalha'), l('stcp', '1', 'Infante - Passeio Alegre')];
   aprenderLinhas(b, '2027-01-01', antes);
   aprenderLinhas(b, '2027-01-02', depois);
   assert.deepEqual(aprenderLinhas(b, '2027-01-03', depois).map((x) => [x.operador, x.linhas.map((y) => y.numero)]), [['stcp', ['998']]]);

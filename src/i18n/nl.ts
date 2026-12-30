@@ -1261,6 +1261,8 @@ export const NL: Record<string, string> = {
   'O Chrome não mostrou o aviso do Android para a ligar: faz uma pausa depois de alguém o recusar.': 'Chrome toonde de Android-vraag niet: na een weigering wacht die een tijdje.',
   'Bilhete Andante Z{n}': 'Andante-kaartje Z{n}',
   'Andante Z{n}': 'Andante Z{n}',
+  'No elétrico compra-se bilhete a bordo': 'In de tram koop je het kaartje aan boord',
+  'O bilhete Andante simples não serve. Os passes Andante com as zonas PRT1 e PRT2 servem.': 'Het losse Andante-kaartje is niet geldig. Andante-abonnementen met de zones PRT1 en PRT2 wel.',
   'Viagem simples: vale {d} desde a 1.ª validação.': 'Enkele reis: {d} geldig vanaf de 1e keer inchecken.',
   'Se ainda não tens cartão Andante Azul, custa mais {p}.': 'Heb je nog geen Andante Azul-kaart, dan kost die {p} extra.',
   'Tarifário oficial': 'Officiële tarieven',

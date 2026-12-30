@@ -3,7 +3,7 @@ import { Footprints, ChevronDown, ChevronRight, Radio, TriangleAlert, ArrowUpRig
 import { textoMetros } from '../utils/distancia';
 import { LineChip } from './LineChip';
 import { AvisoPartida } from './AvisoPartida';
-import { BilheteRota, PrecoRota } from './BilheteRota';
+import { BilheteEletricoPorto, BilheteRota, PrecoRota } from './BilheteRota';
 import { BotaoPartilharViagem } from './PartilhaViagem';
 import type { UserCoords } from '../hooks/useUserLocation';
 import type { PartilhaAtiva } from '../services/partilhaViagem';
@@ -343,6 +343,7 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
           <div className="mt-3 pt-1 border-t border-[#E6E6E3]">
             {avisar && !route.possivelAtraso && <AvisoPartida route={route} />}
             {route.tarifa && <BilheteRota tarifa={route.tarifa} />}
+            {route.legs.some((l) => l.transportMode === 'Elétrico' && l.operatorName === 'STCP') && <BilheteEletricoPorto />}
             {partilha && <BotaoPartilharViagem route={route} destino={partilha.destino} posicao={partilha.posicao} ativa={partilha.ativa} />}
           </div>
         </div>

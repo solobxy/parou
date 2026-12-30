@@ -59,3 +59,16 @@ export function BilheteRota({ tarifa }: { tarifa: TarifaViagem }) {
     </div>
   );
 }
+
+/** Viagem com um elétrico do Porto: o bilhete Andante simples não serve e quem não sabe entra sem bilhete válido */
+export function BilheteEletricoPorto() {
+  return (
+    <div className="mt-3 grid grid-cols-[20px_minmax(0,1fr)] gap-x-2" data-teste="bilhete-eletrico">
+      <Ticket className="w-5 h-5 mt-px text-[#111111] stroke-[2]" aria-hidden="true" />
+      <div className="min-w-0">
+        <p className="text-[14px] font-semibold text-[#111111] leading-snug">{t('No elétrico compra-se bilhete a bordo')}</p>
+        <p className="mt-0.5 text-[13px] text-[#5C5C5C] leading-snug">{t('O bilhete Andante simples não serve. Os passes Andante com as zonas PRT1 e PRT2 servem.')}</p>
+      </div>
+    </div>
+  );
+}

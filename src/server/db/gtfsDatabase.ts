@@ -614,6 +614,9 @@ type LimitesCalendario = Map<string, { firstDay: string | null; lastDay: string 
 let limitesGuardados: { db: unknown; quando: number; mapa: LimitesCalendario } | null = null;
 registerCacheClearCallback(() => { limitesGuardados = null; });
 
+/** (SQL) sem os serviços à parte: ver semAparte */
+export const SEM_APARTE = "substr(service_id, 1, 9) <> 'ELETRICO_'";
+
 export function getFeedCalendarBounds(): LimitesCalendario {
   try {
     const db = getDatabase();
@@ -646,7 +649,7 @@ function calcularLimitesCalendario(): LimitesCalendario {
       LEFT JOIN (
         SELECT feed_id, MIN(date) as min_date, MAX(date) as max_date 
         FROM calendar_dates 
-        WHERE exception_type = 1
+        WHERE exception_type = 1 AND ${SEM_APARTE}
         GROUP BY feed_id
       ) cd ON cd.feed_id = f.id
     `).all() as any[];
@@ -1266,6 +1269,13 @@ function servicosNaData(db: ReturnType<typeof getDatabase>, feedId: string, date
   return active;
 }
 
+/**
+ * Serviços que entram num feed por outra porta: os elétricos do Porto (stcp_eletricos.py), que o ficheiro da STCP não traz. Têm calendário
+ * próprio e não contam para decidir se o dia dos autocarros está vazio nem até onde vai o calendário deles: a 12–22/1/2027, com elétricos
+ * nesse dia, o feed deixava de estar «sem viagens» e os autocarros todos desapareciam.
+ */
+const semAparte = (servicos: Set<string>) => new Set([...servicos].filter((s) => !s.startsWith('ELETRICO_')));
+
 /** Data mais recente (calendar_dates ou calendar) da mesma classe: dia útil / sábado / domingo. */
 function dataFallbackMesmaClasse(db: ReturnType<typeof getDatabase>, feedId: string, dateStr: string, dayOfWeekName: string): string | null {
   // um feriado nacional anda como um domingo: tanto o dia pedido como os dias candidatos
@@ -1273,7 +1283,7 @@ function dataFallbackMesmaClasse(db: ReturnType<typeof getDatabase>, feedId: str
   const classe = classeDe(dateStr, dayOfWeekName);
   const candidatas = new Set<string>();
   try {
-    for (const r of db.prepare('SELECT DISTINCT date FROM calendar_dates WHERE feed_id = ?').all(feedId) as { date: string }[]) {
+    for (const r of db.prepare(`SELECT DISTINCT date FROM calendar_dates WHERE feed_id = ? AND ${SEM_APARTE}`).all(feedId) as { date: string }[]) {
       if (r.date) candidatas.add(String(r.date));
     }
   } catch { /* tabela em falta */ }
@@ -1293,7 +1303,7 @@ function dataFallbackMesmaClasse(db: ReturnType<typeof getDatabase>, feedId: str
   const ordenadas = Array.from(candidatas).filter((d) => d !== dateStr).sort().reverse();
   for (const d of ordenadas) {
     if (classeDe(d, nomeDoDiaUtc(d)) !== classe) continue;
-    const s = servicosComViagens(db, feedId, servicosNaData(db, feedId, d, nomeDoDiaUtc(d)));
+    const s = servicosComViagens(db, feedId, semAparte(servicosNaData(db, feedId, d, nomeDoDiaUtc(d))));
     if (s.size > 0) return d;
   }
   return null;
@@ -1512,7 +1522,7 @@ function feriadoNacionalYmd(dateStr: string): boolean {
 function foraDasDatasPublicadas(db: ReturnType<typeof getDatabase>, feedId: string, dateStr: string): boolean {
   const c = db.prepare(`SELECT MIN(start_date) AS s, MAX(end_date) AS e FROM calendar WHERE feed_id = ?
     AND (monday + tuesday + wednesday + thursday + friday + saturday + sunday) > 0`).get(feedId) as { s?: string; e?: string } | undefined;
-  const d = db.prepare('SELECT MIN(date) AS s, MAX(date) AS e FROM calendar_dates WHERE feed_id = ? AND exception_type = 1').get(feedId) as { s?: string; e?: string } | undefined;
+  const d = db.prepare(`SELECT MIN(date) AS s, MAX(date) AS e FROM calendar_dates WHERE feed_id = ? AND exception_type = 1 AND ${SEM_APARTE}`).get(feedId) as { s?: string; e?: string } | undefined;
   const inicios = [c?.s, d?.s].filter(Boolean).map(String).sort(), fins = [c?.e, d?.e].filter(Boolean).map(String).sort();
   if (!inicios.length || !fins.length) return true;
   return dateStr < inicios[0] || dateStr > fins[fins.length - 1];
@@ -1528,7 +1538,8 @@ export function getActiveServiceIds(feedId: string, dateStr: string, dayOfWeekNa
   let active = new Set<string>();
   try {
     const db = getDatabase();
-    const publicados = servicosNaData(db, feedId, dateStr, dayOfWeekName);
+    const todos = servicosNaData(db, feedId, dateStr, dayOfWeekName);
+    const publicados = semAparte(todos);
     active = servicosComViagens(db, feedId, publicados);
     // Sem viagens neste dia: calendário caducado, ou o operador publicou um serviço sem viagens
     // (STCP, 12–22/01/2027: UTIL ESCOLAR com 0 viagens). Um dia sem serviço nenhum, ou um feriado
@@ -1541,11 +1552,12 @@ export function getActiveServiceIds(feedId: string, dateStr: string, dayOfWeekNa
         const fallback = dataFallbackMesmaClasse(db, feedId, dateStr, dayOfWeekName);
         if (fallback) {
           console.warn(`[GTFS] ${feedId}: sem serviços em ${dateStr}; a usar ${fallback} (mesma classe de dia).`);
-          active = servicosComViagens(db, feedId, servicosNaData(db, feedId, fallback, nomeDoDiaUtc(fallback)));
+          active = servicosComViagens(db, feedId, semAparte(servicosNaData(db, feedId, fallback, nomeDoDiaUtc(fallback))));
         }
       }
     }
     active = completarEmpresasSemDiaUtil(db, feedId, dateStr, dayOfWeekName, active);
+    for (const sid of todos) if (!publicados.has(sid)) active.add(sid);
   } catch (err: any) {
     if (err?.message?.includes('malformed')) reloadDatabaseConnection();
   }

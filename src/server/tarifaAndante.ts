@@ -101,6 +101,16 @@ export function comboioCpComAndante(nomeCurto: string | null | undefined): boole
 
 const FEEDS_ANDANTE = new Set(['metro_porto', 'stcp', 'unir', 'unirh']);
 
+/**
+ * O bilhete Andante ocasional serve nesta linha? Nos elétricos do Porto (1, 18 e 22) não: só os passes com PRT1 e PRT2 ou o bilhete
+ * próprio, vendido a bordo (STCP, 27/7/2026). Mostrar «Andante Z2» levava as pessoas a entrar sem bilhete válido.
+ */
+export function aceitaAndanteOcasional(feed: string, nomeCurto: string | null | undefined): boolean {
+  if (feed === 'cp') return comboioCpComAndante(nomeCurto);
+  if (feed === 'stcp') return !/^(1|18|22)$/.test(String(nomeCurto || '').trim());
+  return FEEDS_ANDANTE.has(feed);
+}
+
 interface Carregado {
   chave: string;
   t: number;
@@ -146,8 +156,7 @@ export function tarifaDaViagem(pernas: PernaPlano[], diaDaViagem: Date = new Dat
     const qParagens = db.prepare('SELECT stop_id FROM stop_times WHERE trip_id = ? AND stop_sequence BETWEEN ? AND ? ORDER BY stop_sequence');
     const qRota = db.prepare('SELECT route_short_name AS s FROM routes WHERE route_id = ?');
     const pt: PernaTarifa[] = pernas.map((p) => {
-      let elegivel = FEEDS_ANDANTE.has(p.feed);
-      if (p.feed === 'cp') elegivel = comboioCpComAndante((qRota.get(p.route) as any)?.s);
+      const elegivel = aceitaAndanteOcasional(p.feed, p.feed === 'cp' || p.feed === 'stcp' ? (qRota.get(p.route) as any)?.s : '');
       // Sem a sequência da viagem não se sabe por onde passa: fica sem zonas (e sem título)
       const ids = p.sa != null && p.sb != null ? (qParagens.all(p.trip, p.sa, p.sb) as Array<{ stop_id: string }>).map((r) => paraApp(r.stop_id)) : [];
       return { elegivel, parte: p.parte, zonas: ids.map((id) => c.zona.get(id)) };
