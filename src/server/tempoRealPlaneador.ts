@@ -129,7 +129,6 @@ export async function atualizarTempoReal(maxEsperaMs = 800): Promise<void> {
 
 /** O operador tem esta viagem no ficheiro em direto? null = sem ficheiro recente (não se sabe) */
 export function viagemNoFicheiro(feed: string, tripId: string): boolean | null {
-  if (feed === 'unirh') { const f = fontesTml[1].dados; return f && idade(f) <= IDADE_MAXIMA_S ? f.viagens.has(tripId.replace(/^unirh:/, '')) : null; }
   if (feed === 'stcp') return stcpDe && idade(stcpDe) <= IDADE_MAXIMA_S ? stcpDe.viagens.has(tripId.replace(/^stcp:/, '')) : null;
   return null;
 }

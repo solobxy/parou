@@ -498,13 +498,12 @@ function assinaturaDe(pernas: Perna[]): string {
 /** O planeador acabou de arrancar e ainda está a carregar os horários (a app volta a pedir sozinha) */
 export class PlaneadorAPreparar extends Error { constructor() { super('planeador a preparar'); } }
 
-/** O autocarro deste troço já devia vir a caminho e o operador não o vê (direto.ts): pode não passar */
+/** O autocarro deste troço já devia vir a caminho e o operador não o vê (direto.ts): pode não passar. Só na STCP, onde o sinal é de confiar */
 function pernaSemSinal(p: { feed: string; trip: string; route: string; parte: number }, meiaNoite: number): boolean {
   const noFicheiro = viagemNoFicheiro(p.feed, p.trip);
   const agora = Date.now() / 1000;
-  if (noFicheiro !== false || meiaNoite + p.parte - agora > 3 * 3600) return false;
-  const app = p.feed === 'unirh' ? 'unir' : p.feed;
-  if (!linhaDaSinal(app, p.route.replace(/^[a-z_]+:/, ''))) return false;
+  if (p.feed !== 'stcp' || noFicheiro !== false || meiaNoite + p.parte - agora > 3 * 3600) return false;
+  if (!linhaDaSinal('stcp', p.route.replace(/^[a-z_]+:/, ''))) return false;
   const r = getDatabase().prepare('SELECT departure_secs AS s FROM stop_times WHERE trip_id = ? ORDER BY stop_sequence LIMIT 1').get(p.trip) as { s: number } | undefined;
   return semSinal({ noFicheiro, linhaComSinal: true, saidaDaOrigem: r ? meiaNoite + r.s : null, agora });
 }

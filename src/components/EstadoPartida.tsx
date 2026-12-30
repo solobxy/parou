@@ -36,7 +36,7 @@ export const EstadoPartida: React.FC<{ isRealtime: boolean; greve?: string; semS
   );
 };
 
-/** «Pode não passar», na linha de baixo da partida, com o separador para o que vem a seguir. */
-export const PodeNaoPassar: React.FC<{ semSinal?: boolean; seguido?: boolean }> = ({ semSinal, seguido }) => (semSinal
-  ? <><span data-teste="pode-nao-passar" className="text-[12px] leading-none font-semibold whitespace-nowrap text-[#8A4B00]">{t('Pode não passar')}</span>{seguido ? ' · ' : ''}</>
+/** «Pode não passar», numa linha só sua: a hora do seguinte, por baixo, é o que faz falta e cortava-se. */
+export const PodeNaoPassar: React.FC<{ semSinal?: boolean }> = ({ semSinal }) => (semSinal
+  ? <span data-teste="pode-nao-passar" className="block truncate text-[12px] leading-snug font-semibold text-[#8A4B00]">{t('Pode não passar')}</span>
   : null);

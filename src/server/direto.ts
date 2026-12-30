@@ -81,7 +81,8 @@ export function linhaDaSinal(feed: string, linha: string, agora = Date.now()): b
 
 /**
  * O autocarro devia estar na estrada e o operador não o tem em direto, numa linha em que os outros aparecem: pode não vir.
- * Nas linhas sem GPS nenhum (603 e 605 da STCP, as 9xxx da UNIR) não se diz nada: ali falta sempre o sinal.
+ * Nas linhas quase sem GPS (603 e 605 da STCP) não se diz nada: ali falta sempre o sinal. Só se usa na STCP: na UNIR muitos autocarros
+ * só começam a dar sinal a meio da viagem.
  */
 export function semSinal(o: { noFicheiro: boolean; linhaComSinal: boolean; saidaDaOrigem: number | null; agora: number }): boolean {
   return !o.noFicheiro && o.linhaComSinal && o.saidaDaOrigem !== null && o.agora >= o.saidaDaOrigem + FOLGA_SEM_SINAL_S;

@@ -53,7 +53,7 @@ test('sem sinal: só numa linha que costuma dar, e só depois de o autocarro ter
   assert.deepEqual(['605', '205', '305'].map((l) => D.linhaDaSinal('stcp', l)), [false, true, true]);
 });
 
-test('paragem da UNIR: o atrasado continua na lista, o adiantado sai, o que não dá sinal vem marcado', { skip: s0 < 3600 * 2 || s0 > 3600 * 22 }, async () => {
+test('paragem da UNIR: o atrasado continua na lista, o adiantado sai, sem previsão fica o horário, sem alarme', { skip: s0 < 3600 * 2 || s0 > 3600 * 22 }, async () => {
   const { getDatabase } = await import('../src/server/db/gtfsDatabase');
   const db = getDatabase();
   db.prepare("INSERT OR REPLACE INTO feeds (id, operator_name, mode, feed_type, source_origin, url, status) VALUES ('unir','UNIR','Autocarro','GTFS','t','t','active')").run();
@@ -75,7 +75,7 @@ test('paragem da UNIR: o atrasado continua na lista, o adiantado sai, o que não
   const { DepartureEngine } = await import('../src/server/departureEngine');
   const r = await DepartureEngine.nextDepartures({ id: 'unir:gon:1', name: 'Souto', lat: 41.14, lon: -8.53, operators: ['UNIR'], modes: ['Autocarro'], lines: [], member_stop_ids: ['unir:gon:1'], feed_ids: ['unir'] } as any, new Date(), 10);
   const hoje = r.departures.filter((d) => d.dep_epoch_secs < E0 + 3000).map((d) => [d.headsign.slice(-1), d.state, d.sem_sinal || false]);
-  assert.deepEqual(hoje, [['1', 'TEMPO REAL', false], ['5', 'PROGRAMADO', false], ['3', 'PROGRAMADO', true], ['4', 'PROGRAMADO', false]]);
+  assert.deepEqual(hoje, [['1', 'TEMPO REAL', false], ['5', 'PROGRAMADO', false], ['3', 'PROGRAMADO', false], ['4', 'PROGRAMADO', false]]);
   assert.equal(r.departures[0].realtime_epoch_secs, E0 + 180);
   assert.equal(r.departures[0].delay_seconds, 480);
   assert.equal(r.ja_passaram?.length, 1);
@@ -90,8 +90,29 @@ test('cobertura de GPS medida pelo horário: uma linha sem leituras não conta c
   registarAmostras(Array.from({ length: 20 }, () => ({ feed: 'unirh', linha: 'unirh:8013', atrasoS: 60 })), ontem);
   D.limparLinhasVistas();
   const { medirCobertura } = await import('../src/server/coberturaGps');
-  await medirCobertura(agora);
+  await medirCobertura(agora, [['unirh', 'unir']]);
   assert.equal(D.linhaDaSinal('unir', '8013'), true);
   D.anotarLinhas('unir', {}, ['9001']);
   assert.equal(D.linhaDaSinal('unir', '9001'), false);
+});
+
+test('STCP: autocarro que já devia andar e o ficheiro da rede não tem vem marcado; na 605 (quase nunca dá sinal) não', async () => {
+  const S = await import('../src/server/stcpViagens.ts');
+  assert.ok(S.comPosicao);
+  const { getDatabase } = await import('../src/server/db/gtfsDatabase');
+  const db = getDatabase();
+  const T: Array<[string, string]> = [['305_a', '305'], ['605_a', '605'], ['305_b', '305']];
+  for (const [t, l] of T) { db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES (?,'stcp',?,'s')").run(`stcp:${t}`, `stcp:${l}`); }
+  const base = Math.floor(s0);
+  const saida: Record<string, number> = { '305_a': base - 900, '605_a': base - 900, '305_b': base - 60 };
+  for (const [t] of T) [[1, saida[t]], [5, base + 300], [9, base + 900]].forEach(([q, x]) => db.prepare("INSERT INTO stop_times (feed_id, trip_id, stop_id, arrival_secs, departure_secs, stop_sequence, pickup_type) VALUES ('stcp',?,?,?,?,?,0)").run(`stcp:${t}`, `stcp:P${q}`, x, x, q));
+  const ficheiro = new Uint8Array([...cB(1, [...cT(1, '2.0'), ...cV(3, Math.floor(Date.now() / 1000))]), ...viagem('200_x', [[4, E0 + 100], [5, E0 + 200]])]);
+  process.env.STCP_APP_ID = 'x'; process.env.STCP_API_KEY = 'x';
+  globalThis.fetch = (async (u: any) => (/tripupdates/.test(String(u)) ? { ok: true, status: 200, headers: new Headers(), arrayBuffer: async () => ficheiro.buffer } : { ok: false, status: 404, headers: new Headers(), json: async () => ({}), text: async () => '', arrayBuffer: async () => new ArrayBuffer(0) })) as any;
+  D.limparLinhasVistas();
+  D.definirCobertura('stcp', new Map([['305', 0.9], ['605', 0.15]]));
+  const { RealtimeEngine } = await import('../src/server/realtimeEngine');
+  const deps = T.map(([t, l]) => ({ feed_id: 'stcp', stop_id: 'stcp:P5', trip_id: `stcp:${t}`, route_id: `stcp:${l}`, route_short_name: l, route_long_name: '', route_type: 3, route_color: '', headsign: 'X', operator_name: 'STCP', scheduled_time: '10:00', scheduled_time_iso: '', scheduled_seconds: base + 300, dep_epoch_secs: E0 + 300, stop_sequence: 5, state: 'PROGRAMADO', state_reason: '', is_realtime: false, display_text: '' })) as any[];
+  const r = await RealtimeEngine.mergeRealtimeData(deps, { id: 'stcp:P5', name: 'P', lat: 41, lon: -8, operators: [], modes: [], lines: [], member_stop_ids: ['stcp:P5'], feed_ids: ['stcp'] } as any, E0);
+  assert.deepEqual(r.filter((d) => T.some(([t]) => d.trip_id === `stcp:${t}`)).map((d) => [d.trip_id, d.sem_sinal || false]), [['stcp:305_a', true], ['stcp:605_a', false], ['stcp:305_b', false]]);
 });

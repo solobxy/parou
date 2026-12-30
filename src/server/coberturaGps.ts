@@ -1,8 +1,7 @@
 /**
  * Que parte das viagens de cada linha aparece em direto (GPS), medida nos dois últimos dias completos.
  *
- * Serve para não dizer «pode não passar» nas linhas em que quase nunca há sinal: a 603, a 605, a 706 e a 707 da STCP (5 a 16%) e as
- * 9xxx da UNIR em Gaia (0%). O que se viu está em atrasosMedidos.ts (uma leitura de 5 em 5 min); o que se devia ter visto é a
+ * Serve para não dizer «pode não passar» nas linhas em que quase nunca há sinal: a 603, a 605, a 706 e a 707 da STCP (5 a 16%). O que se viu está em atrasosMedidos.ts (uma leitura de 5 em 5 min); o que se devia ter visto é a
  * duração das viagens do horário. Corre por trás, aos bocados, para nunca parar o servidor.
  */
 import { DateTime } from 'luxon';
@@ -15,10 +14,10 @@ const LEITURA_S = 300;
 const respirar = () => new Promise<void>((r) => setTimeout(r, 15));
 
 /** feed da base -> feed da app */
-const FEEDS: Array<[string, string]> = [['stcp', 'stcp'], ['unirh', 'unir']];
+const FEEDS: Array<[string, string]> = [['stcp', 'stcp']];
 
-export async function medirCobertura(hoje = DateTime.now().setZone(ZONA)): Promise<void> {
-  for (const [feed, feedApp] of FEEDS) {
+export async function medirCobertura(hoje = DateTime.now().setZone(ZONA), feeds = FEEDS): Promise<void> {
+  for (const [feed, feedApp] of feeds) {
     const visto = new Map<string, number>(), devia = new Map<string, number>();
     for (const atras of [1, 2]) {
       const dia = hoje.minus({ days: atras }), ymd = dia.toFormat('yyyyMMdd');

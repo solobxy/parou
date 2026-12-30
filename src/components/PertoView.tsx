@@ -3375,7 +3375,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                               destination={destinoReal(dep, destination)}
                               subtitle={(
                                 <>
-                                  <PodeNaoPassar semSinal={!dep.greve && Boolean(dep.semSinal)} seguido />
+                                  <PodeNaoPassar semSinal={!dep.greve && Boolean(dep.semSinal)} />
                                   {parsed.delayMinutes != null && <EtiquetaAtraso discreto minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} />}
                                   {parsed.delayMinutes != null && (seguintes.length > 0 || dep.operatorName || stop.operatorName) ? ' · ' : ''}
                                   {seguintes.length > 0 ? <>{t('depois às {h}', { h: seguintes[0] })}{seguintes[1] && parsed.delayMinutes == null ? <span className="max-[374px]:hidden">, {seguintes[1]}</span> : null}</> : dep.operatorName || stop.operatorName || ''}
@@ -3953,7 +3953,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                             destination={destinoReal(dep, destination)}
                             subtitle={(
                               <>
-                                <PodeNaoPassar semSinal={!dep.greve && Boolean(dep.semSinal)} seguido={Boolean(dep.operatorName)} />
+                                <PodeNaoPassar semSinal={!dep.greve && Boolean(dep.semSinal)} />
                                 {parsed.delayMinutes != null && <EtiquetaAtraso discreto minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} />}
                                 {parsed.delayMinutes != null && dep.operatorName ? ' · ' : ''}
                                 {dep.operatorName || ''}

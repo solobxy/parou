@@ -892,7 +892,6 @@ export class RealtimeEngine {
     if (rede) anotarLinhas('stcp', rede, (function* () { for (const v of rede.viagens.values()) if (comPosicao(v)) yield v.routeId; })());
     // UNIR: as mesmas previsões do cálculo de percursos (até 30/12/2026 as paragens só tinham o horário)
     const unir = departures.some((d) => d.feed_id === 'unir') ? await viagensUnir(1500) : null;
-    if (unir) anotarLinhas('unir', unir.viagens, (function* () { for (const id of unir.viagens.keys()) yield id.split(':')[1] || ''; })());
     const listasStcp = await Promise.all(paragensStcp.map(async (sid) => ({ sid, chegadas: await this.getStcpArrivals(sid) })));
     for (const { sid, chegadas } of listasStcp) {
       for (const a of chegadas) {
@@ -1101,10 +1100,9 @@ export class RealtimeEngine {
           mergedDep.is_delayed = e.atrasoS > 90;
           if (e.veiculo) mergedDep.vehicle_id = e.veiculo;
           mergedDep.state_reason = e.atrasoS > 90 ? `Atraso de ${Math.round(e.atrasoS / 60)} min, pela previsão da UNIR` : 'Hora prevista em direto pela UNIR';
-        } else if (semSinal({ noFicheiro: !!v, linhaComSinal: linhaDaSinal('unir', dep.route_short_name), saidaDaOrigem: saidaDaOrigem(dep), agora: nowEpochSecs })) {
-          mergedDep.sem_sinal = true;
-          mergedDep.state_reason = 'A UNIR não tem este autocarro em direto: pode não passar';
         }
+        // Sem previsão fica só o horário. Não se diz «pode não passar»: 1 em cada 4 autocarros da UNIR só começa a dar sinal mais de
+        // 10 min depois de sair, e das marcadas só 6 em cada 10 não apareciam mesmo (medido a 30/12/2026; na STCP são 85%)
       }
 
       // Case A3: TUB com previsão em direto para esta viagem e paragem (sem previsão fica o horário, como estava)
