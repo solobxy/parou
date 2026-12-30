@@ -100,6 +100,8 @@ export const DIRECT_GTFS_ZIP_URLS: Record<string, string> = {
   anadiasim: 'https://www.cm-anadia.pt/pages/627',
   vieiramob: 'https://vieiramob.pt/mapas/',
   nonio_alcacer: 'https://cm-alcacerdosal.pt/loja-do-municipe/nonio/',
+  trancoso_sim: 'https://www.cm-trancoso.pt/municipio/transportes-trancoso-sim/',
+  transfer_golega: 'https://www.cm-golega.pt/apoio-ao-municipe/horario-do-transfer',
   busway_aveiro: 'https://gtfs.itbusway.eu/GTFS_CIRA.zip',
   flaviamobil: 'https://go.tmlmobilidade.pt/hub/api/v1/QCY2N/plans/gtfs',
   cim_ttm: 'https://transporte-regular.cim-ttm.pt/MobilityHub.Api/api/Gtfs',

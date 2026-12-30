@@ -102,6 +102,8 @@ const OPERADORES: Record<string, string[]> = {
   anadiasim: ['anadiasim', 'anadia sim'],
   vieiramob: ['vieiramob', 'giromundo'],
   nonio_alcacer: ['nonio'],
+  trancoso_sim: ['trancoso sim'],
+  transfer_golega: ['transfer da golega'],
   trevo_evora: ['trevo', 'trevo evora', 'rodoviaria do alentejo'],
   urbanas_beja: ['urbanas de beja', 'rodoviaria do alentejo'],
   guarda: ['transportes urbanos da guarda'],

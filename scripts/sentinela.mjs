@@ -86,9 +86,21 @@ function contaOp(mapa, nomes) {
   let n = 0;
   for (const [k, v] of Object.entries(mapa)) {
     const kk = k.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    if (nomes.some((n0) => kk.includes(n0))) n += v;
+    // palavras inteiras: «stcp» não é «cp» (dava 200 comboios inventados e um alarme falso a cada corrida)
+    if (nomes.some((n0) => new RegExp(`(^|[^a-z0-9])${n0}([^a-z0-9]|$)`).test(kk) || (n0.length > 3 && kk.includes(n0)))) n += v;
   }
   return n;
+}
+
+/** O percurso acaba nesta paragem? A chegada ao términus vem na API oficial, mas não é partida e não tem de aparecer. */
+async function acabaAqui(percurso, paragem) {
+  if (!percurso) return false;
+  const r = await pedir(`https://api.carrismetropolitana.pt/v2/patterns/${encodeURIComponent(String(percurso).replace(/^\[[^\]]+\]/, ''))}`, { oficial: true, timeoutMs: 12_000 });
+  const d = r?.json?.data ?? r?.json;
+  const caminho = (Array.isArray(d) ? d[0] : d)?.path;
+  if (!Array.isArray(caminho) || !caminho.length) return false;
+  const ultimo = caminho[caminho.length - 1];
+  return String(ultimo?.stop_id ?? ultimo?.stop?.id ?? ultimo) === String(paragem);
 }
 
 const PARAGENS = [
@@ -322,6 +334,11 @@ async function tempoReal() {
       const fonte = fontes.find((s) => String(s.id || '').includes(id === 'horarios_funchal' ? 'tml' : id === 'azoresbus' ? 'azb' : id === 'mobicab' ? 'mcb' : id));
       const sucesso = fonte?.ultimo_sucesso ? Date.parse(fonte.ultimo_sucesso) : 0;
       const idadeMin = sucesso ? (Date.now() - sucesso) / 60000 : Infinity;
+      // Fonte que recusa o nosso servidor (403): é uma decisão dela, não uma avaria da Parou; a app mostra o horário
+      if (/\b403\b/.test(String(fonte?.ultimo_erro || ''))) {
+        avisar(`live.${id}.recusado`, { url, observado: `a fonte recusa o servidor da Parou (403); oficial=${oficialN}`, esperado: 'autorização do operador; até lá, horário previsto' });
+        continue;
+      }
       registar(`live.${id}.zero`, false, {
         url: `${parouUrl} vs ${url}`,
         observado: `Parou=0 oficial=${oficialN} último sucesso há ${Number.isFinite(idadeMin) ? idadeMin.toFixed(1) : 'nunca'} min erro=${fonte?.ultimo_erro || '—'}`,
@@ -465,7 +482,7 @@ async function tempoReal() {
         const pl = String(p.route_short_name || p.route_id || '').replace(/^cm:/, '');
         return pl.includes(linha) || linha.includes(pl);
       });
-      if (!bate) emFaltaLinha.push(`${linha} ${new Date(temposOf[0] || 0).toISOString()}`);
+      if (!bate && !(await acabaAqui(a.pattern_id, id))) emFaltaLinha.push(`${linha} ${new Date(temposOf[0] || 0).toISOString()}`);
     }
     registar(`live.cm.chegadas.${id}`, emFaltaLinha.length === 0, {
       url: `${pUrl} vs ${ofUrl}`,

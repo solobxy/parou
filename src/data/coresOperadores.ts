@@ -87,6 +87,8 @@ export const COR_MARCA_OPERADOR: Record<string, string> = {
   anadiasim: '#A3158C',
   vieiramob: '#B45309',
   nonio_alcacer: '#4D7C0F',
+  trancoso_sim: '#5F7A1F',
+  transfer_golega: '#00803A',
   trevo_evora: '#017682',
   urbanas_beja: '#E30613',
   guarda: '#1D6F42',
@@ -272,6 +274,8 @@ export function chaveOperador(feedId?: string | null, operatorName?: string | nu
   if (/anadiasim/.test(nome)) return 'anadiasim';
   if (/vieiramob/.test(nome)) return 'vieiramob';
   if (/\bnonio\b/.test(nome)) return 'nonio_alcacer';
+  if (/trancoso sim/.test(nome)) return 'trancoso_sim';
+  if (/transfer da golega/.test(nome)) return 'transfer_golega';
   if (/\bmuv\b|viana do castelo/.test(nome)) return 'muv_viana';
   if (/\btut\b|torres vedras/.test(nome)) return 'tut_torres_vedras';
   if (/covilha|movicovilha/.test(nome)) return 'covilha_mobilidade';
