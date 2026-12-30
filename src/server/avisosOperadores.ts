@@ -586,6 +586,12 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
   }
   const ateMes = !comHoras && !intervalo && !dura ? fimPorMes(t.slice(0, 1500), pub) : null;
   if (ateMes && ateMes > inicio) fim = ateMes;
+  // o título diz o dia («Condicionamento de circulação | 31 de dezembro»): acaba na madrugada seguinte, mesmo que o texto fale do dia 1
+  const diasTitulo = comHoras || intervalo || /\b(?:a partir|ate|desde)\b/.test(tTit) ? [] : diasCitadosNoTexto(titulo, pub);
+  if (diasTitulo.length === 1 && diasTitulo[0] >= inicio.startOf('day')) {
+    const madrugada = diasTitulo[0].plus({ days: 1 }).set({ hour: 6, minute: 0 });
+    if (fim > madrugada) fim = madrugada;
+  }
   // horas num só dia: «entre as 22h00 e as 6h00 do dia seguinte», «das 9h às 17h», «a partir das 15h30»
   const hh = (h: string, m?: string) => ({ hour: Math.min(23, Number(h)), minute: Math.min(59, Number(m || 0)) });
   const corpo = t.slice(0, 1500);

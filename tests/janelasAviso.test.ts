@@ -93,3 +93,12 @@ test('o aviso começa e acaba sozinho em cada vez, e só marca as partidas dessa
   assert.deepEqual(['2027-01-01T14:55:00Z', '2027-01-01T15:05:00Z', '2027-01-01T19:05:00Z', '2027-01-02T10:00:00Z', '2027-01-02T17:00:00Z', '2027-01-03T20:59:00Z', '2027-01-03T21:01:00Z'].map(marca), [false, true, false, false, true, true, false]);
   assert.equal(Boolean(greveDoTroco('stcp', Date.parse('2027-01-02T17:00:00Z'), g, { linha: '305' })), false);
 });
+
+test('o dia escrito no título manda no fim do aviso', () => {
+  const f = (titulo: string, texto: string) => avisoServicoOficial(site('Carris'), 'https://www.carris.pt/viaje/alteracoes-de-servico/y/', titulo, texto, '2026-12-22T12:00:00Z', dia30) as any;
+  const a = f('Condicionamento de circulação | 31 de dezembro', 'Na noite de 31 de dezembro para 1 de janeiro , a CARRIS funciona com condicionamentos. A partir das 16h , algumas zonas terão condicionamentos. Carreira. 708 . Percurso alterado. 709 . Funciona apenas entre Campo de Ourique e Restauradores. A 1 de janeiro o serviço é o de domingo.');
+  assert.deepEqual([lx(a.start_datetime), lx(a.end_datetime)], ['2026-12-31 16:00', '2027-01-01 06:00']);
+  assert.deepEqual(a.linhas, ['708', '709']);
+  const b = f('Novo percurso da carreira 10 a partir de 4 de janeiro', 'A partir de 4 de janeiro, a carreira 10 passa a circular pela Baixa.');
+  assert.equal(lx(b.end_datetime).slice(0, 10), '2027-04-04');
+});

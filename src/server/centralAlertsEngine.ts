@@ -1254,7 +1254,8 @@ async function ingestAvisosOperadores(): Promise<number> {
     // a greve já acabou pelo aviso dela: outra página do site que a cite não a põe a decorrer outra vez
     if (existing && a.tipo === 'greve' && existing.source_url !== a.source_url && existing.end_datetime && Date.parse(existing.end_datetime) <= Date.now()) continue;
     a.content_hash = generateContentHash(a.título, a.descrição, a.start_datetime, a.end_datetime);
-    if (existing && existing.content_hash === a.content_hash) { atualizarLeituraDaGreve(existing, a); continue; }
+    // o texto é o mesmo, mas o leitor pode já perceber mais linhas do que na versão em que o aviso entrou
+    if (existing && existing.content_hash === a.content_hash) { atualizarLeituraDaGreve(existing, a); if (a.tipo !== 'greve') { existing.linhas = a.linhas; existing.tipo = a.tipo; } continue; }
     centralState.alerts.set(key, a);
     if (!existing) imported++;
   }
