@@ -60,6 +60,7 @@ export const DIRECT_GTFS_ZIP_URLS: Record<string, string> = {
   utc_pico: 'https://www.utcpico.pt/Schedule',
   tsm_santa_maria: 'https://transportesdesantamaria.com/Schedule',
   mobi_vdl: 'https://mobiviseudaolafoes.pt/Schedule',
+  toma_caldas: 'https://www.mcr.pt/viver/toma',
   lamego: 'https://valedoavelamego.pt/Schedule',
   mobicab: 'https://mobicab.pt/horarios/',
   urbanos_vila_real: 'https://www.urbanosvilareal.pt/pt/horarios-pdf/',

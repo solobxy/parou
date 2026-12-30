@@ -55,6 +55,7 @@ export const COR_MARCA_OPERADOR: Record<string, string> = {
   mobilis_leiria: '#0077C8',
   rodoviaria_lis: '#E30613',
   pombus: '#C8102E',
+  toma_caldas: '#F39200',
   barraqueiro_oeste: '#0055A4',
   mobicab: '#C2410C',
 
