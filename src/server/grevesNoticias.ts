@@ -119,6 +119,8 @@ const OPERADORES: Array<{ re: RegExp; nome: string; regiao: string; municipios: 
   { re: /\btut\b.*torres vedras|barraqueiro oeste/, nome: 'TUT Torres Vedras', regiao: 'Oeste', municipios: ['Torres Vedras'] },
   { re: /\bmobilis\b/, nome: 'Mobilis', regiao: 'Leiria', municipios: ['Leiria'] },
   { re: /\baveirobus\b/, nome: 'AveiroBus', regiao: 'Aveiro', municipios: ['Aveiro'] },
+  { re: /\bmuv\b.*viseu|viseu.*\bmuv\b|\bberrelhas\b/, nome: 'MUV (Viseu)', regiao: 'Viseu', municipios: ['Viseu'] },
+  { re: /\btumg\b/, nome: 'TUMG (Marinha Grande)', regiao: 'Leiria', municipios: ['Marinha Grande'] },
   // greve na Infraestruturas de Portugal (sinalização, circulação): pára os comboios da CP
   { re: /\binfraestruturas de portugal\b/, nome: 'CP', regiao: 'Nacional', municipios: ['Portugal'] },
   // A CP tem avisos oficiais lidos diretamente (cp.pt/avisos): a notícia só entra se o aviso oficial ainda não existir

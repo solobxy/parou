@@ -79,6 +79,14 @@ export const COR_MARCA_OPERADOR: Record<string, string> = {
   smat_portalegre: '#C79A00',
   sines_urbano: '#0A6EBD',
   elvas_urbano: '#7B5EA7',
+  muv_viseu: '#8A7400',
+  tumg: '#00963A',
+  tus_sjm: '#14808F',
+  tupr_regua: '#1F3A5F',
+  vaievem_seia: '#2B7FB8',
+  anadiasim: '#A3158C',
+  vieiramob: '#B45309',
+  nonio_alcacer: '#4D7C0F',
   trevo_evora: '#017682',
   urbanas_beja: '#E30613',
   guarda: '#1D6F42',
@@ -256,6 +264,14 @@ export function chaveOperador(feedId?: string | null, operatorName?: string | nu
   if (/\bcam\b/.test(nome)) return 'cam_madeira';
   if (/flixbus/.test(nome)) return 'flixbus_pt';
   if (/aveirobus|aveiro bus/.test(nome)) return 'aveirobus';
+  if (/viseu/.test(nome) && /\bmuv\b/.test(nome)) return 'muv_viseu';
+  if (/\btumg\b|marinha grande/.test(nome)) return 'tumg';
+  if (/\btus\b.*madeira/.test(nome)) return 'tus_sjm';
+  if (/\btupr\b/.test(nome)) return 'tupr_regua';
+  if (/vaievem/.test(nome)) return 'vaievem_seia';
+  if (/anadiasim/.test(nome)) return 'anadiasim';
+  if (/vieiramob/.test(nome)) return 'vieiramob';
+  if (/\bnonio\b/.test(nome)) return 'nonio_alcacer';
   if (/\bmuv\b|viana do castelo/.test(nome)) return 'muv_viana';
   if (/\btut\b|torres vedras/.test(nome)) return 'tut_torres_vedras';
   if (/covilha|movicovilha/.test(nome)) return 'covilha_mobilidade';
