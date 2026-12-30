@@ -25,6 +25,11 @@ test('um feriado sem serviço fica sem viagens; só fora das datas publicadas se
   assert.deepEqual([...getActiveServiceIds('barcelos', '20270101', 'friday')], [], '1 de janeiro sem serviço');
   assert.deepEqual([...getActiveServiceIds('leiria', '20270203', 'wednesday')], ['util'], 'calendário acabado: usa o último dia igual');
   assert.deepEqual([...getActiveServiceIds('barcelos', '20270106', 'wednesday')], ['u'], 'datas acabadas: usa o último dia útil');
+  // Portalegre só tem o horário de Natal (até 3/1): a partir de 4/1 volta o normal, que é outro, por isso não se adivinha
+  for (const d of ['20261230', '20270102']) exc.run('smat_portalegre', 'natal', d, 1);
+  db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('p1','smat_portalegre','r','natal')").run();
+  assert.deepEqual([...getActiveServiceIds('smat_portalegre', '20261230', 'wednesday')], ['natal']);
+  assert.deepEqual([...getActiveServiceIds('smat_portalegre', '20270104', 'monday')], [], 'horário de Natal acabado: não se usa em janeiro');
   _fecharDbParaTeste();
 });
 

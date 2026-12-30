@@ -1515,6 +1515,12 @@ function foraDasDatasPublicadas(db: ReturnType<typeof getDatabase>, feedId: stri
   return dateStr < inicios[0] || dateStr > fins[fins.length - 1];
 }
 
+/**
+ * Horários que o operador publicou só para uma época. Depois do último dia não se adivinha: em Portalegre o de Natal acaba a 3/1/2027
+ * e a 4 volta o normal, que tem outras horas. Mais vale não mostrar nada do que mandar alguém para a paragem à hora errada.
+ */
+const SO_NAS_DATAS_PUBLICADAS = new Set(['smat_portalegre']);
+
 export function getActiveServiceIds(feedId: string, dateStr: string, dayOfWeekName: string): Set<string> {
   let active = new Set<string>();
   try {
@@ -1527,7 +1533,7 @@ export function getActiveServiceIds(feedId: string, dateStr: string, dayOfWeekNa
     if (active.size === 0) {
       const temViagens = db.prepare('SELECT 1 AS x FROM trips WHERE feed_id = ? LIMIT 1').get(feedId);
       const oco = publicados.size > 0;
-      const podeFallback = foraDasDatasPublicadas(db, feedId, dateStr) || (oco && !feriadoNacionalYmd(dateStr));
+      const podeFallback = (foraDasDatasPublicadas(db, feedId, dateStr) && !SO_NAS_DATAS_PUBLICADAS.has(feedId)) || (oco && !feriadoNacionalYmd(dateStr));
       if (temViagens && podeFallback) {
         const fallback = dataFallbackMesmaClasse(db, feedId, dateStr, dayOfWeekName);
         if (fallback) {
