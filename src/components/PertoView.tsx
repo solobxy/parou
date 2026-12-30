@@ -19,6 +19,8 @@ import {
   RefreshCw, 
   Crosshair,
   LocateFixed,
+  Maximize2,
+  Minimize2,
   CornerDownRight,
   Footprints,
   MapPin,
@@ -106,6 +108,7 @@ import { EtiquetaAtraso } from './EtiquetaAtraso';
 import { minutosAte } from '../utils/minutos';
 import { tituloDeAviso } from '../utils/textoAviso';
 import { abertura } from '../utils/abertura';
+import { ALTURA_MAPA_MAIOR, useMapaMaior } from '../utils/mapaMaior';
 import { AvisoMesmaHora } from './AvisoMesmaHora';
 import { InputPesquisa } from './InputPesquisa';
 import { ConteudoSugestao } from './SugestaoDestino';
@@ -602,6 +605,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
   // O painel de baixo tem um só tamanho (27/11/2026: «há pessoas menos tecnológicas que não vão saber estender/diminuir
   // o tamanho dessa aba»): sem pega, sem arrastar e sem o botão de aumentar o mapa
   const mapaElRef = useRef<HTMLElement | null>(null);
+  const painelRef = useRef<HTMLElement | null>(null);
   const [pesquisarLocal, setPesquisarLocal] = useState<boolean>(false);
   const [pedidoLento, setPedidoLento] = useState<boolean>(false);
   // Aviso no mapa quando a posição está pouco precisa ou sem sinal (ver utils/qualidadeGps.ts)
@@ -2232,13 +2236,21 @@ export const PertoView: React.FC<PertoViewProps> = ({
     aplicarDesvioRef.current();
   }, [filteredStops, selectedStop?.id, linhaNoMapa, emRota]);
 
+  // Mapa em grande no telemóvel: puxar o painel para baixo (ou o botão no mapa). Abrir uma paragem ou uma rota traz o painel de volta
+  const [mapaMaiorPedido, setMapaMaiorPedido] = useState(false);
+  const conviteAberto = !localizacaoPronta && (conviteCompleto || pesquisarLocal || ajudaLocalizacao || (gpsStatus === 'requesting' && !localizacaoJaDada));
+  const podeMapaMaior = !ecraLargo && !conviteAberto;
+  const mapaMaior = mapaMaiorPedido && podeMapaMaior;
+  useEffect(() => { setMapaMaiorPedido(false); }, [selectedStop?.id, emRota]);
+  useMapaMaior(painelRef, mapaElRef, podeMapaMaior, mapaMaior, setMapaMaiorPedido);
+
   // Ajusta o mapa quando muda de altura
   useEffect(() => {
     const timer = setTimeout(() => {
       mapRef.current?.invalidateSize();
     }, 320);
     return () => clearTimeout(timer);
-  }, [Boolean(linhaAberta), localizacaoPronta, conviteCompleto, pesquisarLocal, ajudaLocalizacao]);
+  }, [Boolean(linhaAberta), localizacaoPronta, conviteCompleto, pesquisarLocal, ajudaLocalizacao, mapaMaior]);
 
   // Avisos no topo: até dois, os mais próximos no tempo (26/11/2026: com a greve da CP a decorrer, a do Metro do Porto do dia
   // seguinte, com o serviço a acabar mais cedo nessa noite, ficava escondida porque só se mostrava o primeiro da lista).
@@ -2887,8 +2899,20 @@ export const PertoView: React.FC<PertoViewProps> = ({
       onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } }}
     >
       {/* Painel: Transportes perto */}
-      <aside className="d6-sheet relative z-10 -mt-4 lg:mt-0 lg:!rounded-none [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!mt-0 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!rounded-none [@media(max-height:480px)_and_(min-width:560px)]:max-lg:h-full [@media(max-height:480px)_and_(min-width:560px)]:max-lg:min-w-0 flex-1 min-h-0 lg:flex-none lg:w-[460px] lg:h-full flex flex-col lg:rounded-none lg:shadow-none lg:border-r lg:border-[var(--d6-hairline)]">
-        {/* Sem pega: o painel não se arrasta (decisão de 27/11/2026) e a pega fazia crer que sim */}
+      <aside ref={painelRef} className="d6-sheet relative z-10 -mt-4 lg:mt-0 lg:!rounded-none [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!mt-0 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!rounded-none [@media(max-height:480px)_and_(min-width:560px)]:max-lg:h-full [@media(max-height:480px)_and_(min-width:560px)]:max-lg:min-w-0 flex-1 min-h-0 lg:flex-none lg:w-[460px] lg:h-full flex flex-col lg:rounded-none lg:shadow-none lg:border-r lg:border-[var(--d6-hairline)]">
+        {/* Pega: puxa-se para baixo para ver o mapa em grande e para cima para voltar (utils/mapaMaior.ts); tocar também muda */}
+        {podeMapaMaior && (
+          <button
+            type="button"
+            data-teste="pega-painel"
+            onClick={() => setMapaMaiorPedido((v) => !v)}
+            aria-expanded={!mapaMaior}
+            aria-label={mapaMaior ? t('Mapa mais pequeno') : t('Mapa maior')}
+            className="lg:hidden [@media(max-height:480px)_and_(min-width:560px)]:hidden absolute z-30 top-0 left-1/2 -translate-x-1/2 w-28 h-[18px] flex justify-center cursor-pointer"
+          >
+            <span className="d6-grabber !mt-[5px] !h-[4px] !w-9" />
+          </button>
+        )}
         {/* Cabeçalho (telemóvel): na rota, seta para voltar aos transportes perto */}
         {emRota && (selectedDestination || emViagem) && (
           <div className="lg:hidden shrink-0 px-4 pt-2 pb-2.5">
@@ -3977,6 +4001,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
       <section
         aria-label={t('Mapa')}
         ref={mapaElRef}
+        style={mapaMaior ? { height: ALTURA_MAPA_MAIOR, minHeight: 0, maxHeight: 'none' } : undefined}
         className={`perto-mapa relative order-first lg:order-none w-full shrink-0 lg:shrink lg:flex-1 lg:h-full lg:max-h-none bg-[var(--d6-page)] overflow-hidden select-none transition-[height] duration-300 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!w-[46%] [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!h-full [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!min-h-0 [@media(max-height:480px)_and_(min-width:560px)]:max-lg:!max-h-none ${
           selectedStop || emRota
             ? 'h-[24dvh] min-h-[132px] max-h-[28dvh] [@media(max-height:700px)]:max-lg:h-[15dvh] [@media(max-height:700px)]:max-lg:min-h-[96px] [@media(max-height:700px)]:max-lg:max-h-[17dvh]'
@@ -4069,6 +4094,19 @@ export const PertoView: React.FC<PertoViewProps> = ({
             className="absolute inset-0 w-full h-full"
           />
         </div>
+
+        {podeMapaMaior && (
+          <button
+            type="button"
+            data-teste="mapa-maior"
+            onClick={() => setMapaMaiorPedido((v) => !v)}
+            aria-pressed={mapaMaior}
+            aria-label={mapaMaior ? t('Mapa mais pequeno') : t('Mapa maior')}
+            className="lg:hidden [@media(max-height:480px)_and_(min-width:560px)]:hidden d6-mapa-pill absolute left-3 bottom-[26px] z-20 w-10 h-10 rounded-full flex items-center justify-center text-[var(--d6-ink)] cursor-pointer active:scale-95 transition-transform duration-150"
+          >
+            {mapaMaior ? <Minimize2 className="w-[17px] h-[17px] stroke-[2.25]" /> : <Maximize2 className="w-[17px] h-[17px] stroke-[2.25]" />}
+          </button>
+        )}
 
         {/* Controlos do mapa (sem localização: só o zoom, por baixo do aviso) */}
         {(localizacaoPronta || (!conviteCompleto && !pesquisarLocal && !aPedirLocalizacao)) && (

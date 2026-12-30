@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useVoltarFecha } from '../utils/janelas';
 import { empilharJanela, janelaNoTopo } from './Folha';
 import { loginWithEmail, registerWithEmail, pedirRecuperacao, redefinirPalavraPasse } from '../services/conta';
@@ -26,6 +26,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [verPalavra, setVerPalavra] = useState(false);
+  // Email ou palavra-passe errados: os dois caminhos a seguir aparecem logo por baixo do erro
+  const [falhouEntrar, setFalhouEntrar] = useState(false);
+  // A janela já está montada quando o código do email chega: sem isto abria no «Iniciar sessão» e ninguém que já tivesse
+  // usado a PAROU conseguia mudar a palavra-passe (comentário no Reddit, 29/12/2026)
+  useEffect(() => { if (codigoRedefinir) { setMode('reset'); setErrorMsg(''); setAviso(''); setPassword(''); } }, [codigoRedefinir]);
 
   useVoltarFecha(isOpen, onClose);
   useEffect(() => {
@@ -45,12 +51,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
   }, [isOpen, onClose]);
   if (!isOpen || typeof document === 'undefined') return null;
 
-  const mudarModo = (m: Modo) => { setMode(m); setErrorMsg(''); setAviso(''); };
+  const mudarModo = (m: Modo) => { setMode(m); setErrorMsg(''); setAviso(''); setFalhouEntrar(false); };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     setAviso('');
+    setFalhouEntrar(false);
 
     if (mode === 'forgot') {
       if (!email.trim()) { setErrorMsg('Escreve o teu email.'); return; }
@@ -109,6 +116,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
     } catch (err: any) {
       // O servidor já responde em português com uma mensagem clara
       setErrorMsg(err?.message || 'Não foi possível concluir. Tenta outra vez.');
+      setFalhouEntrar(mode === 'login' && err?.codigo === 'credenciais');
     } finally {
       setLoading(false);
     }
@@ -131,7 +139,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
 
         {/* Mode Switcher */}
         {(mode === 'login' || mode === 'register') && (
-          <div className="flex rounded-[8px] bg-[#F4F4F2] p-1 border border-[#E6E6E3] my-3.5 text-xs font-semibold">
+          <div className="flex rounded-full bg-[#F4F4F2] p-1 border border-[#E6E6E3] my-3.5 text-xs font-semibold">
             <button
               type="button"
               onClick={() => mudarModo('login')}
@@ -154,20 +162,26 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
         )}
 
         {mode === 'forgot' && (
-          <p className="text-xs text-[#5C5C5C] my-3">{t('Escreve o email da tua conta e enviamos-te um link para criares uma palavra-passe nova.')}</p>
+          <p className="text-[14px] leading-snug text-[#5C5C5C] my-3">{t('Escreve o email da tua conta e enviamos-te um link para criares uma palavra-passe nova.')}</p>
         )}
         {mode === 'reset' && (
-          <p className="text-xs text-[#5C5C5C] my-3">{t('Escolhe uma palavra-passe nova para a tua conta.')}</p>
+          <p className="text-[14px] leading-snug text-[#5C5C5C] my-3">{t('Escolhe uma palavra-passe nova para a tua conta.')}</p>
         )}
 
         {errorMsg && (
-          <div role="alert" className="mb-3 p-2.5 rounded-[8px] bg-[#F4F4F2] border border-[#D92D20] text-xs text-[#B42318] flex items-center gap-2">
+          <div role="alert" className="mb-3 p-2.5 rounded-[8px] bg-[#F4F4F2] border border-[#D92D20] text-[13px] text-[#B42318] flex items-center gap-2">
             <AlertCircle className="w-4 h-4 stroke-[2] shrink-0" />
             <span>{t(errorMsg)}</span>
           </div>
         )}
+        {falhouEntrar && (
+          <div className="mb-3 -mt-1 flex flex-wrap gap-2" data-teste="entrar-falhou">
+            <button type="button" onClick={() => mudarModo('forgot')} className="flex-1 min-h-[44px] px-3 rounded-[8px] border border-[#D5D5D0] bg-[#FFFFFF] text-[13px] font-semibold text-[#111111] cursor-pointer">{t('Recuperar')}</button>
+            <button type="button" onClick={() => mudarModo('register')} className="flex-1 min-h-[44px] px-3 rounded-[8px] border border-[#D5D5D0] bg-[#FFFFFF] text-[13px] font-semibold text-[#111111] cursor-pointer">{t('Criar conta')}</button>
+          </div>
+        )}
         {aviso && (
-          <div role="status" className="mb-3 p-2.5 rounded-[8px] bg-[#F4F4F2] border border-[#E6E6E3] text-xs text-[#111111]">
+          <div role="status" className="mb-3 p-2.5 rounded-[8px] bg-[#F4F4F2] border border-[#E6E6E3] text-[13px] leading-snug text-[#111111]">
             {t(aviso)}
           </div>
         )}
@@ -176,7 +190,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
           <CampoIsco />
           {mode === 'register' && (
             <div>
-              <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
+              <label className="block text-[13px] font-semibold text-[#5C5C5C] mb-1">
                 {t('Nome')}
               </label>
               <input
@@ -186,14 +200,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
                 placeholder={t('O teu nome')}
                 autoComplete="name"
                 maxLength={60}
-                className="w-full px-3 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-xs text-[#111111] placeholder-[#5C5C5C] focus:outline-none min-h-[44px]"
+                className="w-full px-3 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-[16px] text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111] min-h-[48px]"
               />
             </div>
           )}
 
           {mode !== 'reset' && (
             <div>
-              <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
+              <label className="block text-[13px] font-semibold text-[#5C5C5C] mb-1">
                 {t('Email')}
               </label>
               <input
@@ -203,24 +217,41 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
                 placeholder="exemplo@email.pt"
                 autoComplete="email"
                 inputMode="email"
-                className="w-full px-3 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-xs text-[#111111] placeholder-[#5C5C5C] focus:outline-none min-h-[44px]"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                className="w-full px-3 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-[16px] text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111] min-h-[48px]"
               />
             </div>
           )}
 
           {mode !== 'forgot' && (
             <div>
-              <label className="block text-xs font-semibold text-[#5C5C5C] mb-1">
+              <label className="block text-[13px] font-semibold text-[#5C5C5C] mb-1">
                 {mode === 'reset' ? t('Palavra-passe nova') : t('Palavra-passe')}
               </label>
+              <div className="relative">
               <input
-                type="password"
+                type={verPalavra ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={mode === 'login' ? '' : t('Mínimo 8 caracteres')}
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                className="w-full px-3 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-xs text-[#111111] placeholder-[#5C5C5C] focus:outline-none min-h-[44px]"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                className="w-full pr-12 pl-3 py-2 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] text-[16px] text-[#111111] placeholder-[#6B6B6B] focus:outline-none focus:border-[#111111] min-h-[48px]"
               />
+              <button
+                type="button"
+                onClick={() => setVerPalavra((v) => !v)}
+                aria-pressed={verPalavra}
+                aria-label={verPalavra ? t('Esconder palavra-passe') : t('Mostrar palavra-passe')}
+                className="absolute right-0 top-0 w-12 h-full flex items-center justify-center text-[#5C5C5C] cursor-pointer"
+              >
+                {verPalavra ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              </button>
+              </div>
             </div>
           )}
 
@@ -228,7 +259,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
             <button
               type="button"
               onClick={() => mudarModo('forgot')}
-              className="text-[12px] font-semibold text-[#5C5C5C] underline cursor-pointer min-h-[32px]"
+              className="text-[13px] font-semibold text-[#5C5C5C] underline cursor-pointer min-h-[40px]"
             >
               {t('Esqueci-me da palavra-passe')}
             </button>
@@ -238,7 +269,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
           <button
             type="submit"
             disabled={loading}
-            className="w-full mt-3 py-2.5 px-4 rounded-[8px] brand-chamfer bg-[#FF6B1A] text-[#111111] text-xs font-bold min-h-[44px] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="w-full mt-3 py-2.5 px-4 rounded-[8px] brand-chamfer bg-[#FF6B1A] text-[#111111] text-[15px] font-bold min-h-[48px] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {loading ? (
               <>

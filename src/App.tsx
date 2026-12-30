@@ -59,6 +59,7 @@ import {
 } from './services/conta';
 import { eAdmin } from './utils/admin';
 import { abertura } from './utils/abertura';
+import { lerCodigoRecuperacao, esquecerCodigoRecuperacao } from './utils/linkRecuperacao';
 import { filaDeModeracao } from './services/comunidade';
 import { iniciarCopiaDados } from './services/copiaDados';
 import { contarAvaliacao, iniciarContagem } from './services/estatisticas';
@@ -262,21 +263,9 @@ export default function App() {
   }, [ecraGrande, activeMobileView, paginaInfo, isNotFound, selectedOccurrence]);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  // Link de recuperação da palavra-passe (?redefinir=...) enviado por email
-  const [codigoRedefinir, setCodigoRedefinir] = useState<string | null>(null);
-  useEffect(() => {
-    try {
-      const url = new URL(window.location.href);
-      const codigo = url.searchParams.get('redefinir');
-      if (!codigo) return;
-      setCodigoRedefinir(codigo);
-      setIsLoginModalOpen(true);
-      url.searchParams.delete('redefinir');
-      window.history.replaceState(null, '', url.pathname + (url.search || '') + url.hash);
-    } catch {
-      // sem URL válido, ignora
-    }
-  }, []);
+  // Link de recuperação da palavra-passe (?redefinir=...) enviado por email (utils/linkRecuperacao.ts)
+  const [codigoRedefinir, setCodigoRedefinir] = useState<string | null>(lerCodigoRecuperacao);
+  useEffect(() => { if (codigoRedefinir) setIsLoginModalOpen(true); }, [codigoRedefinir]);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isWhatsAppOpen, setIsWhatsAppOpen] = useState(false);
   // parou.pt/?documento=… abre o painel no documento pedido (o painel só aparece à administração)
@@ -1430,7 +1419,7 @@ export default function App() {
 
       <ProtecaoErros><React.Suspense fallback={null}><LoginModal
         isOpen={isLoginModalOpen}
-        onClose={() => { setIsLoginModalOpen(false); setCodigoRedefinir(null); }}
+        onClose={() => { setIsLoginModalOpen(false); setCodigoRedefinir(null); esquecerCodigoRecuperacao(); }}
         codigoRedefinir={codigoRedefinir}
       /></React.Suspense></ProtecaoErros>
 
