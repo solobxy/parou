@@ -11,6 +11,7 @@
 // devolve as ligações diretas possíveis (linha, sentido, paragens) e a app completa-as com o
 // horário da AMP pedido pelo telemóvel.
 // =====================================================================================
+import { codigoCurto } from '../utils/codigoCurto';
 import { DateTime } from 'luxon';
 import { getDatabase, getActiveServiceIds, getAllFeeds } from './db/gtfsDatabase';
 import { caminhoDoTroco, caminhoDoTrocoUnir } from './caminhos';
@@ -610,13 +611,15 @@ export async function planearViagem(
     const modo = modoDaLinha(l, feeds.get(p.feed)?.mode);
     const de = nomeDe(p.de), para = nomeDe(p.para);
     // Chip curto: a CP usa nomes de serviço longos ("Linha de Braga")
-    const codigo = p.feed === 'cp' ? 'CP' : (l?.short || '').length > 8 ? (l?.short || '').slice(0, 7).trim() : (l?.short || ''); // «Fertagus» inteiro, não «Ferta»
+    const codigo = p.feed === 'cp' ? 'CP' : codigoCurto(l?.short || '');
     return {
       _perna: p,
       mode: 'TRANSIT',
       instruction: `Apanhar ${modo === 'Metro' ? 'o metro' : modo === 'Comboio' ? 'o comboio' : modo === 'Barco' ? 'o barco' : 'a linha'} ${p.feed === 'cp' ? `(${l?.short || l?.long || 'CP'})` : (l?.short || '')} às ${hm(p.parte - desvio)} em ${de}${p.destinoViagem ? `, sentido ${p.destinoViagem}` : ''}; sair em ${para} (${p.paragens} ${p.paragens === 1 ? 'paragem' : 'paragens'}) às ${hm(p.chega - desvio)}`,
       transportMode: modo,
       lineCode: codigo,
+      // Nome inteiro, só quando o do quadradinho ficou encurtado: «Apanha linha Rápida Verde»
+      ...(p.feed !== 'cp' && l?.short && l.short !== codigo ? { lineCodeFull: l.short } : {}),
       lineName: l?.long || l?.short || '',
       lineColor: l?.cor,
       operatorName: nomeOperador(p.feed),
@@ -630,7 +633,7 @@ export async function planearViagem(
       arrivalTime: hm(p.chega - desvio),
       // Greve confirmada pelo operador no dia e hora deste troço (sem greve fica undefined e não vai na resposta)
       // (na CP vai o nome do serviço, «IC» ou «Linha de Braga», não o «CP» do chip: a greve pode ser só de alguns serviços)
-      greve: greveDoTroco(p.feed, (epocaMeiaNoite + p.parte - desvio) * 1000, greves, { linha: p.feed === 'cp' ? (l?.short || l?.long || codigo) : codigo, viagem: p.trip, estacoes: [de, para], dentroDe: (a, b) => trocoNaGreve(p, a, b) }),
+      greve: greveDoTroco(p.feed, (epocaMeiaNoite + p.parte - desvio) * 1000, greves, { linha: p.feed === 'cp' ? (l?.short || l?.long || codigo) : (l?.short || codigo), viagem: p.trip, estacoes: [de, para], dentroDe: (a, b) => trocoNaGreve(p, a, b) }),
       // Para o «Avisar-me» acompanhar o transporte em direto
       tripId: p.trip,
       fromStopId: p.de,

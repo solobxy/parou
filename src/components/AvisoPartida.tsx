@@ -41,7 +41,7 @@ export function AvisoPartida({ route }: { route: TransitRouteOption }) {
     setErro('');
     setAPedir(min);
     const quando = saida - min * 60_000;
-    const linha = primeira.lineCode ? `${t('linha')} ${primeira.lineCode}` : t('o transporte');
+    const linha = primeira.lineCode ? `${t('linha')} ${primeira.lineCodeFull || primeira.lineCode}` : t('o transporte');
     const de = formatTransitName(primeira.fromStopName || '');
     // Em direto: o servidor acompanha o transporte e o aviso chega mais cedo ou mais tarde, conforme ele venha adiantado ou
     // atrasado (o texto leva a hora prevista no lugar de {h}). Sem paragem ou hora conhecidas, fica o aviso à hora fixa.

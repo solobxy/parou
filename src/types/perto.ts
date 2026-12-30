@@ -94,6 +94,8 @@ export interface RouteLeg {
   instruction: string;
   transportMode?: 'Metro' | 'Comboio' | 'Autocarro' | 'Barco' | 'Elétrico';
   lineCode?: string;
+  /** Nome inteiro da linha, só quando o do quadradinho foi encurtado («Verde» → «Rápida Verde») */
+  lineCodeFull?: string;
   lineName?: string;
   lineColor?: string;
   operatorName?: string;
