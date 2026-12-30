@@ -51,6 +51,7 @@ function operadorPorNome(nome: string | undefined | null): OperadorVeiculos | nu
   if (n === 'cam' || n.includes('autocarros da madeira')) return 'cam';
   if (n.includes('horarios do funchal') || n.includes('horários do funchal')) return 'hf';
   if (n.includes('smtuc')) return 'smtuc';
+  if (n.includes('mobiazores')) return null; // Terceira: outra empresa, com linhas 1, 2, 3… iguais às de São Miguel
   if (n.includes('azores')) return 'azb';
   if (n.includes('mobicab') || n.includes('castelo branco')) return 'mcb';
   if (n === 'tcb' || n.includes('barreiro')) return 'tcb';

@@ -1247,7 +1247,7 @@ export const PL: Record<string, string> = {
   'A PAROU volta a tentar da próxima vez que a abrires.': 'PAROU spróbuje ponownie, gdy ją następnym razem otworzysz.',
   'Sem paragens com horários perto daqui': 'Brak przystanków z rozkładem w pobliżu',
   'Na Madeira, a PAROU tem os autocarros dos Horários do Funchal, da SIGA Rodoeste e da CAM. Perto deste sítio não há paragens com horários.': 'Na Maderze PAROU ma autobusy Horários do Funchal, SIGA Rodoeste i CAM. W pobliżu tego miejsca nie ma przystanków z rozkładem.',
-  'Nos Açores, a PAROU tem os autocarros de São Miguel (AzoresBus), Santa Maria (TSM), Faial (Farias) e Pico (UTC). Nas outras ilhas, os operadores ainda não publicam os horários num formato que a app consiga ler.': 'Na Azorach PAROU ma autobusy São Miguel (AzoresBus), Santa Maria (TSM), Faial (Farias) i Pico (UTC). Na pozostałych wyspach przewoźnicy nie publikują jeszcze rozkładów w formacie czytelnym dla aplikacji.',
+  'Nos Açores, a PAROU tem os autocarros de São Miguel, Terceira, Faial, Pico, São Jorge, Santa Maria e Flores. A Graciosa ainda não publica os horários e no Corvo não há autocarros regulares.': 'Na Azorach PAROU ma autobusy z wysp São Miguel, Terceira, Faial, Pico, São Jorge, Santa Maria i Flores. Graciosa nie publikuje jeszcze rozkładów, a na Corvo nie ma regularnych autobusów.',
   'Ver os horários oficiais da SIGA': 'Zobacz oficjalne rozkłady SIGA',
   'Sem avisos meteorológicos para esta zona · IPMA, Open-Meteo': 'Brak ostrzeżeń pogodowych dla tej okolicy · IPMA, Open-Meteo',
   'Dia': 'Dzień',

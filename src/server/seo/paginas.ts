@@ -466,7 +466,7 @@ const NOME_REGIAO_EN: Record<string, string> = {
   Norte: 'Tâmega e Sousa, Alto Tâmega, Trás-os-Montes, Vila Real and the Douro',
   Algarve: 'Algarve',
   Madeira: 'Madeira',
-  'Açores': 'Azores (São Miguel)',
+  'Açores': 'Azores',
   'Todo o país': 'Trains nationwide',
   Outros: 'Other operators',
 };
@@ -487,7 +487,7 @@ const NOME_REGIAO_DE: Record<string, string> = {
   Norte: 'Tâmega e Sousa, Alto Tâmega, Trás-os-Montes, Vila Real und Douro',
   Algarve: 'Algarve',
   Madeira: 'Madeira',
-  'Açores': 'Azoren (São Miguel)',
+  'Açores': 'Azoren',
   'Todo o país': 'Züge im ganzen Land',
   Outros: 'Weitere Verkehrsunternehmen',
 };
@@ -503,7 +503,7 @@ const NOME_REGIAO_FR: Record<string, string> = {
   Norte: 'Tâmega e Sousa, Alto Tâmega, Trás-os-Montes, Vila Real et le Douro',
   Algarve: 'Algarve',
   Madeira: 'Madeira',
-  'Açores': 'Açores (São Miguel)',
+  'Açores': 'Açores',
   'Todo o país': 'Trains dans tout le pays',
   Outros: 'Autres opérateurs',
 };
