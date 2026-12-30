@@ -1,4 +1,5 @@
 import { semVersaoCM } from './codigosCM';
+import { partidasEmVoltaDaMeiaNoite, segundosDeHoje } from './horaDeServico';
 import { carregarFinsDeCarreiraCM, chegadaSemEntradaCM } from './cmChegadas';
 import { getDatabase, getAllFeeds, getFeedCalendarBounds, registerCacheClearCallback } from './db/gtfsDatabase';
 import { getStcpLiveVehicles } from './portoOpenDataService';
@@ -1629,9 +1630,10 @@ export class LinesEngine {
       try {
         const { horarioUnirDoDia } = await import('./horarioUnir');
         const nomeLinha = db.prepare('SELECT route_long_name FROM routes WHERE route_id = ?');
-        const deps = horarioUnirDoDia(stopId)
-          .horarios.map((h) => ({ h, secs: h.hora * 3600 + h.minuto * 60 }))
-          .filter((x) => x.secs >= currentSecs - 60)
+        const diaUnir = (n: number) => horarioUnirDoDia(stopId, DateTime.now().setZone('Europe/Lisbon').plus({ days: n }).toISODate()!)
+          .horarios.map((h) => ({ x: h, segundos: h.hora * 3600 + h.minuto * 60 }));
+        const deps = partidasEmVoltaDaMeiaNoite(diaUnir, currentSecs, limit)
+          .map((d) => ({ h: d.x, secs: d.segundos }))
           .slice(0, limit)
           .map(({ h, secs }) => {
             const diff = Math.max(0, Math.round((secs - currentSecs) / 60));
@@ -1675,7 +1677,7 @@ export class LinesEngine {
             const fins = await carregarFinsDeCarreiraCM(arrData);
             const passagens = arrData
               .filter((a: any) => /^\d{1,2}:\d{2}/.test(hora(a)) && !chegadaSemEntradaCM(a, stopName, fins.get(String(a.pattern_id || '')), cleanStopId))
-              .map((a: any) => ({ a, secs: timeStringToSeconds(hora(a)) }))
+              .map((a: any) => ({ a, secs: segundosDeHoje(timeStringToSeconds(hora(a)), a.estimated_arrival ? a.estimated_arrival_unix : a.scheduled_arrival_unix, currentSecs) }))
               .filter((x: any) => x.secs - currentSecs >= 0)
               .sort((x: any, y: any) => x.secs - y.secs);
             const cmAviso = (feedsAviso.has('carris_metropolitana') || feedsAviso.has('cm')) ? 'horário possivelmente desatualizado' : undefined;
@@ -1689,7 +1691,7 @@ export class LinesEngine {
                 diffMins = 0;
                 displayText = 'a chegar';
               }
-              const schedSecs = a.scheduled_arrival ? timeStringToSeconds(a.scheduled_arrival) : estSecs;
+              const schedSecs = a.scheduled_arrival ? segundosDeHoje(timeStringToSeconds(a.scheduled_arrival), a.scheduled_arrival_unix, currentSecs) : estSecs;
               const delayMins = comGps ? Math.round((estSecs - schedSecs) / 60) : 0;
               departures.push({
                 line_id: `cm:${semVersaoCM(a.line_id)}`,

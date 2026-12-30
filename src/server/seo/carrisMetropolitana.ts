@@ -154,7 +154,7 @@ export function partidasPadrao(p: PadraoCM, dia: DateTime): { data: string; part
 }
 
 // ---------------------------------------------------------------- partidas do dia numa paragem
-export interface PassagemCM { linha: string; destino: string; programada: number; prevista: number | null }
+export interface PassagemCM { linha: string; destino: string; programada: number; prevista: number | null; /** instante da passagem (unix, em segundos), quando a API o dá */ unix?: number | null }
 
 const passagens = new Map<string, { t: number; v: PassagemCM[] }>();
 export async function passagensHojeCM(stopId: string): Promise<PassagemCM[]> {
@@ -174,6 +174,7 @@ export async function passagensHojeCMComEstado(stopId: string): Promise<{ v: Pas
       destino: String(a.headsign || ''),
       programada: segundos(a.scheduled_arrival),
       prevista: a.estimated_arrival ? segundos(a.estimated_arrival) : null,
+      unix: (a.estimated_arrival ? a.estimated_arrival_unix : a.scheduled_arrival_unix) ?? null,
     })).filter((x: PassagemCM) => x.linha);
     passagens.set(stopId, { t: Date.now(), v });
     if (passagens.size > 2000) passagens.delete(passagens.keys().next().value as string);

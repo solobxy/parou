@@ -15,6 +15,7 @@ import { DateTime } from 'luxon';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { obterIndice, paragensPerto, modoDoTipo, NOME_REGIAO, type Linha, type GrupoParagem, type Operador } from './indice';
 import { horarioDaLinha, linhasDaParagem, NOME_TIPO_DIA, partidasNoDia, proximoDia, type HorarioLinha, type TipoDia } from './horarios';
+import { segundosDeHoje } from '../horaDeServico';
 import { linhasCM, paragensCM, padraoCM, partidasPadrao, passagensHojeCMComEstado } from './carrisMetropolitana';
 import { getDatabase } from '../db/gtfsDatabase';
 import { html, hora, cortar, slug, nomeBonito, descricaoInteira } from './texto';
@@ -1430,7 +1431,7 @@ async function dadosParagem(g: GrupoParagem): Promise<{ linhas: LinhaParagem[]; 
       linhas.push({ linha: l, destinos: e ? Array.from(e.destinos.entries()).sort((a, b) => b[1] - a[1]).map(([d]) => d).slice(0, 3) : [], primeira: horas[0] ?? null, ultima: horas.length ? horas[horas.length - 1] : null });
     }
     const proximas: Proxima[] = pass
-      .map((x) => ({ x, t: x.prevista ?? x.programada }))
+      .map((x) => ({ x, t: segundosDeHoje(x.prevista ?? x.programada, x.unix, agoraSecs) }))
       .filter(({ t }) => t >= agoraSecs - 30)
       .sort((a, b) => a.t - b.t)
       .slice(0, 10)

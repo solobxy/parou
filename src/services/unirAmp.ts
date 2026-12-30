@@ -134,8 +134,12 @@ export async function passagensUnir(codigos: string[], max = 600): Promise<Resul
   const lista = Array.from(new Set(codigos.map((c) => c.replace(/^unir:/, '').trim()).filter(Boolean)));
   if (!lista.length) return { ok: true, passagens: [] };
   const { segundos } = agoraLisboa();
-  const hoje = await Promise.all(lista.map((c) => pedir(c, 0)));
-  let todas = hoje.flatMap((e) => e.lista);
+  // até às 5 h ainda circulam os últimos do dia de serviço da véspera (24:40 = 00:40), que o horário de hoje não traz
+  const [hoje, ontem] = await Promise.all([
+    Promise.all(lista.map((c) => pedir(c, 0))),
+    segundos < 5 * 3600 ? Promise.all(lista.map((c) => pedir(c, -1))) : Promise.resolve([] as Entrada[]),
+  ]);
+  let todas = [...ontem, ...hoje].flatMap((e) => e.lista);
   const agora = Math.floor(Date.now() / 1000);
   let futuras = todas.filter((x) => x.epoch >= agora - 60);
   if (futuras.length < 6 && segundos > 20 * 3600) {
