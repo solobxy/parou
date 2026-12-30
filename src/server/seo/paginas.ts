@@ -39,6 +39,7 @@ import { IDIOMAS, eIdioma, LOCALES, LANG_HTML, NOME_IDIOMA, type Idioma } from '
 import { fraseNova, GREVES_NOVAS } from './frasesNovas';
 import { GUIAS, TEXTOS, PASTA_GUIAS, caminhoGuia, caminhoGuias, guiaPorSlug, dadosDoGuia, numerosDe, pelaOrdemDoDia, textoDuracao, type Guia } from './guias';
 import { urlHttpSeguro } from '../../utils/urlHttpSeguro';
+import { marcaSvg } from '../../marca';
 const PASTAS_GUIAS = new Set(Object.values(PASTA_GUIAS));
 
 const SITE = 'https://parou.pt';
@@ -182,7 +183,8 @@ interface OpcoesPagina {
   script?: string;
 }
 
-const LOGO_SVG = `<svg viewBox="26 17 48 66" width="20" height="28" aria-hidden="true"><mask id="m"><rect x="26" y="17" width="48" height="66" fill="#fff"/><circle cx="49" cy="57" r="8" fill="#000"/></mask><path d="M34 80V25H56L66 35V57H52" fill="none" stroke="#111" stroke-width="10" mask="url(#m)"/><circle cx="49" cy="57" r="6.5" fill="#FF6B1A"/></svg>`;
+const LOGO_SVG = marcaSvg(25, { cor: '#111' });
+const LOGO_RODAPE = marcaSvg(22, { cor: '#111', id: 'mr' });
 
 // Letras da marca servidas pelo próprio site (sem pedidos ao Google; o ficheiro vem em paralelo com a página)
 const FONTES_CSS = [400, 500, 600, 700, 800].map((p) => `@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:${p};font-display:swap;src:url(/fontes/plusjakarta-${p}.woff2) format("woff2")}`).join('');
@@ -343,7 +345,7 @@ function rodape(): string {
   const ix = obterIndice();
   const principais = (ix?.operadores || []).slice(0, 14).map((o) => `<a href="/linhas/${o.slug}">${html(o.nome)}</a>`).join('');
   return `<footer class="rodape"><div class="in">
-<div class="marca" style="font-size:20px">${LOGO_SVG}PAROU</div>
+<div class="marca">${LOGO_RODAPE}</div>
 <nav aria-label="PAROU"><a href="/">${L('Perto de mim', 'Nearby', 'In meiner Nähe', 'À proximité')}</a><a href="/linhas">${L('Linhas e horários', 'Lines and timetables', 'Linien und Fahrpläne', 'Lignes et horaires')}</a><a href="/cidades">${L('Cidades', 'Cities', 'Städte', 'Villes')}</a><a href="/greves">${L('Greves', 'Strikes', 'Streiks', 'Grèves')}</a><a href="/incendios">${L('Incêndios', 'Fires', 'Brände', 'Incendies')}</a><a href="/alertas">${L('Alertas', 'Alerts', 'Warnungen', 'Alertes')}</a><a href="/mapa">${L('Mapa', 'Map', 'Karte', 'Carte')}</a><a href="/sobre">${L('Sobre', 'About', 'Über uns', 'À propos')}</a><a href="/privacidade">${L('Privacidade', 'Privacy', 'Datenschutz', 'Confidentialité')}</a><a href="/termos">${L('Termos', 'Terms', 'Nutzungsbedingungen', 'Conditions')}</a><a href="/apagar-conta">${L('Apagar conta', 'Delete account', 'Konto löschen', 'Supprimer le compte')}</a><a href="/contactar">${L('Contactar', 'Contact', 'Kontakt', 'Contact')}</a></nav>
 <nav aria-label="${L('Operadores', 'Operators', 'Verkehrsunternehmen', 'Opérateurs')}">${principais}</nav>
 <p class="nota">${L('Gratuita e sem fins lucrativos. Horários oficiais publicados pelos operadores (GTFS) e pelo IMT; podem mudar sem aviso — em caso de dúvida confirma junto do operador.', 'Free and non-profit. Official timetables published by the operators (GTFS) and by IMT; they can change without notice — if in doubt, check with the operator.', 'Kostenlos und gemeinnützig. Offizielle Fahrpläne der Verkehrsunternehmen (GTFS) und des IMT; sie können sich ohne Vorankündigung ändern — im Zweifel frag beim Verkehrsunternehmen nach.', 'Gratuite et à but non lucratif. Horaires officiels publiés par les opérateurs (GTFS) et par l\'IMT ; ils peuvent changer sans préavis — en cas de doute, vérifiez auprès de l\'opérateur.')}</p>
@@ -422,7 +424,7 @@ ${verifG ? `<meta name="google-site-verification" content="${html(verifG)}">` : 
 ${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('\n')}
 <script defer src="/_e.js" data-site="parou"></script>
 </head><body>
-<header class="topo"><div class="topo-in"><a class="marca" href="/" aria-label="${L('PAROU — início', 'PAROU — home', 'PAROU — Startseite', 'PAROU — accueil')}">${LOGO_SVG}PAROU</a>
+<header class="topo"><div class="topo-in"><a class="marca" href="/" aria-label="${L('PAROU — início', 'PAROU — home', 'PAROU — Startseite', 'PAROU — accueil')}">${LOGO_SVG}</a>
 <div style="display:flex;gap:8px"><a class="btn claro esconde" href="/linhas">${L('Linhas', 'Lines', 'Linien', 'Lignes')}</a><a class="btn" href="/">${L('Abrir a app', 'Open the app', 'App öffnen', 'Ouvrir l\'application')}</a></div></div></header>
 <main>${migalhasHtml(migalhas)}${o.corpo}</main>
 ${rodape()}
