@@ -1270,7 +1270,8 @@ async function ingestAvisosOperadores(): Promise<number> {
 async function ingestFixos(): Promise<number> {
   const avisos = avisosFixos();
   const vivos = new Set(avisos.map((a) => `${FONTE_AVISOS_FIXOS}:${a.external_id}`));
-  for (const chave of [...centralState.alerts.keys()]) if (chave.startsWith(`${FONTE_AVISOS_FIXOS}:`) && !vivos.has(chave)) centralState.alerts.delete(chave);
+  // também os que ficaram com outra chave (a fonte mudou de nome a 29/12/2026 e a cópia em disco escondia o aviso novo)
+  for (const [chave, a] of [...centralState.alerts]) if (!vivos.has(chave) && (chave.startsWith(`${FONTE_AVISOS_FIXOS}:`) || String(a.id || '').startsWith('fixo-'))) centralState.alerts.delete(chave);
   for (const a of avisos) {
     a.content_hash = generateContentHash(a.título, a.descrição, a.start_datetime, a.end_datetime);
     centralState.alerts.set(`${FONTE_AVISOS_FIXOS}:${a.external_id}`, a);

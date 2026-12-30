@@ -124,6 +124,7 @@ export const EN: Record<string, string> = {
   'A pé': 'Walk',
   'Direto': 'Direct',
   'Mais rápido': 'Fastest',
+  'Chega primeiro': 'Arrives first',
   'Melhor opção': 'Best option',
   'Sem greve': 'No strike',
   'Menos a pé': 'Less walking',

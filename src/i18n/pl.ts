@@ -107,6 +107,7 @@ export const PL: Record<string, string> = {
   'A pé': 'Pieszo',
   'Direto': 'Bezpośrednio',
   'Mais rápido': 'Najszybciej',
+  'Chega primeiro': 'Dojeżdża pierwszy',
   'Melhor opção': 'Najlepsza opcja',
   'Sem greve': 'Bez strajku',
   'Menos a pé': 'Najmniej pieszo',

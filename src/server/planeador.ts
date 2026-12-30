@@ -580,7 +580,9 @@ export async function planearViagem(
   const linha = (route: string): Linha | undefined => {
     if (linhasCache.has(route)) return linhasCache.get(route);
     const r = db.prepare('SELECT route_short_name, route_long_name, route_type, route_color, feed_id FROM routes WHERE route_id = ?').get(rotaDaApp(route)) as any;
-    const l = r ? { short: String(r.route_short_name || r.route_long_name || ''), long: String(r.route_long_name || ''), tipo: Number(r.route_type ?? 3), cor: corDaLinha({ feedId: r.feed_id, routeColor: r.route_color, lineCode: r.route_short_name, lineName: r.route_long_name }), feed: r.feed_id } : undefined;
+    const l = r ? { short: String(r.route_short_name || r.route_long_name || ''), long: String(r.route_long_name || ''), tipo: Number(r.route_type ?? 3), cor: corDaLinha({ feedId: r.feed_id, routeColor: r.route_color, lineCode: r.route_short_name, lineName: r.route_long_name }), feed: r.feed_id }
+      // linha que está no horário mas não na lista do operador (Carris Metropolitana 4606): ao menos o número aparece
+      : /^(cmh|unirh):[\w-]+$/.test(route) ? { short: route.split(':')[1], long: '', tipo: 3, cor: corDaLinha({ feedId: route.startsWith('cmh') ? 'carris_metropolitana' : 'unir', lineCode: route.split(':')[1] }), feed: route.startsWith('cmh') ? 'carris_metropolitana' : 'unir' } : undefined;
     linhasCache.set(route, l as Linha);
     return l;
   };

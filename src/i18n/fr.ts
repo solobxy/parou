@@ -124,6 +124,7 @@ export const FR: Record<string, string> = {
   'A pé': 'À pied',
   'Direto': 'Direct',
   'Mais rápido': 'Le plus rapide',
+  'Chega primeiro': 'Arrive en premier',
   'Melhor opção': 'Meilleure option',
   'Sem greve': 'Sans grève',
   'Menos a pé': 'Moins de marche',
