@@ -101,6 +101,8 @@ export interface RouteLeg {
   /** Nome inteiro da linha, só quando o do quadradinho foi encurtado («Verde» → «Rápida Verde») */
   lineCodeFull?: string;
   lineName?: string;
+  /** Id da linha, para abrir o horário completo */
+  lineId?: string;
   lineColor?: string;
   operatorName?: string;
   fromStopName?: string;

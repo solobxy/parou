@@ -131,9 +131,11 @@ export async function planTransitRoute(
   /** Partir a outra hora (vários destinos: o troço seguinte começa quando se chega ao anterior) */
   quando?: Date,
   /** `semPonte`: modo antigo (sem combinações gerais). `nivel` (0–2): modo geral da UNIR; sobe a cada continuação depois de uma linha da UNIR */
-  opcoes?: { semPonte?: boolean; nivel?: number },
+  opcoes?: { semPonte?: boolean; nivel?: number; /** só as viagens deste operador */ operador?: string },
 ): Promise<{
   routes: TransitRouteOption[];
+  /** Operadores que servem a viagem (só com dois ou mais) */
+  operadores?: Array<{ id: string; nome: string }>;
   /** Ligações diretas da UNIR: a app completa-as com o horário da AMP */
   unir?: CandidatoUnir[];
   /** Viagem normal até um transbordo + linha da UNIR até ao destino (a app completa a UNIR com a AMP) */
@@ -163,6 +165,7 @@ export async function planTransitRoute(
   if (quando && Math.abs(quando.getTime() - Date.now()) > 90_000) params.set('quando', quando.toISOString());
   if (opcoes?.semPonte) params.set('ponte', '0');
   if (opcoes?.nivel !== undefined) params.set('nv', String(opcoes.nivel));
+  if (opcoes?.operador) params.set('op', opcoes.operador);
 
   const pedir = () => fetch(`/api/transit/plan-route?${params.toString()}`, { signal: AbortSignal.timeout(20_000), headers: cabecalhosAdmin() });
   const t0 = Date.now();

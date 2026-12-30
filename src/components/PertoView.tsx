@@ -672,6 +672,14 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const [seletorPartida, setSeletorPartida] = useState(false);
   const partidaRotaRef = useRef(partidaRota);
   partidaRotaRef.current = partidaRota;
+  // Escolher a transportadora (30/12/2026, pedido na Comunidade): os operadores que servem esta viagem e o escolhido
+  const [operadoresRota, setOperadoresRota] = useState<Array<{ id: string; nome: string }>>([]);
+  const [operadorRota, setOperadorRota] = useState<{ id: string; nome: string } | null>(null);
+  const [seletorOperador, setSeletorOperador] = useState(false);
+  const operadorRotaRef = useRef(operadorRota);
+  operadorRotaRef.current = operadorRota;
+  /** Destino para que a lista e a escolha valem: noutro destino volta-se a «todos» */
+  const destinoDosOperadoresRef = useRef('');
   const chaveHoraVer = horaVer ? (horaVer.modo === 'hora' ? `h|${horaVer.data}|${horaVer.hora}` : `u|${horaVer.data}`) : 'agora';
   // Ver as partidas de uma paragem é um momento de valor (o convite para instalar pode aparecer a seguir)
   const paragemComPartidas = partidasExtra && !partidasExtra.aCarregar && partidasExtra.deps.length > 0 ? partidasExtra.id : null;
@@ -1042,6 +1050,13 @@ export const PertoView: React.FC<PertoViewProps> = ({
     const longeDeAgora = Boolean(quando && Math.abs(quando.getTime() - Date.now()) > 30 * 60_000);
     partidaRotasRef.current = quando ? Math.max(quando.getTime(), Date.now()) : Date.now();
     const pedido = ++pedidoRotasRef.current;
+    const chaveDestino = `${destLat.toFixed(5)},${destLon.toFixed(5)}`;
+    if (destinoDosOperadoresRef.current !== chaveDestino) {
+      destinoDosOperadoresRef.current = chaveDestino;
+      operadorRotaRef.current = null;
+      setOperadorRota(null); setOperadoresRota([]); setSeletorOperador(false);
+    }
+    const operador = operadorRotaRef.current?.id;
 
     const ordenar = ordenarOpcoes;
     // Só é erro se não chegou nenhuma opção: uma falha depois de as mostrar (ex.: na UNIR) não as esconde
@@ -1049,8 +1064,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
     let falhou = false;
 
     try {
-      const res = await planTransitRoute(lat, lon, destLat, destLon, destName, quando, { nivel: 0 });
+      const res = await planTransitRoute(lat, lon, destLat, destLon, destName, quando, { nivel: 0, ...(operador ? { operador } : {}) });
       if (pedido !== pedidoRotasRef.current) return;
+      if (!operador) setOperadoresRota(res.operadores || []);
       let routes = ordenar(res.routes || []);
       setLongeRota(res.longe);
       setCalculatedRoutes(routes);
@@ -1097,8 +1113,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
     }
   };
 
-  // Mudou a hora de partida com um destino escolhido: volta a calcular
-  const chavePartida = partidaRota ? `${partidaRota.data}|${partidaRota.hora}` : 'agora';
+  // Mudou a hora de partida ou o operador com um destino escolhido: volta a calcular
+  const chavePartida = `${partidaRota ? `${partidaRota.data}|${partidaRota.hora}` : 'agora'}|${operadorRota?.id || ''}`;
   const chavePartidaAnteriorRef = useRef(chavePartida);
   useEffect(() => {
     if (chavePartidaAnteriorRef.current === chavePartida) return;
@@ -1119,10 +1135,10 @@ export const PertoView: React.FC<PertoViewProps> = ({
     const cheio = Boolean(partidaRota) && !seletorPartida;
     return (
       <div className="pb-1" data-teste="partida-rota">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setSeletorPartida((v) => !v)}
+            onClick={() => { setSeletorPartida((v) => !v); setSeletorOperador(false); }}
             aria-expanded={seletorPartida}
             aria-label={partidaRota && !seletorPartida ? `${t('Escolher dia e hora')}: ${rotulo}` : t('Escolher dia e hora')}
             data-teste="botao-partida"
@@ -1146,7 +1162,40 @@ export const PertoView: React.FC<PertoViewProps> = ({
               {t('Agora')}
             </button>
           )}
+          {(operadoresRota.length > 1 || operadorRota) && (
+            <button
+              type="button"
+              onClick={() => { setSeletorOperador((v) => !v); setSeletorPartida(false); }}
+              aria-expanded={seletorOperador}
+              aria-label={`${t('Escolher operador')}: ${operadorRota ? operadorRota.nome : t('Todos os operadores')}`}
+              data-teste="botao-operador"
+              className={`h-10 pl-3 pr-2.5 rounded-full text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer min-w-0 max-w-full ${
+                operadorRota ? 'bg-[#111111] text-[#FFFFFF]' : 'bg-[#F4F4F2] text-[#111111] active:bg-[#E6E6E3]'
+              }`}
+            >
+              <span className="truncate">{operadorRota ? operadorRota.nome : t('Todos os operadores')}</span>
+              <ChevronDown className={`w-4 h-4 stroke-[2.25] shrink-0 transition-transform duration-200 motion-reduce:transition-none ${seletorOperador ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+          )}
         </div>
+        {seletorOperador && (
+          <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t('Escolher operador')} data-teste="seletor-operador">
+            {[null, ...operadoresRota].map((o) => {
+              const ativo = (operadorRota?.id || '') === (o?.id || '');
+              return (
+                <button
+                  key={o?.id || 'todos'}
+                  type="button"
+                  aria-pressed={ativo}
+                  onClick={() => { setOperadorRota(o); setSeletorOperador(false); }}
+                  className={`h-10 px-3.5 rounded-full text-[13px] font-semibold cursor-pointer border ${ativo ? 'bg-[#111111] text-[#FFFFFF] border-[#111111]' : 'bg-[#FFFFFF] text-[#111111] border-[#E6E6E3] active:bg-[#F4F4F2]'}`}
+                >
+                  {o ? o.nome : t('Todos')}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {seletorPartida && (
           <div className="mt-2 space-y-2" data-teste="seletor-partida">
             <div className="[mask-image:linear-gradient(to_right,#000_85%,transparent)] lg:[mask-image:none] lg:[&>div]:flex-wrap">
@@ -3145,10 +3194,16 @@ export const PertoView: React.FC<PertoViewProps> = ({
               </div>
             ) : (
               <div className="rounded-[14px] bg-[#F4F4F2] p-4">
-                <p className="text-[14px] font-semibold text-[#111111]">{t('Sem ligações encontradas')}</p>
+                <p className="text-[14px] font-semibold text-[#111111]">{operadorRota ? t('Sem viagens da {o} a esta hora.', { o: operadorRota.nome }) : t('Sem ligações encontradas')}</p>
+                {operadorRota ? (
+                  <button type="button" onClick={() => setOperadorRota(null)} data-teste="ver-todos-operadores" className="mt-3 mr-2 h-10 px-4 rounded-[10px] bg-[#FFFFFF] border border-[#E6E6E3] text-[#111111] text-[14px] font-semibold cursor-pointer">
+                    {t('Ver todos os operadores')}
+                  </button>
+                ) : (
                 <p className="text-[13px] text-[#5C5C5C] mt-1 leading-snug">
                   {textoSemLigacao(longeRota)}
                 </p>
+                )}
                 <button onClick={handleClearDestination} className="mt-3 h-10 px-4 rounded-[10px] bg-[#111111] text-[#FFFFFF] text-[14px] font-semibold cursor-pointer">
                   {t('Voltar aos transportes perto')}
                 </button>

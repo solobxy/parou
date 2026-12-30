@@ -17,7 +17,7 @@ import { zonaDoId } from '../../utils/fuso';
 import { DateTime } from 'luxon';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { obterIndice, paragensPerto, modoDoTipo, NOME_REGIAO, type Linha, type GrupoParagem, type Operador } from './indice';
-import { horarioDaLinha, linhasDaParagem, NOME_TIPO_DIA, partidasNoDia, proximoDia, type HorarioLinha, type TipoDia } from './horarios';
+import { horarioDaLinha, linhasDaParagem, NOME_TIPO_DIA, partidasNoDia, proximoDia, type HorarioLinha, type TipoDia, temViagensUnir, todasAsPartidas } from './horarios';
 import { segundosDeHoje } from '../horaDeServico';
 import { linhasCM, paragensCM, padraoCM, partidasPadrao, passagensHojeCMComEstado } from './carrisMetropolitana';
 import { getDatabase } from '../db/gtfsDatabase';
@@ -1297,7 +1297,8 @@ function rotuloSentido(s: HorarioLinha['sentidos'][number]): string {
 }
 
 async function paginaLinha(op: Operador, l: Linha): Promise<string> {
-  if (l.feedId === UNIR) return paginaLinhaUnir(op, l);
+  // UNIR: com o GTFS da TMP na base, a página leva o horário completo como as outras. Sem ele, só o de hoje, pedido à AMP pelo telemóvel
+  if (l.feedId === UNIR && !temViagensUnir(l.routeId)) return paginaLinhaUnir(op, l);
   const ix = obterIndice()!;
   const h0 = l.feedId === CM ? await horarioLinhaCM(l) : horarioDaLinha(l);
   // Família da CP: a página mostra também o outro sentido e os percursos curtos (as outras rotas da mesma linha)
@@ -1314,7 +1315,7 @@ async function paginaLinha(op: Operador, l: Linha): Promise<string> {
   const daDo = /^linha/i.test(nome) ? 'da' : 'do';
   let corpo = `<h1>${chip(l)} ${html(nome)}${percurso ? ` <span style="font-weight:500">· ${html(percurso)}</span>` : ''}</h1>
 ${blocoProximas(h, (s) => (juntos || h.sentidos.length > 1 ? rotuloSentido(s) : tituloSentido(s.destino)), l.feedId)}
-${/* Quem chega do ChatGPT ou do Google quer as horas: primeiro as partidas, depois o texto */ ''}${respostaLinha({ nome, op, percurso, nParagens, destino: h.sentidos[0]?.destino, hoje: h.hoje, uteis: h.sentidos[0]?.horarios.find((x) => x.tipo === 'uteis')?.partidas || [], data: dataBase() })}
+${/* Quem chega do ChatGPT ou do Google quer as horas: primeiro as partidas, depois o texto */ ''}${respostaLinha({ nome, op, percurso, nParagens, destino: h.sentidos[0]?.destino, hoje: h.hoje, uteis: todasAsPartidas(h.sentidos[0]?.horarios.find((x) => x.tipo === 'uteis')), data: dataBase() })}
 <div class="resumo">
 <div><b>${h.hoje.primeira != null ? hora(h.hoje.primeira) : '—'}</b><span>${L('Primeira partida hoje', 'First departure today', 'Erste Abfahrt heute', 'Premier départ aujourd\'hui')}</span></div>
 <div><b>${h.hoje.ultima != null ? hora(h.hoje.ultima) : '—'}</b><span>${L('Última partida hoje', 'Last departure today', 'Letzte Abfahrt heute', 'Dernier départ aujourd\'hui')}</span></div>
@@ -1329,10 +1330,11 @@ ${h.hoje.intervaloPonta ? `<div><b>${h.hoje.intervaloPonta} min</b><span>${L('In
 <p class="nota">${L('Partidas de', 'Departures from', 'Abfahrten ab', 'Départs depuis')} ${html(s.paragens[0]?.nome || '')}.</p>`;
     s.horarios.forEach((hh, i) => {
       const dia = DateTime.fromISO(hh.data, { zone: ZONA }).setLocale(LOCALE());
-      const resumoDia = hh.partidas.length
-        ? `${hh.partidas.length} ${L('partidas', 'departures', 'Abfahrten', 'départs')} · ${hora(hh.partidas[0])}–${hora(hh.partidas[hh.partidas.length - 1])}`
+      const todas = todasAsPartidas(hh);
+      const resumoDia = todas.length
+        ? `${todas.length} ${L('partidas', 'departures', 'Abfahrten', 'départs')} · ${hora(todas[0])}–${hora(todas[todas.length - 1])}`
         : L('sem serviço', 'no service', 'kein Betrieb', 'pas de service');
-      corpo += `<details${i === 0 && !extra ? ' open' : ''}><summary>${html(nomeTipoDia(hh.tipo))}<span class="nota" style="margin-left:auto">${resumoDia}</span></summary><div class="dentro">${tabelaHoras(hh.partidas)}<p class="nota">${L('Horário de', 'Timetable for', 'Fahrplan für', 'Horaire du')} ${html(dia.toFormat(L("cccc, d 'de' LLLL", 'cccc, d LLLL', 'cccc, d. LLLL', 'cccc d LLLL')))}.</p></div></details>`;
+      corpo += `<details${i === 0 && !extra ? ' open' : ''}><summary>${html(nomeTipoDia(hh.tipo))}<span class="nota" style="margin-left:auto">${resumoDia}</span></summary><div class="dentro">${hh.partidas.length || !hh.outras?.length ? tabelaHoras(hh.partidas) : ''}${(hh.outras || []).map((o) => `<p class="nota"><b>${L('Partidas de', 'Departures from', 'Abfahrten ab', 'Départs depuis')} ${html(o.de)}</b></p>${tabelaHoras(o.partidas)}`).join('')}<p class="nota">${L('Horário de', 'Timetable for', 'Fahrplan für', 'Horaire du')} ${html(dia.toFormat(L("cccc, d 'de' LLLL", 'cccc, d LLLL', 'cccc, d. LLLL', 'cccc d LLLL')))}.</p></div></details>`;
     });
     const lista = `<ol class="percurso">${s.paragens.map((p) => {
       const g = ix.grupoPorStop.get(p.stopId);
@@ -1359,7 +1361,7 @@ ${h.hoje.intervaloPonta ? `<div><b>${h.hoje.intervaloPonta} min</b><span>${L('In
     `Horaires officiels publiés par ${html(op.nome)} (mis à jour le ${html(dataBase())}). Ils peuvent changer les jours fériés, en cas de grève ou de travaux : pour les prochains ${plural} en temps réel, utilisez l'<a href="/">application PAROU</a>.`)}</p>${notaFonte(op.feedId)}`;
   const tituloBase = `${nome} ${op.nome}`;
   const s0 = h.sentidos[0];
-  const partidasDe = (tipo: TipoDia) => s0?.horarios.find((x) => x.tipo === tipo)?.partidas || [];
+  const partidasDe = (tipo: TipoDia) => todasAsPartidas(s0?.horarios.find((x) => x.tipo === tipo));
   const dadosTitulo: DadosTituloLinha = {
     codigo: l.codigo, percurso, operador: op.nome, modo, nParagens, tempoReal: COM_TEMPO_REAL.has(op.slug),
     uteis: partidasDe('uteis'), sabado: partidasDe('sabado'), domingo: partidasDe('domingo'),

@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+process.env.PAROU_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'parou-partidas-'));
+
+test('o horário completo tem todas as viagens: as que começam a meio e as da UNIR', async () => {
+  const { getDatabase, _fecharDbParaTeste } = await import('../src/server/db/gtfsDatabase');
+  const { horarioDaLinha, temViagensUnir, todasAsPartidas } = await import('../src/server/seo/horarios');
+  const db = getDatabase();
+  const cal = db.prepare('INSERT INTO calendar (feed_id, service_id, monday, tuesday, wednesday, thursday, friday, saturday, sunday, start_date, end_date) VALUES (?,?,1,1,1,1,1,1,1,?,?)');
+  for (const f of ['ts', 'unirh']) cal.run(f, 's', '20200101', '20991231');
+  const par = db.prepare('INSERT INTO stops (stop_id, feed_id, stop_name, stop_lat, stop_lon) VALUES (?,?,?,41,-8)');
+  for (const [i, n] of [['ts:f', 'Felgueiras'], ['ts:l', 'Lousada'], ['ts:p', 'Porto'], ['unir:a', 'Pocinhas'], ['unir:b', 'Freamunde'], ['unir:c', 'Polo']]) par.run(i, i.split(':')[0], n);
+  const vi = db.prepare('INSERT INTO trips (trip_id, feed_id, route_id, service_id, direction_id, trip_headsign) VALUES (?,?,?,?,0,?)');
+  const st = db.prepare('INSERT INTO stop_times (feed_id, trip_id, stop_id, arrival_secs, departure_secs, stop_sequence) VALUES (?,?,?,?,?,?)');
+  const viagem = (id: string, feed: string, rota: string, p: Array<[string, number]>) => { vi.run(id, feed, rota, 's', 'Porto'); p.forEach(([s, t], i) => st.run(feed, id, s, t, t, i + 1)); };
+  viagem('t1', 'ts', 'ts:111', [['ts:f', 28800], ['ts:l', 30000], ['ts:p', 33000]]);
+  viagem('t2', 'ts', 'ts:111', [['ts:l', 25200], ['ts:p', 28000]]);
+  viagem('t3', 'ts', 'ts:111', [['ts:l', 36000], ['ts:p', 39000]]);
+  viagem('u1', 'unirh', 'unirh:6613', [['unirh:a', 28800], ['unirh:b', 30000], ['unirh:c', 33000]]);
+  viagem('u2', 'unirh', 'unirh:6613', [['unirh:b', 40000], ['unirh:c', 43000]]);
+  const h = horarioDaLinha({ routeId: 'ts:111', feedId: 'ts' } as any).sentidos[0].horarios[0];
+  assert.deepEqual([h.partidas, h.outras], [[28800], [{ de: 'Lousada', partidas: [25200, 36000] }]]);
+  assert.deepEqual(todasAsPartidas(h), [25200, 28800, 36000]);
+  assert.equal(temViagensUnir('unir:6613'), true);
+  assert.equal(temViagensUnir('unir:9999'), false);
+  const u = horarioDaLinha({ routeId: 'unir:6613', feedId: 'unir' } as any).sentidos[0];
+  assert.deepEqual(u.paragens.map((p) => p.stopId), ['unir:a', 'unir:b', 'unir:c'], 'as paragens são as da app');
+  assert.deepEqual([u.horarios[0].partidas, u.horarios[0].outras], [[28800], [{ de: 'Freamunde', partidas: [40000] }]]);
+  _fecharDbParaTeste();
+});

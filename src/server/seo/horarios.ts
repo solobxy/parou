@@ -31,8 +31,13 @@ export interface Sentido {
   direcao: number;
   destino: string;
   paragens: Array<{ stopId: string; nome: string; minutos: number }>;
-  horarios: Array<{ tipo: TipoDia; data: string; partidas: number[] }>; // segundos desde a meia-noite
+  /** segundos desde a meia-noite, na 1.ª paragem; `outras`: as viagens que começam mais à frente no percurso */
+  horarios: Array<{ tipo: TipoDia; data: string; partidas: number[]; outras?: PartidasDe[] }>;
 }
+export interface PartidasDe { de: string; partidas: number[] }
+/** Todas as partidas de um dia, venham de onde vierem */
+export const todasAsPartidas = (h: { partidas: number[]; outras?: PartidasDe[] } | undefined): number[] =>
+  h ? [...h.partidas, ...(h.outras || []).flatMap((o) => o.partidas)].sort((a, b) => a - b) : [];
 
 export interface HorarioLinha {
   sentidos: Sentido[];
@@ -59,6 +64,45 @@ export function partidasNoDia(routeId: string, feedId: string, direcao: number, 
   return [];
 }
 
+/** As viagens da UNIR estão em "unirh:<linha>" (paragens "unirh:<id>"); a linha e as paragens da app são "unir:…" */
+const rotaDasViagens = (routeId: string) => routeId.replace(/^unir:/, 'unirh:');
+const feedDasViagens = (feedId: string) => (feedId === 'unir' ? 'unirh' : feedId);
+/** A linha da UNIR tem viagens na base (GTFS da TMP)? */
+export function temViagensUnir(routeId: string): boolean {
+  try { return Boolean(getDatabase().prepare('SELECT 1 FROM trips WHERE route_id = ? LIMIT 1').get(rotaDasViagens(routeId))); } catch { return false; }
+}
+
+interface ViagemDaLinha { sv: string; s: number; de: string; nome: string; naPrimeira: number | null }
+/** As viagens todas de um sentido: de onde saem e a que horas, e a hora na 1.ª paragem do percurso (null se não passam lá) */
+function viagensDoSentido(routeId: string, direcao: number, primeira: string): ViagemDaLinha[] {
+  return getDatabase().prepare(`
+    SELECT v.sv, a.departure_secs AS s, a.stop_id AS de, COALESCE(s.stop_name, '') AS nome,
+           (SELECT x.departure_secs FROM stop_times x WHERE x.trip_id = v.trip_id AND x.stop_id = ? ORDER BY x.stop_sequence LIMIT 1) AS naPrimeira
+    FROM (SELECT t.trip_id, t.service_id AS sv, (SELECT st.id FROM stop_times st WHERE st.trip_id = t.trip_id ORDER BY st.stop_sequence LIMIT 1) AS id
+          FROM trips t WHERE t.route_id = ? AND COALESCE(t.direction_id, 0) = ?) v
+    JOIN stop_times a ON a.id = v.id LEFT JOIN stops s ON s.stop_id = replace(a.stop_id, 'unirh:', 'unir:')
+  `).all(primeira, routeId, direcao) as unknown as ViagemDaLinha[];
+}
+/**
+ * Partidas de um dia: as da 1.ª paragem e, à parte, as das viagens que começam mais à frente. Antes só se mostravam as primeiras: a linha 111
+ * (Felgueiras – Porto) dizia 11 partidas num dia útil e tem 23, porque 12 saem de Lousada e de Freamunde (reparado por um passageiro, 30/12/2026).
+ */
+export function partidasPorOrigem(viagens: ViagemDaLinha[], feedId: string, dia: DateTime): { partidas: number[]; outras: PartidasDe[] } {
+  for (const delta of [0, 7, -7, -14, 14, -21, -28]) {
+    const ativos = getActiveServices(dia.plus({ days: delta }).toJSDate(), ZONA);
+    const lista = viagens.filter((v) => isServiceActive(feedId, v.sv, ativos) && Number.isFinite(v.s));
+    if (!lista.length) continue;
+    const ordenar = (x: number[]) => Array.from(new Set(x)).sort((a, b) => a - b);
+    const porOrigem = new Map<string, number[]>();
+    for (const v of lista) if (v.naPrimeira == null) { const n = nomeBonito(v.nome); porOrigem.set(n, [...(porOrigem.get(n) || []), v.s]); }
+    return {
+      partidas: ordenar(lista.filter((v) => v.naPrimeira != null).map((v) => v.naPrimeira as number)),
+      outras: [...porOrigem].map(([de, p]) => ({ de, partidas: ordenar(p) })).sort((a, b) => b.partidas.length - a.partidas.length || a.partidas[0] - b.partidas[0]).slice(0, 10),
+    };
+  }
+  return { partidas: [], outras: [] };
+}
+
 function intervaloTipico(partidas: number[], deH: number, ateH: number): number | null {
   const janela = partidas.filter((s) => s >= deH * 3600 && s < ateH * 3600);
   if (janela.length < 3) return null;
@@ -76,12 +120,14 @@ export function horarioDaLinha(linha: Linha): HorarioLinha {
   if (c && Date.now() - c.t < 30 * 60_000) return c.v;
   const db = getDatabase();
   const hojeDt = DateTime.now().setZone(ZONA);
+  const rota = rotaDasViagens(linha.routeId), feed = feedDasViagens(linha.feedId);
   const direcoes = db.prepare(`
     SELECT COALESCE(direction_id, 0) AS d, trip_headsign AS h, COUNT(*) AS n
     FROM trips WHERE route_id = ? GROUP BY COALESCE(direction_id, 0), trip_headsign ORDER BY n DESC
-  `).all(linha.routeId) as Array<{ d: number; h: string | null; n: number }>;
+  `).all(rota) as Array<{ d: number; h: string | null; n: number }>;
   const vistas = new Set<number>();
   const sentidos: Sentido[] = [];
+  let viagensPrincipal: ViagemDaLinha[] = [];
   for (const dir of direcoes) {
     if (vistas.has(dir.d)) continue;
     vistas.add(dir.d);
@@ -89,20 +135,22 @@ export function horarioDaLinha(linha: Linha): HorarioLinha {
       SELECT t.trip_id FROM trips t JOIN stop_times st ON st.trip_id = t.trip_id
       WHERE t.route_id = ? AND COALESCE(t.direction_id, 0) = ?
       GROUP BY t.trip_id ORDER BY COUNT(*) DESC LIMIT 1
-    `).get(linha.routeId, dir.d) as { trip_id: string } | undefined;
+    `).get(rota, dir.d) as { trip_id: string } | undefined;
     if (!rep) continue;
     const paragens = db.prepare(`
-      SELECT st.stop_id AS id, s.stop_name AS nome, st.departure_secs AS s
-      FROM stop_times st JOIN stops s ON s.stop_id = st.stop_id
+      SELECT s.stop_id AS id, st.stop_id AS idViagem, s.stop_name AS nome, st.departure_secs AS s
+      FROM stop_times st JOIN stops s ON s.stop_id = replace(st.stop_id, 'unirh:', 'unir:')
       WHERE st.trip_id = ? ORDER BY st.stop_sequence ASC
-    `).all(rep.trip_id) as Array<{ id: string; nome: string; s: number }>;
+    `).all(rep.trip_id) as Array<{ id: string; idViagem: string; nome: string; s: number }>;
     if (paragens.length === 0) continue;
     const s0 = paragens[0].s;
     const destino = nomeBonito(dir.h || paragens[paragens.length - 1].nome);
     const horarios: Sentido['horarios'] = [];
+    const viagens = viagensDoSentido(rota, dir.d, paragens[0].idViagem);
+    if (!sentidos.length) viagensPrincipal = viagens;
     for (const tipo of ['uteis', 'sabado', 'domingo'] as TipoDia[]) {
       const dia = proximoDia(tipo, hojeDt);
-      horarios.push({ tipo, data: dia.toISODate() || '', partidas: partidasNoDia(linha.routeId, linha.feedId, dir.d, paragens[0].id, dia) });
+      horarios.push({ tipo, data: dia.toISODate() || '', ...partidasPorOrigem(viagens, feed, dia) });
     }
     sentidos.push({
       direcao: dir.d,
@@ -115,8 +163,8 @@ export function horarioDaLinha(linha: Linha): HorarioLinha {
   // Resumo de hoje (primeiro sentido)
   let hoje: HorarioLinha['hoje'] = { primeira: null, ultima: null, total: 0, intervaloPonta: null };
   if (sentidos[0]) {
-    const p = partidasNoDia(linha.routeId, linha.feedId, sentidos[0].direcao, sentidos[0].paragens[0].stopId, hojeDt.startOf('day'));
-    if (p.length) hoje = { primeira: p[0], ultima: p[p.length - 1], total: p.length, intervaloPonta: intervaloTipico(p, 7, 10) };
+    const d = partidasPorOrigem(viagensPrincipal, feed, hojeDt.startOf('day')), p = todasAsPartidas(d);
+    if (p.length) hoje = { primeira: p[0], ultima: p[p.length - 1], total: p.length, intervaloPonta: intervaloTipico(d.partidas, 7, 10) };
   }
   const v = { sentidos, hoje };
   cacheLinhas.set(chave, { t: Date.now(), v });

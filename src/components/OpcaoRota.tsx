@@ -263,6 +263,12 @@ export function OpcaoRota({ route, selecionada, destinoNome, detalhes = false, a
                     <span className="py-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#5C5C5C] leading-snug">
                       <LineChip number={leg.lineCode || '—'} color={leg.lineColor} operatorName={leg.operatorName} lineName={leg.lineName} />
                       <DetalheTroco leg={leg} />
+                      {leg.lineId && (
+                        <a href={`/linha/${encodeURIComponent(leg.lineId)}`} target="_blank" rel="noopener" data-teste="horario-da-linha"
+                          className="basis-full w-fit min-h-[40px] inline-flex items-center font-semibold text-[#111111] underline underline-offset-2 decoration-[#6B6B6B] hover:decoration-[#111111]">
+                          {t('Horário completo da linha {n}', { n: leg.lineCodeFull || leg.lineCode || '' })}
+                        </a>
+                      )}
                       {leg.semSinal && !leg.greve && (
                         <span className="basis-full flex items-start gap-1.5 text-[13px] text-[#111111] leading-snug" data-teste="troco-sem-sinal">
                           <TriangleAlert className="w-4 h-4 mt-px shrink-0 stroke-[2.25] text-[#C2410C]" aria-hidden="true" />

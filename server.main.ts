@@ -38,7 +38,7 @@ import { registarRotasPush } from './src/server/avisosPush';
 import { registarRotasPartilha } from './src/server/partilhaViagem';
 import { registarRotasAutocarroEmFalta } from './src/server/autocarroEmFalta';
 import { registarRotasComprovativo, registarPaginaComprovativo } from './src/server/comprovativoAtraso';
-import { planearViagem, PlaneadorAPreparar } from './src/server/planeador';
+import { planearPorOperador, planearViagem, PlaneadorAPreparar } from './src/server/planeador';
 import { registarProcura } from './src/server/procuraPlaneador';
 import { registarPaginasSeo, registarPrefixosIdioma } from './src/server/seo/paginas';
 import { paginaDaApp } from './src/server/seo/spa';
@@ -1874,7 +1874,10 @@ app.get('/api/transit/plan-route', async (req: Request, res: Response) => {
     // Pedidos iguais ao mesmo tempo (duplo toque, atualizar) partilham o cálculo; o resultado fica 20 s em memória. Só vale para "agora":
     // com hora marcada a chave leva a hora pedida.
     const chavePlano = [originLat, originLon, destLat, destLon].map((n) => n.toFixed(5)).join(',') + `|${destName}|${quandoTxt || Math.floor(Date.now() / 20_000)}|${String(req.query.ponte)}|${nv ?? '-'}`;
-    const routeData = await planosRecentes(chavePlano, () => naVez(() => planearViagem(originLat, originLon, destLat, destLon, destName, quando, { ponte: String(req.query.ponte) !== '0', nivel: nv })));
+    // op=unir: só as viagens desse operador
+    const op = typeof req.query.op === 'string' && /^[a-z0-9_-]{2,40}$/i.test(req.query.op) ? req.query.op : '';
+    const pontos = [originLat, originLon, destLat, destLon, destName, quando, { ponte: String(req.query.ponte) !== '0', nivel: nv }] as const;
+    const routeData = await planosRecentes(`${chavePlano}|${op}`, () => naVez(() => (op ? planearPorOperador(op, ...pontos) : planearViagem(...pontos))));
     console.log(`[Planeador] ${routeData.routes.length} percursos + ${routeData.unir.length} UNIR + ${routeData.hibridas?.length || 0}/${routeData.pontes?.length || 0} híbridas + ${routeData.ligacoes?.length ?? '-'} gerais em ${Date.now() - t0} ms`);
     // procura (privado, agregado em zonas de ~1 km): só o pedido da pessoa, não as continuações da UNIR (ponte=0 / nv)
     if (String(req.query.ponte) !== '0' && nv === undefined) {
