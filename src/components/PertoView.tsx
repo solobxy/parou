@@ -27,6 +27,7 @@ import {
   MapPinOff,
   TrainFront,
   TrainFrontTunnel,
+  TramFront,
   Navigation,
   ArrowLeft,
   ChevronRight,
@@ -2324,6 +2325,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
     const m = normalizeTransportMode(modo);
     if (m === 'Metro') return TrainFrontTunnel;
     if (m === 'Comboio') return TrainFront;
+    if (modo === 'Elétrico') return TramFront;
     if (m === 'Barco') return Ship;
     return Bus;
   };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bus, Ship, TrainFront, TrainFrontTunnel } from 'lucide-react';
+import { Bus, Ship, TrainFront, TrainFrontTunnel, TramFront } from 'lucide-react';
 import { chipLegivel, textoSobreTinta } from '../utils/contraste';
 import { corDaLinha, type PedidoCorLinha } from '../data/coresOperadores';
 
@@ -57,7 +57,7 @@ export const SeloModoLinha: React.FC<{
   const fundoPedido = corLinhaCss(resolvida);
   const legivel = fundoPedido.startsWith('#') ? chipLegivel(fundoPedido) : { fundo: fundoPedido, texto: '#FFFFFF' };
   const m = modoDe(modo);
-  const Icone = m === 'Metro' ? TrainFrontTunnel : m === 'Comboio' ? TrainFront : m === 'Barco' ? Ship : Bus;
+  const Icone = m === 'Metro' ? TrainFrontTunnel : m === 'Comboio' ? TrainFront : m === 'Barco' ? Ship : modo === 'Elétrico' ? TramFront : Bus;
   return (
     <span
       className={`d6-selo-modo ${className}`}
