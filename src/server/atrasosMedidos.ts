@@ -108,6 +108,7 @@ export function amostrasAgora(agora: DateTime = DateTime.now().setZone(ZONA)): A
   const out: Amostra[] = [];
   for (const [p, rp] of camada) {
     const pd = ix.padroes[p], nS = pd.stops.length;
+    if (rp.desde) continue; // comboios: o atraso é o de cada estação, não o da próxima paragem
     for (const [t, atrasos] of rp.viagens) {
       let pos = -1;
       for (let j = 0; j < nS; j++) if (atrasos[j] !== NAO) { pos = j; break; }

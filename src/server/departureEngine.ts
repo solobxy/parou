@@ -777,7 +777,9 @@ export class DepartureEngine {
       const vistas = new Set<string>();
       for (let i = 0; i < activeDepartures.length; i++) {
         const d = activeDepartures[i];
-        const chave = `${d.feed_id}|${d.route_id}|${String(d.headsign || '').trim().toLowerCase()}|${d.scheduled_time || ''}|${d.day_label || ''}|${d.stop_id}`;
+        // o mesmo número com o mesmo destino é a mesma linha, mesmo que o operador a tenha em dois registos (8967 de Estremoz para Monforte)
+        const linha = d.headsign && d.route_short_name ? d.route_short_name : d.route_id;
+        const chave = `${d.feed_id}|${linha}|${String(d.headsign || '').trim().toLowerCase()}|${d.scheduled_time || ''}|${d.day_label || ''}|${d.stop_id}`;
         if (vistas.has(chave)) { activeDepartures.splice(i, 1); i--; continue; }
         vistas.add(chave);
       }

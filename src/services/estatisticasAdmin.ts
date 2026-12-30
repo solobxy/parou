@@ -47,6 +47,8 @@ export interface EstatisticasAdmin {
   porOrigemUltimos30Dias: Record<string, number>;
   porIdiomaUltimos30Dias: Record<string, number>;
   serieDiaria30Dias: DiaPessoas[];
+  /** Visitas sem nenhum sinal de pessoa (robôs que se fazem passar por browsers): não contam como pessoas */
+  foraDaConta?: { hoje: number; ontem: number; sinaisDeHoje: Array<{ sinal: string; contou: boolean; n: number }> };
   /** Visitas filtradas hoje (só motivos; o painel confirma que só robôs saem da conta) */
   robosFiltradosHoje?: { webdriver: number; cookieless_burst: number };
   outrosNumeros: {

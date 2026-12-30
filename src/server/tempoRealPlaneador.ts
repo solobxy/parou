@@ -7,11 +7,14 @@
 //     que a base guarda como "cmh:<viagem>";
 //   - UNIR: previsões da TMP na mesma plataforma (organização 53JAZ), com os códigos do GTFS da TMP ("unirh:<viagem>");
 //   - STCP: previsões oficiais da rede toda ("stcp:<viagem>"), só dos autocarros que já andam;
-//   - TUB (Braga): as mesmas previsões que a app já usa nas partidas ("tub_braga:<viagem>").
+//   - TUB (Braga): as mesmas previsões que a app já usa nas partidas ("tub_braga:<viagem>");
+//   - CP: o atraso de cada comboio nos quadros das estações (cpPlaneador.ts), só no dia de hoje.
 // Para cada viagem com previsão calcula-se o atraso em cada paragem do padrão: o motor passa a usar a hora prevista para
 // entrar, sair e fazer transbordos, deixa de propor viagens suprimidas e não entra em paragens por onde o veículo já passou
 // ou que vai saltar. Nada se inventa: sem previsão recente (menos de 3 min) fica o horário.
 // =====================================================================================
+import { atrasosDoComboio, atrasosDosComboios, atualizarComboios, limparComboios, versaoComboios } from './cpPlaneador';
+import { numeroComboioCp } from './cpAtrasos';
 import { DateTime } from 'luxon';
 import type { Indice } from './planeadorIndice';
 import { lerHoraDoFicheiro, lerViagensTub, viagensTub, type ViagemTub } from './tubTempoReal';
@@ -99,7 +102,7 @@ let stcpDe: RedeStcp | null = null;
  * Atualiza as previsões e espera por elas até `maxEsperaMs` (só se não houver nenhumas de há menos de 1 min: aí usa-se o
  * que há e atualiza-se por trás). Chamar no início de cada planeamento.
  */
-export async function atualizarTempoReal(maxEsperaMs = 800): Promise<void> {
+export async function atualizarTempoReal(maxEsperaMs = 800, estacoesCp: string[] = []): Promise<void> {
   const agora = Date.now();
   const recente = (f: Fonte | null) => !!f && idade(f) < 60;
   const espera: Promise<unknown>[] = [];
@@ -122,6 +125,7 @@ export async function atualizarTempoReal(maxEsperaMs = 800): Promise<void> {
     stcp = { prefixo: 'stcp:', feed: 'stcp', viagens, hora: r.hora, quando: r.quando };
     versao++;
   }).catch(() => undefined));
+  if (estacoesCp.length) espera.push(atualizarComboios(estacoesCp));
   let t: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([Promise.all(espera), new Promise<void>((r) => { t = setTimeout(r, maxEsperaMs); })]);
   if (t) clearTimeout(t);
@@ -134,14 +138,18 @@ export function viagemNoFicheiro(feed: string, tripId: string): boolean | null {
 }
 
 /** Atrasos de um padrão: viagem (posição no padrão) -> atraso em segundos em cada paragem (ou NAO) */
-export interface RtPadrao { viagens: Map<number, Int32Array>; maxAtraso: number; maxAdianto: number }
+export interface RtPadrao {
+  viagens: Map<number, Int32Array>; maxAtraso: number; maxAdianto: number;
+  /** Comboios: viagem -> primeira posição com atraso conhecido (antes dela a hora é a do horário) */
+  desde?: Map<number, number>;
+}
 export type CamadaTempoReal = Map<number, RtPadrao>;
 
 const camadas = new Map<string, CamadaTempoReal>();
 let camadasDe: Indice | null = null;
 let viagemDe: { ix: Indice; mapa: Map<string, number> } | null = null;
 
-registerCacheClearCallback(() => { camadas.clear(); viagemDe = null; camadasDe = null; });
+registerCacheClearCallback(() => { camadas.clear(); viagemDe = null; camadasDe = null; comboiosDe = null; camadaCp = null; });
 
 /** Código de viagem -> padrão * 2^20 + posição (só dos feeds com previsões) */
 function viagensDoIndice(ix: Indice): Map<string, number> {
@@ -155,11 +163,56 @@ function viagensDoIndice(ix: Indice): Map<string, number> {
   return mapa;
 }
 
+/** Número do comboio -> viagens do índice (o mesmo comboio pode ter horários diferentes conforme o dia; o motor só usa as do dia) */
+let comboiosDe: { ix: Indice; mapa: Map<string, number[]> } | null = null;
+function comboiosDoIndice(ix: Indice): Map<string, number[]> {
+  if (comboiosDe && comboiosDe.ix === ix) return comboiosDe.mapa;
+  const mapa = new Map<string, number[]>();
+  ix.padroes.forEach((pd, p) => {
+    if (pd.freq || pd.feed !== 'cp') return;
+    for (let t = 0; t < pd.nT; t++) {
+      const n = numeroComboioCp(pd.tripId[t]);
+      if (n) mapa.set(n, [...(mapa.get(n) || []), p * 1048576 + t]);
+    }
+  });
+  comboiosDe = { ix, mapa };
+  return mapa;
+}
+
 /**
  * Camada de tempo real para as viagens de um dia de serviço (aaaammdd). undefined = nada a corrigir.
  * Fica em memória enquanto as previsões não mudarem.
  */
 export function camadaTempoReal(ix: Indice, diaServico: string): CamadaTempoReal | undefined {
+  const base = camadaDosFicheiros(ix, diaServico);
+  // Os quadros da CP são só os de hoje. Os padrões da CP nunca estão na outra camada: junta-se sem a voltar a calcular
+  if (diaServico !== DateTime.now().setZone('Europe/Lisbon').toFormat('yyyyMMdd')) return base;
+  if (camadaCp?.ix === ix && camadaCp.versao === versaoComboios() && camadaCp.base === base && Date.now() - camadaCp.quando < 60_000) return camadaCp.junta;
+  const comboios = atrasosDosComboios();
+  let junta = base;
+  if (comboios.size) {
+    junta = new Map(base || []);
+    for (const [n, porEstacao] of comboios) {
+      for (const cod of comboiosDoIndice(ix).get(n) || []) {
+        const p = Math.floor(cod / 1048576), t = cod % 1048576;
+        const pd = ix.padroes[p], nS = pd.stops.length, o = t * nS;
+        const r = atrasosDoComboio(Array.from(pd.stops, (x) => ix.stopId[x]), Array.from({ length: nS }, (_, j) => pd.dep[o + j]), porEstacao);
+        if (!r) continue;
+        let rp = junta.get(p);
+        if (!rp) { rp = { viagens: new Map(), maxAtraso: 0, maxAdianto: 0, desde: new Map() }; junta.set(p, rp); }
+        rp.viagens.set(t, r.atrasos);
+        rp.desde!.set(t, r.desde);
+        for (const d of r.atrasos) if (d > rp.maxAtraso) rp.maxAtraso = d;
+      }
+    }
+    if (!junta.size) junta = undefined;
+  }
+  camadaCp = { ix, versao: versaoComboios(), base, junta, quando: Date.now() };
+  return junta;
+}
+let camadaCp: { ix: Indice; versao: number; base: CamadaTempoReal | undefined; junta: CamadaTempoReal | undefined; quando: number } | null = null;
+
+function camadaDosFicheiros(ix: Indice, diaServico: string): CamadaTempoReal | undefined {
   const fontes = [...fontesTml.map((f) => f.dados), tub, stcp].filter((f): f is Fonte => !!f && idade(f) <= IDADE_MAXIMA_S);
   if (!fontes.length) return undefined;
   if (camadasDe !== ix) { camadas.clear(); camadasDe = ix; }
@@ -253,11 +306,13 @@ export function horaPrevista(ix: Indice, rt: CamadaTempoReal | undefined, p: num
   if (!a) return { hora: base };
   const d = a[pos];
   if (d === NAO) return { hora: -1 };
+  const desde = rt?.get(p)?.desde?.get(t);
+  if (desde !== undefined && pos < desde) return { hora: base };
   return { hora: base + d, atraso: d };
 }
 
 /** Só para os testes: esquece as previsões */
 export function limparTempoRealPlaneador(): void {
   for (const f of fontesTml) { f.dados = null; f.emCurso = null; f.ultimoPedido = 0; f.falhou = false; }
-  tub = null; camadas.clear(); versao++;
+  tub = null; camadas.clear(); versao++; limparComboios();
 }

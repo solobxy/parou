@@ -20,6 +20,7 @@ import { podarMapa } from './cacheLimitada';
 import { AEROPORTOS } from '../seo/aeroportos';
 import { atualizarTempoReal, camadaTempoReal, horaPrevista, viagemNoFicheiro } from './tempoRealPlaneador';
 import { linhaDaSinal, semSinal } from './direto';
+import { estacoesPerto } from './cpPlaneador';
 import { janelaTalvez } from './atrasosMedidos';
 import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
 import { tarifaDaViagem } from './tarifaAndante';
@@ -516,8 +517,8 @@ export async function planearViagem(
   if (!indicePronto()) await esperarIndice(12_000);
   // Ainda a preparar: pede-se à app que tente daqui a pouco. O motor SQL demorava 20 s e podia dizer "sem percursos" quando os há
   if (indiceAPreparar()) throw new PlaneadorAPreparar();
-  // Previsões em direto dos operadores (no máximo 0,8 s; sem elas fica o horário) e greves oficiais (no máximo 1,5 s)
-  const [, greves] = await Promise.all([atualizarTempoReal(800), grevesParaPlaneador()]);
+  // Previsões em direto dos operadores e atrasos dos comboios (no máximo 1,2 s; sem elas fica o horário) e greves oficiais (no máximo 1,5 s)
+  const [, greves] = await Promise.all([atualizarTempoReal(1200, [...estacoesPerto(oLat, oLon), ...estacoesPerto(dLat, dLon)]), grevesParaPlaneador()]);
   const db = getDatabase();
   const feeds = new Map(getAllFeeds().map((f: any) => [f.id, f]));
   const nomeOperador = (feed: string) => String(feeds.get(feed)?.operator_name || feed.toUpperCase());

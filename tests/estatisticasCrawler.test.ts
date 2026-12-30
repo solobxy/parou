@@ -58,7 +58,8 @@ describe('estatisticas: visitas sem cookie e filtros de robôs', () => {
         'X-Forwarded-For': '203.0.113.10',
         ...cabecalhos,
       },
-      body: JSON.stringify(corpo),
+      // por omissão a página traz a prova de uma pessoa (dois gestos passado 1 s), como o aviso das páginas públicas
+      body: JSON.stringify(corpo.e === 'pagina' && !('k' in corpo) ? { ...corpo, k: 'gesto', n: 3, ms: 1500, l: true } : corpo),
     });
     assert.equal(r.status, 204);
     return r;
@@ -80,6 +81,21 @@ describe('estatisticas: visitas sem cookie e filtros de robôs', () => {
     await visita({ o: 'site', i: 'pt', e: 'pagina', p: '/aeroporto/porto' }, { 'X-Forwarded-For': '203.0.113.21' });
     const depois = resumoEstatisticas().hoje.pessoas;
     assert.equal(depois, antes + 1, 'sem cookie deve contar 1 pessoa, não 5');
+  });
+
+  it('29/12/2026: página aberta sem sinal de pessoa não conta, e fica somada à parte', async () => {
+    const antes = resumoEstatisticas();
+    const de = (n: number) => ({ 'X-Forwarded-For': `203.0.113.${n}` });
+    await visita({ o: 'site', i: 'en', e: 'pagina', p: '/en/linhas/a', k: null }, de(31)); // código antigo, sem prova
+    await visita({ o: 'site', i: 'en', e: 'pagina', p: '/en/linhas/b', k: 'tempo', l: false }, de(32)); // correu o código mas não foi buscar o resto
+    await visita({ o: 'site', i: 'en', e: 'pagina', p: '/en/linhas/c', k: 'gesto', n: 1, ms: 3000, l: true }, de(33)); // um só evento
+    await visita({ o: 'site', i: 'en', e: 'pagina', p: '/en/linhas/d', k: 'gesto', n: 4, ms: 80, l: true }, de(34)); // gesto antes de a página aparecer
+    const meio = resumoEstatisticas();
+    assert.equal(meio.hoje.pessoas, antes.hoje.pessoas);
+    assert.equal(meio.foraDaConta.hoje, antes.foraDaConta.hoje + 4);
+    await visita({ o: 'site', i: 'pt', e: 'pagina', p: '/linhas/a', k: 'tempo', l: true }, de(35));
+    await visita({ o: 'site', i: 'pt', e: 'pagina', p: '/linhas/b', k: 'gesto', n: 2, ms: 900 }, de(36));
+    assert.equal(resumoEstatisticas().hoje.pessoas, antes.hoje.pessoas + 2, 'quem lê 12 s e quem toca contam');
   });
 
   it('rajada sem cookie (>12 páginas públicas num minuto) passa a cookieless_burst e fica nos robôs', async () => {

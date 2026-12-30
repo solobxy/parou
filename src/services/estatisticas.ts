@@ -69,15 +69,15 @@ function repetir() {
 }
 
 /**
- * Computador fora de Portugal: só conta depois de um gesto de verdade. De 9 a 21/12/2026 um robô (Chrome de Windows, fuso de
- * Nova Iorque) abriu ~223 000 páginas sem um único gesto. Outro, de 16 a 21/12, abria páginas públicas a qualquer hora e entrou
- * nesta contagem como cerca de 7 000 pessoas (2 806 num só dia, quando o normal são 600 a 900).
+ * Quando é que a abertura conta como uma pessoa: app instalada, logo; na hora de Portugal, com um gesto ou 3 s à vista; noutros
+ * fusos (telemóveis incluídos), só com um gesto de verdade. Robôs que se fazem passar por browsers abriram ~223 000 páginas de 9 a
+ * 21/12/2026 sem um único gesto, e a 22 e 23/11 entraram nesta contagem como mais de 1 000 pessoas por dia.
  */
-function precisaDeGesto(): boolean {
+function espera(): 'nada' | 'gesto ou 3 s' | 'gesto' {
   try {
-    if (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1) return false;
-    return !/^(Europe\/Lisbon|Atlantic\/(Madeira|Azores))$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
-  } catch { return false; }
+    if (origem !== 'site') return 'nada';
+    return /^(Europe\/Lisbon|Atlantic\/(Madeira|Azores))$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '') ? 'gesto ou 3 s' : 'gesto';
+  } catch { return 'gesto ou 3 s'; }
 }
 
 /** Chamar uma vez ao arrancar. Conta a abertura e, se a app ficar aberta em segundo plano, a volta a ela passada meia hora (ou num novo dia). */
@@ -97,14 +97,23 @@ export function iniciarContagem() {
     document.addEventListener('visibilitychange', quandoVisivel);
     window.addEventListener('online', repetir);
   };
-  if (!precisaDeGesto()) { comecar(); return; }
+  const modo = espera();
+  if (modo === 'nada') { comecar(); return; }
   const gestos = ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'];
-  const aoGesto = (e: Event) => {
-    if (!e.isTrusted) return;
+  let relogio = 0;
+  const contar = () => {
     gestos.forEach((g) => window.removeEventListener(g, aoGesto));
+    document.removeEventListener('visibilitychange', aEspera);
+    window.clearTimeout(relogio);
     comecar();
   };
+  const aoGesto = (e: Event) => { if (e.isTrusted) contar(); };
+  const aEspera = () => {
+    window.clearTimeout(relogio);
+    if (document.visibilityState === 'visible') relogio = window.setTimeout(contar, 3000);
+  };
   gestos.forEach((g) => window.addEventListener(g, aoGesto, { passive: true }));
+  if (modo === 'gesto ou 3 s') { aEspera(); document.addEventListener('visibilitychange', aEspera); }
 }
 
 /** Para a página de Privacidade: a pessoa quer ser contada? (null = não foi possível saber) */

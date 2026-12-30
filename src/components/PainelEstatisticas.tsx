@@ -376,7 +376,7 @@ const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ 
 
       <Cartao
         titulo="Pessoas por período"
-        nota={`Cada pessoa conta uma vez em cada período. ‘Novas’: apareceram pela primeira vez. ‘Aberturas’: vezes que abriram a app ou uma página, no máximo uma por meia hora.${d.desdeSempre.desde ? ` A contagem começou a ${diaCurto(d.desdeSempre.desde)}.` : ''} De 16 a 21/12/2026 um robô foi contado como cerca de 7 000 pessoas.`}
+        nota={`Cada pessoa conta uma vez em cada período. ‘Novas’: apareceram pela primeira vez. ‘Aberturas’: vezes que abriram a app ou uma página, no máximo uma por meia hora.${d.desdeSempre.desde ? ` A contagem começou a ${diaCurto(d.desdeSempre.desde)}.` : ''}`}
       >
         <Resumo d={d} />
       </Cartao>
@@ -515,11 +515,14 @@ const Numeros: React.FC<{ d: EstatisticasAdmin; aoVerContas: () => void }> = ({ 
         </div>
       </Cartao>
 
-      {d.robosFiltradosHoje && (
-        <Cartao titulo="Visitas filtradas hoje" nota="Só robôs: browser automático (webdriver) e rajada sem cookie (cookieless_burst). Pessoas com cookies desligados continuam a contar uma vez por dia.">
+      {d.foraDaConta && (
+        <Cartao
+          titulo="Robôs que não contam"
+          nota="Visitas de programas que se fazem passar por um browser: abrem a página e não tocam em nada. Não entram em nenhum número acima. Uma visita a uma página pública só conta como pessoa com toques de verdade, ou 12 segundos a ler em Portugal."
+        >
           <div className="grid grid-cols-2 gap-2.5">
-            <Valor rotulo="webdriver" valor={num(d.robosFiltradosHoje.webdriver)} sub="navegador automático" />
-            <Valor rotulo="cookieless_burst" valor={num(d.robosFiltradosHoje.cookieless_burst)} sub="mais de 12 páginas públicas num minuto" />
+            <Valor rotulo="Hoje" valor={num(d.foraDaConta.hoje + (d.robosFiltradosHoje?.webdriver || 0) + (d.robosFiltradosHoje?.cookieless_burst || 0))} sub="visitas" />
+            <Valor rotulo="Ontem" valor={num(d.foraDaConta.ontem)} sub="visitas" />
           </div>
         </Cartao>
       )}

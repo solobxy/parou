@@ -9,40 +9,42 @@
 // A 30/12/2026 a regra passou a valer também para telemóveis: 3 s à vista não chegavam (havia dias com 1 600 «pessoas» de telemóvel que
 // abriam uma página, nunca tocavam em nada e não apareciam nas estatísticas próprias do site). Agora conta-se com um gesto de verdade
 // (tocar, deslizar com o dedo, rato, tecla) ou, só na hora de Portugal, com 12 s seguidos à vista (quem lê a hora e não toca em nada).
-// A app (entrada app) continua a avisar logo, sem esta espera.
+// Nem assim chegou (1 300 «pessoas» às 14h, contra 158 nas estatísticas próprias): agora o aviso leva a prova (quantos gestos, passado
+// quanto tempo, e se o resto da página carregou) e quem decide é o servidor (sinalDePessoa, estatisticas.ts).
 export function scriptVisita(idioma: string): string {
   return `(function(){try{
-var I=${JSON.stringify(idioma)};
-function enviar(r){
+var T0=Date.now(),I=${JSON.stringify(idioma)};
+function enviar(r,k,n){
 var o='site';
 try{if(document.referrer.indexOf('android-app://')===0)o='android';else if((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true)o='instalada'}catch(x){}
 var b={o:o,i:I,e:'pagina',p:location.pathname};
 if(r)b.r=r;
+if(k){b.k=k;b.n=n;b.ms=Date.now()-T0;b.l=window.__estat===1}
 try{fetch('/api/estatisticas/visita',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),credentials:'same-origin',keepalive:true}).catch(function(){})}catch(x){}
 }
 if(navigator.webdriver===true){enviar('webdriver');return}
 var K='parou_visita_pagina',MS=1800000,D='';
 try{D=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Lisbon'})}catch(x){}
 try{var g=(localStorage.getItem(K)||'').split('|');if(g[1]===D&&Date.now()-(+g[0]||0)<MS)return}catch(x){}
-var feito=false,desde=0,timer=0,longe=false;
+var feito=false,desde=0,timer=0,longe=false,gestos=0;
 try{longe=!/^(Europe\\/Lisbon|Atlantic\\/(Madeira|Azores))$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone||'')}catch(x){}
-function avisar(){
+function avisar(k){
 if(feito||document.visibilityState!=='visible')return;
 feito=true;
 if(timer){clearTimeout(timer);timer=0}
 try{localStorage.setItem(K,Date.now()+'|'+D)}catch(x){}
-enviar();
+enviar('',k,gestos);
 }
 function agendar(){
 if(feito||longe)return;
 if(document.visibilityState!=='visible'){desde=0;if(timer){clearTimeout(timer);timer=0}return}
 if(!desde)desde=Date.now();
-if(Date.now()-desde>=12000){avisar();return}
+if(Date.now()-desde>=12000){avisar('tempo');return}
 if(timer)clearTimeout(timer);
 timer=setTimeout(agendar,12000-(Date.now()-desde));
 }
-['pointerdown','pointermove','wheel','keydown','touchstart'].forEach(function(ev){
-document.addEventListener(ev,function(e){if(!feito&&e.isTrusted)avisar()},{passive:true});
+['pointerdown','pointermove','wheel','keydown','touchstart','touchend','click'].forEach(function(ev){
+document.addEventListener(ev,function(e){if(feito||!e.isTrusted||Date.now()-T0<700)return;gestos++;if(gestos>=2)avisar('gesto')},{passive:true});
 });
 agendar();
 document.addEventListener('visibilitychange',agendar);

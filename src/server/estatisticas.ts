@@ -101,6 +101,22 @@ function bd(): DatabaseSync {
         novos INTEGER NOT NULL DEFAULT 0,
         aberturas INTEGER NOT NULL DEFAULT 0
       );
+      -- Visitas às páginas públicas, só somas por dia: que sinal de pessoa trouxeram e se contaram. Serve para ver se entram robôs.
+      CREATE TABLE IF NOT EXISTS visitas_sinais (
+        dia TEXT NOT NULL,
+        sinal TEXT NOT NULL,
+        contou INTEGER NOT NULL,
+        n INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (dia, sinal, contou)
+      ) WITHOUT ROWID;
+      -- Linhas tiradas da contagem por não serem de pessoas (nunca se apagam: dá para voltar atrás)
+      CREATE TABLE IF NOT EXISTS visitas_fora (
+        dia TEXT NOT NULL,
+        visitante TEXT NOT NULL,
+        aberturas INTEGER NOT NULL,
+        entrada TEXT NOT NULL,
+        PRIMARY KEY (dia, visitante)
+      ) WITHOUT ROWID;
     `);
     // Por onde a pessoa chegou: pela app ou por uma página pública do site (linha, paragem, greve…).
     // Antes só se contava a app, por isso quem chegava pelo Google a uma página pública não aparecia.
@@ -128,6 +144,36 @@ function resumoDoFlyer(hoje: string) {
   const soma = (desde: string) => Number((b.prepare('SELECT COALESCE(SUM(n), 0) AS c FROM leituras_flyer WHERE dia >= ?').get(desde) as any)?.c || 0);
   const porLocal = Object.fromEntries((b.prepare('SELECT local AS k, SUM(n) AS c FROM leituras_flyer GROUP BY local ORDER BY c DESC LIMIT 20').all() as any[]).map((r) => [r.k, Number(r.c)]));
   return { hoje: soma(hoje), ultimos7Dias: soma(somarDias(hoje, -6)), ultimos30Dias: soma(somarDias(hoje, -29)), total: soma('0000-00-00'), porLocal };
+}
+
+/**
+ * Uma visita a uma página pública só conta com um sinal de pessoa. Até 30/12/2026 bastava a página estar aberta: robôs que se fazem
+ * passar por telemóveis enchiam o painel (1 316 «pessoas» a 29/12, quando as estatísticas próprias do site viam 539).
+ *  - gesto: dois ou mais toques, movimentos ou teclas de verdade (isTrusted), a primeira passados 0,7 s da página abrir;
+ *  - tempo: 12 s seguidos à vista na hora de Portugal, num browser que carregou também o resto da página (o ficheiro das estatísticas
+ *    próprias): os robôs correm o código da página mas não vão buscar esse ficheiro.
+ * Sem nada disto (páginas guardadas com o código antigo incluídas) não conta: fica só a soma do dia.
+ */
+export function sinalDePessoa(corpo: any): { conta: boolean; sinal: string } {
+  const resto = corpo?.l === true || corpo?.l === 1;
+  if (corpo?.k === 'gesto') {
+    const n = Number(corpo.n), ms = Number(corpo.ms);
+    const bom = Number.isFinite(n) && n >= 2 && Number.isFinite(ms) && ms >= 700;
+    return { conta: bom, sinal: `${bom ? 'gesto' : 'gesto fraco'}${resto ? '' : ' sem resto'}` };
+  }
+  if (corpo?.k === 'tempo') return { conta: resto, sinal: resto ? 'tempo' : 'tempo sem resto' };
+  return { conta: false, sinal: 'sem sinal' };
+}
+function registarSinal(sinal: string, contou: boolean, agora: number): void {
+  bd().prepare('INSERT INTO visitas_sinais (dia, sinal, contou, n) VALUES (?, ?, ?, 1) ON CONFLICT(dia, sinal, contou) DO UPDATE SET n = n + 1').run(diaDe(agora), sinal, contou ? 1 : 0);
+}
+/** Visitas a páginas públicas que não contaram como pessoas: as de cada dia (as que ficaram sem sinal e as tiradas depois) */
+function visitasForaDaConta(desde: string): Map<string, number> {
+  const m = new Map<string, number>();
+  const b = bd();
+  for (const r of b.prepare('SELECT dia, SUM(n) AS n FROM visitas_sinais WHERE contou = 0 AND dia >= ? GROUP BY dia').all(desde) as any[]) m.set(String(r.dia), Number(r.n));
+  for (const r of b.prepare('SELECT dia, COUNT(*) AS n FROM visitas_fora WHERE dia >= ? GROUP BY dia').all(desde) as any[]) m.set(String(r.dia), (m.get(String(r.dia)) || 0) + Number(r.n));
+  return m;
 }
 
 const resumirId = (idBruto: string) => crypto.createHash('sha256').update(idBruto).digest('hex').slice(0, 32);
@@ -175,6 +221,8 @@ function limparAntigos() {
     b.prepare('DELETE FROM visitantes WHERE ultimo_instante < ?').run(limite);
     b.prepare('DELETE FROM visitas_dia WHERE dia < ?').run(diaDe(limite));
     b.prepare('DELETE FROM procuras_dia WHERE dia < ?').run(diaDe(limite));
+    b.prepare('DELETE FROM visitas_fora WHERE dia < ?').run(diaDe(limite));
+    b.prepare('DELETE FROM visitas_sinais WHERE dia < ?').run(diaDe(limite));
   } catch (err: any) {
     console.warn('[Estatísticas] Erro ao limpar:', err?.message || err);
   }
@@ -327,10 +375,11 @@ export function resumoEstatisticas(agora = Date.now()) {
   const desde30 = somarDias(hoje, -29);
   const serie = new Map(todos('SELECT dia, visitantes, novos, aberturas FROM resumo_dia WHERE dia >= ?', desde30).map((r) => [r.dia, r]));
   const viaPaginas = new Map(todos("SELECT dia, COUNT(*) AS c FROM visitas_dia WHERE dia >= ? AND entrada = 'pagina' GROUP BY dia", desde30).map((r) => [r.dia, Number(r.c)]));
+  const fora = visitasForaDaConta(desde30);
   const ultimos30 = Array.from({ length: 30 }, (_, i) => {
     const dia = somarDias(desde30, i);
     const r = serie.get(dia);
-    return { dia, pessoas: Number(r?.visitantes || 0), novas: Number(r?.novos || 0), aberturas: Number(r?.aberturas || 0), viaPaginas: viaPaginas.get(dia) || 0 };
+    return { dia, pessoas: Number(r?.visitantes || 0), novas: Number(r?.novos || 0), aberturas: Number(r?.aberturas || 0), viaPaginas: viaPaginas.get(dia) || 0, foraDaConta: fora.get(dia) || 0 };
   });
 
   const sempre = um('SELECT COALESCE(SUM(novos), 0) AS pessoas, COALESCE(SUM(aberturas), 0) AS aberturas, MIN(dia) AS desde FROM resumo_dia');
@@ -368,6 +417,11 @@ export function resumoEstatisticas(agora = Date.now()) {
     ultimosMinutos30: Number(um('SELECT COUNT(*) AS c FROM visitantes WHERE ultimo_instante >= ?', agora - 30 * 60_000).c),
     hoje: doDia(hoje),
     ontem: doDia(ontem),
+    // Visitas a páginas públicas sem nenhum sinal de pessoa (robôs que se fazem passar por browsers): não contam em lado nenhum
+    foraDaConta: {
+      hoje: fora.get(hoje) || 0, ontem: fora.get(ontem) || 0,
+      sinaisDeHoje: todos('SELECT sinal, contou, n FROM visitas_sinais WHERE dia = ? ORDER BY n DESC', hoje).map((r) => ({ sinal: String(r.sinal), contou: Boolean(r.contou), n: Number(r.n) })),
+    },
     ultimos7Dias: periodo(7),
     ultimos30Dias: p30,
     ultimos365Dias: periodo(365),
@@ -598,6 +652,11 @@ export function registarRotasEstatisticas(app: Express, opcoes: { eAdmin: (req: 
         return res.status(204).end();
       }
       const agora = Date.now();
+      if (entrada === 'pagina') {
+        const { conta, sinal } = sinalDePessoa(req.body);
+        registarSinal(sinal, conta, agora);
+        if (!conta) return res.status(204).end();
+      }
       const ip = ipDe(req);
       let id = lerCookie(req, COOKIE_VISITA);
       const cookieValido = Boolean(id && ID_VALIDO.test(id));
