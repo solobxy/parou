@@ -310,7 +310,7 @@ test('a greve do Metro de Lisboa acaba às 2h de 1 de janeiro, e o aviso não a 
   assert.equal(eGreveQueAcabou(SITE_ML, url, html, as('2027-01-01T06:40')), true);
   const a = { start_datetime: '2026-12-31T00:00:00.000Z', end_datetime: '2027-01-01T02:00:00.000Z', source_url: url };
   assert.equal(greveAcabada(a, [url], lx('2027-01-01T06:40')), true, 'fica guardada: cala as notícias que só dizem os dias');
-  assert.equal(greveAcabada(a, [], lx('2027-01-08T06:40')), false, 'uma semana depois sai');
+  assert.deepEqual([greveAcabada(a, [], lx('2027-01-08T06:40')), greveAcabada(a, [], lx('2027-02-20T06:40'))], [true, false], 'sai quando as notícias dela saem da memória');
   assert.equal(greveAcabada(a, [], lx('2026-12-30T12:00')), false, 'antes da greve, um aviso que deixou de o ser sai');
 });
 

@@ -15,7 +15,7 @@ import {
 import { getTmlAlerts, getTmlAgencies, getTmlLines, TmlAlertRaw, alertasTmlEmFalha } from './tmlGoHubService';
 import { DateTime } from 'luxon';
 import { arquivarAvisos } from './historico';
-import { grevesDasNoticias, noticiasDeGreves, avisoGreveOficial, estadoDasFontesDeGreves, encerramentosDasNoticias, afinarFimOficialComFontes } from './grevesNoticias';
+import { grevesDasNoticias, noticiasDeGreves, avisoGreveOficial, estadoDasFontesDeGreves, encerramentosDasNoticias, afinarFimOficialComFontes, DIAS_NA_MEMORIA } from './grevesNoticias';
 import { avisosFixos, completarDaImagem, FONTE_AVISOS_FIXOS } from './avisosFixos';
 import { aplicarEncerramentos, classificarCiclo, horaFimAntecipado } from './cicloGreves';
 import { podarMapa } from './cacheLimitada';
@@ -1231,10 +1231,11 @@ async function ingestTubAlerts(): Promise<number> {
   }
 }
 
-/** Greve oficial que acabou (ou está nas últimas horas e o aviso já é lido como passado): guarda-se até 5 dias depois do fim */
+/** Greve oficial que acabou (ou está nas últimas horas e o aviso já é lido como passado): guarda-se
+ *  enquanto as notícias dela estiverem na memória (45 dias): uma greve total até 2 e parcial até 9 de janeiro voltava a 6 */
 export function greveAcabada(a: Pick<CentralAlert, 'end_datetime' | 'start_datetime' | 'source_url'>, acabadas: string[], agoraMs: number): boolean {
   const fim = Date.parse(a.end_datetime || '');
-  if (!Number.isFinite(fim) || agoraMs - fim > 5 * 86_400_000) return false;
+  if (!Number.isFinite(fim) || agoraMs - fim > (DIAS_NA_MEMORIA + 1) * 86_400_000) return false;
   return fim <= agoraMs || acabadas.includes(String(a.source_url || ''));
 }
 
@@ -1261,11 +1262,15 @@ async function ingestAvisosOperadores(): Promise<number> {
   // dele já não está lá, ou se a página dele foi lida e já não dá aviso. Se só a página do aviso falhou, fica.
   const produzidos = new Set(r.avisos.map((a) => `${FONTE_AVISOS_OPERADORES}:${a.external_id}`));
   const lidos = new Map((r.lidos || []).map((l) => [normOperador(l.operador), l]));
+  // sites com avisos de vários operadores (Transdev, SIGA da Madeira): o aviso fica com o nome do operador, a leitura é do site
+  const semWww = (h: string) => h.replace(/^www\./, '');
+  const lidosPorSite = new Map((r.lidos || []).filter((l) => l.host).map((l) => [semWww(l.host!), l]));
+  const siteDe = (u?: string | null) => { try { return semWww(new URL(String(u)).hostname); } catch { return ''; } };
   for (const [chave, a] of [...centralState.alerts.entries()]) {
     if (!chave.startsWith(`${FONTE_AVISOS_OPERADORES}:`) || produzidos.has(chave)) continue;
-    const l = lidos.get(normOperador(a.operador));
+    const l = lidosPorSite.get(siteDe(a.source_url)) || lidos.get(normOperador(a.operador));
     if (!l) continue;
-    // uma greve que já passou fica guardada como «Terminada» durante uns dias: é ela que impede as notícias, que muitas vezes só
+    // uma greve que já passou fica guardada como «Terminada» enquanto houver notícias dela: é ela que impede as notícias, que muitas vezes só
     // dizem «31 de dezembro e 1 de janeiro», de a porem outra vez a decorrer (Metro de Lisboa e Metro Sul do Tejo, ensaio de 30/12/2026)
     if (a.tipo === 'greve' && greveAcabada(a, l.acabadas || [], Date.now())) continue;
     if (!l.ligacoes.includes(a.source_url) || l.lidas.includes(a.source_url)) centralState.alerts.delete(chave);

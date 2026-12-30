@@ -18,6 +18,41 @@ export interface SiteOperador {
   municipios: string[];
   /** Páginas com a lista de avisos ou notícias (a primeira que responder chega) */
   paginas: string[];
+  /** Site com avisos de vários operadores (Transdev, SIGA da Madeira): de quem é este aviso, pelas etiquetas antes do título e pelo
+   *  título. null = o aviso já vem de outro site */
+  quem?: (etiquetas: string, titulo: string) => Pick<SiteOperador, 'operador' | 'regiao' | 'municipios'> | null;
+}
+
+/** A Transdev marca cada aviso com a região («Cávado.», «Alto Minho. Cávado.»). Com mais do que uma, o aviso fica da Transdev */
+const REGIOES_TRANSDEV: Array<[RegExp, string, string, string[]]> = [
+  [/\bbarcelos\b/, 'TUBA Barcelos', 'Cávado', ['Barcelos']],
+  [/\bcavado\b/, 'Transdev Cávado', 'Cávado', ['Braga', 'Barcelos', 'Esposende', 'Vila Verde', 'Amares', 'Terras de Bouro']],
+  [/\balto minho\b/, 'Transdev Alto Minho', 'Alto Minho', ['Viana do Castelo', 'Ponte de Lima', 'Arcos de Valdevez', 'Ponte da Barca']],
+  [/\bave\b/, 'Ave Mobilidade', 'Ave', ['Vila Nova de Famalicão', 'Guimarães']],
+  [/\bdouro\b/, 'Transdev Douro', 'Douro', ['Lamego', 'São João da Pesqueira', 'Moimenta da Beira', 'Penedono']],
+  [/\bbeira baixa\b/, 'Transdev Beira Baixa', 'Beira Baixa', ['Castelo Branco', 'Fundão']],
+  [/\bbeiras e serra da estrela\b/, 'Transdev Beiras e Serra da Estrela', 'Beiras e Serra da Estrela', ['Guarda', 'Covilhã', 'Seia', 'Gouveia']],
+  [/\bcovilha\b/, 'Covilhã Mobilidade', 'Beiras e Serra da Estrela', ['Covilhã']],
+  [/\bregiao de aveiro\b/, 'AveiroBus', 'Região de Aveiro', ['Aveiro']],
+  [/\bregiao porto\b/, 'UNIR', 'Área Metropolitana do Porto', ['Póvoa de Varzim', 'Vila do Conde']],
+  [/\btamega e sousa\b/, 'Transdev Tâmega e Sousa', 'Tâmega e Sousa', ['Penafiel', 'Paços de Ferreira', 'Amarante', 'Felgueiras']],
+  [/\bviseu e dao lafoes\b/, 'MobiViseuDãoLafões', 'Viseu Dão Lafões', ['Viseu']],
+];
+export function quemNaTransdev(etiquetas: string): Pick<SiteOperador, 'operador' | 'regiao' | 'municipios'> {
+  const t = etiquetas.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const r = REGIOES_TRANSDEV.filter(([re]) => re.test(t));
+  if (r.length === 1) return { operador: r[0][1], regiao: r[0][2], municipios: r[0][3] };
+  if (r.length > 4 || !r.length) return { operador: 'Transdev', regiao: 'Norte e Centro', municipios: [] };
+  return { operador: 'Transdev', regiao: r.map((x) => x[2]).join(', '), municipios: [...new Set(r.flatMap((x) => x[3]))] };
+}
+/** O SIGA (Governo Regional da Madeira) junta os avisos da CAM, da Rodoeste e dos Horários do Funchal (estes já vêm do site próprio) */
+export function quemNaMadeira(_etiquetas: string, titulo: string): Pick<SiteOperador, 'operador' | 'regiao' | 'municipios'> | null {
+  const t = titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/\bcam\b/.test(t)) return { operador: 'CAM', regiao: 'Madeira', municipios: ['Funchal', 'Santa Cruz', 'Machico', 'Santana', 'Porto Moniz', 'São Vicente'] };
+  if (/\brodoeste\b/.test(t)) return { operador: 'Rodoeste', regiao: 'Madeira', municipios: ['Câmara de Lobos', 'Ribeira Brava', 'Ponta do Sol', 'Calheta'] };
+  if (/\bhorarios do funchal\b|^\s*hf\b/.test(t)) return null;
+  if (/em vigor para 20|calendario de servico/.test(t)) return null; // a página fixa dos horários do ano letivo
+  return { operador: 'SIGA Madeira', regiao: 'Madeira', municipios: ['Funchal'] };
 }
 
 /** Sites oficiais com página de avisos ou notícias (verificados a 26/11/2026). Metro do Porto e CP têm leitores próprios. */
@@ -35,6 +70,12 @@ export const SITES_OPERADORES: SiteOperador[] = [
   { operador: 'Vamus Algarve', regiao: 'Algarve', municipios: ['Faro', 'Loulé', 'Albufeira', 'Portimão'], paginas: ['https://vamus.pt/noticias/', 'https://www.vamus.pt/noticias/'] },
   { operador: 'Horários do Funchal', regiao: 'Madeira', municipios: ['Funchal'], paginas: ['https://www.horariosdofunchal.pt/index.php/institucional/noticias', 'https://www.horariosdofunchal.pt/'] },
   { operador: 'Atlânticoline', regiao: 'Açores', municipios: ['Ponta Delgada', 'Horta', 'Angra do Heroísmo'], paginas: ['https://www.atlanticoline.pt/comunicados/'] },
+  { operador: 'Transdev', regiao: 'Norte e Centro', municipios: [], paginas: ['https://www.transdev.pt/avisos'], quem: quemNaTransdev },
+  { operador: 'MobiCascais', regiao: 'Área Metropolitana de Lisboa', municipios: ['Cascais'], paginas: ['https://mobi.cascais.pt/', 'https://mobi.cascais.pt/avisos'] },
+  { operador: 'SIGA Madeira', regiao: 'Madeira', municipios: ['Funchal'], paginas: ['https://siga.madeira.gov.pt/noticias'], quem: quemNaMadeira },
+  { operador: 'MEIO', regiao: 'Médio Tejo', municipios: ['Tomar', 'Torres Novas', 'Abrantes', 'Ourém', 'Entroncamento'], paginas: ['https://www.meiomt.pt/'] },
+  { operador: 'Mobicab', regiao: 'Beira Baixa', municipios: ['Castelo Branco'], paginas: ['https://mobicab.pt/'] },
+  { operador: 'Urbanos de Vila Real', regiao: 'Douro', municipios: ['Vila Real'], paginas: ['https://www.urbanosvilareal.pt/'] },
 ];
 
 export const FONTE_AVISOS_OPERADORES = 'Operadores — avisos oficiais';
@@ -195,20 +236,24 @@ export function artigoGenerico(html: string): { titulo: string; publicada: strin
   // título: og:title, o título dentro do artigo, o <title> da página (sem o nome do site) e só depois o primeiro <h1>
   // (na SMTUC o primeiro <h1> é «Blog», o cabeçalho da secção)
   const doArtigo = /<article\b[\s\S]*?<\/article>/i.exec(html)?.[0] || '';
-  const limparTitulo = (t: string) => (t === h1NoTitle ? t : textoLimpo(t).replace(/\s+[-|–]\s+[^-|–]{2,60}$/, '').replace(/\.$/, '').trim());
+  // (o fim não é o nome do site quando traz um dia: «… | Noite de 31 de dezembro de 2026»)
+  const limparTitulo = (t: string) => (t === h1NoTitle ? t : textoLimpo(t).replace(/\s+[-|–]\s+[^-|–]{2,60}$/, (f) => (new RegExp(`\\b\\d{1,2} de (?:${MESES.join('|')})\\b`).test(semAc(f)) ? f : '')).replace(/\.$/, '').trim());
   // um <h1> que está dentro do <title> é o título inteiro («Transtejo Soflusa | Plenário TTSL | 7 mai.»: cortar o fim do
   // <title> como se fosse o nome do site levava o dia)
   const h1 = textoLimpo(meta(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || '').replace(/\.$/, '').trim();
   const doTitle = textoLimpo(meta(/<title>([\s\S]*?)<\/title>/i) || '');
-  const h1NoTitle = h1.length >= 8 && doTitle.includes(h1) ? h1 : undefined;
+  const doOg = textoLimpo(meta(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i) || '');
+  const h1NoTitle = h1.length >= 8 && (doTitle.includes(h1) || doOg.includes(h1)) ? h1 : undefined;
   const candidatos = [
     meta(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i),
     /<h[12][^>]*>([\s\S]*?)<\/h[12]>/i.exec(doArtigo)?.[1],
     h1NoTitle,
     meta(/<title>([\s\S]*?)<\/title>/i),
     meta(/<h1[^>]*>([\s\S]*?)<\/h1>/i),
+    meta(/<h3[^>]*>([\s\S]*?)<\/h3>/i), // SIGA da Madeira: o título da notícia é um <h3>
   ].map((t) => limparTitulo(t || '')).filter((t) => t.length >= 8 && !/^(blog|not[ií]cias?|avisos?|comunicados?|home|in[ií]cio)$/i.test(t));
-  const titulo = candidatos[0] || '';
+  // o <h1> inteiro quando o og:title lhe cortava o fim («… EM ÉPOCA FESTIVA BRAGA – VIANA DO CASTELO»)
+  const titulo = h1NoTitle && candidatos[0] && h1NoTitle.length > candidatos[0].length && h1NoTitle.startsWith(candidatos[0]) ? h1NoTitle : candidatos[0] || '';
   // data: metadados (artigo, JSON-LD), depois «13 de Novembro de 2026» / «25 de Novembro, 2026» / 25/11/2026 no topo
   let publicada: string | null = meta(/<meta[^>]+(?:property|name)=["'](?:article:published_time|published_at|og:published_time|date|dc\.date)["'][^>]+content=["']([^"']+)["']/i)
     || meta(/"datePublished"\s*:\s*"([^"]+)"/i) || meta(/<time[^>]+datetime=["']([^"']+)["']/i) || null;
@@ -221,12 +266,19 @@ export function artigoGenerico(html: string): { titulo: string; publicada: strin
     const iT = titulo ? texto.indexOf(titulo) : -1;
     const topo = semAc(texto.slice(Math.max(0, iT), Math.max(0, iT) + 1500));
     const inicioTexto = semAc(texto.slice(0, 1500));
-    const d = new RegExp(`\\b(\\d{1,2}) (?:de )?(${MESES.join('|')}),? (?:de )?(20\\d{2})\\b`).exec(topo)
-      || new RegExp(`\\b(\\d{1,2}) (?:de )?(${MESES.join('|')}),? (?:de )?(20\\d{2})\\b`).exec(inicioTexto);
+    // «Nos dias 24 e 31 de dezembro de 2026, não há…», «a partir de 1 de janeiro de 2027» são dias do aviso, não a data em que saiu
+    // (na Transdev, que não a diz, o dia 31 era tomado pela publicação, tirado do texto, e o aviso ficava três semanas a mais)
+    const doAviso = (t: string, k: number) => /(?:\bdias?|\bate|\bao|\ba partir de|\bde|\bdesde|\bentre|\be|\ba|,)\s+$/.test(t.slice(Math.max(0, k - 14), k))
+      && !/(?:publicad|atualizad|data)[a-z]*(?:\s+(?:a|em|de|no dia))?:?\s+$/.test(t.slice(Math.max(0, k - 24), k));
+    const escrita = (t: string) => [...t.matchAll(new RegExp(`\\b(\\d{1,2}) (?:de )?(${MESES.join('|')}),? (?:de )?(20\\d{2})\\b`, 'g'))].find((m) => !doAviso(t, m.index || 0)) || null;
+    const d = escrita(topo) || escrita(inicioTexto);
     const p = /\bdata de (?:publicacao|atualizacao):? *(\d{1,2})[/.-](\d{1,2})[/.-](20\d{2})\b/.exec(semAc(texto)); // dita na página: manda (Carris, no fim)
     const n = p || /\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d{2})\b/.exec(topo);
     const iso = (a: number, m: number, dd: number) => (m >= 1 && m <= 12 && dd >= 1 && dd <= 31 ? `${a}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}T12:00:00Z` : null);
-    publicada = d && !p ? iso(Number(d[3]), MESES.indexOf(d[2]) + 1, Number(d[1])) : n ? iso(Number(n[3]), Number(n[2]), Number(n[1])) : null;
+    // «Dez 16, 2026» (WordPress da MEIO)
+    const mc = !d && !p ? new RegExp(`\\b(${MESES.map((m) => m.slice(0, 3)).join('|')})[a-z]* (\\d{1,2}), (20\\d{2})\\b`).exec(topo) : null;
+    if (mc) publicada = iso(Number(mc[3]), MESES.findIndex((m) => m.startsWith(mc[1])) + 1, Number(mc[2]));
+    else publicada = d && !p ? iso(Number(d[3]), MESES.indexOf(d[2]) + 1, Number(d[1])) : n ? iso(Number(n[3]), Number(n[2]), Number(n[1])) : null;
   }
   if (!titulo || texto.length < 40) return null;
   return { titulo, publicada, texto };
@@ -241,6 +293,11 @@ export function avisoDoSite(site: SiteOperador, url: string, html: string, agora
   if (semAc(a.titulo).replace(/[^a-z0-9]+/g, ' ').trim() === semAc(site.operador).replace(/[^a-z0-9]+/g, ' ').trim()) return null;
   // o texto do aviso começa no título (os menus e rodapés já saíram); o título conta para os dias
   const i = a.texto.indexOf(a.titulo);
+  if (site.quem) {
+    const q = site.quem(a.texto.slice(0, Math.max(0, i)).slice(-200), a.titulo);
+    if (!q) return null;
+    site = { ...site, ...q };
+  }
   let texto = semCategoriasNoInicio((i >= 0 ? a.texto.slice(i + a.titulo.length) : a.texto).trim());
   // carimbos de data das páginas («25 de Novembro, 2026 em Avisos», a data de alteração no fim do artigo, «Dia 13 de Novembro
   // de 2026 às 12:13») não são dias de greve: saem do texto (um aviso escreve «dia 2 de dezembro», sem vírgula nem hora)
@@ -279,13 +336,36 @@ export function avisoDoSite(site: SiteOperador, url: string, html: string, agora
 // de mês», «entre D e D de mês», ou o último dia citado; sem fim escrito, 90 dias se for «a partir de», senão 21.
 // ---------------------------------------------------------------------------------
 const RE_TITULO_SERVICO = /desvio|alterac|percurso|horario|interrup|condiciona|constrangiment|obras|supress|paragem|paragens|encerra|interdi|suspens|reforco|cancelad|cancelament|nova linha|\blinhas?\b|carreiras?\b|viage(m|ns)|ligac(ao|oes)|circulacao|servico (especial|reduzido)|transito|corte|passagem de ano|ano novo|funcionamento|operacao especial|concertos?|desativacao|terminos?/;
-const RE_FORA_SERVICO = /retorno|reposicao|reposto|retoma|volta ao (percurso )?normal|concurso|campanha|passatempo|sorteio|premio|recrutamento|emprego|candidatura|relatorio|contas|resultados|comissao europeia|financiamento|investimento|aniversario|parceria|protocolo|inaugura(?!cao das luzes)|exposicao|cultura|natal solidario|publicidade|fretamento|auditorio|fotografias|espacos comerciais|horario dos parques|acessibilidades/;
+const RE_FORA_SERVICO = /retorno|reposicao|reposto|retoma|volta ao (percurso )?normal|concurso|campanha|passatempo|sorteio|premio|recrutamento|emprego|candidatura|relatorio|contas|resultados|comissao europeia|financiamento|investimento|aniversario|parceria|protocolo|inaugura(?!cao das luzes)|exposicao|cultura|natal solidario|publicidade|fretamento|auditorio|fotografias|espacos comerciais|horario dos parques|acessibilidades|bilheteiras?\b|\blojas?\b|\bbalc(?:ao|oes)\b|horarios? de atendimento|micromobilidade|bicicletas|trotinetes|terminal rodoviario|parques? de estacionamento|^procura n|cresce(?:m|u|ram)? (?:ate )?\d|^(?:rede e horarios|horarios e rede|linha do botanico|linhas e horarios|horarios e percursos)$/;
 const MESES_RE = MESES.join('|');
 
 /** «Av. 24 de Julho» e «Campo 24 de Agosto» são nomes de rua, não dias do aviso. */
 function eNomeDeRua(texto: string, indice: number): boolean {
   const antes = texto.slice(Math.max(0, indice - 28), indice);
-  return /\b(?:av|avenida|rua|r|campo|largo|praca|alameda|travessa|praceta|calcada|cc|cais)\.?\s*$/i.test(antes);
+  if (/\b(?:av|avenida|rua|r|campo|largo|praca|alameda|travessa|praceta|calcada|cc|cais|escola|ponte|estadio|bairro|urbanizacao|rotunda|hospital|paragem)\.?\s*$/i.test(antes)) return true;
+  // «Rua Dr. Barbosa e 25 de Abril», «(25 de Abril)»: datas da História que são nomes de sítios, salvo se o aviso as trata como dia
+  const data = texto.slice(indice, indice + 16);
+  return /^(?:25 de abril|5 de outubro|1 de maio|24 de julho|24 de agosto|31 de janeiro|28 de maio|9 de abril)\b(?!\s+de\s+20\d{2})/.test(data)
+    && !/(?:\bdias?|\bate|\bate ao|\ba|\bno|\bem|\ba partir de|\bde|\bentre|-feira,?|\bsabado,?|\bdomingo,?|\bferiado(?:s)?(?: de)?)\s+$/.test(antes);
+}
+
+/** Intervalos escritos no aviso: «de 3 a 7 de dezembro», «entre os dias 4 e 8 de janeiro», «entre os dias 09 de novembro e 31 de
+ *  dezembro», «de 24 de dezembro a 3 de janeiro». Vários → do primeiro dia ao último */
+export function intervaloDoTexto(t: string, ref: DateTime): { de: DateTime; ate: DateTime } | null {
+  const ano = '(?:\\s+de\\s+(20\\d{2}))?';
+  const re = new RegExp(`\\b(?:de|entre|desde)\\s+(?:os?\\s+)?(?:dias?\\s+)?(\\d{1,2})(?:\\s+de\\s+(${MESES_RE})${ano})?\\s+(?:a|e|ate|ate ao)\\s+(?:o\\s+)?(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MESES_RE})${ano}`, 'g');
+  let de: DateTime | null = null, ate: DateTime | null = null;
+  for (const m of t.matchAll(re)) {
+    const b = diaDe(m[4], m[5], m[6], ref);
+    let a = diaDe(m[1], m[2] || m[5], m[3] || (m[2] ? undefined : m[6]), ref);
+    if (!a || !b) continue;
+    if (a > b && m[2] && !m[3]) a = a.minus({ years: 1 });
+    // «no dia 25 de dezembro e 1 de janeiro» são dois dias, não um intervalo («de»/«entre» no início já o exclui, mas não «de 25 … e 1»)
+    if (b < a || b.diff(a, 'days').days > 200 || (/^de\b/.test(m[0]) && /\s+e\s+(?:o\s+)?(?:dia\s+)?\d{1,2}\s+de\s+[a-z]+/.test(m[0]))) continue;
+    if (!de || a < de) de = a;
+    if (!ate || b > ate) ate = b;
+  }
+  return de && ate ? { de, ate } : null;
 }
 
 /** Dias escritos no aviso («13 de dezembro», «3 de janeiro»), pela ordem em que aparecem. */
@@ -299,7 +379,7 @@ export function diasCitadosNoTexto(texto: string, ref: DateTime): DateTime[] {
     vistos.add(iso);
     out.push(d);
   };
-  for (const m of t.matchAll(new RegExp(`\\b(\\d{1,2})\\s+de\\s+(${MESES_RE})(?:\\s+de\\s+(20\\d{2}))?`, 'g'))) {
+  for (const m of t.matchAll(new RegExp(`\\b(\\d{1,2})\\s+(?:de\\s+)?(${MESES_RE})\\b(?:\\s+de\\s+(20\\d{2}))?`, 'g'))) {
     if (eNomeDeRua(t, m.index || 0)) continue;
     juntar(diaDe(m[1], m[2], m[3], ref));
   }
@@ -308,6 +388,20 @@ export function diasCitadosNoTexto(texto: string, ref: DateTime): DateTime[] {
     for (const n of m[1].match(/\d{1,2}/g) || []) juntar(diaDe(n, m[2], m[3], ref));
   }
   return out.sort((a, b) => a.toMillis() - b.toMillis());
+}
+
+/** Quando o aviso só fala desse dia para dizer a madrugada dele («para 1 de janeiro», «até às 8h00 de 1 de janeiro»): a hora a que
+ *  acaba (6h, ou a que lá estiver escrita se for mais tarde). null se o aviso também vale nesse dia */
+function fimNaMadrugada(t: string, d: DateTime): DateTime | null {
+  const vezes = [...t.matchAll(new RegExp(`\\b0?${d.day}\\s+(?:de\\s+)?${MESES[d.month - 1]}\\b`, 'g'))];
+  let fim = d.set({ hour: 6, minute: 0 });
+  for (const v of vezes) {
+    const m = /(?:madrugada\s+(?:de|do|d[eo] dia)|\bpara\s+(?:o\s+dia|o)?|\b0?([0-8])\s*(?:h|:|horas)\s*(\d{2})?\s*(?:da manha\s+)?(?:do\s+dia|de|do))\s*$/.exec(t.slice(Math.max(0, (v.index || 0) - 40), v.index));
+    if (!m) return null;
+    const h = m[1] ? d.set({ hour: Number(m[1]), minute: Number(m[2] || 0) }) : fim;
+    if (h > fim) fim = h;
+  }
+  return vezes.length ? fim : null;
 }
 
 function diaDe(dia: string, mes: string, ano: string | undefined, ref: DateTime): DateTime | null {
@@ -321,6 +415,9 @@ function diaDe(dia: string, mes: string, ano: string | undefined, ref: DateTime)
 
 /** Tipo de um aviso do serviço pelo título e texto */
 export function tipoDoAvisoDeServico(t: string): CentralAlert['tipo'] {
+  // «Devido a interrupção na Avenida do Mar… efetuam o itinerário normal até…»: a rua é que está cortada, os autocarros andam por outro lado
+  if (/interrup[a-z]*(?: (?:de|da|do) (?:circulacao|transito|via))?,? (?:n[ao]s?|em|entre) (?:a |o )?(?:rua|r\b|avenida|av\b|estrada|caminho|c[oº]\b|tunel|travessa|ponte|largo|praca|rotunda|via|e\.?n)/.test(t)
+    && !/(?:suspens|sem circulacao|nao ha (?:circulacao|servico))/.test(t)) return 'alteração de percurso';
   if (/interrup|suspens|sem circulacao|nao ha (circulacao|servico)/.test(t)) return 'interrupção';
   if (/paragem (desativad|suprimid|encerrad)|desativacao (provisoria )?de paragem|paragens? (desativad|suprimid|encerrad)/.test(t)) return 'paragem encerrada';
   if (/supress|cancelad|cancelament/.test(t)) return 'cancelamento';
@@ -345,10 +442,29 @@ export function linhasCitadas(texto: string): string[] {
   return [...out].slice(0, 30);
 }
 
+/** «Carreira nº: 045» não diz o que muda: «Alteração de percurso na carreira 45» */
+export function tituloQueDiz(titulo: string, tipo: CentralAlert['tipo']): string {
+  const t = titulo.replace(/\s+/g, ' ').trim();
+  const m = /^(carreira|linha)s?\s*n\.?\s*[ºo°]s?\s*:?\s*((?:\d{1,3}\s*(?:,|e|\([^)]*\))?\s*)+)$/i.exec(t);
+  if (!m) return t;
+  const nums = [...new Set((m[2].replace(/\([^)]*\)/g, ' ').match(/\d{1,3}/g) || []).map((n) => String(Number(n))))];
+  const oQue = ({ 'alteração de percurso': 'Alteração de percurso', 'alteração de horário': 'Alteração de horário', 'desvio': 'Desvio', 'interrupção': 'Interrupção', 'paragem encerrada': 'Paragem encerrada', 'cancelamento': 'Viagens canceladas', 'obras': 'Obras' } as Record<string, string>)[tipo] || 'Alterações';
+  const lista = nums.length > 1 ? `${nums.slice(0, -1).join(', ')} e ${nums[nums.length - 1]}` : nums[0];
+  return `${oQue} n${nums.length > 1 ? 'as' : 'a'} ${m[1].toLowerCase()}${nums.length > 1 ? 's' : ''} ${lista}`;
+}
+/** O início do texto sem as datas previstas (já estão no aviso) nem a fila de números de carreiras, e sem o «Voltar à Lista» do fim */
+export function descricaoLimpa(texto: string): string {
+  return texto.replace(/\s+/g, ' ').replace(/^[\s.]+/, '')
+    .replace(/^data prevista de in[ií]cio:[^A-Za-zÀ-ú]*data prevista de conclus[aã]o:\s*[\d/: ]+(?:\.\s*)?(?:(?:\d{3}\s+)*\d{3}\s*\.\s*)?/i, '')
+    .replace(/\s*←\s*Voltar à Lista\.?\s*$/i, '').trim().slice(0, 1500);
+}
+
+/** «a partir de 4 de janeiro» (uma mudança que fica), não «a partir das 20h00» */
+const RE_A_PARTIR_DE = /a partir d(?!as?\s+\d{1,2}\s*(?:h|:|horas))/;
 export function avisoServicoOficial(site: SiteOperador, url: string, titulo: string, texto: string, publicada: string | null, agora: Date = new Date()): CentralAlert | null {
   const hoje = DateTime.fromJSDate(agora, { zone: 'Europe/Lisbon' });
   const tTit = semAc(titulo);
-  if (!RE_TITULO_SERVICO.test(tTit) || RE_FORA_SERVICO.test(tTit) || tTit.trim().split(/\s+/).length < 3) return null;
+  if (!RE_TITULO_SERVICO.test(tTit) || RE_FORA_SERVICO.test(tTit.trim()) || tTit.trim().split(/\s+/).length < 3) return null;
   const t = semAc(`${titulo}. ${texto}`).replace(/\s+/g, ' ');
   // data: a da publicação; senão a do endereço (/2026/07/29/); senão o 1.º dia escrito no aviso («No dia 27 de novembro»)
   let pub: DateTime | null = publicada ? DateTime.fromISO(publicada, { zone: 'Europe/Lisbon' }) : null;
@@ -375,12 +491,20 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
   // a data de alguns sites (Horários do Funchal) é a da mudança, à frente: é o início
   let inicio: DateTime = pub.startOf('day');
   let fim: DateTime | null = null;
-  // «de 3 a 7 de dezembro», «entre 3 e 7 de dezembro»
-  const intervalo = new RegExp(`\\b(?:de|entre)\\s+(?:dia\\s+)?(\\d{1,2})\\s+(?:a|e|ate)\\s+(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MESES_RE})(?:\\s+de\\s+(20\\d{2}))?`).exec(t);
-  if (intervalo) {
-    const a = diaDe(intervalo[1], intervalo[3], intervalo[4], pub), b = diaDe(intervalo[2], intervalo[3], intervalo[4], pub);
-    if (a && b && b >= a) { inicio = a.startOf('day'); fim = b.endOf('day'); }
+  // Horários do Funchal: «Data prevista de início: 20:00. Data prevista de conclusão: 01/01/2027 02:00» (sem dia: o da data do aviso).
+  // Sem isto os cortes da noite de passagem de ano ficavam na app até 21 de janeiro
+  const previsto = /data prevista de inicio:\s*(?:(\d{1,2})\/(\d{1,2})\/(20\d{2})\s+)?(\d{1,2}):(\d{2})[\s.]*data prevista de conclusao:\s*(?:(\d{1,2})\/(\d{1,2})\/(20\d{2})\s+)?(\d{1,2}):(\d{2})/.exec(t);
+  if (previsto) {
+    const p = previsto;
+    const quando = (d: string, m: string, a: string, h: string, mi: string, base: DateTime) => (d ? DateTime.fromObject({ year: +a, month: +m, day: +d }, { zone: 'Europe/Lisbon' }) : base).set({ hour: +h, minute: +mi, second: 0, millisecond: 0 });
+    const a = quando(p[1], p[2], p[3], p[4], p[5], pub.startOf('day'));
+    let b = quando(p[6], p[7], p[8], p[9], p[10], a.startOf('day'));
+    if (b.isValid && b <= a && !p[6]) b = b.plus({ days: 1 });
+    if (a.isValid && b.isValid && b > a) { inicio = a; fim = b; }
   }
+  const comHoras = Boolean(previsto && fim);
+  const intervalo = comHoras ? null : intervaloDoTexto(t, pub);
+  if (intervalo) { inicio = intervalo.de.startOf('day'); fim = intervalo.ate.endOf('day'); }
   if (!fim) {
     const ap = new RegExp(`a partir d[eoa]s?\\s+(?:proxim[oa]\\s+)?(?:[a-z-]+(?:-feira)?,?\\s+)?(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MESES_RE})(?:\\s+de\\s+(20\\d{2}))?`).exec(t);
     if (ap) { const d = diaDe(ap[1], ap[2], ap[3], pub); if (d) inicio = d.startOf('day'); }
@@ -395,17 +519,26 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
       if (um) { const d = diaDe(um[1], um[2], um[3], pub); if (d) { inicio = d.startOf('day'); fim = d.plus({ days: 1 }).set({ hour: 6, minute: 0 }); } }
     }
     // «a partir de …» sem fim: mudança que fica (percurso alternativo, horário novo) enquanto o aviso estiver no site: 90 dias; o resto 21
-    if (!fim) fim = inicio.plus({ days: ap || /a partir d/.test(t.slice(0, 1500)) ? 90 : 21 }).endOf('day');
+    if (!fim) fim = inicio.plus({ days: ap || RE_A_PARTIR_DE.test(t.slice(0, 1500)) ? 90 : 21 }).endOf('day');
   }
   if (!fim) fim = inicio.plus({ days: 21 }).endOf('day');
   // vários dias soltos («nos dias 1, 5, 6, 8, 12, 13 de dezembro e 3 de janeiro»): o aviso vale até ao último.
   // A data de publicação não conta como dia do evento.
-  const diasEvento = datasCitadas.filter((d) => !d.hasSame(pub, 'day'));
-  if (diasEvento.length) {
+  const diasEvento = datasCitadas.filter((d) => doTexto || !d.hasSame(pub, 'day'));
+  if (comHoras) {
+    // já tem o início e o fim escritos
+  } else if (intervalo) {
+    // o intervalo manda; um dia solto depois dele («e no dia 12 de dezembro») ainda conta
+    if (ultimaCitada && ultimaCitada > intervalo.ate) fim = ultimaCitada.plus({ days: 1 }).set({ hour: 6, minute: 0 });
+  } else if (diasEvento.length) {
     inicio = diasEvento[0].startOf('day');
     // «a partir de 4 de janeiro» é uma mudança que fica; um ou dois dias de festa acabam na madrugada seguinte
-    if (/a partir d/.test(t.slice(0, 1500)) && diasEvento.length === 1) fim = inicio.plus({ days: 90 }).endOf('day');
-    else fim = diasEvento[diasEvento.length - 1].plus({ days: 1 }).set({ hour: 6, minute: 0 });
+    if (RE_A_PARTIR_DE.test(t.slice(0, 1500)) && diasEvento.length === 1) fim = inicio.plus({ days: 90 }).endOf('day');
+    else {
+      const ultimo = diasEvento[diasEvento.length - 1];
+      // «na noite de 31 de dezembro para 1 de janeiro», «às 01h00 do dia 1 de janeiro»: acaba nessa madrugada, não no fim do dia 1
+      fim = (diasEvento.length > 1 ? fimNaMadrugada(t, ultimo) : null) || ultimo.plus({ days: 1 }).set({ hour: 6, minute: 0 });
+    }
   } else if (ultimaCitada && ultimaCitada.endOf('day') > fim) {
     fim = ultimaCitada.endOf('day');
   }
@@ -413,7 +546,9 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
   const hh = (h: string, m?: string) => ({ hour: Math.min(23, Number(h)), minute: Math.min(59, Number(m || 0)) });
   const corpo = t.slice(0, 1500);
   const janela = /\b(?:entre\s+as|das)\s+(\d{1,2})[h:](\d{2})?\s*(?:horas)?\s+(?:e\s+as|as)\s+(\d{1,2})(?:[h:](\d{2})?)?/.exec(corpo);
-  if (fim.diff(inicio, 'hours').hours <= 31 && janela) {
+  if (comHoras) {
+    // idem
+  } else if (fim.diff(inicio, 'hours').hours <= 31 && janela) {
     const a = inicio.set(hh(janela[1], janela[2]));
     let b = inicio.set(hh(janela[3], janela[4]));
     if (b <= a) b = b.plus({ days: 1 });
@@ -423,13 +558,15 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
     if (desde && inicio.hour === 0 && inicio.minute === 0) inicio = inicio.set(hh(desde[1], desde[2]));
   }
   if (fim.toMillis() < agora.getTime()) return null;
+  // um início a meses de distância é uma data do passado lida no ano errado (SMTUC, notícia de setembro sobre a procura)
+  if (inicio > hoje.plus({ days: 120 })) return null;
   const tipo = tipoDoAvisoDeServico(t.slice(0, 400));
   const opId = semAc(site.operador).replace(/[^a-z0-9]+/g, '-');
   let h = 0; for (const c of url) h = (h * 31 + c.charCodeAt(0)) | 0;
   const id = `oficial-servico-${opId}-${(h >>> 0).toString(36)}`;
   const start = inicio.toUTC().toISO()!, end = fim.toUTC().toISO()!;
   return {
-    id, external_id: id, tipo, título: titulo.replace(/\s+/g, ' ').trim(), descrição: texto.replace(/\s+/g, ' ').trim().slice(0, 1500),
+    id, external_id: id, tipo, título: tituloQueDiz(titulo, tipo), descrição: descricaoLimpa(texto),
     operador: site.operador, linhas: linhasCitadas(`${titulo}. ${texto.slice(0, 1500)}`), paragens: [],
     região: site.regiao, municípios: site.municipios,
     start_datetime: start, end_datetime: end, published_datetime: pub.toUTC().toISO() || start,
@@ -473,7 +610,7 @@ let ultimaLeitura = 0;
  */
 /** Operador cuja página de avisos respondeu: as ligações que lá estavam, as páginas de aviso que se leram bem e, dessas, as de
  *  greves que já acabaram (o aviso continua no site, mas já não vale) */
-export interface LeituraOperador { operador: string; ligacoes: string[]; lidas: string[]; acabadas?: string[] }
+export interface LeituraOperador { operador: string; host?: string; ligacoes: string[]; lidas: string[]; acabadas?: string[] }
 export async function lerAvisosDosOperadores(agora: Date = new Date(), forcar = false): Promise<{ avisos: CentralAlert[]; anuladas: Array<{ operador: string; dias: string[]; url?: string }>; falhas: string[]; lidos: LeituraOperador[] } | null> {
   if (!forcar && Date.now() - ultimaLeitura < 10 * 60_000) return null;
   ultimaLeitura = Date.now();
@@ -501,7 +638,7 @@ export async function lerAvisosDosOperadores(agora: Date = new Date(), forcar = 
     const ligacoes = ligacoesDasPaginas(lidasPaginas);
     const lidas: string[] = [];
     const acabadas: string[] = [];
-    lidos.push({ operador: site.operador, ligacoes, lidas, acabadas });
+    lidos.push({ operador: site.operador, host: new URL(site.paginas[0]).hostname, ligacoes, lidas, acabadas });
     const fila = [...ligacoes];
     const trabalhadores = Array.from({ length: Math.min(4, fila.length) }, async () => {
       while (fila.length) {

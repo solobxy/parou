@@ -103,3 +103,60 @@ test('um desvio «a partir de» continua depois de 30 dias enquanto o último di
   assert.ok(a);
   assert.ok(Date.parse(a!.end_datetime!) >= Date.parse('2027-01-06T20:00:00Z'), String(a!.end_datetime));
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 30/12/2026: todos os operadores do país. Textos das páginas reais.
+// ---------------------------------------------------------------------------------------------------------------------
+const site = (n: string) => SITES_OPERADORES.find((x) => x.operador === n)!;
+const dia30 = new Date('2026-12-30T17:00:00Z');
+const pag = (etiquetas: string, titulo: string, corpo: string) => `<title>${titulo} | Transdev</title><main><div>${etiquetas}</div><h1>${titulo}</h1><p>Estimado(a) cliente,</p>${corpo}</main>`;
+const hora = (iso?: string | null) => String(iso || '').slice(0, 16);
+
+test('Transdev: o aviso fica no operador da região escrita na página, com as datas certas', () => {
+  const t = site('Transdev');
+  const u = 'https://www.transdev.pt/aviso/constrangimentos-transito-obras-en-201-frossos-braga-0';
+  const a: any = avisoDoSite(t, u, pag('<div>Alto Minho</div><div>Cávado</div>', 'CONSTRANGIMENTOS DE TRÂNSITO Obras E.N. 201 (Frossos, Braga)',
+    '<p>Informamos que entre os dias 4 e 8 de janeiro, devido à realização de obras na E.N. 201, em Frossos, os seguintes serviços sofrerão desvios de rota, em ambos os sentidos:</p><p>Linha 105 (Braga – Ponte de Lima)</p><p>Linha 206 (Braga – Vila Verde)</p>'), dia30);
+  assert.equal(a.operador, 'Transdev', 'duas regiões: fica da Transdev');
+  assert.deepEqual([hora(a.start_datetime), hora(a.end_datetime)], ['2027-01-04T00:00', '2027-01-08T23:59'], '«entre os dias 4 e 8» é um intervalo');
+  const b: any = avisoDoSite(t, u, pag('<div>Cávado</div>', 'CONSTRANGIMENTOS DE TRÂNSITO: Obras “Rede Pedonal” (Vidoeiro)',
+    '<p>Informamos que entre os dias 09 de novembro e 31 de dezembro, devido à empreitada, os seguintes serviços sofrerão desvios: Linha 201.</p>'), dia30);
+  assert.equal(b.operador, 'Transdev Cávado');
+  assert.deepEqual([hora(b.start_datetime), hora(b.end_datetime)], ['2026-11-09T00:00', '2026-12-31T23:59']);
+  const c: any = avisoDoSite(t, u, pag('<div>Alto Minho</div>', 'HORÁRIOS DOS SERVIÇOS ÉPOCA FESTIVA',
+    '<p>Nos dias 24 e 31 de dezembro de 2026, não serão realizados quaisquer serviços de transporte nas seguintes linhas: PONTE DE LIMA – GONDUFE.</p>'), dia30);
+  assert.equal(c.operador, 'Transdev Alto Minho');
+  assert.deepEqual([hora(c.start_datetime), hora(c.end_datetime)], ['2026-12-24T00:00', '2027-01-01T06:00'], 'o dia 31 escrito no aviso não é a data de publicação');
+});
+
+test('horários de bilheteiras, lojas e estacionamento não são avisos do serviço', () => {
+  for (const x of ['HORÁRIO DA BILHETEIRA DE BRAGA EM ÉPOCA FESTIVA', 'ALTERAÇÃO TEMPORÁRIA DE HORÁRIOS BILHETEIRA BARCELOS (Centro)', 'Alterações nos horários de funcionamento das lojas SMTUC no Natal',
+    'Alterações ao normal funcionamento dos parques de estacionamento no Natal', 'Rede e Horários']) {
+    assert.equal(avisoDoSite(site('SMTUC'), 'https://www.smtuc.pt/novidades/x/', pag('', x, '<p>Dia 31 de dezembro de 2026: das 07h00 às 17h00. Dia 1 de janeiro de 2027: encerrado.</p>'), dia30), null, x);
+  }
+});
+
+test('Funchal: o aviso começa e acaba à hora que lá está escrita, e o título diz o que muda', () => {
+  const h = (n: string, corpo: string) => `<title>${n}</title><article><h2>${n}</h2><p>31/12/2026</p><p>Data prevista de início: 20:00</p><p>Data prevista de conclusão: 01/01/2027 02:00</p><p>046</p>${corpo}</article>`;
+  const a: any = avisoDoSite(site('Horários do Funchal'), 'https://www.horariosdofunchal.pt/index.php?Itemid=269&id=307',
+    h('Carreira nº: 046', '<p>Devido a interrupção na Rua Dr. Fernando José Martins, somos forçados a proceder às seguintes alterações: Subida: Efetua o seu itinerário normal até à Rotunda do Tecnopolo, onde retoma o seu trajeto.</p>'), dia30);
+  assert.deepEqual([hora(a.start_datetime), hora(a.end_datetime)], ['2026-12-31T20:00', '2027-01-01T02:00'], 'antes ficava até 21 de janeiro');
+  assert.equal(a.tipo, 'alteração de percurso', 'a rua está cortada, a carreira anda');
+  assert.equal(a.título, 'Alteração de percurso na carreira 46');
+  assert.ok(a.descrição.startsWith('Devido a interrupção'), a.descrição.slice(0, 60));
+  assert.equal(avisoDoSite(site('Horários do Funchal'), 'https://www.horariosdofunchal.pt/index.php?Itemid=269&id=307', h('Carreira nº: 046', '<p>Devido a interrupção na Rua X, alterações ao percurso normal desta carreira.</p>'), new Date('2027-01-01T02:01:00Z')), null, 'às 2h01 já não conta');
+});
+
+test('Madeira (SIGA): título em <h3>, operador pelo título e fim na madrugada de 1 de janeiro', () => {
+  const a: any = avisoDoSite(site('SIGA Madeira'), 'https://siga.madeira.gov.pt/noticias/show/2088', `<title>SIGA</title><div><h3 class="mb-0">CAM | Serviços de transporte – Alterações de paragens e horários | Noite de 31 de dezembro de 2026</h3><div>29/12/2026</div>
+    <p>No âmbito dos condicionamentos de trânsito previstos para a noite de 31 de dezembro de 2026, as viagens previstas para o dia 31 de dezembro de 2026 serão realizadas às 01h00 do dia 1 de janeiro de 2027. A partir das 20h00 do dia 31 de dezembro de 2026, ficarão desativadas as seguintes paragens.</p></div>`, dia30);
+  assert.equal(a.operador, 'CAM');
+  assert.equal(hora(a.end_datetime), '2027-01-01T06:00', '«a partir das 20h00» não é uma mudança que fica três meses');
+  assert.ok(a.título.includes('31 de dezembro'));
+  assert.equal(avisoDoSite(site('SIGA Madeira'), 'https://siga.madeira.gov.pt/noticias/show/1', '<title>SIGA</title><h3>Horários em vigor para 2026 e 2027 na Madeira</h3><p>01/07/2026</p><p>Consulte os horários de verão e de inverno das carreiras.</p>', dia30), null);
+});
+
+test('nomes de ruas com datas não acabam o aviso em abril', () => {
+  const a: any = avisoServicoOficial(site('Horários do Funchal'), 'https://www.horariosdofunchal.pt/x', 'Alteração de percurso na zona velha', 'No dia 31 de dezembro, as carreiras 1 e 2 seguem pela Praça da Autonomia, Rua Dr. Brito Câmara e 25 de Abril, onde retomam o percurso.', '2026-12-29T12:00:00Z', dia30);
+  assert.equal(hora(a.end_datetime), '2027-01-01T06:00');
+});
