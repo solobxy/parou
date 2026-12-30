@@ -228,7 +228,7 @@ export function avisoDe(greves: AvisoGreve[], g: GreveTroco): AvisoGreve | undef
 export function juntarResumo(resumos: Map<string, ResumoGreve>, db: any, feed: string, greves: AvisoGreve[], g: GreveTroco, ms: number): void {
   const aviso = avisoDe(greves, g);
   if (!aviso) return;
-  const vespera = !!g.previsto && aviso.vesperaMs !== undefined && ms < aviso.inicioMs;
+  const vespera = !!g.previsto && aviso.vesperaMs !== undefined && (ms < aviso.inicioMs || !!g.semServico);
   const k = `${aviso.operador}|${aviso.titulo}|${vespera ? 'v' : 'g'}`;
   if (!resumos.has(k)) resumos.set(k, resumoDaGreve(db, feed, aviso, vespera, ms));
 }

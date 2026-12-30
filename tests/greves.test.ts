@@ -265,3 +265,29 @@ test('avisos da Carris: ligações com desenhos dentro e a data de publicação 
   assert.equal(a.operador, 'Carris');
   assert.ok(Date.parse(a.start_datetime) <= Date.parse('2026-12-24T00:00:00Z') && Date.parse(a.end_datetime) >= Date.parse('2027-01-01T20:00:00Z'), `${a.start_datetime} ${a.end_datetime}`);
 });
+
+// Aviso verdadeiro do Metro de Lisboa, com a atualização que juntaram a 30/12/2026
+const ML = 'ATUALIZAÇÃO | 30 DE DEZEMBRO . O Metro encerra hoje, 30 de dezembro, às 23h00. Na sequência da greve convocada para amanhã, 31 de dezembro, e por motivos operacionais, o serviço de transporte será antecipadamente encerrado hoje, às 23h00. Mantém-se a informação relativa à interrupção do serviço e aos serviços mínimos previstos para os dias 31 de dezembro e 1 de janeiro, conforme indicado abaixo. O Metro de Lisboa informa que, devido à greve convocada pelos sindicatos representativos dos trabalhadores da Empresa para o dia 31 de dezembro (quinta-feira), prevê-se a interrupção do serviço de transporte e o encerramento das estações. Na sequência da decisão do Tribunal Arbitral, foram decretados serviços mínimos para o dia 31 de dezembro. Assim, o Metro estará encerrado entre as 06h30 e as 19h00 do dia 31 de dezembro . A partir das 19h00, de dia 31 de dezembro, e até às 02h00, de dia 1 de janeiro , está prevista a circulação de comboios nas quatro linhas, em regime de serviço reduzido.';
+const ml = (texto: string): any => avisoGreveOficial({ operador: 'Metro de Lisboa', regiao: '', municipios: [], titulo: 'Serviço mínimos | Greve | 31 de dezembro', texto, publicada: '2026-12-29T11:44:05.000Z', url: 'https://www.metrolisboa.pt/', fonte: 'Operadores' }, new Date('2026-12-30T12:00:00Z'));
+
+test('Metro de Lisboa: «encerra hoje, 30 de dezembro, às 23h00» vale na véspera e na madrugada seguinte', () => {
+  const a = ml(ML);
+  assert.equal(a.vespera_fim, '2026-12-30T23:00:00.000Z');
+  assert.equal(a.vespera_desde, '2026-12-30T22:00:00.000Z');
+  assert.deepEqual(a.sem_servico_entre, [['2026-12-31T06:30:00.000Z', '2026-12-31T19:00:00.000Z']]);
+  const g = grevesDosAvisos([a], lx('2026-12-30T16:00'));
+  const e = (quando: string) => { const r = greveDoTroco('metro_lisboa', lx(quando), g, {}); return !r ? 'normal' : r.semServico ? 'sem' : r.previsto ? 'previsto' : 'greve'; };
+  assert.deepEqual(['2026-12-30T21:30', '2026-12-30T22:30', '2026-12-30T23:05', '2026-12-31T00:40', '2026-12-31T10:00', '2026-12-31T20:00', '2027-01-01T06:40'].map(e), ['normal', 'previsto', 'sem', 'sem', 'sem', 'greve', 'normal']);
+});
+
+test('sem a atualização, ou com «véspera de Ano Novo», não se inventa um fecho', () => {
+  assert.equal(ml(ML.slice(ML.indexOf('O Metro de Lisboa informa'))).vespera_fim, undefined);
+  assert.equal(ml(ML.slice(ML.indexOf('O Metro de Lisboa informa')).replace('(quinta-feira)', '(véspera de Ano Novo)')).vespera_fim, undefined);
+});
+
+test('outras maneiras de dizer que o serviço acaba mais cedo na véspera', () => {
+  for (const [frase, fim] of [
+    ['No dia 30 de dezembro, o serviço termina às 22h30.', '22:30'], ['As últimas partidas de 30 de dezembro serão às 21h00.', '21:00'],
+    ['O serviço fecha a 30 de dezembro pelas 23 horas.', '23:00'], ['A exploração encerra hoje, dia 30 de dezembro, cerca das 22:15.', '22:15'],
+  ]) assert.equal(ml(`${frase} Greve no Metro de Lisboa a 31 de dezembro.`).vespera_fim, `2026-12-30T${fim}:00.000Z`, frase);
+});

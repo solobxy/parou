@@ -374,6 +374,10 @@ export function greveDoTroco(feed: string, partidaMs: number, greves: AvisoGreve
         if (!listados.includes(diaServico)) continue;
       }
     }
+    // o operador fechou mais cedo na véspera: as viagens depois da meia-noite (até às 4h) ainda eram desse serviço
+    if (g.vesperaFimMs !== undefined && partidaMs >= g.vesperaFimMs && partidaMs < Math.max(g.inicioMs, DateTime.fromMillis(g.vesperaFimMs, { zone: 'Europe/Lisbon' }).plus({ days: 1 }).set({ hour: 4, minute: 0 }).toMillis())) {
+      return { titulo: g.titulo, url: g.url, operador: g.operador, ...(g.noticia ? { noticia: true } : {}), previsto: true, semServico: true };
+    }
     if (partidaMs >= g.inicioMs && partidaMs <= fim) {
       const base: GreveTroco = { titulo: g.titulo, url: g.url, operador: g.operador, ...(g.noticia ? { noticia: true } : {}) };
       // CP: os comboios dos serviços mínimos realizam-se (dia da partida, ou o anterior para os que saem depois da meia-noite)
@@ -413,8 +417,6 @@ export function greveDoTroco(feed: string, partidaMs: number, greves: AvisoGreve
       return { ...base, reduzido: true, ...(servico?.frequencia ? { frequencia: servico.frequencia } : {}) };
     }
     const doAviso = { titulo: g.titulo, url: g.url, operador: g.operador, ...(g.noticia ? { noticia: true } : {}) };
-    // véspera: depois da hora a que o operador diz que o serviço acaba, já não há viagens
-    if (g.vesperaFimMs !== undefined && partidaMs >= g.vesperaFimMs && partidaMs < g.inicioMs) return { ...doAviso, previsto: true, semServico: true };
     if (g.vesperaMs !== undefined && partidaMs >= g.vesperaMs && partidaMs < g.inicioMs) previsto = previsto || { ...doAviso, previsto: true };
     if (dia && g.dias.includes(dia)) previsto = previsto || { titulo: g.titulo, url: g.url, operador: g.operador, previsto: true };
   }

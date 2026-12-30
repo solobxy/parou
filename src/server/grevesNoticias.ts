@@ -359,10 +359,35 @@ export function periodosDosDias(dias: DateTime[]): DateTime[][] {
  * 23h00"): devolve a hora (Lisboa) a partir da qual a véspera já conta, ou null.
  */
 export function inicioNaVespera(texto: string, primeiro: DateTime, publicada?: DateTime): DateTime | null {
+  const fecho = fechoDaVespera(texto, primeiro);
+  if (fecho) return DateTime.max(fecho.minus({ hours: 1 }), fecho.set({ hour: 12, minute: 0 }));
   const hora = horaFimVespera(texto, primeiro, publicada);
   if (hora === null) return null;
   // uma hora antes da última partida anunciada (as últimas viagens já não chegam ao fim da linha)
   return primeiro.minus({ days: 1 }).set({ hour: Math.max(12, hora - 1), minute: 0 });
+}
+
+/**
+ * O operador diz a que horas fecha na véspera: «O Metro encerra hoje, 30 de dezembro, às 23h00», «o serviço de 30 de dezembro
+ * termina às 22h30» (Metro de Lisboa, 30/12/2026: juntou isto ao aviso da greve do dia 31, já publicado na véspera).
+ */
+export function fechoDaVespera(texto: string, primeiro: DateTime): DateTime | null {
+  const t = semAcentos(texto);
+  const vespera = primeiro.minus({ days: 1 });
+  const dia = `0?${vespera.day} de ${MESES[vespera.month - 1]}\\b(?: de 20\\d{2})?`;
+  const fecha = '\\b(?:encerra\\w*|fecha\\w*|termina\\w*|acaba\\w*|cessa\\w*|ultim[ao]s? (?:partidas?|viage(?:m|ns)|comboios?|composic(?:ao|oes)|metros?))\\b';
+  const horas = '\\b(?:as|pelas|cerca das|a partir das)\\s+(\\d{1,2})(?:h|:|\\s*horas\\b)(\\d{2})?';
+  const m = new RegExp(`${fecha}[^.;]{0,80}?\\b${dia}[^.;]{0,30}?${horas}`).exec(t) || new RegExp(`\\b${dia}[^.;]{0,90}?${fecha}[^.;]{0,60}?${horas}`).exec(t);
+  const h = m ? Number(m[1]) : NaN;
+  return h >= 12 && h <= 23 ? vespera.set({ hour: h, minute: Number(m![2] || 0), second: 0, millisecond: 0 }) : null;
+}
+
+/** Fim do serviço na véspera, com minutos: o que o operador escreveu ou, sem isso, a hora habitual destes comunicados */
+export function fimNaVespera(texto: string, primeiro: DateTime, publicada?: DateTime): DateTime | null {
+  const fecho = fechoDaVespera(texto, primeiro);
+  if (fecho) return fecho;
+  const hora = horaFimVespera(texto, primeiro, publicada);
+  return hora === null ? null : primeiro.minus({ days: 1 }).set({ hour: hora, minute: 0 });
 }
 
 /** Hora (0–23) a que o serviço acaba na véspera, ou null se a véspera não é citada */
@@ -372,7 +397,8 @@ export function horaFimVespera(texto: string, primeiro: DateTime, publicada?: Da
   const nomes = Object.keys(DIAS_SEMANA).filter((k) => DIAS_SEMANA[k] === vespera.weekday);
   // «já amanhã» numa notícia publicada dois dias antes da greve (aviso da Metro do Porto de 25/11 para 27/11)
   const amanhaEVespera = !!publicada && publicada.setZone(ZONA).plus({ days: 1 }).hasSame(vespera, 'day') && /\bja amanha\b/.test(t);
-  const citaVespera = amanhaEVespera || /\bvespera\b/.test(t) || nomes.some((n) => new RegExp(`\\bja (?:na |no |n[ae]sta |n[ae]ste )?${n}`).test(t));
+  // «véspera de Ano Novo» e «véspera de Natal» são nomes de dias (muitas vezes o próprio dia da greve)
+  const citaVespera = amanhaEVespera || /\bvespera\b(?! d[eo] (?:ano novo|natal|passagem))/.test(t) || nomes.some((n) => new RegExp(`\\bja (?:na |no |n[ae]sta |n[ae]ste )?${n}`).test(t));
   if (!citaVespera) return null;
   const h = /(?:terminar|termina|acabar|acaba|ultimas? (?:partidas|viagens|composicoes))[^.]{0,40}?\b(\d{1,2})h(\d{2})?\b/.exec(t);
   // sem hora no texto: o mais habitual nestes comunicados (últimas partidas por volta das 23h)
@@ -803,10 +829,10 @@ export function grevesDasNoticias(noticias: NoticiaBruta[], agora: Date = new Da
     const end = endDt.toUTC().toISO()!;
     const vespera = c.inicio < c.dias[0] ? c.inicio.toUTC().toISO()! : undefined;
     const servico = servicoNaGreve(`${c.n.titulo}. ${c.n.resumo || ''}`, publicadaC);
-    const horaFim = vespera ? horaFimVespera(`${c.n.titulo}. ${c.n.resumo || ''}`, c.dias[0], publicadaC) : null;
+    const fimV = vespera ? fimNaVespera(`${c.n.titulo}. ${c.n.resumo || ''}`, c.dias[0], publicadaC) : null;
     out.push({
       ...(totais.length ? { greve_total: totais } : {}),
-      ...(horaFim !== null ? { vespera_fim: c.dias[0].minus({ days: 1 }).set({ hour: horaFim, minute: 0 }).toUTC().toISO()! } : {}),
+      ...(fimV ? { vespera_fim: fimV.toUTC().toISO()! } : {}),
       ...(servico ? { servico_na_greve: servico } : {}),
       ...(vespera ? { vespera_desde: vespera } : {}),
       id: idDe(c.operador.nome, dia),
@@ -933,7 +959,7 @@ export function avisoGreveOficial(o: { operador: string; regiao: string; municip
   const primeiro = dias[0], fim = dias[dias.length - 1].endOf('day');
   if (fim.toMillis() < agora.getTime()) return null;
   const desde = inicioNaVespera(texto, primeiro, publicada);
-  const horaFim = desde ? horaFimVespera(texto, primeiro, publicada) : null;
+  const fimV = desde ? fimNaVespera(texto, primeiro, publicada) : null;
   const servico = servicoNaGreve(texto, publicada);
   const totais = periodosTotais(texto, publicada);
   const id = `oficial-greve-${semAcentos(o.operador).replace(/[^a-z0-9]+/g, '-')}-${primeiro.toISODate()}`;
@@ -958,7 +984,7 @@ export function avisoGreveOficial(o: { operador: string; regiao: string; municip
     ...(totais.length ? { greve_total: totais } : {}),
     ...(servico ? { servico_na_greve: servico } : {}),
     ...(desde ? { vespera_desde: desde.toUTC().toISO()! } : {}),
-    ...(horaFim !== null ? { vespera_fim: primeiro.minus({ days: 1 }).set({ hour: horaFim, minute: 0 }).toUTC().toISO()! } : {}),
+    ...(fimV ? { vespera_fim: fimV.toUTC().toISO()! } : {}),
     id, external_id: id, tipo: 'greve', título: titulo, descrição: o.texto.replace(/\s+/g, ' ').trim().slice(0, 1500),
     operador: o.operador, linhas: [], paragens: [], região: o.regiao, municípios: o.municipios,
     start_datetime: start, end_datetime: end, published_datetime: publicada.toUTC().toISO() || start,
