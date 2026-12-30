@@ -1,4 +1,5 @@
 import { t, LOCALE } from '../i18n';
+import { ZONA_ACORES, zonaDaPartida } from './fuso';
 import { expandirAbreviaturas } from './abreviaturas';
 /**
  * PAROU - Transit Text & Departures Formatter
@@ -119,8 +120,12 @@ const FMT_DIA_CA = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numer
 let fmtSemana: Intl.DateTimeFormat | null = null;
 
 /** Hora/dia de Lisboa "agora", calculados no máximo uma vez por minuto (o fuso só muda em horas certas). */
+type ContextoAgora = { nowMinutes: number; todayDigits: string; diaHojePt: string; diaHojeCa: string };
 let agoraBalde = -1;
-let agoraCache = { nowMinutes: 0, todayDigits: '', diaHojePt: '', diaHojeCa: '' };
+let agoraCache: ContextoAgora = { nowMinutes: 0, todayDigits: '', diaHojePt: '', diaHojeCa: '' };
+/** O mesmo, para quem está nos Açores (menos uma hora): cada um com a sua memória, porque a lista pode misturar os dois */
+let acoresBalde = -1;
+let acoresCache: ContextoAgora = agoraCache;
 function contextoAgora(now: Date) {
   const balde = Math.floor(now.getTime() / 60000);
   if (balde !== agoraBalde) {
@@ -134,6 +139,16 @@ function contextoAgora(now: Date) {
     agoraBalde = balde;
   }
   return agoraCache;
+}
+
+function contextoAcores(now: Date): ContextoAgora {
+  const balde = Math.floor(now.getTime() / 60000);
+  if (balde !== acoresBalde) {
+    const partes = FMT_HORA.format(now).split(':').map(Number);
+    acoresCache = { nowMinutes: (partes[0] || 0) * 60 + (partes[1] || 0), todayDigits: FMT_DIGITOS.format(now).split('/').reverse().join(''), diaHojePt: FMT_DIA_PT.format(now), diaHojeCa: FMT_DIA_CA.format(now) };
+    acoresBalde = balde;
+  }
+  return acoresCache;
 }
 
 /** Atraso a partir do qual se avisa (o servidor só marca atraso acima de 1,5 min, que arredonda para 2) */
@@ -209,9 +224,10 @@ export function parseDepartureTime(dep: any): FormattedDeparture {
   );
   const aindaNaOrigem = Boolean(dep.aindaNaOrigem || dep.ainda_na_origem);
 
-  // 1. Obter hora atual em Portugal
-  const now = new Date();
-  const { nowMinutes, todayDigits, diaHojePt, diaHojeCa } = contextoAgora(now);
+  // 1. Hora atual na terra da paragem. Nos Açores é a de Lisboa menos uma hora: recua-se o relógio e o resto das contas é igual
+  const nosAcores = zonaDaPartida(dep) === ZONA_ACORES;
+  const now = new Date(Date.now() - (nosAcores ? 3_600_000 : 0));
+  const { nowMinutes, todayDigits, diaHojePt, diaHojeCa } = nosAcores ? contextoAcores(now) : contextoAgora(now);
 
   // 2. Extrair hora exata da partida
   let rawTime =

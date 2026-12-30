@@ -3675,7 +3675,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 : `${t('Últimas')} · ${rotuloDia}`;
               const horaAgora = () => {
                 const d = new Date(Date.now() + 5 * 60_000);
-                const [h, m] = d.toLocaleTimeString('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', hour12: false }).split(':').map(Number);
+                const [h, m] = d.toLocaleTimeString('en-GB', { timeZone: zonaDoLugar(selectedStop.longitude), hour: '2-digit', minute: '2-digit', hour12: false }).split(':').map(Number);
                 const arred = Math.floor(m / 5) * 5;
                 return `${String(h).padStart(2, '0')}:${String(arred).padStart(2, '0')}`;
               };
@@ -3813,7 +3813,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                     );
                   }
                   const diaEscolhido = horaVer.data;
-                  const diaDe = (epoch: number) => new Date(epoch * 1000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
+                  const diaDe = (epoch: number) => new Date(epoch * 1000).toLocaleDateString('sv-SE', { timeZone: zonaDoLugar(selectedStop.longitude) });
                   return (
                     <>
                       <p className="pt-2.5 pb-1 text-xs text-[#5C5C5C]" data-teste="contexto-hora">

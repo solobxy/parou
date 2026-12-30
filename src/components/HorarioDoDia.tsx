@@ -7,6 +7,7 @@ import { fetchHorarioDoDia, HorarioDoDia } from '../services/transitApi';
 import { destinoLegivel } from '../utils/transitFormatter';
 import { t, LOCALE } from '../i18n';
 import { ParagensDaViagem } from './ParagensDaViagem';
+import { zonaDoId } from '../utils/fuso';
 import { AvisosGreve, textoGreve, type EstadoGreve } from './GreveNoHorario';
 
 export interface DiaEscolhivel { data: string; rotulo: string }
@@ -59,11 +60,12 @@ export const HorarioDoDiaPainel: React.FC<{ lineId: string; stopId: string; sent
   // Hoje: as partidas que já passaram ficam mais apagadas e o painel abre na próxima (às 20:47 não começa nas 06:00)
   const proximaRef = useRef<HTMLDivElement>(null);
   const agoraS = useMemo(() => {
-    const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
-    const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const timeZone = zonaDoId(lineId); // nos Açores é menos uma hora
+    const p = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+    const hoje = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     if (hoje !== data) return -1;
     return Number(p.find((x) => x.type === 'hour')?.value || 0) * 3600 + Number(p.find((x) => x.type === 'minute')?.value || 0) * 60;
-  }, [data, horario]);
+  }, [data, horario, lineId]);
 
   useEffect(() => {
     const ac = new AbortController();

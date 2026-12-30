@@ -13,6 +13,7 @@ import { dentroDoLimite, ipDe } from '../limites';
 import { CIDADES, N_CIDADES_PRINCIPAIS, naCidade } from '../../data/cidades';
 import { linhasDasCidades } from '../linhasDasCidades';
 import { tituloDeAviso } from '../../utils/textoAviso';
+import { zonaDoId } from '../../utils/fuso';
 import { DateTime } from 'luxon';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { obterIndice, paragensPerto, modoDoTipo, NOME_REGIAO, type Linha, type GrupoParagem, type Operador } from './indice';
@@ -1220,10 +1221,10 @@ export function respostaParagem(o: { nome: string; local: string; op: Operador; 
 // Calculadas com o horário de hoje ao montar a página e outra vez no browser (a página fica em cache até 20 min).
 // ------------------------------------------------------------------------------------
 // Tocar numa partida abre a viagem: as próximas saídas e a que horas passa em cada paragem (as pessoas já tocavam na linha e nada acontecia)
-const SCRIPT_PROXIMAS = `(function(){var el=document.querySelector('[data-proximas]');if(!el)return;
-var p=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Lisbon',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).split(':').map(Number);
+const SCRIPT_PROXIMAS = `(function(){var el=document.querySelector('[data-proximas]');if(!el)return;var Z=el.getAttribute('data-fuso')||'Europe/Lisbon';
+var p=new Intl.DateTimeFormat('en-GB',{timeZone:Z,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).split(':').map(Number);
 var a=(p[0]%24)*3600+p[1]*60+p[2];function hm(s){s=((s%86400)+86400)%86400;return String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s%3600/60)).padStart(2,'0')}
-if(el.getAttribute('data-dia')!==new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Lisbon'}).format(new Date()))return;
+if(el.getAttribute('data-dia')!==new Intl.DateTimeFormat('en-CA',{timeZone:Z}).format(new Date()))return;
 el.querySelectorAll('[data-partidas]').forEach(function(li){var t=JSON.parse(li.getAttribute('data-partidas')||'[]').filter(function(s){return s>=a-59}).slice(0,3);
 var d=li.querySelector('[data-prox]');if(d)d.textContent=t.length?t.map(hm).join(' · '):el.getAttribute('data-sem')});
 var h=el.querySelector('[data-agora]');if(h)h.textContent=h.getAttribute('data-txt').replace('{h}',hm(a))
@@ -1232,8 +1233,9 @@ var t=JSON.parse(li.getAttribute('data-partidas')||'[]').filter(function(s){retu
 var fs=document.createElement('div');fs.className='saidas';var ol=document.createElement('ol');ol.className='percurso';
 function ver(s,bt){fs.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===bt?'true':'false')});ol.textContent='';pp.forEach(function(p){var i=document.createElement('li'),b=document.createElement('b');b.textContent=hm(s+p[1]*60);i.appendChild(b);i.appendChild(document.createTextNode(' '+p[0]));ol.appendChild(i)})}
 t.forEach(function(s,i){var bt=document.createElement('button');bt.type='button';bt.textContent=hm(s);bt.addEventListener('click',function(){ver(s,bt)});fs.appendChild(bt);if(!i)ver(s,bt)});cx.appendChild(fs);if(pp.length){cx.appendChild(ol)}else{fs.querySelectorAll('button').forEach(function(x){x.disabled=true})}})})})();`;
-function blocoProximas(h: HorarioLinha, rotulo: (s: HorarioLinha['sentidos'][number]) => string): string {
-  const agora = DateTime.now().setZone(ZONA);
+function blocoProximas(h: HorarioLinha, rotulo: (s: HorarioLinha['sentidos'][number]) => string, feedId: string): string {
+  const zona = zonaDoId(feedId); // nos Açores é menos uma hora
+  const agora = DateTime.now().setZone(zona);
   const hoje = agora.toISODate() || '';
   const segs = agora.hour * 3600 + agora.minute * 60 + agora.second;
   const sentidos = h.sentidos
@@ -1244,7 +1246,7 @@ function blocoProximas(h: HorarioLinha, rotulo: (s: HorarioLinha['sentidos'][num
   const sem = L('sem mais partidas hoje', 'no more departures today', 'heute keine Abfahrten mehr', "plus de départs aujourd'hui");
   const notaHoras = L('Toca numa hora para veres essa viagem. As horas nas paragens são as previstas no horário e podem variar uns minutos.', 'Tap a time to see that trip. Times at the stops are the scheduled ones and can vary by a few minutes.', 'Tippe auf eine Uhrzeit, um diese Fahrt zu sehen. Die Zeiten an den Haltestellen sind die geplanten und können um einige Minuten abweichen.', "Touchez une heure pour voir ce trajet. Les heures aux arrêts sont celles prévues à l'horaire et peuvent varier de quelques minutes.");
   const txtAgora = L('horário oficial, calculado às {h}', 'official timetable, worked out at {h}', 'offizieller Fahrplan, berechnet um {h}', 'horaire officiel, calculé à {h}');
-  return `<div class="proximas" data-proximas data-dia="${hoje}" data-sem="${html(sem)}"><h2>${L('Próximas partidas', 'Next departures', 'Nächste Abfahrten', 'Prochains départs')}</h2>
+  return `<div class="proximas" data-proximas data-fuso="${zona}" data-dia="${hoje}" data-sem="${html(sem)}"><h2>${L('Próximas partidas', 'Next departures', 'Nächste Abfahrten', 'Prochains départs')}</h2>
 <p class="nota" data-agora data-txt="${html(txtAgora)}">${html(txtAgora.replace('{h}', agora.toFormat('HH:mm')))}</p>
 <ul class="lista">${sentidos.map(({ s, partidas }) => {
     const prox = proximasDoDia(partidas, segs, 3);
@@ -1311,7 +1313,7 @@ async function paginaLinha(op: Operador, l: Linha): Promise<string> {
   const percurso = (/[\p{L}\d]/u.test(l.nome || '') ? l.nome : '') || (h.sentidos[0] ? `${h.sentidos[0].paragens[0]?.nome} – ${h.sentidos[0].destino}` : '');
   const daDo = /^linha/i.test(nome) ? 'da' : 'do';
   let corpo = `<h1>${chip(l)} ${html(nome)}${percurso ? ` <span style="font-weight:500">· ${html(percurso)}</span>` : ''}</h1>
-${blocoProximas(h, (s) => (juntos || h.sentidos.length > 1 ? rotuloSentido(s) : tituloSentido(s.destino)))}
+${blocoProximas(h, (s) => (juntos || h.sentidos.length > 1 ? rotuloSentido(s) : tituloSentido(s.destino)), l.feedId)}
 ${/* Quem chega do ChatGPT ou do Google quer as horas: primeiro as partidas, depois o texto */ ''}${respostaLinha({ nome, op, percurso, nParagens, destino: h.sentidos[0]?.destino, hoje: h.hoje, uteis: h.sentidos[0]?.horarios.find((x) => x.tipo === 'uteis')?.partidas || [], data: dataBase() })}
 <div class="resumo">
 <div><b>${h.hoje.primeira != null ? hora(h.hoje.primeira) : '—'}</b><span>${L('Primeira partida hoje', 'First departure today', 'Erste Abfahrt heute', 'Premier départ aujourd\'hui')}</span></div>
@@ -1442,7 +1444,7 @@ interface Proxima { linha?: Linha; codigo: string; destino: string; hora: string
 
 async function dadosParagem(g: GrupoParagem): Promise<{ linhas: LinhaParagem[]; proximas: Proxima[]; concelho: string; semResposta?: boolean }> {
   const ix = obterIndice()!;
-  const agoraSecs = (() => { const n = DateTime.now().setZone(ZONA); return n.hour * 3600 + n.minute * 60 + n.second; })();
+  const agoraSecs = (() => { const n = DateTime.now().setZone(zonaDoId(g.feedId)); return n.hour * 3600 + n.minute * 60 + n.second; })();
   if (g.feedId === CM) {
     const info = await paragensCM();
     const ids = g.stopIds.slice(0, 4).map((x) => x.replace(/^cm:/, ''));
@@ -1541,7 +1543,7 @@ async function paginaParagem(op: Operador, g: GrupoParagem): Promise<string> {
   const plural = pluralModo(modo);
   const tp = tipoParagem(modo);
   const proximas = dados.proximas;
-  const agora = DateTime.now().setZone(ZONA);
+  const agora = DateTime.now().setZone(zonaDoId(g.feedId));
   const codigos = Array.from(new Set(linhas.map((x) => x.linha.codigo))).slice(0, 8);
   // concelho do operador (CM, UNIR) ou, sem ele, a cidade onde a paragem fica (títulos «Trindade, Porto: …»)
   const cidadePerto = CIDADES.filter((c) => naCidade(c, g.lat, g.lon))

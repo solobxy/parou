@@ -5,7 +5,7 @@ import { getDatabase, getAllFeeds, getFeedCalendarBounds, registerCacheClearCall
 import { getStcpLiveVehicles } from './portoOpenDataService';
 import { DateTime } from 'luxon';
 import { horarioPreenchido } from './avisoHorario';
-import { getActiveServices, isServiceActive, filtroServicosHoje } from './dadosProntos';
+import { getActiveServices, isServiceActive, filtroServicosHoje, getFeedTimezone, zonaDoPonto } from './dadosProntos';
 import { RealtimeEngine } from './realtimeEngine';
 import { podarMapa } from './cacheLimitada';
 import { mesmoDestino } from './stcpViagens';
@@ -117,8 +117,9 @@ export function getServiceFilterSql(dateStr: string, dayCol: ValidDayCol): strin
   )`;
 }
 
-export function getLisbonTime() {
-  const ctx = getLisbonDateContext();
+/** Hora local do sítio: Lisboa, ou menos uma hora nos Açores (os horários vêm na hora da terra) */
+export function getLisbonTime(timezone = 'Europe/Lisbon') {
+  const ctx = getLisbonDateContext(undefined, timezone);
   return {
     currentSeconds: ctx.todaySeconds,
     dateStr: ctx.todayStr,
@@ -582,7 +583,8 @@ export class LinesEngine {
 
     const db = getDatabase();
     const feedsAviso = getFeedsAvisoHorario(db);
-    const lisbon = getLisbonTime();
+    const zona = zonaDoPonto(userLat, userLon);
+    const lisbon = getLisbonTime(zona);
     const currentSecs = lisbon.currentSeconds;
 
     // Search radius: start with requested (default 500), will broaden to 1000 if needed
@@ -753,8 +755,8 @@ export class LinesEngine {
     }>();
 
     // Conjunto de serviços ativos em memória (Regras 1, 2 e 3)
-    const activeToday = getActiveServices(new Date(), 'Europe/Lisbon');
-    const activeYesterday = getActiveServices(new Date(Date.now() - 24 * 3600 * 1000), 'Europe/Lisbon');
+    const activeToday = getActiveServices(new Date(), zona);
+    const activeYesterday = getActiveServices(new Date(Date.now() - 24 * 3600 * 1000), zona);
     const minSecs = Math.max(0, currentSecs - 120);
     // Resto do dia de serviço (até 30h, viagens depois da meia-noite). Antes só via 3 h à
     // frente: de madrugada as linhas de dia apareciam como "Horário indisponível".
@@ -952,7 +954,7 @@ export class LinesEngine {
       .filter((c) => c.trips.length === 0 && !c.externo && (c.candidatas || []).length > 0)
       .sort((a, b) => (a.nearest_stop?.distance_meters ?? 99999) - (b.nearest_stop?.distance_meters ?? 99999));
     if (semPartidas.length > 0) {
-      const activeTomorrow = getActiveServices(new Date(Date.now() + 24 * 3600 * 1000), 'Europe/Lisbon');
+      const activeTomorrow = getActiveServices(new Date(Date.now() + 24 * 3600 * 1000), zona);
       const consultaLinha = (paragens: string[], routeId: string, de: number, ativos: any) => lerAtivas(db.prepare(`
         SELECT st.stop_id, st.departure_secs, st.stop_sequence, t.trip_id, t.trip_headsign, t.direction_id, t.service_id, t.feed_id
         FROM stop_times st INDEXED BY idx_stop_times_stop
@@ -1379,7 +1381,8 @@ export class LinesEngine {
 
     if (!route) return null;
 
-    const lisbon = getLisbonTime();
+    const zona = getFeedTimezone(route.feed_id);
+    const lisbon = getLisbonTime(zona);
     const currentSecs = lisbon.currentSeconds;
 
     // As viagens da Carris Metropolitana estão em "cmh:<id>" (a linha da app é "cm:<id>")
@@ -1426,7 +1429,7 @@ export class LinesEngine {
           stop_lon: number;
         }>;
 
-        const activeToday = getActiveServices(new Date(), 'Europe/Lisbon');
+        const activeToday = getActiveServices(new Date(), zona);
         const minArrSecs = Math.max(0, currentSecs - 120);
         const maxArrSecs = currentSecs + 10800; // 3h
 
@@ -1585,13 +1588,14 @@ export class LinesEngine {
     } | undefined;
 
     const stopName = stop?.stop_name || 'Paragem';
-    const lisbon = getLisbonTime();
+    const zona = getFeedTimezone(stop?.feed_id);
+    const lisbon = getLisbonTime(zona);
     const currentSecs = lisbon.currentSeconds;
 
     // Conjunto de serviços ativos em memória (Regras 1, 2 e 3)
-    const activeToday = getActiveServices(new Date(), 'Europe/Lisbon');
-    const activeYesterday = getActiveServices(new Date(Date.now() - 24 * 3600 * 1000), 'Europe/Lisbon');
-    const activeTomorrow = getActiveServices(new Date(Date.now() + 24 * 3600 * 1000), 'Europe/Lisbon');
+    const activeToday = getActiveServices(new Date(), zona);
+    const activeYesterday = getActiveServices(new Date(Date.now() - 24 * 3600 * 1000), zona);
+    const activeTomorrow = getActiveServices(new Date(Date.now() + 24 * 3600 * 1000), zona);
     const minSecs = Math.max(0, currentSecs - 120);
     const maxSecs = JANELA_DIA_SERVICO_SECS; // resto do dia de serviço (antes: só 3 h)
 
