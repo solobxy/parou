@@ -2,12 +2,15 @@
 // Decide com histerese e tempos de espera, para o aviso não piscar:
 //  - fraca: precisão pior que 100 m durante 4 s seguidos (os primeiros segundos de um GPS a arrancar não contam);
 //    volta a boa com menos de 70 m durante 3 s;
-//  - sem sinal: nenhuma leitura há 20 s ou mais (túnel, interior); passa assim que chega outra.
+//  - sem sinal: nenhuma leitura há 20 s ou mais (túnel, interior); passa assim que chega outra. O silêncio de quem está parado
+//    não conta (filtroGps.silencioNormal): num computador o browser só fala quando a posição muda.
 // Os limiares são decisão de desenho (a distância entre paragens numa cidade ronda 100–300 m: com ±100 m já se pode
 // escolher a paragem errada), não vêm de uma norma.
 
 import { useEffect, useState } from 'react';
 import { posicaoSuaveAtual } from './posicaoSuave';
+import { filtroGps } from './filtroGps';
+import { estadoAparelho } from './movimentoAparelho';
 
 export type NivelGps = 'boa' | 'fraca' | 'sem-sinal';
 
@@ -81,7 +84,8 @@ export function useQualidadeGps(ativo: boolean): EstadoQualidadeGps {
       if (Date.now() - visivelDesde < 4000) return;
       const q = posicaoSuaveAtual();
       if (!q) return;
-      const nivel = av.atualizar(q.precisao, q.semLeituras, Date.now());
+      if (q.semLeituras > 3 && estadoAparelho() === 'a-andar') filtroGps.andouSemLeituras();
+      const nivel = av.atualizar(q.precisao, filtroGps.silencioNormal ? 0 : q.semLeituras, Date.now());
       const precisao = precisaoParaMostrar(q.precisao);
       setEstado((e) => (e.nivel === nivel && e.precisao === precisao ? e : { nivel, precisao }));
     }, 1000);

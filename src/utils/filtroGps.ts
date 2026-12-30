@@ -148,13 +148,38 @@ export class FiltroGps {
   private ultimaBruta: { x: number; y: number } | null = null;
   private ultimaInov: { x: number; y: number } | null = null;
   private ultimoRumo: number | null = null;
+  /** a que horas (relógio local, ms) chegaram as últimas leituras, e se este browser já deu 8 seguidas em 20 s (o GPS de um telemóvel
+   *  fala a cada segundo; um computador só quando a posição muda) */
+  private chegadas: number[] = [];
+  private falaSempre = false;
+  /** o telemóvel andou desde a última leitura (acelerómetro) */
+  private mexeu = false;
+  /** perguntou-se a posição ao aparelho durante o silêncio e ele não a soube dizer */
+  private semResposta = false;
 
   get iniciado(): boolean {
     return this.ini;
   }
 
+  /** O acelerómetro diz que a pessoa anda, sem ter chegado leitura nenhuma desde então */
+  andouSemLeituras() { this.mexeu = true; }
+  /** O aparelho não soube dizer a posição quando se lhe perguntou */
+  naoRespondeu() { this.semResposta = true; }
+
+  /**
+   * O silêncio é de quem está parado? Um computador (e alguns telemóveis) só avisa quando a posição muda: dá uma ou duas leituras
+   * e cala-se. Já um GPS que falava a cada segundo e se calou perdeu o sinal (túnel). Também não é normal se a pessoa vinha a andar,
+   * se o telemóvel se mexeu entretanto ou se o aparelho não respondeu quando se lhe perguntou.
+   */
+  get silencioNormal(): boolean {
+    return this.ini && !this.falaSempre && !this.mexeu && !this.semResposta && Math.hypot(this.x.v, this.y.v) < 1.2;
+  }
+
   reiniciar() {
     this.ini = false;
+    this.chegadas = [];
+    this.falaSempre = false;
+    this.mexeu = this.semResposta = false;
     this.parado = false;
     this.contParado = 0;
     this.contMov = 0;
@@ -223,6 +248,12 @@ export class FiltroGps {
     const acc = Number.isFinite(l.precisao) && l.precisao > 0 ? l.precisao : 30;
     const chegada = l.chegada ?? agora;
     this.ultimaRecebida = chegada;
+    this.mexeu = this.semResposta = false;
+    if (chegada - (this.chegadas[this.chegadas.length - 1] ?? 0) > 500) { // as primeiras vêm em duplicado (rápida, precisa e seguimento)
+      this.chegadas.push(chegada);
+      if (this.chegadas.length > 8) this.chegadas.shift();
+      if (this.chegadas.length === 8 && chegada - this.chegadas[0] < 20_000) this.falaSempre = true;
+    }
 
     // 1. Relógio e atraso
     const desf = chegada - l.t;
@@ -365,8 +396,9 @@ export class FiltroGps {
     const y = this.y.p + this.y.v * mover;
     const { lat, lon } = this.daqui(x, y);
     const vel = Math.hypot(this.x.v, this.y.v);
-    // A incerteza cresce enquanto não chegam leituras novas
-    const sigma = Math.sqrt(this.x.Ppp + this.x.Pvv * semLeituras * semLeituras + 0.25 * semLeituras * semLeituras);
+    // A incerteza cresce enquanto não chegam leituras novas (menos se o silêncio é só de quem está parado)
+    const cresce = semLeituras > 3 && this.silencioNormal ? 3 : semLeituras;
+    const sigma = Math.sqrt(this.x.Ppp + this.x.Pvv * cresce * cresce + 0.25 * cresce * cresce);
     const precisao = Math.max(3, sigma * 1.5, 0.6 * this.accMedia);
     let rumo: number | null = null;
     if (!this.parado && vel >= 2.0) {
@@ -447,4 +479,17 @@ export class Deslizador {
       this.rumo = norm360(this.rumo + d * (1 - Math.exp(-dt / 0.35)));
     }
   }
+}
+
+/** A posição que o browser dá, no formato do filtro */
+export function leituraDoBrowser(position: GeolocationPosition): LeituraGps {
+  const c = position.coords;
+  return {
+    lat: Number(c.latitude),
+    lon: Number(c.longitude),
+    precisao: Number(c.accuracy),
+    t: Number(position.timestamp) || Date.now(),
+    velocidade: typeof c.speed === 'number' && Number.isFinite(c.speed) && c.speed >= 0 ? c.speed : null,
+    rumo: typeof c.heading === 'number' && Number.isFinite(c.heading) ? c.heading : null,
+  };
 }

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { filtroGps, type LeituraGps } from '../utils/filtroGps';
+import { filtroGps, leituraDoBrowser } from '../utils/filtroGps';
 import { reiniciarPosicaoSuave } from '../utils/posicaoSuave';
 import { ligarMovimento, estadoAparelho } from '../utils/movimentoAparelho';
 import { estadoGps, vigiarGps, notaGps, contextoGps } from '../utils/diagGps';
@@ -143,18 +143,6 @@ function metrosEntrePontos(lat1: number, lon1: number, lat2: number, lon2: numbe
 }
 
 /** Leitura do browser no formato do filtro (velocidade e rumo só se o telemóvel os der) */
-function leituraDoBrowser(position: GeolocationPosition): LeituraGps {
-  const c = position.coords;
-  return {
-    lat: Number(c.latitude),
-    lon: Number(c.longitude),
-    precisao: Number(c.accuracy),
-    t: Number(position.timestamp) || Date.now(),
-    velocidade: typeof c.speed === 'number' && Number.isFinite(c.speed) && c.speed >= 0 ? c.speed : null,
-    rumo: typeof c.heading === 'number' && Number.isFinite(c.heading) ? c.heading : null,
-  };
-}
-
 export function useUserLocation() {
   // Começa já na última posição conhecida: ao voltar ao Perto o mapa não salta para Lisboa
   const [status, setStatus] = useState<LocationPermissionStatus>(() => (memoriaPosicao ? 'active' : 'idle'));
@@ -432,7 +420,7 @@ export function useUserLocation() {
       try {
         navigator.geolocation.getCurrentPosition(
           (pos) => handleSuccess(pos, 'gps_high'),
-          () => {},
+          () => { if (Date.now() - ultimaLeituraRef.current > 10_000) filtroGps.naoRespondeu(); }, // nem perguntado: não há sinal
           { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
         );
       } catch {}
