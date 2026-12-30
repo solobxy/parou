@@ -13,10 +13,14 @@ import type { ViagemTub } from './tubTempoReal';
 const PERTO_S = 240;
 const PESO_MAXIMO = 0.5;
 /** A partir de quantos minutos de distância se começa a corrigir, e a partir de quantos se corrige tudo */
-export interface Rampa { comeca: number; cheia: number }
+export interface Rampa { comeca: number; cheia: number; /** até quanto conta o horário (0,5 se não se disser) */ peso?: number }
 const RAMPA: Rampa = { comeca: 3, cheia: 10 };
-/** As da UNIR acertam até mais longe (1 min de mediana entre os 5 e os 10 minutos) */
-export const RAMPA_UNIR: Rampa = { comeca: 5, cheia: 12 };
+/** As da UNIR acertam até mais longe (1 min de mediana entre os 5 e os 10 minutos). Medido outra vez à hora de ponta (30/12, 17:47 às
+ *  18:14): com { 5, 12 } e metade do horário, 15% das previsões a 10–20 min passavam a chegar mais de 2 minutos tarde demais, e quem confia
+ *  nelas perde o autocarro. Assim são 4%, com os mesmos acertos. */
+export const RAMPA_UNIR: Rampa = { comeca: 8, cheia: 16, peso: 0.35 };
+/** SIGA Rodoeste e CAM, pela mesma razão (tarde demais: 20% → 9% e 11% → 4%) */
+export const RAMPA_MADEIRA: Rampa = { comeca: 4, cheia: 12, peso: 0.35 };
 
 /** Muda as horas previstas da viagem (chegada, partida e atraso). Devolve quantas paragens mudaram. */
 export function corrigirPrevisoes(v: ViagemTub, horaDoFicheiro: number, rampa: Rampa = RAMPA): number {
@@ -32,13 +36,15 @@ export function corrigirPrevisoes(v: ViagemTub, horaDoFicheiro: number, rampa: R
   let anterior = hora(primeira), n = 0;
   for (const p of ps.slice(1)) {
     const eta = hora(p), a = atraso(p);
-    let nova = eta;
+    let nova = eta, corrige = false;
     if (a !== undefined) {
       const min = (eta - horaDoFicheiro) / 60;
-      const peso = PESO_MAXIMO * Math.max(0, Math.min(1, (min - rampa.comeca) / (rampa.cheia - rampa.comeca)));
+      const peso = (rampa.peso ?? PESO_MAXIMO) * Math.max(0, Math.min(1, (min - rampa.comeca) / (rampa.cheia - rampa.comeca)));
+      corrige = peso > 0;
       nova = Math.round(eta + peso * (eta - a + leva - eta));
     }
-    nova = Math.max(nova, eta, anterior);
+    // perto, a previsão do operador fica como está, mesmo que ponha uma paragem antes da anterior
+    nova = corrige ? Math.max(nova, eta, anterior) : eta;
     const mais = nova - eta;
     if (mais > 0) {
       if (p.chegada) p.chegada += mais;
@@ -62,11 +68,11 @@ export function correcaoNaParagem(v: ViagemTub | undefined, seq: number): number
 
 // ---------------------------------------------------------------------------------- os outros operadores do mesmo ficheiro
 /** Agência na plataforma → operador na base, e como passar do código da viagem do ficheiro para o da base (sem o prefixo do operador) */
-export const OUTROS_NA_TML: Record<string, { feed: string; chave: (id: string, semAgencia: string) => string; corrigir: boolean }> = {
+export const OUTROS_NA_TML: Record<string, { feed: string; chave: (id: string, semAgencia: string) => string; corrigir: boolean; rampa?: Rampa }> = {
   HF16N: { feed: 'mdb-1272', chave: (_i, s) => s, corrigir: false }, // MobiCascais: as previsões deles não têm este erro
-  GFQYB: { feed: 'cam_madeira', chave: (_i, s) => `op3_${s}`, corrigir: true },
-  '4R614': { feed: 'siga_rodoeste', chave: (_i, s) => `op2_${s}`, corrigir: true },
-  NIRIC: { feed: 'flaviamobil', chave: (i) => i, corrigir: true },
+  GFQYB: { feed: 'cam_madeira', chave: (_i, s) => `op3_${s}`, corrigir: true, rampa: RAMPA_MADEIRA },
+  '4R614': { feed: 'siga_rodoeste', chave: (_i, s) => `op2_${s}`, corrigir: true, rampa: RAMPA_MADEIRA },
+  NIRIC: { feed: 'flaviamobil', chave: (i) => i, corrigir: false }, // Flaviamobil: a correção não melhorava nada
   REUCE: { feed: 'horarios_funchal', chave: (_i, s) => semCalendarioHf(s), corrigir: true },
 };
 export const FEEDS_OUTROS_TML = new Set(Object.values(OUTROS_NA_TML).map((o) => o.feed));
@@ -87,7 +93,7 @@ export function repartirPorOperador(viagens: Iterable<ViagemTub>, hora: number):
     const m = /^\[\w+\]\[(\w+)\]([\s\S]*)$/.exec(v.tripId);
     const o = m && OUTROS_NA_TML[m[1]];
     if (!m || !o) continue;
-    if (o.corrigir) corrigirPrevisoes(v, hora);
+    if (o.corrigir) corrigirPrevisoes(v, hora, o.rampa);
     if (!r.has(o.feed)) r.set(o.feed, new Map());
     r.get(o.feed)!.set(o.chave(v.tripId, m[2].trim()), v);
   }

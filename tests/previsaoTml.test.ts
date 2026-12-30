@@ -58,7 +58,9 @@ test('cada viagem do ficheiro com todos os operadores vai para o seu, com o cód
   assert.equal(tem('horarios_funchal', 'horarios_funchal:001_0_1_1300_1329_0_UNE_044'), true);
   assert.equal(r.size, 5, 'o Metro de Lisboa não entra: as previsões deste ficheiro para ele estão erradas');
   assert.equal(correcaoNaParagem(r.get('mdb-1272')!.values().next().value, 15), 0);
-  assert.equal(correcaoNaParagem(r.get('siga_rodoeste')!.values().next().value, 15), 120);
+  assert.equal(correcaoNaParagem(r.get('siga_rodoeste')!.values().next().value, 15), 84, 'na Madeira o horário conta 35%: com metade, uma em cada cinco previsões chegava tarde demais');
+  assert.equal(correcaoNaParagem(r.get('horarios_funchal')!.values().next().value, 15), 120);
+  assert.equal(correcaoNaParagem(r.get('flaviamobil')!.values().next().value, 15), 0, 'no Flaviamobil não melhorava nada');
 });
 
 test('se o operador tem outra hora marcada para a paragem, a viagem não é a mesma: fica o horário', () => {
