@@ -11,7 +11,9 @@ export function agruparPartidas<T>(partidas: T[], chave: (p: T) => string, maxSe
     const k = chave(p);
     const g = grupos.get(k);
     if (!g) { grupos.set(k, { primeira: p, seguintes: [] }); continue; }
-    const hora = parseDepartureTime(p).exactTime;
+    const { exactTime: hora, minutesDiff } = parseDepartureTime(p);
+    // «depois às 09:32» de outro dia lia-se como sendo de hoje: a mais de 12 h da primeira, não se junta
+    if (minutesDiff - parseDepartureTime(g.primeira).minutesDiff > 720) continue;
     if (hora && g.seguintes.length < maxSeguintes && !g.seguintes.includes(hora)) g.seguintes.push(hora);
   }
   return [...grupos.values()];

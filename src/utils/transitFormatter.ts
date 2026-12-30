@@ -301,6 +301,13 @@ export function parseDepartureTime(dep: any): FormattedDeparture {
         // Janela de tolerância (a chegar na paragem)
         d = 0;
       }
+      // A hora sozinha não diz o dia: numa linha que hoje não circula, o «09:02» de segunda-feira aparecia como «daqui a 12 min».
+      // Os minutos que o servidor contou dizem quantos dias inteiros faltam; a contagem continua a ser feita com o relógio de agora.
+      const doServidor = [dep.etaMinutes, dep.departureMinutes].find((x) => typeof x === 'number' && Number.isFinite(x));
+      if (doServidor !== undefined) {
+        const dias = Math.round((doServidor - d) / 1440);
+        if (dias > 0) d += dias * 1440;
+      }
       diffMinutes = d;
     }
   }
