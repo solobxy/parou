@@ -336,7 +336,7 @@ export function avisoDoSite(site: SiteOperador, url: string, html: string, agora
 // de mês», «entre D e D de mês», ou o último dia citado; sem fim escrito, 90 dias se for «a partir de», senão 21.
 // ---------------------------------------------------------------------------------
 const RE_TITULO_SERVICO = /desvio|alterac|percurso|horario|interrup|condiciona|constrangiment|obras|supress|paragem|paragens|encerra|interdi|suspens|reforco|cancelad|cancelament|nova linha|\blinhas?\b|carreiras?\b|viage(m|ns)|ligac(ao|oes)|circulacao|servico (especial|reduzido)|transito|corte|passagem de ano|ano novo|funcionamento|operacao especial|concertos?|desativacao|terminos?/;
-const RE_FORA_SERVICO = /retorno|reposicao|reposto|retoma|volta ao (percurso )?normal|concurso|campanha|passatempo|sorteio|premio|recrutamento|emprego|candidatura|relatorio|contas|resultados|comissao europeia|financiamento|investimento|aniversario|parceria|protocolo|inaugura(?!cao das luzes)|exposicao|cultura|natal solidario|publicidade|fretamento|auditorio|fotografias|espacos comerciais|horario dos parques|acessibilidades|bilheteiras?\b|\blojas?\b|\bbalc(?:ao|oes)\b|horarios? de atendimento|micromobilidade|bicicletas|trotinetes|terminal rodoviario|parques? de estacionamento|^procura n|cresce(?:m|u|ram)? (?:ate )?\d|^(?:rede e horarios|horarios e rede|linha do botanico|linhas e horarios|horarios e percursos)$/;
+const RE_FORA_SERVICO = /retorno|reposicao|^normaliza|reposto|retoma|volta ao (percurso )?normal|concurso|campanha|passatempo|sorteio|premio|recrutamento|emprego|candidatura|relatorio|contas|resultados|comissao europeia|financiamento|investimento|aniversario|parceria|protocolo|inaugura(?!cao das luzes)|exposicao|cultura|natal solidario|publicidade|fretamento|auditorio|fotografias|espacos comerciais|horario dos parques|acessibilidades|bilheteiras?\b|\blojas?\b|\bbalc(?:ao|oes)\b|horarios? de atendimento|micromobilidade|bicicletas|trotinetes|terminal rodoviario|parques? de estacionamento|^procura n|cresce(?:m|u|ram)? (?:ate )?\d|^(?:rede e horarios|horarios e rede|linha do botanico|linhas e horarios|horarios e percursos)$/;
 const MESES_RE = MESES.join('|');
 
 /** «Av. 24 de Julho» e «Campo 24 de Agosto» são nomes de rua, não dias do aviso. */
@@ -487,7 +487,7 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
   const datasCitadas = diasCitadosNoTexto(t, pub);
   const ultimaCitada = datasCitadas.length ? datasCitadas[datasCitadas.length - 1] : null;
   const aindaDecorre = Boolean(ultimaCitada && ultimaCitada.endOf('day') >= hoje.startOf('day'));
-  if (!pub.isValid || pub > hoje.plus({ days: 60 }) || (hoje.diff(pub, 'days').days > 45 && !aindaDecorre)) return null;
+  if (!pub.isValid || pub > hoje.plus({ days: 60 }) || (hoje.diff(pub, 'days').days > (RE_A_PARTIR_DE.test(t.slice(0, 1500)) ? 90 : 45) && !aindaDecorre)) return null; // o prazo de uma mudança que fica são 90 dias
   // a data de alguns sites (Horários do Funchal) é a da mudança, à frente: é o início
   let inicio: DateTime = pub.startOf('day');
   let fim: DateTime | null = null;
@@ -522,11 +522,16 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
     if (!fim) fim = inicio.plus({ days: ap || RE_A_PARTIR_DE.test(t.slice(0, 1500)) ? 90 : 21 }).endOf('day');
   }
   if (!fim) fim = inicio.plus({ days: 21 }).endOf('day');
+  // «a partir do dia 9 de novembro e com uma duração estimada de 2 semanas»
+  const dura = /duracao (?:estimada|prevista|aproximada)?\s*(?:de|:)?\s*(\d{1,2})\s*(semanas?|dias|meses|mes)\b/.exec(t);
   // vários dias soltos («nos dias 1, 5, 6, 8, 12, 13 de dezembro e 3 de janeiro»): o aviso vale até ao último.
   // A data de publicação não conta como dia do evento.
   const diasEvento = datasCitadas.filter((d) => doTexto || !d.hasSame(pub, 'day'));
   if (comHoras) {
     // já tem o início e o fim escritos
+  } else if (dura && !intervalo) {
+    if (diasEvento.length) inicio = diasEvento[0].startOf('day');
+    fim = inicio.plus(dura[2].startsWith('sem') ? { weeks: +dura[1] } : dura[2].startsWith('dia') ? { days: +dura[1] } : { months: +dura[1] }).endOf('day');
   } else if (intervalo) {
     // o intervalo manda; um dia solto depois dele («e no dia 12 de dezembro») ainda conta
     if (ultimaCitada && ultimaCitada > intervalo.ate) fim = ultimaCitada.plus({ days: 1 }).set({ hour: 6, minute: 0 });

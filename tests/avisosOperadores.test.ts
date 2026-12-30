@@ -160,3 +160,13 @@ test('nomes de ruas com datas não acabam o aviso em abril', () => {
   const a: any = avisoServicoOficial(site('Horários do Funchal'), 'https://www.horariosdofunchal.pt/x', 'Alteração de percurso na zona velha', 'No dia 31 de dezembro, as carreiras 1 e 2 seguem pela Praça da Autonomia, Rua Dr. Brito Câmara e 25 de Abril, onde retomam o percurso.', '2026-12-29T12:00:00Z', dia30);
   assert.equal(hora(a.end_datetime), '2027-01-01T06:00');
 });
+
+test('mudanças que ficam: contam 90 dias; «duração estimada de 2 semanas» acaba nas 2 semanas; «normalização» não é um aviso', () => {
+  const st = site('STCP');
+  const a: any = avisoServicoOficial(st, 'https://stcp.pt/x', 'ALTERAÇÃO DE PERCURSO - OBRAS - R. PADRE LUIS CAMPOS', 'A partir de 12 de novembro, a linha 605 altera o percurso devido a obras.', '2026-11-11T12:00:00Z', dia30);
+  assert.equal(hora(a?.end_datetime), '2027-02-10T23:59', 'publicado há 49 dias e ainda no site: continua');
+  const l100 = ['A partir do dia 9 de novembro de 2026 e com uma duração estimada de 2 semanas, a linha 100 das 17h40 antecipa o horário.', '2026-11-08T12:00:00Z'] as const;
+  assert.equal(hora((avisoServicoOficial(st, 'https://x.pt/a', 'ALTERAÇÃO TEMPORÁRIA DE HORÁRIO LINHA 100', l100[0], l100[1], new Date('2026-11-15T12:00:00Z')) as any)?.end_datetime), '2026-11-23T23:59');
+  assert.equal(avisoServicoOficial(st, 'https://x.pt/a', 'ALTERAÇÃO TEMPORÁRIA DE HORÁRIO LINHA 100', l100[0], l100[1], dia30), null);
+  assert.equal(avisoServicoOficial(st, 'https://x.pt/a', 'NORMALIZAÇÃO DE PARAGEM - OBRAS - R. CONSTITUIÇÃO', 'A partir de 15 de dezembro a paragem volta ao sítio.', '2026-12-14T12:00:00Z', dia30), null);
+});
