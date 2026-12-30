@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { avisoGreveOficial, grevesDasNoticias, operadoresEmGreve, servicoNaGreve } from '../src/server/grevesNoticias';
+import { DateTime } from 'luxon';
+import { avisoGreveOficial, diasDaGreve, grevesDasNoticias, operadoresEmGreve, servicoNaGreve } from '../src/server/grevesNoticias';
 import { servicoDoDia } from '../src/server/greveServico';
 import { avisosFixos, completarDaImagem } from '../src/server/avisosFixos';
 import { classificarCiclo } from '../src/server/cicloGreves';
@@ -119,4 +120,42 @@ test('términos da STCP na passagem de ano: marcam as linhas entre as 18h e as 8
   assert.equal(greveDoTroco('stcp', Date.parse('2026-12-31T22:00:00Z'), g, { linha: '803' }), undefined);
   assert.equal(avisosFixos(new Date('2027-01-09T00:00:00Z')).length, 0);
   assert.equal(avisosFixos(new Date('2027-01-01T08:00:01Z')).filter((x) => x.operador === 'STCP').length, 0);
+});
+
+// Texto nosso com as mesmas maneiras de dizer as datas de uma notícia de 30/12/2026, que punha na app greves que não existem:
+// CP a 17 e a 23 de janeiro e Metro do Porto a 9 de janeiro.
+test('datas que já passaram («entre os dias 17 e 23 deste mês») e fins de madrugada não viram greves novas', () => {
+  const n = {
+    titulo: 'Comboios e metros parados na passagem do ano devido a greves',
+    resumo: 'Trabalhadores da CP e do Metro do Porto fazem greve na quinta-feira. A paralisação na CP, que entre os dias 17 e 23 deste mês afetou a circulação, volta entre as 20:00 de quinta-feira, dia 31, e as 06:00 de sexta-feira, 01 de janeiro. No Metro do Porto há greve total entre as 04:00 de quinta-feira e as 04:00 de sábado, 02 de janeiro, seguindo-se uma greve parcial entre as 04:00 do dia 02 e as 04:00 de 09 de janeiro.',
+    fonte: 'Diário de Notícias', data: '2026-12-30T18:16:05.000Z', url: 'https://dn.pt/z',
+  };
+  const ag = new Date('2026-12-30T19:30:00Z');
+  const resumo = (l: any[]) => l.map((a) => `${a.operador} ${a.start_datetime.slice(0, 10)}→${a.end_datetime.slice(0, 16)}`).sort();
+  assert.deepEqual(resumo(grevesDasNoticias([n], ag)), ['CP 2026-12-31→2027-01-01T06:00', 'Metro do Porto 2026-12-31→2027-01-09T04:00']);
+  // com os avisos oficiais dos dois operadores, a notícia não acrescenta nada
+  const oficial = (operador: string, titulo: string, texto: string) => avisoGreveOficial({ operador, regiao: 'x', municipios: ['x'], titulo, texto, publicada: '2026-12-29T10:00:00.000Z', url: `https://${operador.length}.pt/x`, fonte: 'x' }, ag) as any;
+  const of = [oficial('Metro do Porto', 'Metro do Porto com serviço muito condicionado na passagem de ano', METRO), oficial('CP', 'Greve - impactos na circulação a 31 de dezembro e 1 de janeiro de 2027', 'Na sequência da greve convocada pelo SMAQ, preveem-se perturbações na circulação de comboios nos dias 31 de dezembro e 1 de janeiro.')];
+  assert.deepEqual(resumo(grevesDasNoticias([n], ag, of)), []);
+});
+
+test('dias sem o mês: «deste mês», «do mês passado», «do próximo mês» e «entre os dias X e Y»', () => {
+  const pub = DateTime.fromISO('2026-12-10T10:00:00Z');
+  const d = (x: string) => diasDaGreve(x, pub).map((y) => y.toISODate());
+  assert.deepEqual(d('Greve na Carris entre os dias 14 e 16 deste mês'), ['2026-12-14', '2026-12-15', '2026-12-16']);
+  assert.deepEqual(d('Greve na Carris no dia 5 do próximo mês'), ['2027-01-05']);
+  assert.deepEqual(d('A greve na Carris de dia 20 do mês passado parou a rede'), []);
+  assert.deepEqual(d('Greve na Carris no dia 3 deste mês teve adesão total'), []);
+  assert.deepEqual(d('Greve na Carris no dia 3'), ['2027-01-03']);
+  assert.deepEqual(d('Greve na Carris dia 14, 15 e na passagem de ano'), ['2026-12-14', '2026-12-15', '2026-12-31', '2027-01-01']);
+});
+
+test('horas em que o metro funciona não são o princípio da greve; dias de «reflexos» não são dias de greve', () => {
+  const ag = new Date('2026-12-30T19:30:00Z');
+  const metro = { titulo: 'Metro de Lisboa mantém a greve mas vai funcionar das 19h de 31 de dezembro às 2h de 1 de janeiro', resumo: '', fonte: 'Expresso', data: '2026-12-29T17:33:00.000Z', url: 'https://e/1' };
+  const [m] = grevesDasNoticias([metro], ag);
+  assert.equal(m.start_datetime.slice(0, 16), '2026-12-31T00:00');
+  assert.equal(m.end_datetime!.slice(0, 16), '2027-01-01T02:00');
+  const pub = DateTime.fromISO('2026-12-30T13:20:00Z');
+  assert.deepEqual(diasDaGreve('Greve da CP. A greve dos maquinistas afeta todos os serviços a 31 de dezembro e 1 de janeiro. A empresa admite reflexos já nesta quarta-feira, dia 30, e também no sábado, 2 de janeiro.', pub).map((d) => d.toISODate()), ['2026-12-31', '2027-01-01']);
 });
