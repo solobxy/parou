@@ -10,7 +10,8 @@ import path from 'node:path';
 import { paragemComVisitas } from './paragensVisitadas';
 import type { Express, Request, Response, NextFunction } from 'express';
 import { dentroDoLimite, ipDe } from '../limites';
-import { CIDADES, naCidade } from '../../data/cidades';
+import { CIDADES, N_CIDADES_PRINCIPAIS, naCidade } from '../../data/cidades';
+import { linhasDasCidades } from '../linhasDasCidades';
 import { DateTime } from 'luxon';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { obterIndice, paragensPerto, modoDoTipo, NOME_REGIAO, type Linha, type GrupoParagem, type Operador } from './indice';
@@ -224,7 +225,7 @@ form.pesquisa{display:flex;gap:8px;margin:14px 0}form.pesquisa input{flex:1;min-
 .grelha.estreita{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.grelha.ops{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.grelha a b{overflow-wrap:break-word}
 .resumo.duplo{grid-template-columns:repeat(2,1fr)}@media(min-width:640px){.resumo.duplo{grid-template-columns:repeat(4,1fr)}}
 ul.lista li.fogo{padding:12px 14px}
-.proximas .lista li{display:flex;align-items:center;gap:12px;padding:11px 14px;min-height:48px}.proximas .lista .dir{color:inherit;font-weight:700;white-space:normal;text-align:right}.proximas h2{margin-top:18px}.fogo .l1{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.fogo .l1 b{font-size:17px;line-height:1.25}
+.proximas .lista details{margin:0;border:0;border-radius:0;background:none}.proximas .lista summary{display:flex;align-items:center;gap:12px;padding:11px 14px;min-height:48px;font-weight:400}.proximas .lista .dentro{padding:2px 14px 14px}.saidas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.saidas button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #E4E8EE;background:none;color:inherit;font:700 16px/1 inherit;font-family:inherit;font-variant-numeric:tabular-nums;cursor:pointer}.saidas button[aria-pressed=true]{background:#FF6B1A;border-color:#FF6B1A;color:#111}.saidas button:disabled{cursor:default}.proximas ol.percurso b{font-variant-numeric:tabular-nums;margin-right:6px}.proximas+.resposta{margin-top:16px}main p.localidades{display:flex;flex-wrap:wrap;gap:8px;max-width:none}.localidades a{display:inline-flex;align-items:center;min-height:40px;padding:4px 14px;border:1px solid #E4E8EE;border-radius:999px;text-decoration:none;font-size:15px}.btn.guardar{border:1px solid #C9D0DA;background:none;color:inherit;font-family:inherit;cursor:pointer}.btn.guardar[aria-pressed=true]{border-color:#FF6B1A}.proximas .lista .dir{color:inherit;font-weight:700;white-space:normal;text-align:right}.proximas h2{margin-top:18px}.fogo .l1{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.fogo .l1 b{font-size:17px;line-height:1.25}
 .fogo .onde{margin-top:2px}.fogo .meta{margin-top:2px;font-size:14px;color:#56657B;font-variant-numeric:tabular-nums}
 .estado{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700;letter-spacing:.02em;line-height:1.25}
 .estado:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
@@ -257,6 +258,7 @@ html[data-tema=escuro] ul.lista,html[data-tema=escuro] .grelha a{border-color:#3
 html[data-tema=escuro] ul.lista li{border-color:#2A2A2E}
 html[data-tema=escuro] ul.lista a:hover{background:#26262B}
 html[data-tema=escuro] .grelha a:hover{border-color:#F2F2F0}
+html[data-tema=escuro] .localidades a,html[data-tema=escuro] .saidas button:not([aria-pressed=true]){border-color:#34343A}
 html[data-tema=escuro] ol.percurso li{border-color:#44444A}
 html[data-tema=escuro] ol.percurso li:before{background:#0F0F10;border-color:#F2F2F0}
 html[data-tema=escuro] table.horas td{border-color:#2A2A2E}
@@ -282,6 +284,7 @@ html[data-tema=ambar] .resumo div{background:rgba(255,250,245,.66);border:1px so
 html[data-tema=ambar] ul.lista li{border-color:rgba(190,110,50,.18)}
 html[data-tema=ambar] ul.lista a:hover{background:rgba(255,255,255,.55)}
 html[data-tema=ambar] .grelha a:hover{border-color:#FF6B1A}
+html[data-tema=ambar] .localidades a,html[data-tema=ambar] .saidas button:not([aria-pressed=true]){border-color:rgba(190,110,50,.35)}
 html[data-tema=ambar] ol.percurso li{border-color:rgba(190,110,50,.35)}
 html[data-tema=ambar] ol.percurso li:before{background:#FFF4E8;border-color:#FF6B1A}
 html[data-tema=ambar] table.horas td{border-color:rgba(190,110,50,.2)}
@@ -307,6 +310,7 @@ html[data-tema=porto] .resumo div,html[data-tema=porto] form.pesquisa input,html
 html[data-tema=porto] form.pesquisa input{border-color:#DAE3F1}
 html[data-tema=porto] ul.lista a:hover{background:#F7FAFE}
 html[data-tema=porto] .grelha a:hover{border-color:#0B46B0}
+html[data-tema=porto] .localidades a,html[data-tema=porto] .saidas button:not([aria-pressed=true]){border-color:#C5D2E6}
 html[data-tema=porto] ol.percurso li{border-color:#C5D2E6}
 html[data-tema=porto] ol.percurso li:before{border-color:#0B46B0}
 html[data-tema=porto] .paginas span{background:#0B46B0;color:#fff}
@@ -428,6 +432,7 @@ ${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(
 <main>${migalhasHtml(migalhas)}${o.corpo}</main>
 ${rodape()}
 ${o.script ? `<script>${o.script}</script>` : ''}
+${o.corpo.includes('data-guardar=') ? `<script>${SCRIPT_GUARDAR}</script>` : ''}
 ${o.corpo.includes('data-quando=') ? `<script>${SCRIPT_QUANDO}</script>` : ''}
 <script>${scriptVisita(lang())}</script>
 </body></html>`;
@@ -1213,13 +1218,19 @@ export function respostaParagem(o: { nome: string; local: string; op: Operador; 
 // Próximas partidas no topo das páginas das linhas (o que quem chega do ChatGPT ou do Google quer saber primeiro).
 // Calculadas com o horário de hoje ao montar a página e outra vez no browser (a página fica em cache até 20 min).
 // ------------------------------------------------------------------------------------
+// Tocar numa partida abre a viagem: as próximas saídas e a que horas passa em cada paragem (as pessoas já tocavam na linha e nada acontecia)
 const SCRIPT_PROXIMAS = `(function(){var el=document.querySelector('[data-proximas]');if(!el)return;
 var p=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Lisbon',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).split(':').map(Number);
 var a=(p[0]%24)*3600+p[1]*60+p[2];function hm(s){s=((s%86400)+86400)%86400;return String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s%3600/60)).padStart(2,'0')}
 if(el.getAttribute('data-dia')!==new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Lisbon'}).format(new Date()))return;
 el.querySelectorAll('[data-partidas]').forEach(function(li){var t=JSON.parse(li.getAttribute('data-partidas')||'[]').filter(function(s){return s>=a-59}).slice(0,3);
 var d=li.querySelector('[data-prox]');if(d)d.textContent=t.length?t.map(hm).join(' · '):el.getAttribute('data-sem')});
-var h=el.querySelector('[data-agora]');if(h)h.textContent=h.getAttribute('data-txt').replace('{h}',hm(a))})();`;
+var h=el.querySelector('[data-agora]');if(h)h.textContent=h.getAttribute('data-txt').replace('{h}',hm(a))
+el.querySelectorAll('details[data-viagem]').forEach(function(d){d.addEventListener('toggle',function(){if(!d.open)return;var li=d.closest('[data-partidas]'),cx=d.querySelector('[data-horas]');
+var t=JSON.parse(li.getAttribute('data-partidas')||'[]').filter(function(s){return s>=a-59}).slice(0,12),pp=JSON.parse(d.getAttribute('data-viagem')||'[]');cx.textContent='';if(!t.length){cx.textContent=el.getAttribute('data-sem');return}
+var fs=document.createElement('div');fs.className='saidas';var ol=document.createElement('ol');ol.className='percurso';
+function ver(s,bt){fs.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===bt?'true':'false')});ol.textContent='';pp.forEach(function(p){var i=document.createElement('li'),b=document.createElement('b');b.textContent=hm(s+p[1]*60);i.appendChild(b);i.appendChild(document.createTextNode(' '+p[0]));ol.appendChild(i)})}
+t.forEach(function(s,i){var bt=document.createElement('button');bt.type='button';bt.textContent=hm(s);bt.addEventListener('click',function(){ver(s,bt)});fs.appendChild(bt);if(!i)ver(s,bt)});cx.appendChild(fs);if(pp.length){cx.appendChild(ol)}else{fs.querySelectorAll('button').forEach(function(x){x.disabled=true})}})})})();`;
 function blocoProximas(h: HorarioLinha, rotulo: (s: HorarioLinha['sentidos'][number]) => string): string {
   const agora = DateTime.now().setZone(ZONA);
   const hoje = agora.toISODate() || '';
@@ -1230,14 +1241,39 @@ function blocoProximas(h: HorarioLinha, rotulo: (s: HorarioLinha['sentidos'][num
     .slice(0, 6);
   if (!sentidos.length) return '';
   const sem = L('sem mais partidas hoje', 'no more departures today', 'heute keine Abfahrten mehr', "plus de départs aujourd'hui");
+  const notaHoras = L('Toca numa hora para veres essa viagem. As horas nas paragens são as previstas no horário e podem variar uns minutos.', 'Tap a time to see that trip. Times at the stops are the scheduled ones and can vary by a few minutes.', 'Tippe auf eine Uhrzeit, um diese Fahrt zu sehen. Die Zeiten an den Haltestellen sind die geplanten und können um einige Minuten abweichen.', "Touchez une heure pour voir ce trajet. Les heures aux arrêts sont celles prévues à l'horaire et peuvent varier de quelques minutes.");
   const txtAgora = L('horário oficial, calculado às {h}', 'official timetable, worked out at {h}', 'offizieller Fahrplan, berechnet um {h}', 'horaire officiel, calculé à {h}');
   return `<div class="proximas" data-proximas data-dia="${hoje}" data-sem="${html(sem)}"><h2>${L('Próximas partidas', 'Next departures', 'Nächste Abfahrten', 'Prochains départs')}</h2>
 <p class="nota" data-agora data-txt="${html(txtAgora)}">${html(txtAgora.replace('{h}', agora.toFormat('HH:mm')))}</p>
 <ul class="lista">${sentidos.map(({ s, partidas }) => {
     const prox = proximasDoDia(partidas, segs, 3);
-    return `<li data-partidas="${html(JSON.stringify(partidas))}"><span class="t">${html(rotulo(s))}</span><span class="dir" data-prox>${prox.length ? prox.map(hora).join(' · ') : html(sem)}</span></li>`;
+    const comMinutos = s.paragens.filter((p) => p.minutos != null).length >= s.paragens.length - 1;
+    const viagem = comMinutos ? s.paragens.map((p) => [nomeBonito(p.nome), p.minutos || 0]) : [];
+    return `<li data-partidas="${html(JSON.stringify(partidas))}"><details data-viagem="${html(JSON.stringify(viagem))}"><summary><span class="t">${html(rotulo(s))}</span><span class="dir" data-prox>${prox.length ? prox.map(hora).join(' · ') : html(sem)}</span></summary><div class="dentro"><div data-horas></div>${viagem.length ? `<p class="nota">${notaHoras}</p>` : ''}</div></details></li>`;
   }).join('')}</ul></div>`;
 }
+
+// ------------------------------------------------------------------------------------
+// «Guardar» nas páginas das linhas e das paragens: quem chega do ChatGPT ou do Google vê uma página e vai embora;
+// com um toque a linha ou a paragem fica nos Favoritos da app (a mesma lista de favoritesService.ts e pertoApi.ts), sem conta.
+// ------------------------------------------------------------------------------------
+const SCRIPT_GUARDAR = `(function(){var b=document.querySelector('[data-guardar]');if(!b)return;var f=JSON.parse(b.getAttribute('data-guardar')),K='parou_user_favorites',L=f.lista;
+function ler(k){try{var v=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
+function tem(){return ler(K).some(function(x){return x&&x.id===f.item.id})||ler(L).indexOf(f.ref)>=0}
+function mostra(){var t=tem();b.setAttribute('aria-pressed',t?'true':'false');b.textContent=(t?'\u2605 ':'\u2606 ')+b.getAttribute(t?'data-sim':'data-nao');var n=document.querySelector('[data-guardada]');if(n)n.hidden=!t}
+b.addEventListener('click',function(){var t=tem(),v=ler(K).filter(function(x){return x&&x.id!==f.item.id}),l=ler(L).filter(function(x){return x!==f.ref});
+if(t&&localStorage.getItem('parou_favoritos_sincronia')){location.href='/favoritos';return}
+if(!t){var i=Object.assign({},f.item,{addedAt:Date.now(),updatedAt:Date.now()});v.unshift(i);l.push(f.ref)}
+try{localStorage.setItem(K,JSON.stringify(v));localStorage.setItem(L,JSON.stringify(l))}catch(e){}mostra();if(!t&&window.estat)estat('guardar',f.item.type)});
+try{localStorage.setItem('parou_teste','1');localStorage.removeItem('parou_teste')}catch(e){return}b.hidden=false;mostra()})();`;
+function botaoGuardar(item: Record<string, unknown>, ref: string, lista: 'parou_favorite_line_ids' | 'parou_favorite_stops_v1'): string {
+  const linha = item.type === 'linha';
+  return `<button type="button" class="btn guardar" hidden aria-pressed="false" data-guardar="${html(JSON.stringify({ item, ref, lista }))}" data-nao="${linha ? L('Guardar linha', 'Save line', 'Linie speichern', 'Enregistrer la ligne') : L('Guardar', 'Save', 'Speichern', 'Enregistrer')}" data-sim="${linha ? L('Linha guardada', 'Line saved', 'Linie gespeichert', 'Ligne enregistrée') : L('Guardada', 'Saved', 'Gespeichert', 'Enregistré')}"></button>`;
+}
+function notaGuardada(): string {
+  return `<p class="nota" data-guardada hidden role="status">${L('Está nos teus <a href="/favoritos">Favoritos</a>. Da próxima vez, abre a PAROU e está lá.', "It's in your <a href=\"/favoritos\">Favourites</a>. Next time, open PAROU and it's there.", 'Gespeichert in deinen <a href="/favoritos">Favoriten</a>. Beim nächsten Mal findest du sie direkt in PAROU.', 'Enregistré dans vos <a href="/favoritos">Favoris</a>. La prochaine fois, ouvrez PAROU et vous le retrouverez.')}</p>`;
+}
+const guardarLinha = (op: Operador, l: Linha, nome: string) => botaoGuardar({ id: `line-${l.routeId}`, type: 'linha', category: 'transportes', title: nome, subtitle: op.nome, lineCode: l.codigo, lineName: l.nome || nome, lineColor: l.cor, operatorId: op.feedId, operatorName: op.nome }, l.routeId, 'parou_favorite_line_ids');
 
 /** Sentidos de várias rotas da mesma linha, sem repetidos (mesma origem e destino) e pela ordem em que chegam */
 function juntarSentidos(hs: HorarioLinha[]): HorarioLinha['sentidos'] {
@@ -1274,15 +1310,15 @@ async function paginaLinha(op: Operador, l: Linha): Promise<string> {
   const percurso = (/[\p{L}\d]/u.test(l.nome || '') ? l.nome : '') || (h.sentidos[0] ? `${h.sentidos[0].paragens[0]?.nome} – ${h.sentidos[0].destino}` : '');
   const daDo = /^linha/i.test(nome) ? 'da' : 'do';
   let corpo = `<h1>${chip(l)} ${html(nome)}${percurso ? ` <span style="font-weight:500">· ${html(percurso)}</span>` : ''}</h1>
-${respostaLinha({ nome, op, percurso, nParagens, destino: h.sentidos[0]?.destino, hoje: h.hoje, uteis: h.sentidos[0]?.horarios.find((x) => x.tipo === 'uteis')?.partidas || [], data: dataBase() })}
 ${blocoProximas(h, (s) => (juntos || h.sentidos.length > 1 ? rotuloSentido(s) : tituloSentido(s.destino)))}
+${/* Quem chega do ChatGPT ou do Google quer as horas: primeiro as partidas, depois o texto */ ''}${respostaLinha({ nome, op, percurso, nParagens, destino: h.sentidos[0]?.destino, hoje: h.hoje, uteis: h.sentidos[0]?.horarios.find((x) => x.tipo === 'uteis')?.partidas || [], data: dataBase() })}
 <div class="resumo">
 <div><b>${h.hoje.primeira != null ? hora(h.hoje.primeira) : '—'}</b><span>${L('Primeira partida hoje', 'First departure today', 'Erste Abfahrt heute', 'Premier départ aujourd\'hui')}</span></div>
 <div><b>${h.hoje.ultima != null ? hora(h.hoje.ultima) : '—'}</b><span>${L('Última partida hoje', 'Last departure today', 'Letzte Abfahrt heute', 'Dernier départ aujourd\'hui')}</span></div>
 <div><b>${h.hoje.total || '—'}</b><span>${L('Partidas hoje', 'Departures today', 'Abfahrten heute', 'Départs aujourd\'hui')}${h.sentidos[0] ? ` (${L('sentido', 'towards', 'Richtung', 'direction')} ${html(h.sentidos[0].destino)})` : ''}</span></div>
 ${h.hoje.intervaloPonta ? `<div><b>${h.hoje.intervaloPonta} min</b><span>${L('Intervalo às horas de ponta', 'Interval at peak hours', 'Takt zur Hauptverkehrszeit', 'Intervalle aux heures de pointe')}</span></div>` : ''}
 </div>
-<p><a class="btn laranja" href="/transportes?linha=${encodeURIComponent(l.routeId)}">${L('Ver em tempo real', 'See in real time', 'In Echtzeit ansehen', 'Voir en temps réel')}</a></p>`;
+<p><a class="btn laranja" href="/transportes?linha=${encodeURIComponent(l.routeId)}">${L('Ver em tempo real', 'See in real time', 'In Echtzeit ansehen', 'Voir en temps réel')}</a>${guardarLinha(op, l, nome)}</p>${notaGuardada()}`;
   if (juntos) corpo += `<p class="nota percursos">${L('Percursos desta linha:', 'Routes on this line:', 'Strecken dieser Linie:', 'Trajets de cette ligne :')} ${h.sentidos.map((s, k) => `<a href="#sentido-${k + 1}">${html(rotuloSentido(s))}</a>`).join(' · ')}</p>`;
   h.sentidos.forEach((s, k) => {
     const extra = juntos && k >= nSentidosPrincipal;
@@ -1361,7 +1397,7 @@ function paginaLinhaUnir(op: Operador, l: Linha): string {
   const percurso = (/[\p{L}\d]/u.test(l.nome || '') ? l.nome : '') || (sentidos[0] && destinoReal(sentidos[0].destino) ? `${sentidos[0].paragens[0]?.nome} – ${sentidos[0].destino}` : '');
   let corpo = `<h1>${chip(l)} ${html(nome)}${percurso ? ` <span style="font-weight:500">· ${html(percurso)}</span>` : ''}</h1>
 ${respostaLinha({ nome, op, percurso, nParagens, hoje: { primeira: null, ultima: null, total: 0, intervaloPonta: null }, uteis: [], data: dataBase() }).replace('</p>', ` ${L('O horário de hoje vem da AMP (Área Metropolitana do Porto) e aparece em cada sentido.', "Today's timetable comes from AMP (Área Metropolitana do Porto) and is shown for each direction.", 'Der heutige Fahrplan kommt von der AMP (Área Metropolitana do Porto) und steht bei jeder Richtung.', "L'horaire du jour vient de l'AMP (Área Metropolitana do Porto) et figure pour chaque sens.")}</p>`)}
-<p><a class="btn laranja" href="/transportes?linha=${encodeURIComponent(l.routeId)}">${L('Ver na app', 'See in the app', 'In der App ansehen', 'Voir dans l\'application')}</a></p>`;
+<p><a class="btn laranja" href="/transportes?linha=${encodeURIComponent(l.routeId)}">${L('Ver na app', 'See in the app', 'In der App ansehen', 'Voir dans l\'application')}</a>${guardarLinha(op, l, nome)}</p>${notaGuardada()}`;
   for (const s of sentidos) {
     const primeira = s.paragens[0];
     corpo += `<h2>${html(tituloSentido(s.destino))}</h2>`;
@@ -1542,6 +1578,7 @@ async function paginaParagem(op: Operador, g: GrupoParagem): Promise<string> {
   }
   // Quem chega do ChatGPT ou do Google quer saber quando passa o próximo: as partidas vêm primeiro, o texto a seguir
   corpo += `<p class="acao-fixa"><a class="btn laranja" href="${html(urlAppParagem(g))}">${L('Ver em tempo real', 'See in real time', 'In Echtzeit ansehen', 'Voir en temps réel')}</a></p>
+<p>${botaoGuardar({ id: `stop-${g.id}`, type: tp.paragem ? 'paragem' : 'estacao', category: 'paragens', title: g.nome, subtitle: `${op.nome} • ${concelho || 'Portugal'}`, operatorId: op.feedId, operatorName: op.nome, transportMode: modo, latitude: g.lat, longitude: g.lon, locality: concelho || 'Portugal' }, g.id, 'parou_favorite_stops_v1')}</p>${notaGuardada()}
 ${respostaParagem({ nome: g.nome, local, op, palavra: tp.palavra, linhas: linhas.map((x) => ({ codigo: x.linha.codigo, primeira: x.primeira, ultima: x.ultima })), destinos })}`;
   if (linhas.length) {
     corpo += `<h2>${tp.paragem ? L('Linhas que passam nesta paragem', 'Lines serving this stop', 'Linien an dieser Haltestelle', 'Lignes desservant cet arrêt') : L('Linhas que passam aqui', `Lines serving this ${tp.palavra.toLowerCase()}`, 'Linien, die hier halten', 'Lignes qui passent ici')}</h2><ul class="lista">${linhas.map((x) => {
@@ -2413,11 +2450,14 @@ function distKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }
 }
 
 // "na Maia", "no Porto", "em Lisboa" / "in Lisbon"
-const COM_NA = new Set(['Maia', 'Guarda', 'Covilhã', 'Póvoa de Varzim', 'Figueira da Foz', 'Amadora']);
-const COM_NO = new Set(['Porto', 'Funchal', 'Seixal', 'Barreiro', 'Montijo']);
+const COM_NA = new Set(['Maia', 'Guarda', 'Covilhã', 'Póvoa de Varzim', 'Figueira da Foz', 'Amadora', 'Trofa', 'Moita', 'Calheta', 'Horta', 'Nazaré', 'Batalha', 'Lousã', 'Lourinhã',
+  'Marinha Grande', 'Mealhada', 'Murtosa', 'Ribeira Brava', 'Ponta do Sol', 'Praia da Vitória', 'Ribeira Grande', 'Lagoa', 'Lagoa (Açores)', 'Póvoa de Lanhoso', 'Sertã', 'Povoação', 'Mêda', 'Pampilhosa da Serra', 'Madalena']);
+const COM_NO = new Set(['Porto', 'Funchal', 'Seixal', 'Barreiro', 'Montijo', 'Bombarral', 'Cadaval', 'Cartaxo', 'Entroncamento', 'Fundão', 'Marco de Canaveses', 'Sabugal', 'Sardoal', 'Nordeste', 'Porto Santo',
+  'Redondo', 'Gavião', 'Porto Moniz', 'Peso da Régua']);
+const COM_NAS = new Set(['Caldas da Rainha', 'Velas', 'Lajes do Pico']);
 function emCidade(nome: string): string {
   if (emIngles()) return L('', `in ${nome}`, `in ${nome}`, `à ${nome}`);
-  return COM_NA.has(nome) ? `na ${nome}` : COM_NO.has(nome) ? `no ${nome}` : `em ${nome}`;
+  return COM_NA.has(nome) ? `na ${nome}` : COM_NO.has(nome) ? `no ${nome}` : COM_NAS.has(nome) ? `nas ${nome}` : `em ${nome}`;
 }
 
 function paginaCidade(c: (typeof CIDADES)[number]): string {
@@ -2435,6 +2475,16 @@ function paginaCidade(c: (typeof CIDADES)[number]): string {
   }
   porOperador.sort((a, b) => b.n - a.n);
   const totalParagens = porOperador.reduce((n, x) => n + x.n, 0);
+  // As linhas que passam na cidade, com o percurso (é o que as pessoas perguntam: «que autocarros há em Évora»)
+  const daCidade = linhasDasCidades([c.slug]);
+  const linhasDaqui = (op: Operador): string => {
+    if (!daCidade) return '';
+    const ls = linhasVisiveis(op).filter((l) => daCidade.has(l.routeId)).sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt', { numeric: true }));
+    if (!ls.length) return '';
+    const itens = (xs: Linha[]) => `<ul class="lista">${xs.map((l) => `<li><a href="${urlLinha(op, l)}">${chip(l)}<span class="t">${html(l.nome || nomeLinha(l))}</span></a></li>`).join('')}</ul>`;
+    const resto = ls.slice(10, 70);
+    return `<h3>${L(`Linhas ${html(emC)}`, `Lines ${html(emC)}`, `Linien ${html(emC)}`, `Lignes ${html(emC)}`)} (${ls.length})</h3>${itens(ls.slice(0, 10))}${resto.length ? `<details><summary>${L('Mais linhas', 'More lines', 'Weitere Linien', 'Plus de lignes')} (${resto.length})</summary><div class="dentro">${itens(resto)}</div></details>` : ''}`;
+  };
   const nomesOps = porOperador.map((x) => x.op.nome);
   const listaOps = juntarComE(nomesOps);
   const perguntas = [
@@ -2489,6 +2539,8 @@ function paginaCidade(c: (typeof CIDADES)[number]): string {
       `${num(x.n)} ${html(nomeModo(x.op.modo).toLowerCase())} stops ${html(emC)}. <a href="/linhas/${x.op.slug}">All ${html(x.op.nome)} lines and timetables</a>.`,
       `${num(x.n)} Haltestellen (${html(nomeModo(x.op.modo))}) ${html(emC)}. <a href="/linhas/${x.op.slug}">Alle Linien und Fahrpläne ${html(x.op.nome)}</a>.`,
       `${num(x.n)} arrêts de ${html(nomeModo(x.op.modo).toLowerCase())} ${html(emC)}. <a href="/linhas/${x.op.slug}">Toutes les lignes et horaires ${html(x.op.nome)}</a>.`)}</p>
+${linhasDaqui(x.op)}
+<h3>${L('Paragens mais centrais', 'Most central stops', 'Zentralste Haltestellen', 'Arrêts les plus centraux')}</h3>
 <ul class="lista">${x.perto.slice(0, 12).map(({ g }) => `<li><a href="/paragens/${x.op.slug}/${g.slug}"><span class="t">${html(nomeBonito(g.nome))}</span></a></li>`).join('')}</ul>`;
   }
   const aeroporto = AEROPORTOS.find((a) => a.cidade === c.slug);
@@ -2496,7 +2548,7 @@ function paginaCidade(c: (typeof CIDADES)[number]): string {
   if (lugaresCidade.length) corpo += `<h2>${L(`Hospitais e universidades ${html(emC)}`, `Hospitals and universities ${html(emC)}`, `Krankenhäuser und Universitäten ${html(emC)}`, `Hôpitaux et universités ${html(emC)}`)}</h2><p>${lugaresCidade.map(({ tipo, x }) => `<a href="/${tipo}/${x.slug}">${html(x.nome)}</a>`).join(' · ')}</p>`;
   if (aeroporto) corpo += `<p><a class="btn claro" href="/aeroporto/${aeroporto.slug}">${L(`Transportes no ${html(aeroporto.nome)}`, `Getting to and from ${html(aeroporto.nomeEn)}`, `Verbindungen ab ${html(aeroporto.nomeEn)}`, `Transports depuis ${html(aeroporto.nomeEn)}`)}</a></p>`;
   corpo += `<h2>${L('Perguntas frequentes', 'Frequently asked questions', 'Häufige Fragen', 'Questions fréquentes')}</h2>${perguntas.map((q) => `<h3>${html(q.p)}</h3><p>${html(q.r)}</p>`).join('')}
-<h2>${L('Outras cidades', 'Other cities', 'Weitere Städte', 'Autres villes')}</h2><p>${CIDADES.filter((o) => o.slug !== c.slug).map((o) => `<a href="/cidade/${o.slug}">${html(o.nome)}</a>`).join(' · ')}</p>`;
+<h2>${L('Outras cidades', 'Other cities', 'Weitere Städte', 'Autres villes')}</h2><p class="localidades">${CIDADES.filter((o) => o.slug !== c.slug).sort((a, b) => distKm(c, a) - distKm(c, b)).slice(0, 14).map((o) => `<a href="/cidade/${o.slug}">${html(o.nome)}</a>`).join('')}<a href="/cidades">${L('Todas', 'All', 'Alle', 'Toutes')}</a></p>`;
   return pagina({
     titulo: L(`Autocarros e transportes ${emC}: horários e paragens | PAROU`, `Buses and public transport ${emC}: timetables and stops | PAROU`, `Busse und öffentlicher Verkehr ${emC}: Fahrpläne und Haltestellen | PAROU`, `Bus et transports publics ${emC} : horaires et arrêts | PAROU`),
     descricao: L(
@@ -2722,7 +2774,8 @@ function paginaCidades(): string {
     'Timetables for buses, metro, trains and boats in Portuguese cities, with each operator\'s stops and the next departures in real time.',
     'Fahrpläne für Busse, U-Bahnen, Züge und Fähren in portugiesischen Städten, mit den Haltestellen jedes Verkehrsunternehmens und den nächsten Abfahrten in Echtzeit.',
     'Horaires des bus, métros, trains et bateaux dans les villes du Portugal, avec les arrêts de chaque opérateur et les prochains départs en temps réel.')}</p>
-<div class="grelha">${CIDADES.map((c) => `<a href="/cidade/${c.slug}"><b>${html(c.nome)}</b><small>${L('Horários e paragens', 'Timetables and stops', 'Fahrpläne und Haltestellen', 'Horaires et arrêts')}</small></a>`).join('')}</div>`;
+<div class="grelha">${CIDADES.slice(0, N_CIDADES_PRINCIPAIS).map((c) => `<a href="/cidade/${c.slug}"><b>${html(c.nome)}</b><small>${L('Horários e paragens', 'Timetables and stops', 'Fahrpläne und Haltestellen', 'Horaires et arrêts')}</small></a>`).join('')}</div>
+<h2>${L('Mais localidades', 'More towns', 'Weitere Orte', 'Autres localités')}</h2><p class="localidades">${CIDADES.slice(N_CIDADES_PRINCIPAIS).map((c) => `<a href="/cidade/${c.slug}">${html(c.nome)}</a>`).join('')}</p>`;
   return pagina({
     titulo: L('Transportes públicos por cidade em Portugal: horários | PAROU', 'Public transport by city in Portugal: timetables | PAROU', 'Öffentlicher Verkehr nach Stadt in Portugal: Fahrpläne | PAROU', 'Transports publics par ville au Portugal : horaires | PAROU'),
     descricao: L(
@@ -2970,7 +3023,9 @@ export function registarPaginasSeo(app: Express) {
   app.get('/cidade/:c', comIdioma, pronto, (req, res) => {
     const c = CIDADES.find((x) => x.slug === req.params.c);
     if (!c) return naoEncontrado(res);
-    enviar(res, emCache(`cidade:${c.slug}`, 6 * 3600_000, () => paginaCidade(c)), 3600);
+    // Logo depois de arrancar o índice das linhas ainda não está pronto: essa versão (sem a lista de linhas) não fica guardada 6 horas
+    const comLinhas = linhasDasCidades([]) !== null;
+    enviar(res, emCache(`cidade:${c.slug}:${comLinhas ? 1 : 0}`, comLinhas ? 6 * 3600_000 : 60_000, () => paginaCidade(c)), comLinhas ? 3600 : 60);
   });
 
   app.get('/linhas/:op', comIdioma, pronto, (req, res) => {

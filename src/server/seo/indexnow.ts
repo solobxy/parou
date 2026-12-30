@@ -1,6 +1,7 @@
 // IndexNow: avisa o Bing (e DuckDuckGo, Yahoo, Ecosia, Yandex…) das páginas da PAROU para as
 // indexarem logo. Só começa quando o parou.pt já responde neste servidor (o domínio aponta cá).
-// Na primeira vez envia todas as páginas; depois, uma vez por semana, as principais.
+// Na primeira vez envia todas as páginas; depois, as novas assim que aparecem (um operador ou uma linha que entra nos dados)
+// e, uma vez por semana, as principais. O ChatGPT, que traz metade das visitas, também procura no Bing.
 import type { Express, Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -11,6 +12,7 @@ import { obterIndice } from './indice';
 const PASTA = process.env.PAROU_DATA_DIR || '/tmp/parou-dados';
 const FICH_CHAVE = path.join(PASTA, 'indexnow-chave.txt');
 const FICH_ESTADO = path.join(PASTA, 'indexnow-estado.json');
+const FICH_ENVIADOS = path.join(PASTA, 'indexnow-enviados.json');
 const HOST = 'parou.pt';
 
 function chave(): string {
@@ -52,8 +54,28 @@ async function enviar(k: string, urls: string[]): Promise<boolean> {
   return true;
 }
 
+/** Endereços que ainda não foram anunciados (páginas de operadores, linhas e paragens novos). Puro, para ser testado sozinho. */
+export function enderecosNovos(todos: string[], enviados: Iterable<string>): string[] {
+  const ja = new Set(enviados);
+  return [...new Set(todos)].filter((u) => !ja.has(u));
+}
+function lerEnviados(): string[] {
+  try { const v = JSON.parse(fs.readFileSync(FICH_ENVIADOS, 'utf8')); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+
 let dominioAtivo = false;
 let aEnviar = false;
+
+/** Anuncia o que é novo desde a última vez. Devolve true quando havia alguma coisa para enviar. */
+async function enviarNovos(k: string): Promise<boolean> {
+  const enviados = lerEnviados();
+  const novos = enderecosNovos(todosOsEnderecos(), enviados);
+  if (!novos.length) return false;
+  if (await enviar(k, novos)) {
+    try { fs.writeFileSync(`${FICH_ENVIADOS}.tmp`, JSON.stringify([...enviados, ...novos])); fs.renameSync(`${FICH_ENVIADOS}.tmp`, FICH_ENVIADOS); } catch {}
+  }
+  return true;
+}
 
 async function talvezEnviar(k: string) {
   if (!dominioAtivo || aEnviar || !obterIndice()) return;
@@ -69,6 +91,8 @@ async function talvezEnviar(k: string) {
     } else if (!e.guias) {
       // Guias para visitantes e línguas novas (22/12/2026): avisar uma vez
       if (await enviar(k, enderecosGuias())) { e.guias = agora; gravarEstado(e); }
+    } else if (await enviarNovos(k)) {
+      // Entraram páginas novas: as principais ficam para a próxima vez
     } else if (!e.principais || agora - e.principais > 7 * 24 * 3600_000) {
       const ix = obterIndice();
       const principais = [...PAGINAS_APP.map((p) => p.loc), ...ENDERECOS_GREVES, ...enderecosGuias(), ...(ix?.operadores || []).map((o) => `/linhas/${o.slug}`)];
