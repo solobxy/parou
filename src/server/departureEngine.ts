@@ -238,13 +238,13 @@ export function clearNextDeparturesCache(): void {
 registerCacheClearCallback(clearNextDeparturesCache);
 
 /**
- * O horário oficial do Metro do Porto (PDF e GTFS desde 7/9/2026) dá a mesma hora, minuto a minuto, a 74 das 84 viagens da linha A
- * e a uma viagem da F no troço comum (Senhora da Hora–Estádio do Dragão). Na estação passa um só metro a essa hora (confirmado em
- * Campanhã, 25/11/2026); o outro passa minutos depois, a uma hora que o horário não diz. Não se sabe qual dos dois está certo, por
- * isso não se mexe nas horas: marca-se a partida para a app avisar. Só metro e elétrico (route_type 0 e 1) sem tempo real, na mesma
- * paragem, ao mesmo minuto, linhas diferentes do mesmo operador e o mesmo sentido (direction_id).
+ * Duas linhas de metro com a mesma hora, na mesma paragem e no mesmo sentido: na via só cabe um de cada vez, o outro passa minutos
+ * depois, a uma hora que o horário não diz. Marca-se a partida para a app avisar. (No Metro do Porto as A e F à mesma hora são o
+ * mesmo metro e já vêm como uma só: viagensGemeas.ts.) Só metro e elétrico (route_type 0 e 1) sem tempo real, linhas diferentes do
+ * mesmo operador e a mesma via: o mesmo sentido (direction_id) e a mesma paragem a seguir. Sem a paragem seguinte, a D em Trindade
+ * (outro cais, por baixo) avisava que só passava ela ou a A.
  */
-export function marcarMesmaHora(deps: LiveDeparture[], sentidoDe?: (tripIds: string[]) => Map<string, number>): void {
+export function marcarMesmaHora(deps: LiveDeparture[], sentidoDe?: (tripIds: string[]) => Map<string, number | string>): void {
   const grupos = new Map<string, LiveDeparture[]>();
   for (const d of deps) {
     if (d.is_realtime || (d.route_type !== 0 && d.route_type !== 1)) continue;
@@ -254,10 +254,10 @@ export function marcarMesmaHora(deps: LiveDeparture[], sentidoDe?: (tripIds: str
   }
   const suspeitos = [...grupos.values()].filter((l) => new Set(l.map((d) => d.route_id)).size > 1);
   if (!suspeitos.length) return;
-  let sentido: Map<string, number>;
+  let sentido: Map<string, number | string>;
   try {
     const ids = [...new Set(suspeitos.flat().map((d) => d.trip_id))];
-    sentido = sentidoDe ? sentidoDe(ids) : sentidoDasViagens(ids);
+    sentido = sentidoDe ? sentidoDe(ids) : viaDasViagens(suspeitos.flat());
   } catch {
     return;
   }
@@ -271,12 +271,15 @@ export function marcarMesmaHora(deps: LiveDeparture[], sentidoDe?: (tripIds: str
   }
 }
 
-function sentidoDasViagens(ids: string[]): Map<string, number> {
-  const m = new Map<string, number>();
-  if (!ids.length) return m;
-  const db = getDatabase();
-  const rows = db.prepare(`SELECT trip_id, direction_id FROM trips WHERE trip_id IN (${ids.map(() => '?').join(',')})`).all(...ids) as Array<{ trip_id: string; direction_id: number | null }>;
-  for (const r of rows) if (r.direction_id !== null && r.direction_id !== undefined) m.set(String(r.trip_id), Number(r.direction_id));
+/** Por onde segue cada viagem a partir desta paragem: sentido e paragem seguinte */
+function viaDasViagens(deps: LiveDeparture[]): Map<string, string> {
+  const m = new Map<string, string>();
+  const q = getDatabase().prepare(`SELECT COALESCE(t.direction_id, 0) AS d, (SELECT y.stop_id FROM stop_times y WHERE y.trip_id = x.trip_id AND y.stop_sequence > x.stop_sequence
+    ORDER BY y.stop_sequence LIMIT 1) AS seguinte FROM stop_times x JOIN trips t ON t.trip_id = x.trip_id WHERE x.trip_id = ? AND x.stop_id = ? LIMIT 1`);
+  for (const d of deps) {
+    const r = q.get(d.trip_id, d.stop_id) as { d: number; seguinte: string | null } | undefined;
+    if (r?.seguinte) m.set(d.trip_id, `${r.d}|${r.seguinte}`);
+  }
   return m;
 }
 

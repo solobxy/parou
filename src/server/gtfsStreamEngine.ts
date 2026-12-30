@@ -702,7 +702,7 @@ export async function parseGtfsDataset(config: GtfsSourceConfig, zipPath: string
           'C': { name: 'Linha C: Estádio do Dragão ↔ ISMAI', color: '#00A651' },
           'D': { name: 'Linha D: Hospital São João ↔ Santo Ovídio', color: '#FFCB05' },
           'E': { name: 'Linha E: Estádio do Dragão ↔ Aeroporto', color: '#6F2C91' },
-          'F': { name: 'Linha F: Fânzeres ↔ Senhora da Hora', color: '#F58220' },
+          'F': { name: 'Linha F: Fânzeres ↔ Senhor de Matosinhos', color: '#F58220' },
         };
         const mdp = MDP_NAMES[shortName] || MDP_NAMES[origId];
         if (mdp) {

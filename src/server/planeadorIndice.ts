@@ -11,6 +11,7 @@
 import path from 'node:path';
 import { getDatabase, getAppState, DB_FILE } from './db/gtfsDatabase';
 import { chaveDoIndice, guardarIndice, lerIndice } from './planeadorIndiceDisco';
+import { viagensGemeas } from './viagensGemeas';
 import { NAO, type CamadaTempoReal, type RtPadrao } from './tempoRealPlaneador';
 
 const FICHEIRO_INDICE = path.join(path.dirname(DB_FILE), 'planeador.indice');
@@ -199,7 +200,10 @@ async function construir(dbAny: any): Promise<Indice> {
   await tick();
 
   // --- viagens
-  const trips = dbAny.prepare('SELECT trip_id, feed_id, route_id, service_id, trip_headsign FROM trips').all() as any[];
+  // um metro publicado como duas viagens conta uma vez (Metro do Porto, A e F): fica a que faz o caminho todo
+  const gemeas = viagensGemeas();
+  const trips = (dbAny.prepare('SELECT trip_id, feed_id, route_id, service_id, trip_headsign FROM trips').all() as any[]).filter((t) => !gemeas.inteiras.has(t.trip_id));
+  for (const t of trips) if (gemeas.destino.has(t.trip_id)) t.trip_headsign = gemeas.destino.get(t.trip_id);
   const nTrips = trips.length;
   const tripMap = new Map<string, number>();
   const tFeed: string[] = new Array(nTrips), tRoute: string[] = new Array(nTrips), tSvc: string[] = new Array(nTrips), tHs: string[] = new Array(nTrips), tId: string[] = new Array(nTrips);

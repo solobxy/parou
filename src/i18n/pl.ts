@@ -1308,6 +1308,7 @@ export const PL: Record<string, string> = {
   'Ver o destino': 'Zobacz cel',
   'Partilhado com a PAROU, transportes em tempo real.': 'Udostępniono przez PAROU, transport w czasie rzeczywistym.',
   'Posição': 'Pozycja',
+  'Muitos destes metros vêm de Fânzeres (linha F) e seguem até Senhor de Matosinhos: é o mesmo metro. Nas paragens aparecem como F.': 'Wiele z tych pociągów jedzie z Fânzeres (linia F) i dalej do Senhor de Matosinhos: to ten sam pociąg. Na przystankach są oznaczone jako F.',
   'Mesma hora que a {l} no horário oficial; só passa um dos dois': 'Ta sama godzina co {l} w oficjalnym rozkładzie; przejeżdża tylko jeden z nich',
   'Agora': 'Teraz',
   'A partir das': 'Od',

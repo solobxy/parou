@@ -393,6 +393,11 @@ export const LineDetailModal: React.FC<LineDetailModalProps> = ({
                   </div>
                 )}
               </div>
+              {lineId === 'metro_porto:A' && (
+                <p className="mt-3 text-[13px] leading-snug text-[#5C5C5C]" data-teste="linha-a-e-f">
+                  {t('Muitos destes metros vêm de Fânzeres (linha F) e seguem até Senhor de Matosinhos: é o mesmo metro. Nas paragens aparecem como F.')}
+                </p>
+              )}
               <FonteOperador ids={[line?.feed_id, line?.operator_id]} className="mt-3" />
               {/* Página pública da linha: horário completo de dias úteis, sábados e domingos */}
               <a

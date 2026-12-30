@@ -5,6 +5,7 @@ import { FeedItem, FetchLogItem, FeedStatus } from '../../types/coverage';
 import { SEED_FEEDS } from '../gtfsSeedRegistry';
 import { vigiarConsultasLentas } from './consultasLentas';
 import { idSemPrefixo, SQL_ROTA_DO_HORARIO } from '../horarioFeed';
+import { semGemeas } from '../viagensGemeas';
 
 vigiarConsultasLentas();
 
@@ -1625,7 +1626,7 @@ export function queryDeparturesForStop(
     // Sem isto, algumas versões do SQLite começavam pelas viagens do serviço e cada
     // consulta demorava ~0,6 s (36 s para o "Perto" em Lisboa, com o servidor bloqueado).
 
-    return db.prepare(query).all(
+    return semGemeas(db.prepare(query).all(
       stopId,
       stopId,
       rawStopId,
@@ -1633,7 +1634,7 @@ export function queryDeparturesForStop(
       maxSecs,
       feedId,
       ...activeServiceIds
-    ) as unknown as RawDepartureRow[];
+    ) as unknown as RawDepartureRow[]);
   } catch (err: any) {
     if (err?.message?.includes('malformed')) reloadDatabaseConnection();
     return [];
@@ -1690,7 +1691,7 @@ export function queryNextByLineForStop(
       ORDER BY departure_secs ASC
       LIMIT 200
     `;
-    return db.prepare(query).all(
+    return semGemeas(db.prepare(query).all(
       stopId,
       stopId,
       rawStopId,
@@ -1698,7 +1699,7 @@ export function queryNextByLineForStop(
       maxSecs,
       feedId,
       ...activeServiceIds
-    ) as unknown as RawDepartureRow[];
+    ) as unknown as RawDepartureRow[]);
   } catch (err: any) {
     if (err?.message?.includes('malformed')) reloadDatabaseConnection();
     return [];
@@ -1752,7 +1753,7 @@ export function queryLastByLineForStop(
       ORDER BY departure_secs ASC
       LIMIT 200
     `;
-    return db.prepare(query).all(stopId, stopId, rawStopId, feedId, ...activeServiceIds) as unknown as RawDepartureRow[];
+    return semGemeas(db.prepare(query).all(stopId, stopId, rawStopId, feedId, ...activeServiceIds) as unknown as RawDepartureRow[]);
   } catch (err: any) {
     if (err?.message?.includes('malformed')) reloadDatabaseConnection();
     return [];

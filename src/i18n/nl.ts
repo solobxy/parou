@@ -1308,6 +1308,7 @@ export const NL: Record<string, string> = {
   'Ver o destino': 'Bestemming bekijken',
   'Partilhado com a PAROU, transportes em tempo real.': 'Gedeeld met PAROU, openbaar vervoer in realtime.',
   'Posição': 'Locatie',
+  'Muitos destes metros vêm de Fânzeres (linha F) e seguem até Senhor de Matosinhos: é o mesmo metro. Nas paragens aparecem como F.': 'Veel van deze metro’s komen uit Fânzeres (lijn F) en rijden door naar Senhor de Matosinhos: het is dezelfde metro. Bij de haltes staan ze als F.',
   'Mesma hora que a {l} no horário oficial; só passa um dos dois': 'Zelfde tijd als {l} in de officiële dienstregeling; er rijdt maar één van de twee',
   'Agora': 'Nu',
   'A partir das': 'Vanaf',
