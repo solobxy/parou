@@ -167,3 +167,21 @@ test('a mais de uma semana, o dia da greve tem de estar escrito na notícia', ()
   assert.deepEqual(dias('Greve na CP nos dias 17 e 18 de janeiro'), ['2027-01-17']);
   assert.deepEqual(dias('Greve na CP de 5 a 9 de janeiro'), ['2027-01-05']);
 });
+
+test('Metro de Lisboa: as estações abertas ficam até à hora do aviso (passou das 2h00 para as 3h00 na véspera)', () => {
+  const texto = 'ATUALIZAÇÃO | NOITE DE PASSAGEM DE ANO. Na noite de passagem de ano, o Metro vai funcionar até às 03h00 de dia 1 de janeiro. O serviço de transporte será prolongado por mais uma hora. O Metro de Lisboa informa que, devido à greve convocada para o dia 31 de dezembro (quinta-feira), prevê-se a interrupção do serviço. Assim, o Metro estará encerrado entre as 06h30 e as 19h00 do dia 31 de dezembro. A partir das 19h00, de dia 31 de dezembro, e até às 02h00, de dia 1 de janeiro, está prevista a circulação de comboios nas quatro linhas, em regime de serviço reduzido.';
+  const ler = (t: string) => avisoGreveOficial({ operador: 'Metro de Lisboa', regiao: 'AML', municipios: ['Lisboa'], titulo: 'Serviço mínimos | Greve | 31 de dezembro', texto: t, publicada: '2026-12-29T10:00:00.000Z', url: 'https://www.metrolisboa.pt/2026/12/29/servico-minimos-greve-31-de-dezembro/', fonte: 'x' }, new Date('2026-12-30T20:00:00Z')) as any;
+  const a = completarDaImagem(ler(texto));
+  assert.equal(a.end_datetime, '2027-01-01T03:00:00.000Z');
+  assert.equal(a.so_nestas_estacoes!.ate, '2027-01-01T03:00:00.000Z');
+  assert.match(a.descrição, /^Estações abertas das 19h00 às 3h00: Linha Azul/);
+  // um aviso guardado com a hora antiga fica com a nova, sem repetir a frase
+  const velho = { ...a, end_datetime: '2027-01-01T02:00:00.000Z' };
+  completarDaImagem(velho); assert.match(velho.descrição, /^Estações abertas das 19h00 às 2h00/);
+  velho.end_datetime = a.end_datetime; completarDaImagem(velho);
+  assert.equal(velho.descrição, a.descrição);
+  const g = grevesDosAvisos([a], Date.parse('2026-12-30T20:00:00Z'));
+  const troco = (...estacoes: string[]) => ({ linha: 'Verde', estacoes });
+  assert.equal(greveDoTroco('metro_lisboa', Date.parse('2027-01-01T02:30:00Z'), g, troco('Rossio', 'Alameda') as any)?.reduzido, true);
+  assert.equal(greveDoTroco('metro_lisboa', Date.parse('2027-01-01T02:30:00Z'), g, troco('Rossio', 'Arroios') as any)?.semServico, true);
+});

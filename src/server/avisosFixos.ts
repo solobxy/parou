@@ -108,7 +108,11 @@ const ESTACOES_ABERTAS_ML = {
 export function completarDaImagem(a: CentralAlert): CentralAlert {
   if (a.tipo !== 'greve' || !/metrolisboa\.pt\/2026\/12\/29\/servico-minimos-greve-31-de-dezembro/.test(String(a.source_url || ''))) return a;
   const lista = Object.entries(ESTACOES_ABERTAS_ML).map(([l, e]) => `Linha ${l}: ${e.join(', ').replace(/ \/ /g, '-')}`).join('. ');
-  a.so_nestas_estacoes = { de: '2026-12-31T19:00:00.000Z', ate: '2027-01-01T02:00:00.000Z', estacoes: [...new Set(Object.values(ESTACOES_ABERTAS_ML).flat())] };
-  if (!a.descrição.startsWith('Estações abertas')) a.descrição = `Estações abertas das 19h00 às 2h00: ${lista}. Todas as outras estão fechadas. ${a.descrição}`;
+  // a hora a que fecham vem do próprio aviso: a 30/12/2026, às 19h30, o Metro passou das 2h00 para as 3h00 e a app continuava a dizer 2h00
+  const fim = Date.parse(String(a.end_datetime || ''));
+  const ate = fim > Date.parse('2027-01-01T00:00:00.000Z') && fim <= Date.parse('2027-01-01T06:00:00.000Z') ? new Date(fim).toISOString() : '2027-01-01T02:00:00.000Z';
+  a.so_nestas_estacoes = { de: '2026-12-31T19:00:00.000Z', ate, estacoes: [...new Set(Object.values(ESTACOES_ABERTAS_ML).flat())] };
+  const frase = `Estações abertas das 19h00 às ${Number(ate.slice(11, 13))}h${ate.slice(14, 16)}: ${lista}. Todas as outras estão fechadas. `;
+  a.descrição = frase + a.descrição.replace(/^Estações abertas das 19h00 às \d{1,2}h\d{2}: .*? Todas as outras estão fechadas\. /s, '');
   return a;
 }
