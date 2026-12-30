@@ -351,9 +351,11 @@ export class DepartureEngine {
     stopParam: UnifiedStop | string,
     nowInput: Date | string = new Date(),
     maxResults = 15,
-    opcoes: { umaPorLinha?: boolean } = {}
+    /** `prazoDireto`: quanto se espera pelos dados em direto; passado isso vai o horário e o direto entra na atualização seguinte */
+    opcoes: { umaPorLinha?: boolean; prazoDireto?: number } = {}
   ): Promise<DepartureResult> {
     const umaPorLinha = Boolean(opcoes.umaPorLinha);
+    const prazoDireto = opcoes.prazoDireto ?? 8000;
     const stopIdKey = typeof stopParam === 'string' ? stopParam : stopParam?.id;
     // Hora escolhida (não «agora»): a memória leva a hora (antes «às 22:00» e «agora» partilhavam a mesma entrada) e, longe
     // de agora, não se juntam dados em direto (o tempo real é das viagens de hoje, à hora de agora)
@@ -566,10 +568,10 @@ export class DepartureEngine {
     const cmMemberStops = stop.member_stop_ids.filter((id) => id.startsWith('cm:') || stop!.feed_ids.includes('carris_metropolitana'));
     let cmDirectDepartures: LiveDeparture[] = [];
     if (cmMemberStops.length > 0 && !longeDeAgora) {
-      for (const cmId of cmMemberStops) {
-        const directList = await comPrazo(RealtimeEngine.getCarrisMetropolitanaDirectDepartures(cmId, nowEpochSecs, stop.name), 8000, []);
-        cmDirectDepartures.push(...directList);
-      }
+      const nomeParagem = stop.name;
+      const listas = await Promise.all(cmMemberStops.map((cmId) =>
+        comPrazo(RealtimeEngine.getCarrisMetropolitanaDirectDepartures(cmId, nowEpochSecs, nomeParagem), prazoDireto, [])));
+      for (const directList of listas) cmDirectDepartures.push(...directList);
     }
 
     // Direct UNIR integration: only `unir:*` member ids, never an STCP primary id on a merged pole
@@ -578,7 +580,7 @@ export class DepartureEngine {
     if (uniqueUnirCodes.length > 0 && !longeDeAgora) {
       const listasUnir = await Promise.all(uniqueUnirCodes.map(async (unirCode) => ({
         unirCode,
-        directList: await comPrazo(getUnirStopDepartures(unirCode), 5000, []),
+        directList: await comPrazo(getUnirStopDepartures(unirCode), Math.min(5000, prazoDireto), []),
       })));
       for (const { unirCode, directList } of listasUnir) {
         unirDirectDepartures.push(
@@ -688,7 +690,7 @@ export class DepartureEngine {
     if (!longeDeAgora) {
       const merged = await comPrazo<{ ok: boolean; partidas: typeof initialDepartures }>(
         RealtimeEngine.mergeRealtimeData(initialDepartures, stop, nowEpochSecs).then((partidas) => ({ ok: true, partidas })),
-        8000,
+        prazoDireto,
         { ok: false, partidas: initialDepartures }
       );
       enrichedDepartures = merged.partidas;
@@ -809,7 +811,7 @@ export class DepartureEngine {
       nextDeparturesCache.set(cacheKey, {
         data: result,
         // Com dados em direto guarda-se pouco tempo: as esperas somam-se (operador + aqui + telemóvel)
-        expiresAt: Date.now() + (pedeTempoReal(stop) ? 8_000 : 30_000),
+        expiresAt: Date.now() + (tempoRealFalhou ? 2_000 : pedeTempoReal(stop) ? 8_000 : 30_000),
       });
       podarMapa(nextDeparturesCache, 3000);
     }

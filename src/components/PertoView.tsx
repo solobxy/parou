@@ -855,6 +855,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
   useEffect(() => { ultimoFiltro = activeFilterTab; }, [activeFilterTab]);
 
   const repetirPedidoRef = useRef<boolean>(false);
+  const primeiraFalhouRef = useRef<boolean>(false);
   const loadNearbyData = useCallback(async () => {
     // Sem posição não há "perto": a página mostra o convite para ativar a localização
     if (!coordsRef.current) {
@@ -881,6 +882,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
       } else {
         setIsDbLoading(false);
         setFalhouCarregar(false);
+        primeiraFalhouRef.current = false;
         retryAttemptRef.current = 0;
         if (data.stops) {
           lastNearbyStops = data.stops;
@@ -912,7 +914,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
       }
     } catch (err) {
       console.warn('[PertoView] Erro ao carregar paragens:', err);
-      if (lastNearbyStops.length === 0) setFalhouCarregar(true);
+      if (lastNearbyStops.length === 0) { setFalhouCarregar(true); primeiraFalhouRef.current = true; }
     } finally {
       setIsLoadingNearby(false);
       isFetchingNearbyRef.current = false;
@@ -950,7 +952,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
     const scheduleNext = () => {
       const RETRY_DELAYS = [5000, 10000, 20000];
-      const delay = isDbLoading 
+      // Sem nada no ecrã (servidor a reiniciar, rede que falhou) tenta-se outra vez depressa, não só daqui a 20 s
+      const delay = isDbLoading || primeiraFalhouRef.current
         ? RETRY_DELAYS[Math.min(retryAttemptRef.current++, RETRY_DELAYS.length - 1)]
         : 20000;
       timer = setTimeout(async () => {

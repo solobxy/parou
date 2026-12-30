@@ -1380,7 +1380,7 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
       Promise.all(
         topStops.map(async (stop) => {
           try {
-            return aplicarPartidas(stop, await DepartureEngine.nextDepartures(stop, now, 5));
+            return aplicarPartidas(stop, await DepartureEngine.nextDepartures(stop, now, 5, { prazoDireto: 3000 }));
           } catch {
             return semPartidas(stop);
           }
@@ -1395,7 +1395,9 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
           }
         })
       ),
-      comPrazo(RealtimeEngine.getLiveVehicles(), 1500, []),
+      // Os veículos do mapa vêm de /api/transit/veiculos: aqui só vão os que já estão em memória (esperar por eles atrasava o Perto
+      // 0,5 a 1,5 s em todas as terras, mesmo onde não há veículos em direto)
+      Promise.resolve(RealtimeEngine.veiculosEmMemoria()),
       comPrazo(getCentralAlerts(), 1500, []),
     ]);
 

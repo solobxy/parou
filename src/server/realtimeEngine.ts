@@ -156,7 +156,8 @@ export function fonteSemPrender<T>(chave: string, ler: () => Promise<T>, vazio: 
   return comPrazoVeiculos(pedido, espera, reserva);
 }
 const arrivalsCache = new Map<string, CacheEntry<any[]> & { ok: boolean }>();
-const metroStatusCache: { data: any; timestamp: number } = { data: null, timestamp: 0 };
+const metroStatusCache: { data: any; timestamp: number; lido: number } = { data: null, timestamp: 0, lido: 0 };
+let metroStatusEmCurso: Promise<Record<string, string>> | null = null;
 
 // TTLs in Milliseconds strictly according to Rule 4
 const VEHICLES_CACHE_TTL_MS = 6 * 1000; // 6 s: quanto mais fresca a posição, mais exato o mapa (os operadores só mudam de 15 em 15 s)
@@ -250,6 +251,7 @@ export class RealtimeEngine {
     primeiraParagemCache.clear();
     metroStatusCache.data = null;
     metroStatusCache.timestamp = 0;
+    metroStatusCache.lido = 0;
   }
   /**
    * 1. Fetch live vehicles (Carris Metropolitana, etc.)
@@ -654,34 +656,31 @@ export class RealtimeEngine {
   /**
    * 3. Fetch Metro de Lisboa Line Status
    */
+  /**
+   * Estado das linhas do Metro de Lisboa. O site do Metro às vezes demora 10 s a responder (30/12/2026) e todas as paragens do país
+   * ficavam à espera dele: agora devolve-se logo o último estado conhecido e a leitura nova faz-se por trás.
+   */
   public static async getMetroLisboaStatus(): Promise<Record<string, string>> {
     const now = Date.now();
-    if (metroStatusCache.data && now - metroStatusCache.timestamp < ALERTS_CACHE_TTL_MS) {
-      return metroStatusCache.data;
+    if (metroStatusCache.data && now - metroStatusCache.timestamp < ALERTS_CACHE_TTL_MS) return metroStatusCache.data;
+    if (!metroStatusEmCurso) {
+      metroStatusEmCurso = (async () => {
+        try {
+          const res = await fetch('https://app.metrolisboa.pt/status/getLinhas.php', { headers: { 'User-Agent': 'PAROU.PT/2.0' }, signal: AbortSignal.timeout(12_000) });
+          if (res.ok) {
+            metroStatusCache.data = (await res.json())?.resposta || {};
+            metroStatusCache.lido = Date.now();
+          }
+        } catch { /* fica o último estado conhecido */ }
+        metroStatusCache.data = metroStatusCache.data || {};
+        // um estado com mais de 15 min já não se afirma
+        if (Date.now() - metroStatusCache.lido > 15 * 60_000) metroStatusCache.data = {};
+        metroStatusCache.timestamp = Date.now();
+        return metroStatusCache.data as Record<string, string>;
+      })().finally(() => { metroStatusEmCurso = null; });
     }
-
-    try {
-      const res = await fetch('https://app.metrolisboa.pt/status/getLinhas.php', {
-        headers: { 'User-Agent': 'PAROU.PT/2.0' },
-        signal: AbortSignal.timeout(5000),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        const resp = json?.resposta || {};
-        metroStatusCache.data = resp;
-        metroStatusCache.timestamp = now;
-        return resp;
-      }
-      const fallback = metroStatusCache.data || {};
-      metroStatusCache.data = fallback;
-      metroStatusCache.timestamp = now;
-      return fallback;
-    } catch {
-      const fallback = metroStatusCache.data || {};
-      metroStatusCache.data = fallback;
-      metroStatusCache.timestamp = now;
-      return fallback;
-    }
+    if (metroStatusCache.data) return metroStatusCache.data;
+    return comPrazoVeiculos(metroStatusEmCurso, 1500, {});
   }
 
   /**
@@ -858,7 +857,7 @@ export class RealtimeEngine {
     const result: LiveDeparture[] = [];
 
     // Metro de Lisboa real-time state check
-    const metroStatus = await this.getMetroLisboaStatus();
+    const metroStatus: Record<string, string> = departures.some((d) => d.feed_id === 'metro_lisboa') ? await this.getMetroLisboaStatus() : {};
 
     // STCP em tempo real: cada chegada com GPS substitui a partida programada da mesma linha
     // mais próxima (até 6 min); as que não têm correspondência entram como partidas novas.
