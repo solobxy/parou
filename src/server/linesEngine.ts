@@ -5,6 +5,7 @@ import { getDatabase, getAllFeeds, getFeedCalendarBounds, registerCacheClearCall
 import { getStcpLiveVehicles } from './portoOpenDataService';
 import { DateTime } from 'luxon';
 import { horarioPreenchido } from './avisoHorario';
+import { corrigirChegadasCm } from './tempoRealPlaneador';
 import { getActiveServices, isServiceActive, filtroServicosHoje, getFeedTimezone, zonaDoPonto } from './dadosProntos';
 import { RealtimeEngine } from './realtimeEngine';
 import { podarMapa } from './cacheLimitada';
@@ -1672,6 +1673,7 @@ export class LinesEngine {
         });
         if (arrRes.ok) {
           const arrData = await arrRes.json();
+          if (Array.isArray(arrData)) await corrigirChegadasCm(arrData);
           if (Array.isArray(arrData)) {
             // Sort arrivals by estimated or scheduled arrival
             // Todas as passagens: com autocarro localizado (hora estimada, «Tempo Real») e só com a hora do horário

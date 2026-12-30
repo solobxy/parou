@@ -1,5 +1,6 @@
 /**
- * Uma partida do horário contra o que o operador diz em direto (UNIR e STCP), para as listas de partidas.
+ * Uma partida do horário contra o que o operador diz em direto (UNIR, STCP, MobiCascais, SIGA, CAM, Horários do Funchal e
+ * Flaviamobil), para as listas de partidas.
  *
  * Porquê (avaliação de 1 estrela de 30/12/2026, motivo «Horários», depois de abrir 20 paragens da UNIR e 16 da STCP):
  *  - a UNIR tinha previsões em direto no cálculo de percursos e no mapa, mas não nas paragens: 0 de 76 partidas. Na estrada, 56% dos
@@ -11,6 +12,7 @@ import type { ViagemTub } from './tubTempoReal';
 /** Um autocarro não anda 10 min adiantado nem 3 h atrasado: é o veículo posto na viagem errada */
 const ADIANTO_MAXIMO_S = 10 * 60;
 const ATRASO_MAXIMO_S = 3 * 3600;
+const OUTRO_HORARIO_S = 10 * 60;
 /**
  * Depois da hora de saída da origem, espera-se isto antes de dizer que o autocarro não dá sinal. Medido na STCP a 30/12/2026:
  * das marcadas ao fim de 6 min, 85% nunca apareceram (73% com 4 min, 59% com 2 min).
@@ -46,6 +48,9 @@ export function estadoNaParagem(v: ViagemTub, seq: number, marcada: number): Est
   if (naParagem.saltada) return { tipo: 'suprimida' };
   const prevista = hora(naParagem);
   if (!prevista) return null;
+  // A hora marcada que o operador tem para esta paragem não é a nossa: a viagem ou a ordem das paragens não é a mesma
+  const doOperador = naParagem.atrasoChegada ?? naParagem.atrasoPartida ?? naParagem.atraso;
+  if (doOperador !== undefined && Math.abs(prevista - doOperador - marcada) > OUTRO_HORARIO_S) return null;
   const epoch = Math.max(prevista, anterior);
   const atrasoS = epoch - marcada;
   if (atrasoS < -ADIANTO_MAXIMO_S || atrasoS > ATRASO_MAXIMO_S) return null;

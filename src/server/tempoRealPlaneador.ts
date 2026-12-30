@@ -13,6 +13,7 @@
 // entrar, sair e fazer transbordos, deixa de propor viagens suprimidas e não entra em paragens por onde o veículo já passou
 // ou que vai saltar. Nada se inventa: sem previsão recente (menos de 3 min) fica o horário.
 // =====================================================================================
+import { chaveDaViagemTml, correcaoNaParagem, corrigirPrevisoes, FEEDS_OUTROS_TML, RAMPA_UNIR, repartirPorOperador } from './previsaoTml';
 import { atrasosDoComboio, atrasosDosComboios, atualizarComboios, limparComboios, versaoComboios } from './cpPlaneador';
 import { numeroComboioCp } from './cpAtrasos';
 import { DateTime } from 'luxon';
@@ -25,6 +26,8 @@ import { comPosicao, redeStcp, type RedeStcp } from './stcpViagens';
 export const URL_PREVISOES_CM = 'https://go.tmlmobilidade.pt/hub/api/v1/LA3SO/eta/gtfs.pb';
 /** Previsões em GTFS-Realtime da UNIR (TMP, na mesma plataforma; sem chave) */
 export const URL_PREVISOES_UNIR = 'https://go.tmlmobilidade.pt/hub/api/v1/53JAZ/eta/gtfs.pb';
+/** O mesmo, com todos os operadores da plataforma: MobiCascais, SIGA, CAM, Horários do Funchal e Flaviamobil (só se pede quando faz falta) */
+export const URL_PREVISOES_TODOS = 'https://go.tmlmobilidade.pt/hub/api/v1/Y4FLB/eta/gtfs.pb';
 
 /** Valor de atraso que quer dizer "não se pode usar esta paragem nesta viagem" (já passou, vai saltar ou foi suprimida) */
 export const NAO = 0x40000000;
@@ -62,7 +65,7 @@ async function pedirTml(f: FonteTml): Promise<void> {
     if (corpo.byteLength > MAX_BYTES) throw new Error('ficheiro grande demais');
     const hora = lerHoraDoFicheiro(corpo);
     const viagens = new Map<string, ViagemTub>();
-    for (const v of lerViagensTub(corpo, hora)) viagens.set(v.tripId, v);
+    for (const v of lerViagensTub(corpo, hora)) { corrigirPrevisoes(v, hora, f.feed === 'unirh' ? RAMPA_UNIR : undefined); viagens.set(v.tripId, v); }
     f.dados = { prefixo: f.prefixo, feed: f.feed, viagens, hora, quando: Date.now() };
     versao++;
     f.falhou = false;
@@ -76,6 +79,81 @@ async function pedirTml(f: FonteTml): Promise<void> {
 }
 
 const idade = (f: { hora: number; quando: number }) => Math.max((Date.now() - f.quando) / 1000, f.hora ? Date.now() / 1000 - f.hora : 0);
+
+/** Os outros operadores da plataforma, repartidos (previsaoTml.ts). Um pedido partilhado, no máximo de 20 em 20 s. */
+const outros: { hora: number; quando: number; porFeed: Map<string, Map<string, ViagemTub>>; emCurso: Promise<void> | null; ultimoPedido: number; falhou: boolean; ultimoAviso: number } =
+  { hora: 0, quando: 0, porFeed: new Map(), emCurso: null, ultimoPedido: 0, falhou: false, ultimoAviso: 0 };
+async function pedirOutros(): Promise<void> {
+  outros.ultimoPedido = Date.now();
+  try {
+    const res = await fetch(URL_PREVISOES_TODOS, { headers: { 'User-Agent': 'PAROU.PT/2.0 (+https://parou.pt)' }, signal: AbortSignal.timeout(2 * TIMEOUT_MS) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const corpo = new Uint8Array(await res.arrayBuffer());
+    if (corpo.byteLength > MAX_BYTES) throw new Error('ficheiro grande demais');
+    const hora = lerHoraDoFicheiro(corpo);
+    Object.assign(outros, { porFeed: repartirPorOperador(lerViagensTub(corpo, hora), hora), hora, quando: Date.now(), falhou: false });
+    versao++;
+  } catch (e: any) {
+    outros.falhou = true;
+    if (Date.now() - outros.ultimoAviso > 10 * 60 * 1000) {
+      outros.ultimoAviso = Date.now();
+      console.warn(`[Previsões] ficheiro dos outros operadores: não consegui ler (${e?.message || e}); uso o horário.`);
+    }
+  }
+}
+const outrosRecentes = () => outros.quando > 0 && idade(outros) <= IDADE_MAXIMA_S;
+
+/** Previsões de um operador da plataforma GO (UNIR incluída), pelo código da viagem na base (chaveDaViagemTml). null = sem previsões */
+export async function viagensTml(feed: string, maxEsperaMs = 1500): Promise<{ viagens: Map<string, ViagemTub>; hora: number } | null> {
+  if (feed === 'unir' || feed === 'unirh') return viagensUnir(maxEsperaMs);
+  if (!FEEDS_OUTROS_TML.has(feed)) return null;
+  const agora = Date.now();
+  if (agora - outros.quando >= TTL_MS && !outros.emCurso && agora - outros.ultimoPedido >= (outros.falhou ? ESPERA_APOS_FALHA_MS : TTL_MS)) {
+    outros.emCurso = pedirOutros().finally(() => { outros.emCurso = null; });
+  }
+  if (outros.emCurso && !(outros.quando && idade(outros) < 60)) {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([outros.emCurso, new Promise<void>((r) => { t = setTimeout(r, maxEsperaMs); })]);
+    if (t) clearTimeout(t);
+  }
+  const viagens = outros.porFeed.get(feed);
+  return viagens && outrosRecentes() ? { viagens, hora: outros.hora } : null;
+}
+
+/** A viagem da Carris Metropolitana nas previsões já lidas (para corrigir as horas da API das paragens). Pede o ficheiro se for velho. */
+export async function viagensCm(maxEsperaMs = 1500): Promise<Map<string, ViagemTub> | null> {
+  const f = fontesTml[0];
+  const agora = Date.now();
+  if ((!f.dados || agora - f.dados.quando >= TTL_MS) && !f.emCurso && agora - f.ultimoPedido >= (f.falhou ? ESPERA_APOS_FALHA_MS : TTL_MS)) {
+    f.emCurso = pedirTml(f).finally(() => { f.emCurso = null; });
+  }
+  if (f.emCurso && !(f.dados && idade(f.dados) < 60)) {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([f.emCurso, new Promise<void>((r) => { t = setTimeout(r, maxEsperaMs); })]);
+    if (t) clearTimeout(t);
+  }
+  return f.dados && idade(f.dados) <= IDADE_MAXIMA_S ? f.dados.viagens : null;
+}
+
+/** «14:05:30» + segundos (depois da meia-noite a CM escreve 24:10:00) */
+function somarAHora(hora: string, s: number): string {
+  const [h, m, seg] = hora.split(':').map(Number);
+  const t = (h || 0) * 3600 + (m || 0) * 60 + (seg || 0) + s;
+  return [Math.floor(t / 3600), Math.floor((t % 3600) / 60), t % 60].map((x) => String(x).padStart(2, '0')).join(':');
+}
+
+/** As horas previstas da API da CM vêm cedo demais para os autocarros que ainda estão longe: soma-se o que falta (previsaoTml.ts) */
+export async function corrigirChegadasCm(chegadas: any[], ler: () => Promise<Map<string, ViagemTub> | null> = () => viagensCm(1200)): Promise<void> {
+  if (!chegadas.some((a) => a?.estimated_arrival_unix && a.trip_id)) return;
+  const viagens = await ler().catch(() => null);
+  if (!viagens) return;
+  for (const a of chegadas) {
+    const mais = a?.estimated_arrival_unix && a.trip_id ? correcaoNaParagem(viagens.get(String(a.trip_id)), Number(a.stop_sequence)) : 0;
+    if (!mais) continue;
+    a.estimated_arrival_unix += mais;
+    if (/^\d{1,2}:\d{2}/.test(String(a.estimated_arrival || ''))) a.estimated_arrival = somarAHora(a.estimated_arrival, mais);
+  }
+}
 
 /**
  * Previsões da UNIR (a mesma leitura do cálculo de percursos), para as listas de partidas. null = sem previsões recentes.
@@ -102,7 +180,7 @@ let stcpDe: RedeStcp | null = null;
  * Atualiza as previsões e espera por elas até `maxEsperaMs` (só se não houver nenhumas de há menos de 1 min: aí usa-se o
  * que há e atualiza-se por trás). Chamar no início de cada planeamento.
  */
-export async function atualizarTempoReal(maxEsperaMs = 800, estacoesCp: string[] = []): Promise<void> {
+export async function atualizarTempoReal(maxEsperaMs = 800, estacoesCp: string[] = [], comOutros = false): Promise<void> {
   const agora = Date.now();
   const recente = (f: Fonte | null) => !!f && idade(f) < 60;
   const espera: Promise<unknown>[] = [];
@@ -126,6 +204,7 @@ export async function atualizarTempoReal(maxEsperaMs = 800, estacoesCp: string[]
     versao++;
   }).catch(() => undefined));
   if (estacoesCp.length) espera.push(atualizarComboios(estacoesCp));
+  if (comOutros) espera.push(viagensTml('horarios_funchal', maxEsperaMs));
   let t: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([Promise.all(espera), new Promise<void>((r) => { t = setTimeout(r, maxEsperaMs); })]);
   if (t) clearTimeout(t);
@@ -147,17 +226,22 @@ export type CamadaTempoReal = Map<number, RtPadrao>;
 
 const camadas = new Map<string, CamadaTempoReal>();
 let camadasDe: Indice | null = null;
-let viagemDe: { ix: Indice; mapa: Map<string, number> } | null = null;
+let viagemDe: { ix: Indice; mapa: Map<string, number[]> } | null = null;
 
 registerCacheClearCallback(() => { camadas.clear(); viagemDe = null; camadasDe = null; comboiosDe = null; camadaCp = null; });
 
-/** Código de viagem -> padrão * 2^20 + posição (só dos feeds com previsões) */
-function viagensDoIndice(ix: Indice): Map<string, number> {
+/** Código de viagem -> padrão * 2^20 + posição (só dos feeds com previsões; no Funchal o mesmo código serve vários calendários e o motor só usa o do dia) */
+function viagensDoIndice(ix: Indice): Map<string, number[]> {
   if (viagemDe && viagemDe.ix === ix) return viagemDe.mapa;
-  const mapa = new Map<string, number>();
+  const mapa = new Map<string, number[]>();
   ix.padroes.forEach((pd, p) => {
-    if (pd.freq || (pd.feed !== 'cmh' && pd.feed !== 'unirh' && pd.feed !== 'tub_braga' && pd.feed !== 'stcp')) return;
-    for (let t = 0; t < pd.nT; t++) mapa.set(pd.tripId[t], p * 1048576 + t);
+    const outro = FEEDS_OUTROS_TML.has(pd.feed);
+    if (pd.freq || (!outro && pd.feed !== 'cmh' && pd.feed !== 'unirh' && pd.feed !== 'tub_braga' && pd.feed !== 'stcp')) return;
+    for (let t = 0; t < pd.nT; t++) {
+      const chave = outro ? `${pd.feed}:${chaveDaViagemTml(pd.feed, pd.tripId[t])}` : pd.tripId[t];
+      const l = mapa.get(chave);
+      if (l) l.push(p * 1048576 + t); else mapa.set(chave, [p * 1048576 + t]);
+    }
   });
   viagemDe = { ix, mapa };
   return mapa;
@@ -213,7 +297,8 @@ export function camadaTempoReal(ix: Indice, diaServico: string): CamadaTempoReal
 let camadaCp: { ix: Indice; versao: number; base: CamadaTempoReal | undefined; junta: CamadaTempoReal | undefined; quando: number } | null = null;
 
 function camadaDosFicheiros(ix: Indice, diaServico: string): CamadaTempoReal | undefined {
-  const fontes = [...fontesTml.map((f) => f.dados), tub, stcp].filter((f): f is Fonte => !!f && idade(f) <= IDADE_MAXIMA_S);
+  const deOutros: Fonte[] = outrosRecentes() ? [...outros.porFeed].map(([feed, viagens]) => ({ prefixo: `${feed}:`, feed, viagens, hora: outros.hora, quando: outros.quando })) : [];
+  const fontes = [...fontesTml.map((f) => f.dados), tub, stcp, ...deOutros].filter((f): f is Fonte => !!f && idade(f) <= IDADE_MAXIMA_S);
   if (!fontes.length) return undefined;
   if (camadasDe !== ix) { camadas.clear(); camadasDe = ix; }
   const chave = `${diaServico}|${versao}|${fontes.map((f) => f.feed).join(',')}`;
@@ -225,20 +310,21 @@ function camadaDosFicheiros(ix: Indice, diaServico: string): CamadaTempoReal | u
   const porViagem = viagensDoIndice(ix);
   const camada: CamadaTempoReal = new Map();
   for (const f of fontes) {
-    for (const v of f.viagens.values()) {
+    const outro = FEEDS_OUTROS_TML.has(f.feed);
+    for (const [codigo, v] of f.viagens) {
       if (v.dia && v.dia !== diaServico) continue;
-      const cod = porViagem.get(f.prefixo + v.tripId);
-      if (cod === undefined) continue;
-      const p = Math.floor(cod / 1048576), t = cod % 1048576;
-      const atrasos = atrasosDaViagem(ix, p, t, v, m0, f.prefixo);
-      if (!atrasos) continue;
-      let rp = camada.get(p);
-      if (!rp) { rp = { viagens: new Map(), maxAtraso: 0, maxAdianto: 0 }; camada.set(p, rp); }
-      rp.viagens.set(t, atrasos);
-      for (const d of atrasos) {
-        if (d === NAO) continue;
-        if (d > rp.maxAtraso) rp.maxAtraso = d;
-        if (-d > rp.maxAdianto) rp.maxAdianto = -d;
+      for (const cod of porViagem.get(f.prefixo + (outro ? codigo : v.tripId)) || []) {
+        const p = Math.floor(cod / 1048576), t = cod % 1048576;
+        const atrasos = atrasosDaViagem(ix, p, t, v, m0, f.prefixo);
+        if (!atrasos) continue;
+        let rp = camada.get(p);
+        if (!rp) { rp = { viagens: new Map(), maxAtraso: 0, maxAdianto: 0 }; camada.set(p, rp); }
+        rp.viagens.set(t, atrasos);
+        for (const d of atrasos) {
+          if (d === NAO) continue;
+          if (d > rp.maxAtraso) rp.maxAtraso = d;
+          if (-d > rp.maxAdianto) rp.maxAdianto = -d;
+        }
       }
     }
   }
@@ -315,4 +401,5 @@ export function horaPrevista(ix: Indice, rt: CamadaTempoReal | undefined, p: num
 export function limparTempoRealPlaneador(): void {
   for (const f of fontesTml) { f.dados = null; f.emCurso = null; f.ultimoPedido = 0; f.falhou = false; }
   tub = null; camadas.clear(); versao++; limparComboios();
+  Object.assign(outros, { hora: 0, quando: 0, porFeed: new Map(), emCurso: null, ultimoPedido: 0, falhou: false });
 }

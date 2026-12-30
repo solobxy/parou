@@ -25,7 +25,8 @@ import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
 import { eChegadaAoPosteSeguinteDoMesmoSitio, mesmoSitio } from './chegadaTerminal';
 import { letreiroEEstaParagem } from './cmChegadas';
 import { horarioDaParagem, idLinhaDaApp, idParagemDaApp } from './horarioFeed';
-import { viagensUnir } from './tempoRealPlaneador';
+import { viagensTml } from './tempoRealPlaneador';
+import { chaveDaViagemTml, FEEDS_OUTROS_TML } from './previsaoTml';
 
 /** Sem destino no horário do operador (Próximo em Faro, Carris 51E): o nome da última paragem da viagem, em vez de «Destino terminal» */
 const destinoPorViagem = new Map<string, string>();
@@ -139,7 +140,7 @@ export interface DepartureResult {
 
 const LISBON_ZONE = 'Europe/Lisbon';
 /** Operadores com direto por viagem: até quanto tempo depois da hora marcada se procura um transporte que ainda vem atrasado */
-const ATRASADOS_ATE_S: Record<string, number> = { unirh: 45 * 60, tub_braga: 45 * 60, carris: 45 * 60, horarios_funchal: 45 * 60, cp: 90 * 60 };
+const ATRASADOS_ATE_S: Record<string, number> = { unirh: 45 * 60, tub_braga: 45 * 60, carris: 45 * 60, horarios_funchal: 45 * 60, cp: 90 * 60, 'mdb-1272': 45 * 60, siga_rodoeste: 45 * 60, cam_madeira: 45 * 60, flaviamobil: 45 * 60 };
 
 export function isFeedExcluded(feed?: any): boolean {
   if (!feed) return false;
@@ -498,9 +499,10 @@ export class DepartureEngine {
         // Já deviam ter passado pelo horário, mas podem vir atrasados: entram à parte e só ficam se o operador os der a caminho
         const jaPassaram = !longeDeAgora && ATRASADOS_ATE_S[feedId] && d <= 0
           ? queryDeparturesForStop(feedId, stopHorario, idsServico, Math.max(0, minSecs + 120 - ATRASADOS_ATE_S[feedId]), minSecs + 119) : [];
-        const doFicheiroUnir = feedId === 'unirh' && jaPassaram.length ? (await viagensUnir(1500))?.viagens : undefined;
+        const naTml = feedId === 'unirh' || FEEDS_OUTROS_TML.has(feedId);
+        const doFicheiro = naTml && jaPassaram.length ? (await viagensTml(feedId, 1500))?.viagens : undefined;
         for (const row of jaPassaram) {
-          if (feedId === 'unirh' && !doFicheiroUnir?.has(row.trip_id.replace(/^unirh:/, ''))) continue;
+          if (naTml && !doFicheiro?.has(chaveDaViagemTml(feedId, row.trip_id))) continue;
           if (row.pickup_type === 1 || row.stop_sequence >= getMaxStopSequence(feedId, row.trip_id)) continue;
           if (getFrequenciesForTrip(feedId, row.trip_id).length || eChegadaAoPosteSeguinteDoMesmoSitio(row.trip_id, row.stop_id, row.stop_sequence, row.departure_secs)) continue;
           const depEpochSecs = serviceDayStartSecs + row.departure_secs;

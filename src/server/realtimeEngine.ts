@@ -14,7 +14,8 @@ import { anotarAnteriores, manterRecentes } from './historicoPosicoes';
 import { podarMapa } from './cacheLimitada';
 import { aindaNaOrigem, horaEstimada, soHorario } from './stcpFantasmas';
 import { anotarLinhas, estadoNaParagem, linhaDaSinal, semSinal } from './direto';
-import { viagensUnir } from './tempoRealPlaneador';
+import { corrigirChegadasCm, viagensTml } from './tempoRealPlaneador';
+import { chaveDaViagemTml, FEEDS_OUTROS_TML } from './previsaoTml';
 import { paragensStcpDoGrupo, pedeTempoReal } from './paragensGrupo';
 import { eChegadaAoPosteSeguinteDoMesmoSitio } from './chegadaTerminal';
 import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
@@ -510,6 +511,7 @@ export class RealtimeEngine {
         parsed = null;
       }
       if (Array.isArray(parsed) && (res.ok || res.status === 404)) {
+        await corrigirChegadasCm(parsed);
         arrivalsCache.set(stopId, { data: parsed, timestamp: now, ok: true });
         podarMapa(arrivalsCache, 3000);
         return parsed;
@@ -890,8 +892,9 @@ export class RealtimeEngine {
     const rede = paragensStcp.length ? await redeStcp() : null;
     const stcpSuprimidas = rede?.suprimidas;
     if (rede) anotarLinhas('stcp', rede, (function* () { for (const v of rede.viagens.values()) if (comPosicao(v)) yield v.routeId; })());
-    // UNIR: as mesmas previsões do cálculo de percursos (até 30/12/2026 as paragens só tinham o horário)
-    const unir = departures.some((d) => d.feed_id === 'unir') ? await viagensUnir(1500) : null;
+    // UNIR e os outros operadores da plataforma da TML: as mesmas previsões do cálculo de percursos
+    const previsoes = new Map<string, Awaited<ReturnType<typeof viagensTml>>>();
+    for (const feed of new Set(departures.map((d) => d.feed_id))) if (feed === 'unir' || FEEDS_OUTROS_TML.has(feed)) previsoes.set(feed, await viagensTml(feed, 1500));
     const listasStcp = await Promise.all(paragensStcp.map(async (sid) => ({ sid, chegadas: await this.getStcpArrivals(sid) })));
     for (const { sid, chegadas } of listasStcp) {
       for (const a of chegadas) {
@@ -980,7 +983,8 @@ export class RealtimeEngine {
     const quadroCp = departures.some((d) => d.feed_id === 'cp')
       ? await comPrazoVeiculos(quadroEstacaoCp(stop.member_stop_ids.find((id) => id.startsWith('cp:')) || stop.id), 4500, [])
       : [];
-    const etasHf = departures.some((d) => d.feed_id === 'horarios_funchal')
+    // Só se o ficheiro das previsões falhou: estas horas são as do operador sem a correção (previsaoTml.ts)
+    const etasHf = departures.some((d) => d.feed_id === 'horarios_funchal') && !previsoes.get('horarios_funchal')
       ? await comPrazoVeiculos(etasHorariosFunchal(), 6000, [])
       : [];
 
@@ -1082,15 +1086,16 @@ export class RealtimeEngine {
         }
       }
 
-      // Case A2c: UNIR, pela previsão da TMP para esta viagem e esta paragem
-      else if (dep.feed_id === 'unir' && unir && !viagemRepetida(dep, nowEpochSecs)) {
-        const v = unir.viagens.get(dep.trip_id.replace(/^unirh?:/, ''));
+      // Case A2c: UNIR, MobiCascais, SIGA, CAM, Horários do Funchal e Flaviamobil, pela previsão para esta viagem e esta paragem
+      else if (previsoes.get(dep.feed_id) && !viagemRepetida(dep, nowEpochSecs)) {
+        const nomeOp = dep.feed_id === 'unir' ? 'pela UNIR' : 'pelo operador';
+        const v = previsoes.get(dep.feed_id)!.viagens.get(dep.feed_id === 'unir' ? dep.trip_id.replace(/^unirh?:/, '') : chaveDaViagemTml(dep.feed_id, dep.trip_id));
         const e = v ? estadoNaParagem(v, dep.stop_sequence, dep.dep_epoch_secs) : null;
         if (e?.tipo === 'passou') mergedDep.state = 'PASSOU';
         else if (e?.tipo === 'suprimida') {
           mergedDep.state = 'SUPRIMIDO';
           mergedDep.is_realtime = true;
-          mergedDep.state_reason = 'Viagem suprimida pela UNIR';
+          mergedDep.state_reason = `Viagem suprimida ${nomeOp}`;
         } else if (e?.tipo === 'hora') {
           mergedDep.state = 'TEMPO REAL';
           mergedDep.is_realtime = true;
@@ -1099,7 +1104,7 @@ export class RealtimeEngine {
           mergedDep.delay_seconds = e.atrasoS;
           mergedDep.is_delayed = e.atrasoS > 90;
           if (e.veiculo) mergedDep.vehicle_id = e.veiculo;
-          mergedDep.state_reason = e.atrasoS > 90 ? `Atraso de ${Math.round(e.atrasoS / 60)} min, pela previsão da UNIR` : 'Hora prevista em direto pela UNIR';
+          mergedDep.state_reason = e.atrasoS > 90 ? `Atraso de ${Math.round(e.atrasoS / 60)} min, previsto ${nomeOp}` : `Hora prevista em direto ${nomeOp}`;
         }
         // Sem previsão fica só o horário. Não se diz «pode não passar»: 1 em cada 4 autocarros da UNIR só começa a dar sinal mais de
         // 10 min depois de sair, e das marcadas só 6 em cada 10 não apareciam mesmo (medido a 30/12/2026; na STCP são 85%)
