@@ -27,7 +27,7 @@ describe('paragens agrupadas', () => {
     assert.equal(pedeTempoReal({ member_stop_ids: ['stcp:AAL2', 'stcp:1AL2'] }), true);
     assert.equal(pedeTempoReal({ member_stop_ids: ['cm:123'] }), true);
     assert.equal(pedeTempoReal({ member_stop_ids: ['cp:94_2006'], feed_ids: ['cp'] }), false);
-    assert.equal(pedeTempoReal({ member_stop_ids: ['unir:prt:3'], feed_ids: ['unir'] }), false);
+    assert.equal(pedeTempoReal({ member_stop_ids: ['unir:prt:3'], feed_ids: ['unir'] }), true); // desde 30/12/2026 (previsões da TMP)
     assert.equal(pedeTempoReal({ member_stop_ids: ['metro_porto:5766'] }), false);
   });
 });

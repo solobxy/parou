@@ -24,6 +24,8 @@ export interface NextDeparture {
   dep_epoch_secs?: number;
   realtime_epoch_secs?: number;
   aindaNaOrigem?: boolean;
+  /** Devia vir a caminho e o operador não o tem em direto: pode não passar */
+  semSinal?: boolean;
 }
 
 export interface NearbyStopItem {
@@ -63,6 +65,8 @@ export interface NearbyStopItem {
   status_notice?: string;
   has_realtime?: boolean;
   tempo_real_indisponivel?: boolean;
+  /** Autocarros que já passaram antes da hora («linha|HH:MM|paragem») */
+  jaPassaram?: string[];
 }
 
 export interface NearbyVehicleItem {

@@ -1637,4 +1637,7 @@ export const DE: Record<string, string> = {
   "Greves, horários e percursos em parou.pt": "Streiks, Fahrpläne und Routen auf parou.pt",
   "Sem ligação: última atualização às {h}": "Keine Verbindung: zuletzt aktualisiert um {h}",
   "Remover {nome}": "{nome} entfernen",
+  "Sem sinal": "Kein Signal",
+  "Pode não passar": "Kommt evtl. nicht",
+  "O operador não está a receber sinal deste autocarro. Pode não passar.": "Der Betreiber empfängt kein Signal von diesem Bus. Er kommt möglicherweise nicht.",
 };

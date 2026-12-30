@@ -5,7 +5,7 @@ import { UnifiedStop } from './stopsEngine';
 import { DateTime } from 'luxon';
 import { getStcpLiveVehicles } from './portoOpenDataService';
 import { chegadasStcpOficial, type ChegadaStcpOficial } from './stcpApi';
-import { chegadasNaRede, mesmoDestino, redeStcp, viagemDoHorario } from './stcpViagens';
+import { chegadasNaRede, comPosicao, mesmoDestino, redeStcp, viagemDoHorario } from './stcpViagens';
 import { minutosAte } from '../utils/minutos';
 import { getDatabase, getStopById, registerCacheClearCallback } from './db/gtfsDatabase';
 import { estimativaTub, posicoesTub, viagensTub } from './tubTempoReal';
@@ -13,6 +13,8 @@ import { estimativaCarris, veiculosCarris, viagensCarris } from './carrisTempoRe
 import { anotarAnteriores, manterRecentes } from './historicoPosicoes';
 import { podarMapa } from './cacheLimitada';
 import { aindaNaOrigem, horaEstimada, soHorario } from './stcpFantasmas';
+import { anotarLinhas, estadoNaParagem, linhaDaSinal, semSinal } from './direto';
+import { viagensUnir } from './tempoRealPlaneador';
 import { paragensStcpDoGrupo, pedeTempoReal } from './paragensGrupo';
 import { eChegadaAoPosteSeguinteDoMesmoSitio } from './chegadaTerminal';
 import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
@@ -27,7 +29,8 @@ import { etaParaPartida, etasHorariosFunchal } from './tmlEtaFunchal';
 
 registerCacheClearCallback(() => RealtimeEngine.clearCaches());
 
-export type DepartureState = 'TEMPO REAL' | 'PROGRAMADO' | 'SUPRIMIDO';
+/** PASSOU: o operador diz que o autocarro já passou aqui, antes da hora. Nunca chega à lista (departureEngine.ts) */
+export type DepartureState = 'TEMPO REAL' | 'PROGRAMADO' | 'SUPRIMIDO' | 'PASSOU';
 
 export interface LiveDeparture {
   trip_id: string;
@@ -59,6 +62,8 @@ export interface LiveDeparture {
   aviso_horario?: string;
   /** Atraso grande na 1.ª paragem: a viagem ainda não saiu, mas mostra-se com o atraso */
   ainda_na_origem?: boolean;
+  /** Devia estar na estrada e o operador não o tem em direto, numa linha em que os outros aparecem: pode não vir (direto.ts) */
+  sem_sinal?: boolean;
   /**
    * Metro com horário (sem tempo real) que, no horário oficial, tem a mesma hora que outra linha no mesmo sentido e na mesma
    * estação: na linha só cabe um metro de cada vez. Traz a letra da outra linha (Metro do Porto: A e F, ver marcarMesmaHora).
@@ -231,6 +236,24 @@ function horaDoRelogio(hhmm: string): string {
   if (!m) return hhmm;
   return `${String(Number(m[1]) % 24).padStart(2, '0')}:${m[2]}`;
 }
+
+const saidas = new Map<string, number | null>();
+registerCacheClearCallback(() => saidas.clear());
+/** Hora a que esta viagem sai da 1.ª paragem (segundos desde 1970), ou null se não se souber */
+function saidaDaOrigem(dep: LiveDeparture): number | null {
+  let s = saidas.get(dep.trip_id);
+  if (s === undefined) {
+    try {
+      const r = getDatabase().prepare('SELECT departure_secs AS s FROM stop_times WHERE trip_id = ? ORDER BY stop_sequence LIMIT 1').get(dep.trip_id) as { s: number } | undefined;
+      s = r && Number.isFinite(r.s) ? r.s : null;
+    } catch { return null; /* base a arrancar: não se guarda */ }
+    if (saidas.size > 20_000) saidas.clear();
+    saidas.set(dep.trip_id, s);
+  }
+  return s === null || !dep.scheduled_seconds ? null : dep.dep_epoch_secs - (dep.scheduled_seconds - s);
+}
+/** As viagens repetem-se todos os dias com o mesmo código: o que se sabe em direto só vale para as próximas horas */
+const viagemRepetida = (dep: LiveDeparture, agora: number) => dep.dep_epoch_secs - agora > 3 * 3600;
 
 export class RealtimeEngine {
   public static clearCaches(): void {
@@ -864,7 +887,12 @@ export class RealtimeEngine {
     const stcpTempoReal = new Map<LiveDeparture, { estEpoch: number; vehicleId?: string; cancelada: boolean; porGps: boolean; aindaNaOrigem: boolean }>();
     const stcpNovas: LiveDeparture[] = [];
     const paragensStcp = paragensStcpDoGrupo(stop.member_stop_ids);
-    const stcpSuprimidas = paragensStcp.length ? (await redeStcp())?.suprimidas : undefined;
+    const rede = paragensStcp.length ? await redeStcp() : null;
+    const stcpSuprimidas = rede?.suprimidas;
+    if (rede) anotarLinhas('stcp', rede, (function* () { for (const v of rede.viagens.values()) if (comPosicao(v)) yield v.routeId; })());
+    // UNIR: as mesmas previsões do cálculo de percursos (até 30/12/2026 as paragens só tinham o horário)
+    const unir = departures.some((d) => d.feed_id === 'unir') ? await viagensUnir(1500) : null;
+    if (unir) anotarLinhas('unir', unir.viagens, (function* () { for (const id of unir.viagens.keys()) yield id.split(':')[1] || ''; })());
     const listasStcp = await Promise.all(paragensStcp.map(async (sid) => ({ sid, chegadas: await this.getStcpArrivals(sid) })));
     for (const { sid, chegadas } of listasStcp) {
       for (const a of chegadas) {
@@ -1042,6 +1070,40 @@ export class RealtimeEngine {
           mergedDep.state_reason = rt.aindaNaOrigem
             ? `Atraso de ${Math.round(atraso / 60)} min · ainda não saiu da origem`
             : motivoStcp(atraso, rt.porGps);
+        }
+      }
+
+      // Case A2b: STCP sem chegada em direto para esta partida: ou o autocarro já passou, ou não dá sinal
+      else if (dep.feed_id === 'stcp' && rede && !viagemRepetida(dep, nowEpochSecs)) {
+        const v = rede.viagens.get(dep.trip_id.replace(/^stcp:/, ''));
+        if (v && estadoNaParagem(v, dep.stop_sequence, dep.dep_epoch_secs)?.tipo === 'passou') mergedDep.state = 'PASSOU';
+        else if (semSinal({ noFicheiro: !!v, linhaComSinal: linhaDaSinal('stcp', dep.route_id.replace(/^stcp:/, '')), saidaDaOrigem: saidaDaOrigem(dep), agora: nowEpochSecs })) {
+          mergedDep.sem_sinal = true;
+          mergedDep.state_reason = 'A STCP não tem este autocarro em direto: pode não passar';
+        }
+      }
+
+      // Case A2c: UNIR, pela previsão da TMP para esta viagem e esta paragem
+      else if (dep.feed_id === 'unir' && unir && !viagemRepetida(dep, nowEpochSecs)) {
+        const v = unir.viagens.get(dep.trip_id.replace(/^unirh?:/, ''));
+        const e = v ? estadoNaParagem(v, dep.stop_sequence, dep.dep_epoch_secs) : null;
+        if (e?.tipo === 'passou') mergedDep.state = 'PASSOU';
+        else if (e?.tipo === 'suprimida') {
+          mergedDep.state = 'SUPRIMIDO';
+          mergedDep.is_realtime = true;
+          mergedDep.state_reason = 'Viagem suprimida pela UNIR';
+        } else if (e?.tipo === 'hora') {
+          mergedDep.state = 'TEMPO REAL';
+          mergedDep.is_realtime = true;
+          mergedDep.realtime_epoch_secs = e.epoch;
+          mergedDep.realtime_time = DateTime.fromSeconds(e.epoch, { zone: 'Europe/Lisbon' }).toFormat('HH:mm');
+          mergedDep.delay_seconds = e.atrasoS;
+          mergedDep.is_delayed = e.atrasoS > 90;
+          if (e.veiculo) mergedDep.vehicle_id = e.veiculo;
+          mergedDep.state_reason = e.atrasoS > 90 ? `Atraso de ${Math.round(e.atrasoS / 60)} min, pela previsão da UNIR` : 'Hora prevista em direto pela UNIR';
+        } else if (semSinal({ noFicheiro: !!v, linhaComSinal: linhaDaSinal('unir', dep.route_short_name), saidaDaOrigem: saidaDaOrigem(dep), agora: nowEpochSecs })) {
+          mergedDep.sem_sinal = true;
+          mergedDep.state_reason = 'A UNIR não tem este autocarro em direto: pode não passar';
         }
       }
 

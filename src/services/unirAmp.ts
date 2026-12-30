@@ -330,7 +330,9 @@ const simples = (s: unknown): string => String(s || '').normalize('NFD').replace
  * São os mesmos, com nomes de destino diferentes («Circular P/ Marginal» e «Circular | Campanhã (Estação) (pela Marginal)»), e
  * a app mostrava cada um duas vezes. Da AMP fica só o que o servidor não tem, com o nome que o servidor usa.
  */
-export function juntarPartidasUnir(servidor: any[], amp: any[]): any[] {
+export function juntarPartidasUnir(servidor: any[], amp: any[], jaPassaram?: readonly string[]): any[] {
+  // Já passaram, segundo a previsão em direto: não voltam pelo horário da AMP
+  if (jaPassaram?.length) amp = amp.filter((a) => !jaPassaram.includes(`${a.lineCode}|${String(a.scheduledTime || '').slice(0, 5)}|${a.unirParagem || ''}`));
   if (!amp.length) return servidor;
   const daUnir = servidor.filter((d) => d?.operatorId === 'unir' || /^unir\b/i.test(String(d?.operatorName || d?.operator || '')));
   if (!daUnir.length) return [...servidor, ...amp];

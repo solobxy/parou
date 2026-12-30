@@ -21,12 +21,12 @@ export function paragensStcpDoGrupo(memberStopIds: readonly string[] | undefined
   return idsDoPrefixo(memberStopIds, 'stcp:');
 }
 
-/** A paragem tem operador com tempos em direto (STCP, Carris Metropolitana, TUB). */
+/** A paragem tem operador com tempos em direto (STCP, Carris Metropolitana, TUB, UNIR). */
 export function pedeTempoReal(stop: { member_stop_ids?: readonly string[]; feed_ids?: readonly string[] }): boolean {
   const ids = stop.member_stop_ids || [];
   if (paragensStcpDoGrupo(ids).length > 0) return true;
-  if (ids.some((id) => id.startsWith('cm:') || id.startsWith('cmh:') || id.startsWith('tub_braga:'))) return true;
-  return (stop.feed_ids || []).some((f) => f === 'stcp' || f === 'carris_metropolitana' || f === 'tub_braga');
+  if (ids.some((id) => id.startsWith('cm:') || id.startsWith('cmh:') || id.startsWith('tub_braga:') || id.startsWith('unir:'))) return true;
+  return (stop.feed_ids || []).some((f) => f === 'stcp' || f === 'carris_metropolitana' || f === 'tub_braga' || f === 'unir');
 }
 
 /**

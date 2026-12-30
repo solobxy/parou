@@ -10,7 +10,7 @@ export interface DebugDepartureItem {
   operator: string;
   scheduled_time: string;
   realtime_time: string | null;
-  state: 'TEMPO REAL' | 'PROGRAMADO' | 'SUPRIMIDO';
+  state: import('./realtimeEngine').DepartureState;
   reason: string;
   day_label: string;
   display_text: string;

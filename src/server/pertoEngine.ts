@@ -56,6 +56,7 @@ export async function getNearbyTransitData(
           status_notice: depResult.status_notice,
           has_realtime: depResult.has_realtime,
           tempo_real_indisponivel: depResult.tempo_real_indisponivel,
+          ja_passaram: depResult.ja_passaram,
         };
       }
       return {
@@ -116,6 +117,7 @@ export async function getNearbyTransitData(
       realtime_epoch_secs: d.realtime_epoch_secs,
       ...(d.is_realtime && typeof d.delay_seconds === 'number' ? { delaySeconds: d.delay_seconds } : {}),
       ...(d.ainda_na_origem ? { aindaNaOrigem: true } : {}),
+      ...(d.sem_sinal ? { semSinal: true } : {}),
     }));
 
     const lines = (stop.lines && stop.lines.length > 0)
@@ -152,6 +154,7 @@ export async function getNearbyTransitData(
       status_notice: stop.status_notice,
       has_realtime: stop.has_realtime,
       tempo_real_indisponivel: (stop as any).tempo_real_indisponivel,
+      ...((stop as any).ja_passaram ? { jaPassaram: (stop as any).ja_passaram } : {}),
     };
   });
 

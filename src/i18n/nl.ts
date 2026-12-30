@@ -1520,4 +1520,7 @@ export const NL: Record<string, string> = {
   "Greves, horários e percursos em parou.pt": "Stakingen, dienstregelingen en routes op parou.pt",
   "Sem ligação: última atualização às {h}": "Geen verbinding: laatst bijgewerkt om {h}",
   "Remover {nome}": "{nome} verwijderen",
+  "Sem sinal": "Geen signaal",
+  "Pode não passar": "Komt mogelijk niet",
+  "O operador não está a receber sinal deste autocarro. Pode não passar.": "De vervoerder krijgt geen signaal van deze bus. Hij komt mogelijk niet.",
 };

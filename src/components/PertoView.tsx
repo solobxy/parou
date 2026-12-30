@@ -100,7 +100,7 @@ import { CartaoPartida } from './CartaoPartida';
 import { corDaLinha } from '../data/coresOperadores';
 import { FavoritasSemLocalizacao, ParagensRapidas, paragensFavoritas, resolverNomesParagensFixadas, type ParagemFavorita } from './FavoritasSemLocalizacao';
 import { AvisoPartida, AvisoPartidaParagem } from './AvisoPartida';
-import { EstadoPartida } from './EstadoPartida';
+import { EstadoPartida, PodeNaoPassar } from './EstadoPartida';
 import { AvisoQuadra } from './AvisoQuadra';
 import { FrescuraDados } from './FrescuraDados';
 import { minutosAtePartida } from '../utils/frescura';
@@ -656,7 +656,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const [activeFilterTab, setActiveFilterTab] = useState<'todos' | 'autocarro' | 'metro' | 'comboio' | 'barco' | 'favoritos'>(ultimoFiltro);
   const [selectedStop, setSelectedStop] = useState<NearbyStopItem | null>(null);
   // Partidas pedidas à parte quando a paragem escolhida não as trouxe na lista do "Perto"
-  const [partidasExtra, setPartidasExtra] = useState<{ id: string; deps: any[]; aCarregar: boolean; modo?: string; greves?: ResumoGreve[]; tempoRealIndisponivel?: boolean } | null>(null);
+  const [partidasExtra, setPartidasExtra] = useState<{ id: string; deps: any[]; aCarregar: boolean; modo?: string; greves?: ResumoGreve[]; tempoRealIndisponivel?: boolean; jaPassaram?: string[] } | null>(null);
   // Ver as partidas a outra hora (26/11/2026: «saio do trabalho às 22:00, como vejo as partidas dessa hora ou a última?»).
   // null = agora (em direto); 'hora' = a partir de um dia e hora; 'ultimas' = a última partida de cada linha nesse dia.
   const [horaVer, setHoraVer] = useState<{ modo: 'hora'; data: string; hora: string } | { modo: 'ultimas'; data: string } | null>(null);
@@ -1381,10 +1381,11 @@ export const PertoView: React.FC<PertoViewProps> = ({
             statusDescription: d.state_reason || d.state,
             ...(d.is_realtime && typeof d.delay_seconds === 'number' ? { delaySeconds: d.delay_seconds } : {}),
             ...(d.ainda_na_origem ? { aindaNaOrigem: true } : {}),
+            ...(d.sem_sinal ? { semSinal: true } : {}),
             ...(d.mesma_hora_que ? { mesmaHoraQue: d.mesma_hora_que } : {}),
             ...(d.greve?.estado ? { greve: d.greve.estado, ...(d.greve.ate ? { greveAte: d.greve.ate } : {}), ...(d.greve.cada ? { greveCada: d.greve.cada } : {}) } : {}),
           }));
-          setPartidasExtra({ id, deps, aCarregar: false, greves: Array.isArray(data?.greves) ? data.greves : undefined, tempoRealIndisponivel: Boolean(data?.tempo_real_indisponivel) });
+          setPartidasExtra({ id, deps, aCarregar: false, greves: Array.isArray(data?.greves) ? data.greves : undefined, tempoRealIndisponivel: Boolean(data?.tempo_real_indisponivel), jaPassaram: Array.isArray(data?.ja_passaram) ? data.ja_passaram : [] });
           setLastStopFetchedAt(Date.now());
         })
         .catch(() => { if (!cancelado) setPartidasExtra((atual) => ({ id, deps: atual?.id === id ? atual.deps : [], aCarregar: false })); });
@@ -2043,7 +2044,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
   // Primeiro a paragem onde se está, depois as mais perto; à mesma distância a pé, a que tem algo mais cedo (utils/ordemPerto)
   const paragensPorOrdem = useMemo(() => {
     const proxima = (stop: NearbyStopItem): number => {
-      const deps = juntarPartidasUnir(stop.nextDepartures || [], partidasUnirDe(stop));
+      const deps = juntarPartidasUnir(stop.nextDepartures || [], partidasUnirDe(stop), stop.jaPassaram);
       let melhor = Infinity;
       for (const d of deps) {
         if ((d as any).greve === 'sem-servico') continue;
@@ -3280,7 +3281,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
             <>
             {paragensVisiveis.map((stop, ordemStop) => {
               const isSelected = selectedStop?.id === stop.id;
-              const stopDeps = juntarPartidasUnir(stop.nextDepartures || [], partidasUnirDe(stop));
+              const stopDeps = juntarPartidasUnir(stop.nextDepartures || [], partidasUnirDe(stop), stop.jaPassaram);
               const IconeModo = iconeModo(stop.transportMode);
 
               // Detetar aviso de desatualizado uma única vez por grupo/operador
@@ -3374,6 +3375,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                               destination={destinoReal(dep, destination)}
                               subtitle={(
                                 <>
+                                  <PodeNaoPassar semSinal={!dep.greve && Boolean(dep.semSinal)} seguido />
                                   {parsed.delayMinutes != null && <EtiquetaAtraso discreto minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} />}
                                   {parsed.delayMinutes != null && (seguintes.length > 0 || dep.operatorName || stop.operatorName) ? ' · ' : ''}
                                   {seguintes.length > 0 ? <>{t('depois às {h}', { h: seguintes[0] })}{seguintes[1] && parsed.delayMinutes == null ? <span className="max-[374px]:hidden">, {seguintes[1]}</span> : null}</> : dep.operatorName || stop.operatorName || ''}
@@ -3384,7 +3386,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                               eta={dep.greveCada ? <HoraDeNEmN cada={dep.greveCada} /> : parsed.bigText}
                               etaClassName={dep.greve === 'sem-servico' ? 'text-[var(--d6-muted)] line-through decoration-2' : ''}
                               meta={!dep.greveCada && parsed.subText ? parsed.subText : undefined}
-                              estado={!dep.greveCada ? <EstadoPartida isRealtime={parsed.isRealtime} greve={dep.greve} /> : undefined}
+                              estado={!dep.greveCada ? <EstadoPartida isRealtime={parsed.isRealtime} greve={dep.greve} semSinal={Boolean(dep.semSinal)} /> : undefined}
                             />
                           </div>
                         );
@@ -3872,7 +3874,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 const proprias = selectedStop.nextDepartures || [];
                 const extra = partidasExtra?.id === selectedStop.id && !partidasExtra.modo ? partidasExtra : null;
                 const unir = codigosUnir(selectedStop as any).length ? unirPorParagem[selectedStop.id] : undefined;
-                const deps = juntarPartidasUnir((extra && extra.deps.length > 0) ? extra.deps : proprias, partidasUnirDe(selectedStop, true));
+                const deps = juntarPartidasUnir((extra && extra.deps.length > 0) ? extra.deps : proprias, partidasUnirDe(selectedStop, true), extra?.jaPassaram || selectedStop.jaPassaram);
                 const sorted = escolherPartidas(sortDepartures(deps));
                 if (sorted.length === 0) {
                   const aCarregarUnir = Boolean(unir?.aCarregar) || (codigosUnir(selectedStop as any).length > 0 && !unir);
@@ -3951,6 +3953,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                             destination={destinoReal(dep, destination)}
                             subtitle={(
                               <>
+                                <PodeNaoPassar semSinal={!dep.greve && Boolean(dep.semSinal)} seguido={Boolean(dep.operatorName)} />
                                 {parsed.delayMinutes != null && <EtiquetaAtraso discreto minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} />}
                                 {parsed.delayMinutes != null && dep.operatorName ? ' · ' : ''}
                                 {dep.operatorName || ''}
@@ -3961,7 +3964,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                             eta={dep.greveCada ? <HoraDeNEmN cada={dep.greveCada} /> : parsed.bigText}
                             etaClassName={dep.greve === 'sem-servico' ? 'text-[var(--d6-muted)] line-through decoration-2' : ''}
                             meta={!dep.greveCada && parsed.subText ? parsed.subText : undefined}
-                            estado={!dep.greveCada ? <EstadoPartida isRealtime={parsed.isRealtime} greve={dep.greve} /> : undefined}
+                            estado={!dep.greveCada ? <EstadoPartida isRealtime={parsed.isRealtime} greve={dep.greve} semSinal={Boolean(dep.semSinal)} /> : undefined}
                             trailing={pushSuportado() && dep.greve !== 'sem-servico' && (minutosAtePartida(dep) ?? parsed.minutesDiff) > 5 ? (
                               <AvisoPartidaParagem
                                 stopId={selectedStop.id}

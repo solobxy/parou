@@ -74,6 +74,23 @@ async function pedirTml(f: FonteTml): Promise<void> {
 
 const idade = (f: { hora: number; quando: number }) => Math.max((Date.now() - f.quando) / 1000, f.hora ? Date.now() / 1000 - f.hora : 0);
 
+/**
+ * Previsões da UNIR (a mesma leitura do cálculo de percursos), para as listas de partidas. null = sem previsões recentes.
+ */
+export async function viagensUnir(maxEsperaMs = 1500): Promise<{ viagens: Map<string, ViagemTub>; hora: number } | null> {
+  const f = fontesTml[1];
+  const agora = Date.now();
+  if ((!f.dados || agora - f.dados.quando >= TTL_MS) && !f.emCurso && agora - f.ultimoPedido >= (f.falhou ? ESPERA_APOS_FALHA_MS : TTL_MS)) {
+    f.emCurso = pedirTml(f).finally(() => { f.emCurso = null; });
+  }
+  if (f.emCurso && !(f.dados && idade(f.dados) < 60)) {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([f.emCurso, new Promise<void>((r) => { t = setTimeout(r, maxEsperaMs); })]);
+    if (t) clearTimeout(t);
+  }
+  return f.dados && idade(f.dados) <= IDADE_MAXIMA_S ? { viagens: f.dados.viagens, hora: f.dados.hora } : null;
+}
+
 let tub: Fonte | null = null;
 let stcp: Fonte | null = null;
 let stcpDe: unknown = null;

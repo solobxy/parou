@@ -1357,7 +1357,7 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
     // recebem só a API da CM, com prazo de 1,5 s, para o Perto não ficar pendurado.
     const topStops = nearbyStops.slice(0, 8);
     const cmExtra = paragensCmParaEnriquecer(nearbyStops, 8, 12);
-    const aplicarPartidas = (stop: (typeof nearbyStops)[number], depResult: { departures: any[]; status_notice?: string; has_realtime: boolean; tempo_real_indisponivel?: boolean }) => {
+    const aplicarPartidas = (stop: (typeof nearbyStops)[number], depResult: { departures: any[]; status_notice?: string; has_realtime: boolean; tempo_real_indisponivel?: boolean; ja_passaram?: string[] }) => {
       // greve/avisos em cada partida (como no detalhe da paragem): sem isto a lista do Perto mostrava o horário normal
       try { marcarGrevesNasPartidas(getDatabase(), depResult.departures as any[], grevesAgora(), nomeDaParagem); } catch (e) { console.error('[greves no Perto]', e); }
       return {
@@ -1367,6 +1367,7 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
         status_notice: depResult.status_notice,
         has_realtime: depResult.has_realtime,
         tempo_real_indisponivel: depResult.tempo_real_indisponivel,
+        ja_passaram: depResult.ja_passaram,
       };
     };
     const semPartidas = (stop: (typeof nearbyStops)[number]) => ({
@@ -1440,6 +1441,7 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
         // Atraso indicado pela própria fonte em tempo real (GPS / API do operador); sem ele não há aviso de atraso
         ...(d.is_realtime && typeof d.delay_seconds === 'number' ? { delaySeconds: d.delay_seconds } : {}),
         ...(d.ainda_na_origem ? { aindaNaOrigem: true } : {}),
+        ...(d.sem_sinal ? { semSinal: true } : {}),
       }));
 
       // Calculate real frequency between departures of the same line if multiple departures exist
@@ -1514,6 +1516,7 @@ app.get('/api/transit/nearby', async (req: Request, res: Response) => {
         status_notice: stop.status_notice,
         has_realtime: stop.has_realtime,
         tempo_real_indisponivel: (stop as any).tempo_real_indisponivel,
+        ...((stop as any).ja_passaram ? { jaPassaram: (stop as any).ja_passaram } : {}),
         // UNIR: as partidas são pedidas à AMP pelo telemóvel (o servidor está fora de Portugal)
         ...((stop.member_stop_ids || []).some((m: string) => m.startsWith('unir:'))
           ? { unirIds: (stop.member_stop_ids || []).filter((m: string) => m.startsWith('unir:')).map((m: string) => m.slice(5)) }

@@ -25,6 +25,7 @@ import { corDaLinha, COR_MARCA_OPERADOR } from '../data/coresOperadores';
 import { eChegadaAoPosteSeguinteDoMesmoSitio, mesmoSitio } from './chegadaTerminal';
 import { letreiroEEstaParagem } from './cmChegadas';
 import { horarioDaParagem, idLinhaDaApp, idParagemDaApp } from './horarioFeed';
+import { viagensUnir } from './tempoRealPlaneador';
 
 /** Sem destino no horário do operador (Próximo em Faro, Carris 51E): o nome da última paragem da viagem, em vez de «Destino terminal» */
 const destinoPorViagem = new Map<string, string>();
@@ -130,11 +131,15 @@ export interface DepartureResult {
   has_realtime: boolean;
   /** As fontes em direto falharam e não havia dados bons guardados */
   tempo_real_indisponivel?: boolean;
+  /** Autocarros que já passaram antes da hora («linha|HH:MM|paragem»): a app não os volta a juntar pelo horário da AMP */
+  ja_passaram?: string[];
   first_departure_today?: string;
   last_departure_today?: string;
 }
 
 const LISBON_ZONE = 'Europe/Lisbon';
+/** Operadores com direto por viagem: até quanto tempo depois da hora marcada se procura um transporte que ainda vem atrasado */
+const ATRASADOS_ATE_S: Record<string, number> = { unirh: 45 * 60, tub_braga: 45 * 60, carris: 45 * 60, horarios_funchal: 45 * 60, cp: 90 * 60 };
 
 export function isFeedExcluded(feed?: any): boolean {
   if (!feed) return false;
@@ -421,6 +426,8 @@ export class DepartureEngine {
       avisoHorario?: string;
     }[] = [];
 
+    const atrasadas: typeof collectedCandidates = [];
+
     // Map to keep track of first/last departures of the day
     let firstDepToday: string | undefined;
     let lastDepToday: string | undefined;
@@ -484,6 +491,18 @@ export class DepartureEngine {
         // Para a paragem aberta: junta a primeira partida de cada linha (as menos frequentes não
         // cabem nas 60 primeiras partidas das paragens movimentadas)
         if (umaPorLinha) rawRows.push(...queryNextByLineForStop(feedId, stopHorario, idsServico, minSecs, maxSecs));
+
+        // Já deviam ter passado pelo horário, mas podem vir atrasados: entram à parte e só ficam se o operador os der a caminho
+        const jaPassaram = !longeDeAgora && ATRASADOS_ATE_S[feedId] && d <= 0
+          ? queryDeparturesForStop(feedId, stopHorario, idsServico, Math.max(0, minSecs + 120 - ATRASADOS_ATE_S[feedId]), minSecs + 119) : [];
+        const doFicheiroUnir = feedId === 'unirh' && jaPassaram.length ? (await viagensUnir(1500))?.viagens : undefined;
+        for (const row of jaPassaram) {
+          if (feedId === 'unirh' && !doFicheiroUnir?.has(row.trip_id.replace(/^unirh:/, ''))) continue;
+          if (row.pickup_type === 1 || row.stop_sequence >= getMaxStopSequence(feedId, row.trip_id)) continue;
+          if (getFrequenciesForTrip(feedId, row.trip_id).length || eChegadaAoPosteSeguinteDoMesmoSitio(row.trip_id, row.stop_id, row.stop_sequence, row.departure_secs)) continue;
+          const depEpochSecs = serviceDayStartSecs + row.departure_secs;
+          if (depEpochSecs < nowEpochSecs) atrasadas.push({ raw: row, serviceDay, serviceDayStartSecs, depEpochSecs, scheduledSecs: row.departure_secs, dayLabel, avisoHorario });
+        }
 
         for (const row of rawRows) {
           // pickup_type 1 = não se entra. Na CM só se mantém a meio, quando ainda há embarque mais à frente
@@ -642,10 +661,7 @@ export class DepartureEngine {
       return true;
     });
 
-    const initialDeparturesTodas: LiveDeparture[] = [
-      ...cmDireto,
-      ...unirDireto,
-      ...candidatosHorario.map((c) => {
+    const paraPartida = (c: (typeof collectedCandidates)[number]): LiveDeparture => {
         const scheduledTimeStr = secondsToTimeString(c.scheduledSecs);
         const diffSecs = c.depEpochSecs - nowEpochSecs;
         const feedApp = c.raw.feed_id === 'cmh' ? 'carris_metropolitana' : c.raw.feed_id === 'unirh' ? 'unir' : c.raw.feed_id;
@@ -677,19 +693,20 @@ export class DepartureEngine {
           display_text: formatProgrammedText(scheduledTimeStr, diffSecs, c.dayLabel),
           aviso_horario: (c as any).avisoHorario,
         } as LiveDeparture;
-      })
-    ]
+    };
+    const initialDeparturesTodas: LiveDeparture[] = [...cmDireto, ...unirDireto, ...candidatosHorario.map(paraPartida)]
       .sort((a, b) => ((a.is_realtime && a.realtime_epoch_secs !== undefined) ? a.realtime_epoch_secs : a.dep_epoch_secs) - ((b.is_realtime && b.realtime_epoch_secs !== undefined) ? b.realtime_epoch_secs : b.dep_epoch_secs));
     const initialDepartures = umaPorLinha
       ? comProximaDeCadaLinha(initialDeparturesTodas, maxResults, (d) => `${d.feed_id}|${d.route_id}|${d.headsign || ''}`)
       : initialDeparturesTodas.slice(0, maxResults);
 
     // 4. Enrich with Real-time merge (Carris Metropolitana, GTFS-RT, Metro de Lisboa, CP flag)
+    const vindasDeTras = unirDireto.length ? [] : atrasadas.sort((a, b) => b.depEpochSecs - a.depEpochSecs).slice(0, 25).map(paraPartida);
     let tempoRealFalhou = false;
     let enrichedDepartures = initialDepartures;
     if (!longeDeAgora) {
       const merged = await comPrazo<{ ok: boolean; partidas: typeof initialDepartures }>(
-        RealtimeEngine.mergeRealtimeData(initialDepartures, stop, nowEpochSecs).then((partidas) => ({ ok: true, partidas })),
+        RealtimeEngine.mergeRealtimeData([...vindasDeTras, ...initialDepartures], stop, nowEpochSecs).then((partidas) => ({ ok: true, partidas })),
         prazoDireto,
         { ok: false, partidas: initialDepartures }
       );
@@ -702,13 +719,19 @@ export class DepartureEngine {
     // Partidas com tempo real: filtrar pela hora prevista (horário + atraso).
     // Partidas só com horário: esconder quando a hora passa.
     // Atrasadas ainda na origem: ficam, mesmo que a hora marcada já tenha passado.
+    const jaPassaramAqui = enrichedDepartures.filter((d) => d.state === 'PASSOU' && d.dep_epoch_secs >= nowEpochSecs)
+      .map((d) => `${d.route_short_name}|${d.scheduled_time}|${d.stop_id.replace(/^unirh?:/, '')}`);
     const activeDepartures = enrichedDepartures.filter((d) => {
+      if (d.state === 'PASSOU') return false;
       if (d.ainda_na_origem) return true;
       const targetEpoch = (d.is_realtime && d.realtime_epoch_secs !== undefined)
         ? d.realtime_epoch_secs
         : d.dep_epoch_secs;
       return targetEpoch >= nowEpochSecs;
     });
+    // Com os atrasados e as horas em direto, a ordem é a de quem chega primeiro
+    const chega = (d: LiveDeparture) => ((d.is_realtime && d.realtime_epoch_secs !== undefined) ? d.realtime_epoch_secs : d.dep_epoch_secs);
+    if (vindasDeTras.length) activeDepartures.sort((a, b) => chega(a) - chega(b));
     // Se o horário GTFS deixou cair um autocarro da CM cuja hora marcada já passou, mas a API ainda o dá a chegar, volta a entrar
     if (cmMemberStops.length > 0 && !longeDeAgora) {
       const vistos = new Set(activeDepartures.map((d) => `${d.route_short_name}|${d.scheduled_time}|${d.headsign || ''}`));
@@ -803,6 +826,7 @@ export class DepartureEngine {
       status_notice: statusNotice,
       has_realtime: hasRealtime,
       tempo_real_indisponivel: tempoRealFalhou && !hasRealtime,
+      ...(jaPassaramAqui.length ? { ja_passaram: jaPassaramAqui } : {}),
       first_departure_today: firstDepToday,
       last_departure_today: lastDepToday,
     };
