@@ -85,3 +85,14 @@ test('um post sobre uma greve tirada de uma notícia sai se a greve deixar de ex
   assert.deepEqual(postsDeGreveSemGreve(posts, [{ ...mp, status: 'Cancelado' }], '2026-12-30'), ['falso', 'verdade'], 'desconvocada: sai');
   assert.deepEqual(postsDeGreveSemGreve(posts, [], '2027-01-10'), [], 'dias que já passaram não se mexem');
 });
+
+test('viagens de reforço e os números da FlixBus não são linhas novas', () => {
+  const b = new DatabaseSync(':memory:');
+  const l = (feed: string, numero: string, nome: string) => ({ feed, operador: feed, numero, nome });
+  const antes = [l('flixbus_pt', '1012', 'Lisboa - Lagos'), l('stcp', '200', 'Bolhão')];
+  const depois = [...antes, l('flixbus_pt', 'N1155B', 'Booster'), l('flixbus_pt', '1099', 'Porto - Faro'), l('stcp', '200R', 'Reforço 200'), l('stcp', '998', 'Nova')];
+  aprenderLinhas(b, '2027-01-01', antes);
+  aprenderLinhas(b, '2027-01-02', depois);
+  assert.deepEqual(aprenderLinhas(b, '2027-01-03', depois).map((x) => [x.operador, x.linhas.map((y) => y.numero)]), [['stcp', ['998']]]);
+  assert.equal(aprenderLinhas(b, '2027-01-04', depois).length, 0);
+});

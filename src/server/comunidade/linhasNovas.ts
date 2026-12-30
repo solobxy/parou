@@ -14,6 +14,10 @@ export function garantirTabelaLinhas(b: DatabaseSync): void {
     PRIMARY KEY (feed, chave)
   )`);
 }
+// A FlixBus muda os números das viagens a cada época e põe autocarros extra nas festas («N1155B: Booster», publicado a 29/12/2026 como
+// linha nova): aprende-se, mas não se anuncia. O mesmo para qualquer viagem de reforço.
+const SEM_ANUNCIO = new Set(['flixbus_pt']);
+const eReforco = (l: Pick<LinhaDaBase, 'nome'>) => /^\s*(?:booster|refor[cç]o|extra)\b/i.test(l.nome);
 const chaveDe = (l: Pick<LinhaDaBase, 'numero' | 'nome'>) => (l.numero || l.nome).trim().toLowerCase();
 
 /** Junta as linhas de hoje ao que já se conhece e devolve as que são novas. Chamar uma vez por dia (ou mais: o dia só conta uma vez). */
@@ -36,7 +40,10 @@ export function aprenderLinhas(b: DatabaseSync, hoje: string, linhas: LinhaDaBas
       if (primeiraVez) continue;
       const operadorNovo = ![...antes.values()].some((x) => x.anunciada);
       // já vista num dia anterior e ainda por anunciar: é mesmo nova
-      const novas = [...agora].filter(([k]) => { const x = antes.get(k); return x && !x.anunciada && x.ultimo !== hoje; });
+      const vistas = [...agora].filter(([k]) => { const x = antes.get(k); return x && !x.anunciada && x.ultimo !== hoje; });
+      const calar = vistas.filter(([, l]) => SEM_ANUNCIO.has(feed) || eReforco(l));
+      for (const [k] of calar) marcar.run(feed, k);
+      const novas = vistas.filter((v) => !calar.includes(v));
       if (!novas.length) continue;
       const perdidas = [...antes].filter(([k, x]) => x.anunciada && !agora.has(k) && x.ultimo >= somarDias(hoje, -10)).length;
       for (const [k] of novas) marcar.run(feed, k);
