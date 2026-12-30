@@ -62,6 +62,8 @@ export const DIRECT_GTFS_ZIP_URLS: Record<string, string> = {
   mobi_vdl: 'https://mobiviseudaolafoes.pt/Schedule',
   toma_caldas: 'https://www.mcr.pt/viver/toma',
   trevo_evora: 'https://www.trevo.com.pt/',
+  rodalentejo: 'https://www.rodalentejo.pt/',
+  meio_tejo: 'https://www.meiomt.pt/',
   urbanas_beja: 'https://www.urbanasbeja.pt/',
   guarda: 'https://transportes.mun-guarda.pt/Horarios',
   covilha: 'https://covilhamobilidade.pt/Schedule',

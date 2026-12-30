@@ -71,6 +71,8 @@ const OPERADORES: Record<string, string[]> = {
   rodoviaria_lis: ['rodoviaria do lis', 'rdl'],
   pombus: ['pombus'],
   toma_caldas: ['toma', 'rodoviaria do oeste'],
+  rodalentejo: ['rodoviaria do alentejo', 'transportes do alentejo central', 'autocarros do baixo alentejo', 'transportes do alto alentejo'],
+  meio_tejo: ['meio', 'rmtejo', 'rodoviaria do tejo', 'medio tejo'],
   trevo_evora: ['trevo', 'trevo evora', 'rodoviaria do alentejo'],
   urbanas_beja: ['urbanas de beja', 'rodoviaria do alentejo'],
   guarda: ['transportes urbanos da guarda'],
