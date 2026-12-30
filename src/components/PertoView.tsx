@@ -40,6 +40,7 @@ import { SeletorDias, proximosDias, HorarioDoDiaPainel } from './HorarioDoDia';
 import { AutocarroNaoPassou, rotuloNaoPassou } from './AutocarroNaoPassou';
 import { ComprovativoAtraso, temComprovativo } from './ComprovativoAtraso';
 import { AvisosGreve, EtiquetaGreve, HoraDeNEmN, type ResumoGreve } from './GreveNoHorario';
+import { estadoDaListaPerto } from '../utils/estadoPerto';
 
 /** Rótulo do tipo de aviso (quando o título ainda não foi traduzido para a língua da app) */
 const ROTULO_TIPO_AVISO: Record<string, string> = {
@@ -2301,6 +2302,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
 
   const raio = raioUsado || selectedRadius;
   const raioTexto = raio >= 1000 ? `${(raio / 1000).toLocaleString(LOCALE)} km` : textoMetros(raio);
+  const estadoLista = estadoDaListaPerto({ paragens: filteredStops.length, recebidas: stops.length, aCarregar: isLoadingNearby, falhou: falhouCarregar });
   const subtitulo = !localizacaoPronta
     ? (gpsStatus === 'requesting' ? t('A obter a tua localização…') : favoritasSemLoc.length > 0 ? t('Sem localização · as tuas paragens') : t('Sem localização · toca numa paragem no mapa'))
     : isDbLoading && filteredStops.length === 0
@@ -2309,6 +2311,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
         ? t('Sem rede · nenhuma paragem guardada aqui')
       : userCoords?.isManual
         ? t('Perto de {local}', { local: userCoords.locationLabel || t('local escolhido') })
+      : estadoLista !== 'contagem'
+        ? t(estadoLista === 'falhou' ? 'Não foi possível carregar os transportes.' : 'A procurar paragens próximas…')
         : `${tn(filteredStops.length, '{n} paragem até {d}', '{n} paragens até {d}', { d: raioTexto })}${
             userCoords && userCoords.accuracy > 150 ? t(' · a afinar a posição…') : ''
           }`;

@@ -30,6 +30,12 @@ test('um feriado sem serviço fica sem viagens; só fora das datas publicadas se
   db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('p1','smat_portalegre','r','natal')").run();
   assert.deepEqual([...getActiveServiceIds('smat_portalegre', '20261230', 'wednesday')], ['natal']);
   assert.deepEqual([...getActiveServiceIds('smat_portalegre', '20270104', 'monday')], [], 'horário de Natal acabado: não se usa em janeiro');
+  // Feriado fora das datas publicadas: horário de domingo (ou nada), nunca o de dia útil; e um feriado publicado não serve de modelo a um dia útil
+  for (const [s, d] of [['semana', '20261230'], ['semana', '20261231'], ['domingo', '20261227'], ['domingo', '20270101']]) exc.run('guarda', s, d, 1);
+  db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('g1','guarda','r','semana'),('g2','guarda','r','domingo')").run();
+  assert.deepEqual([...getActiveServiceIds('guarda', '20270326', 'friday')], ['domingo'], 'Sexta-feira Santa: horário de domingo');
+  assert.deepEqual([...getActiveServiceIds('guarda', '20270104', 'monday')], ['semana'], 'segunda-feira: não herda o 1 de janeiro');
+  assert.deepEqual([...getActiveServiceIds('barcelos', '20270326', 'friday')], [], 'rede sem domingos: feriado sem viagens');
   _fecharDbParaTeste();
 });
 

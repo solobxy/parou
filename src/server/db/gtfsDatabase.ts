@@ -1267,7 +1267,9 @@ function servicosNaData(db: ReturnType<typeof getDatabase>, feedId: string, date
 
 /** Data mais recente (calendar_dates ou calendar) da mesma classe: dia útil / sábado / domingo. */
 function dataFallbackMesmaClasse(db: ReturnType<typeof getDatabase>, feedId: string, dateStr: string, dayOfWeekName: string): string | null {
-  const classe = classeDoDia(dayOfWeekName);
+  // um feriado nacional anda como um domingo: tanto o dia pedido como os dias candidatos
+  const classeDe = (d: string, nome: string) => (feriadoNacionalYmd(d) ? 'sunday' : classeDoDia(nome));
+  const classe = classeDe(dateStr, dayOfWeekName);
   const candidatas = new Set<string>();
   try {
     for (const r of db.prepare('SELECT DISTINCT date FROM calendar_dates WHERE feed_id = ?').all(feedId) as { date: string }[]) {
@@ -1289,7 +1291,7 @@ function dataFallbackMesmaClasse(db: ReturnType<typeof getDatabase>, feedId: str
   } catch { /* tabela em falta */ }
   const ordenadas = Array.from(candidatas).filter((d) => d !== dateStr).sort().reverse();
   for (const d of ordenadas) {
-    if (classeDoDia(nomeDoDiaUtc(d)) !== classe) continue;
+    if (classeDe(d, nomeDoDiaUtc(d)) !== classe) continue;
     const s = servicosComViagens(db, feedId, servicosNaData(db, feedId, d, nomeDoDiaUtc(d)));
     if (s.size > 0) return d;
   }
