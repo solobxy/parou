@@ -139,6 +139,7 @@ import { NotaLocalizacao, FolhaLocalizacao } from './PrivacidadeLocalizacao';
 import { Folha } from './Folha';
 import { desvioSobrepostos, pinosNoRaio, type PontoEcra } from '../utils/desvioParagens';
 import { VeiculosNoMapa } from './VeiculosNoMapa';
+import { CartaoMetro, MetroNoMapa, type MetroTocado } from './MetroNoMapa';
 import { useABordo, PerguntaABordo, PainelABordo, ABordoNoMapa, CartaoAutocarro } from './ABordo';
 import type { VeiculoLeve } from '../types/aBordo';
 import { chaveDaPartida } from '../utils/chaveLinha';
@@ -602,6 +603,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
   // «A bordo»: deteta (ou a pessoa diz) que vai num autocarro e acompanha-o. Só com GPS real (não com um local escolhido à mão)
   const aBordo = useABordo(userCoords, localizacaoPronta && !userCoords?.isManual);
   const [busTocado, setBusTocado] = useState<{ v: VeiculoLeve; agora: number } | null>(null);
+  const [metroTocado, setMetroTocado] = useState<MetroTocado | null>(null);
   const aBordoNoMapa = aBordo.fase === 'a-bordo' && aBordo.paragens.length > 1;
   // O painel de baixo tem um só tamanho (27/11/2026: «há pessoas menos tecnológicas que não vão saber estender/diminuir
   // o tamanho dessa aba»): sem pega, sem arrastar e sem o botão de aumentar o mapa
@@ -4001,8 +4003,15 @@ export const PertoView: React.FC<PertoViewProps> = ({
           caixa={caixaVeiculos}
           todos={todosVeiculos}
           meu={aBordo.alvo?.id ?? null}
-          aoTocar={(v, agora) => setBusTocado({ v, agora })}
+          aoTocar={(v, agora) => { setMetroTocado(null); setBusTocado({ v, agora }); }}
           aoReceber={(n) => setVeiculosDaLinha(n)}
+        />
+      )}
+      {!emRota && (
+        <MetroNoMapa
+          mapa={mapaLeaflet}
+          linha={todosVeiculos ? null : linhaAberta?.id?.startsWith('metro_porto:') ? String(linhaAberta.linha || '') : ''}
+          aoTocar={(m) => { if (m) setBusTocado(null); setMetroTocado(m); }}
         />
       )}
       <ABordoNoMapa mapa={mapaLeaflet} controlo={aBordo} />
@@ -4166,6 +4175,8 @@ export const PertoView: React.FC<PertoViewProps> = ({
             aoFechar={() => setBusTocado(null)}
           />
         )}
+
+        {metroTocado && aBordo.fase === 'livre' && <CartaoMetro metro={metroTocado} aoFechar={() => setMetroTocado(null)} />}
 
         {/* Aviso de precisão da posição (só quando está fraca ou sem sinal) */}
         {localizacaoPronta && !userCoords?.isManual && (

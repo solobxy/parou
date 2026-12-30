@@ -33,8 +33,8 @@ const AVISOS: Aviso[] = [{
   // no aviso da greve da passagem de ano a Metro do Porto junta esta nota, que se perdia quando a greve acabava
   id: 'fixo-metro-porto-ajustes-janeiro-2027',
   tipo: 'alteração de horário',
-  título: 'Metro do Porto: pequenos ajustes de horário a 2 e de 4 a 8 de janeiro',
-  descrição: 'Por causa da greve dos maquinistas, a Metro do Porto vai fazer pequenos ajustes na operação no dia 2 e do dia 4 ao dia 8 de janeiro. O metro circula. Confirma as horas no aviso da Metro do Porto antes de saíres.',
+  título: 'Metro do Porto com menos metros a 2 e de 4 a 8 de janeiro',
+  descrição: 'Por causa da greve dos maquinistas, o metro circula nestes dias com menos viagens. A linha E (aeroporto) é a que mais perde: 37 metros por sentido em vez de 67. As linhas A, B, C e F também têm outro horário; a D fica igual. As horas que vês na PAROU para estes dias já são as novas.',
   operador: 'Metro do Porto',
   linhas: [],
   região: 'Área Metropolitana do Porto',

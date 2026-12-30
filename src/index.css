@@ -410,6 +410,9 @@ h1, h2, h3, h4 {
 .bus-pin--cp { --bus-fundo: #00843D; --bus-texto: #FFFFFF; }
 .bus-pin--tcb { --bus-fundo: #1F7A3A; --bus-texto: #FFFFFF; }
 .bus-pin--mts { --bus-fundo: #009FE3; --bus-texto: #FFFFFF; }
+.bus-pin--metro .bus-pin__num { width: 30px; height: 30px; border-radius: 8px; font-size: 16px; }
+.mapa-bus-ponto .bus-pin--metro .bus-pin__num { width: 22px; min-width: 22px; height: 22px; border-radius: 6px; font-size: 13px; padding: 0; }
+.mapa-bus-longe .bus-pin--metro .bus-pin__num { width: 18px; min-width: 18px; height: 18px; border-radius: 5px; font-size: 11px; }
 html[data-tema="porto"] .bus-pin--stcp { --bus-fundo: #0B46B0; }
 .bus-pin__seta { position: absolute; inset: 0; pointer-events: none; }
 /* A ponta existe sempre; fica escondida até se saber para onde o autocarro vai, e roda suavemente (sem refazer o ícone) */

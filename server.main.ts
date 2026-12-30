@@ -2121,6 +2121,7 @@ import { DepartureEngine, comPrazo } from './src/server/departureEngine';
 import { paragensCmParaEnriquecer } from './src/server/cmChegadas';
 import { percursoDeViagem, percursoUnir, percursoPorLinha } from './src/server/percursoLinha';
 import { filtrarVeiculos, lerCaixa, lerLinhas } from './src/server/veiculos';
+import { metroNoMapa } from './src/server/metroNoMapa';
 import { desenhosDaLinha } from './src/server/caminhos';
 import { calcularABordo } from './src/server/aBordo';
 import { horarioDoDia, lerDataPedida } from './src/server/horarioDoDia';
@@ -2283,6 +2284,17 @@ app.get('/api/transit/desenhos-linha', (req: Request, res: Response) => {
   } catch (err: any) {
     console.error('[API /transit/desenhos-linha] Erro:', err);
     return res.status(500).json({ desenhos: [] });
+  }
+});
+
+// Metro do Porto a andar no mapa, pelo horário (sem GPS: a app diz que é uma estimativa)
+app.get('/api/transit/metro-no-mapa', (_req: Request, res: Response) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    return res.json(metroNoMapa());
+  } catch (err: any) {
+    console.error('[API /transit/metro-no-mapa] Erro:', err);
+    return res.status(500).json({ error: 'Erro ao calcular onde vão os metros' });
   }
 });
 
