@@ -1,4 +1,5 @@
 import { semGritar } from '../utils/semGritar';
+import { semEntidades } from '../utils/textoAviso';
 import { pedirTraducoes, titulosTraduzidos } from './traducoesAvisos';
 // =====================================================================================
 // PAROU.PT — Alertas
@@ -577,11 +578,9 @@ function decodificarEntidades(s: string): string {
   return s
     .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
     .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&(?!lt;|gt;|amp;)([A-Za-z]+);/g, (m) => semEntidades(m))
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
-    .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&');
 }
 

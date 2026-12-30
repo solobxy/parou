@@ -58,6 +58,7 @@ import {
   fetchReportById, createReport, voteOccurrence, updateReport, getVoterId,
 } from './services/conta';
 import { eAdmin } from './utils/admin';
+import { abertura } from './utils/abertura';
 import { filaDeModeracao } from './services/comunidade';
 import { iniciarCopiaDados } from './services/copiaDados';
 import { contarAvaliacao, iniciarContagem } from './services/estatisticas';
@@ -167,6 +168,8 @@ export default function App() {
   }, []);
   // Favoritos: cópia no servidor para nunca se perderem (repõe se o browser os apagar)
   useEffect(() => { iniciarCopiaDados(); }, []);
+  // No Perto é a própria vista que diz quando tem as primeiras paragens (PertoView)
+  useEffect(() => { abertura(abaDoEndereco() !== 'perto'); }, []);
   // Contagem anónima de utilizadores (explicada na página de Privacidade, com opção de desligar)
   useEffect(() => { iniciarContagem(); }, []);
 
@@ -1347,7 +1350,7 @@ export default function App() {
       <footer className="w-full border-t border-[var(--d6-hairline)] bg-[var(--d6-page)] mt-auto py-5 pb-24 lg:pb-6 px-4 text-xs text-[var(--d6-ink-soft)]">
         <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2 text-center sm:text-left">
-            <Logo size={20} className="text-[#111111]" />
+            <Logo size={26} />
             <span className="hidden sm:inline" aria-hidden="true">·</span>
             <span>{t('Informação em direto de transportes em Portugal')}</span>
           </div>

@@ -134,7 +134,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E6E6E3] pb-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight text-[#111111]">
             {t('Ocorrências')}
           </h1>
           <p className="text-xs text-[#5C5C5C] mt-0.5">

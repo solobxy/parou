@@ -688,6 +688,8 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
   letter-spacing: -0.02em;
   color: var(--d6-line-text, var(--d6-line-text-claro, var(--d6-line, var(--d6-ink))));
 }
+/* Comboios sem número: o destino é o nome («Marco de Canaveses») e pode partir em duas linhas */
+.d6-partida-destino .d6-codigo-nome { font-size: 17px; line-height: 1.15; margin-right: 0; letter-spacing: -0.015em; }
 .d6-eta {
   font-family: var(--font-sans);
   font-weight: 700;
@@ -716,6 +718,12 @@ html[data-folha-aberta] [data-teste="aviso-precisao-mapa"] { display: none; }
 @media (max-width: 1023px) {
   .d6-grupo { padding: 2px 2px 4px; }
   .d6-grupo .d6-partida { padding: 7px 12px; }
+}
+/* Nos telemóveis mais estreitos (320 px) o selo e as margens encolhem: a linha, o destino e «depois às» cabem inteiros */
+@media (max-width: 359px) {
+  .d6-partida, .d6-grupo .d6-partida { padding-left: 9px; padding-right: 10px; gap: 9px; }
+  .d6-partida .d6-selo-modo { width: 32px; height: 32px; }
+  .d6-partida .d6-selo-modo svg { width: 17px; height: 17px; }
 }
 .folha-paragem-scroll .d6-partida,
 [data-teste="folha-paragem-scroll"] .d6-partida {
@@ -862,7 +870,10 @@ html:not([data-tema]) .parou-esqueleto {
 }
 
 /* Cartões e listas do resto da app: o mesmo raio, hairline e toque */
-.pagina-raiz .rounded-\[8px\].border,
+/* Um só sistema de cantos: botões em pílula (22 px = pílula até 44 px de altura, cartão se forem mais altos), campos a 14 px */
+:is(button, a, label):is(.rounded-\[6px\], .rounded-\[8px\], .rounded-\[10px\]) { border-radius: 22px; }
+:is(input, select, textarea):is(.rounded-\[6px\], .rounded-\[8px\], .rounded-\[10px\]) { border-radius: 14px; }
+.pagina-raiz .rounded-\[8px\].border:not(button, a, label, input, select, textarea),
 .pagina-raiz .rounded-\[14px\],
 [data-teste="comunidade-vista"] .rounded-\[16px\] {
   border-radius: var(--d6-radius-card);

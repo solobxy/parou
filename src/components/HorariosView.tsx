@@ -666,9 +666,9 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
         {/* Mais procuradas na PAROU (só para quem ainda não tem as suas linhas) */}
         {!aPesquisar && eNovo && !maisProcuradasPronto && esqueletoMaisProcuradas > 0 && (
           <section className="space-y-2" data-teste="mais-procuradas-a-carregar" aria-hidden="true">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[18px] font-semibold text-[#111111]">{t('Mais procuradas')}</h2>
-              <span className="text-xs text-[#5C5C5C]">{t('Na PAROU, últimos 30 dias')}</span>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[18px] font-semibold text-[#111111] shrink-0">{t('Mais procuradas')}</h2>
+              <span className="text-xs text-[#5C5C5C] text-right min-w-0 truncate">{t('Na PAROU, últimos 30 dias')}</span>
             </div>
             <div className="d6-lista-linhas">
               {Array.from({ length: esqueletoMaisProcuradas }, (_, i) => <div key={i} className="h-[73px] parou-esqueleto" />)}
@@ -677,9 +677,9 @@ export const HorariosView: React.FC<HorariosViewProps> = ({
         )}
         {!aPesquisar && eNovo && maisProcuradasPronto && maisProcuradas.length > 0 && (
           <section className="space-y-2" data-teste="mais-procuradas">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[18px] font-semibold text-[#111111]">{t('Mais procuradas')}</h2>
-              <span className="text-xs text-[#5C5C5C]">{t('Na PAROU, últimos 30 dias')}</span>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[18px] font-semibold text-[#111111] shrink-0">{t('Mais procuradas')}</h2>
+              <span className="text-xs text-[#5C5C5C] text-right min-w-0 truncate">{t('Na PAROU, últimos 30 dias')}</span>
             </div>
             <div className="d6-lista-linhas">
               {maisProcuradas.map((line) => (

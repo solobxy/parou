@@ -266,15 +266,15 @@ export const ComunidadeView: React.FC<ComunidadeViewProps> = ({ currentUser, onO
   );
 
   return (
-    <div data-teste="comunidade-vista" className="max-w-[1080px] mx-auto">
+    <div data-teste="comunidade-vista" className="max-w-[1080px] mx-auto px-1 sm:px-0">
       {/* O feed fica montado (escondido) enquanto se lê uma conversa, para voltar ao mesmo sítio */}
       <div className={idAberto ? 'max-w-[680px] mx-auto' : 'hidden'}>{discussao}</div>
 
       <div className={idAberto ? 'hidden' : 'lg:grid lg:grid-cols-[minmax(0,680px)_320px] lg:gap-6 lg:justify-center'}>
         <div className="min-w-0 space-y-3">
-          <header className="px-0.5 pt-1">
-            <h1 className="text-[26px] sm:text-[30px] leading-tight font-bold text-[#111111] font-condensada tracking-tight">{t('Comunidade')}</h1>
-            <p className="text-[15px] text-[#4A4A4A] mt-0.5">{t('Perguntas, queixas e elogios sobre os transportes. Sem anúncios.')}</p>
+          <header className="pt-1">
+            <h1 className="text-[28px] leading-tight font-bold text-[#111111] font-condensada tracking-tight">{t('Comunidade')}</h1>
+            <p className="text-[14px] text-[#5C5C5C] mt-1">{t('Perguntas, queixas e elogios sobre os transportes. Sem anúncios.')}</p>
           </header>
 
           {/* Escrever */}

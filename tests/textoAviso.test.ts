@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { semEntidades, textoDeAviso, tituloDeAviso } from '../src/utils/textoAviso';
+
+test('entidades HTML dos sites dos operadores aparecem como letras', () => {
+  assert.equal(semEntidades('Via Porto &ndash; concession&aacute;ria da Opera&ccedil;&atilde;o'), 'Via Porto – concessionária da Operação');
+  assert.equal(semEntidades('A &amp;ndash; B &#8211; C &#x2013; D'), 'A – B – C – D');
+  assert.equal(semEntidades('CP & Fertagus; AT&T; &desconhecida;'), 'CP & Fertagus; AT&T; &desconhecida;');
+});
+test('pontuação solta arrumada, sem mexer em horas, reticências e abreviaturas', () => {
+  assert.equal(textoDeAviso('ALTERAÇÃO DE PERCURSO . A partir do dia 23, percurso:. 601 . IDA . Av. Antunes'), 'ALTERAÇÃO DE PERCURSO. A partir do dia 23, percurso: 601. IDA. Av. Antunes');
+  assert.equal(textoDeAviso('Das 09:00 às 10:30... e depois. Ver www.stcp.pt , obrigado .'), 'Das 09:00 às 10:30... e depois. Ver www.stcp.pt, obrigado.');
+});
+test('título em maiúsculas passa a letra normal', () => {
+  assert.equal(tituloDeAviso('ALTERAÇÃO PERCURSO - OBRAS - AV. DR. ANTÓNIO MACEDO'), 'Alteração percurso - obras - Av. Dr. António Macedo');
+  assert.equal(tituloDeAviso('Metro do Porto com serviço condicionado'), 'Metro do Porto com serviço condicionado');
+});

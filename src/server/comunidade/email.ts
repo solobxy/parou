@@ -17,7 +17,7 @@ interface ModeloEmail {
 
 /**
  * Email com o logótipo da PAROU. Feito só com tabelas e estilos em linha, como os programas de email exigem.
- * O logótipo vem de /email-marca.png (as imagens SVG não aparecem na maioria dos programas de email).
+ * O logótipo vem de /email-logo.png (as imagens SVG não aparecem na maioria dos programas de email).
  */
 export function htmlDoEmail(m: ModeloEmail): string {
   const base = urlPublico();
@@ -54,7 +54,7 @@ export function htmlDoEmail(m: ModeloEmail): string {
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
     <tr><td style="padding:0 4px 16px;">
       <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-        <td style="vertical-align:middle;"><a href="${base}"><img class="logo" src="${base}/email-marca.png" width="132" height="44" alt="PAROU" style="display:block;border:1px solid transparent;border-radius:8px;font-family:${fonte};font-size:24px;font-weight:bold;color:#111111;"></a></td>
+        <td style="vertical-align:middle;"><a href="${base}"><img class="logo" src="${base}/email-logo.png" width="44" height="44" alt="PAROU" style="display:block;border:1px solid transparent;border-radius:10px;"></a></td>
       </tr></table>
     </td></tr>
     <tr><td class="cartao" bgcolor="#FFFFFF" style="background:#FFFFFF;border:1px solid #E6E6E3;border-radius:14px;padding:28px 24px;">

@@ -131,7 +131,7 @@ function Quadro({ ids }: { ids: string[] }) {
         {!partidas.length && <p className="pt-[3em] text-center" style={{ fontSize: '1.4em', color: cor.suave }}>{dados.length ? t('Sem partidas nas próximas horas.') : t('A carregar…')}</p>}
       </div>
       <footer className="shrink-0 flex items-center justify-between gap-[1em] px-[1.6em] py-[.9em] border-t" style={{ borderColor: cor.risco, color: cor.suave }}>
-        <span style={{ color: cor.texto }}><Logo size={26} /></span>
+        <Logo size={36} />
         <span className="text-right">{semRede ? t('Sem ligação: última atualização às {h}', { h: horaLisboa(maisAntiga) }) : t('Greves, horários e percursos em parou.pt')}</span>
       </footer>
     </main>
@@ -159,7 +159,7 @@ function Montar() {
   return (
     <main className="min-h-dvh bg-[#F4F4F2] text-[#111111] px-4 py-6" data-teste="ecra-montar">
       <div className="mx-auto max-w-[560px]">
-        <Logo size={28} />
+        <Logo size={40} />
         <h1 className="mt-6 text-[28px] font-extrabold leading-tight tracking-[-0.03em]">{t('Ecrã de partidas')}</h1>
         <p className="mt-2 text-[16px] leading-snug text-[#4A4A4A]">{t('Escolhe as paragens perto do teu espaço e abre o endereço numa televisão ou tablet.')}</p>
         <label className="mt-5 block text-[14px] font-bold">{t('Paragens (até {n})', { n: MAX_PARAGENS })}<input className={campo} value={q} onChange={(e) => setQ(e.target.value)} type="search" autoComplete="off" data-teste="ecra-procurar" /></label>

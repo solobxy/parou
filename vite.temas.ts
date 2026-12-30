@@ -205,7 +205,6 @@ ${T} .bg-\\[\\#FF6B1A\\],${T} .bg-\\[\\#FF6B1A\\] .text-\\[\\#111111\\],${T} .bg
 ${T} .bg-\\[\\#D92D20\\],${T} .bg-\\[\\#1F7A3A\\],${T} .bg-\\[\\#16A34A\\],${T} .bg-\\[\\#1F9D55\\],${T} .bg-\\[\\#14693A\\]{color:#FFFFFF!important}
 ${T} .bg-\\[\\#FFF1E8\\].text-\\[\\#C2410C\\]{background-color:#FFF1E8}
 ${T} .bg-\\[\\#111111\\]{color:#FFFFFF}
-${T} .logo-ponto{fill:${o.destaque}}
 ${T} .leaflet-container{background-color:${o.mapa}!important}
 ${filtro}
 ${T} path[stroke="#FF6B1A"]{stroke:${o.destaque}}
@@ -277,7 +276,6 @@ const NATAL = temaClaro({
   extra: `
 html[data-tema="natal"] body,html[data-tema="natal"] #root{background-color:#F8F1E7}
 html[data-tema="natal"] header.sticky{box-shadow:none;background-image:repeating-linear-gradient(90deg,#B3122E 0 18px,#0F4D2C 18px 36px,#C99A1E 36px 54px);background-size:100% 4px;background-repeat:no-repeat}
-html[data-tema="natal"] .logo-ponto{fill:#B3122E}
 `,
 });
 

@@ -48,9 +48,9 @@ const ROTULO_TIPO_AVISO: Record<string, string> = {
 };
 /** Título do aviso na língua da app: o original em português, a tradução do servidor, ou o tipo do aviso */
 function tituloDoAviso(a: any): string {
-  const pt = semGritar(String(a?.título || a?.title || ''));
+  const pt = tituloDeAviso(String(a?.título || a?.title || ''));
   if (idioma === 'pt') return pt;
-  return semGritar(a?.titulos?.[idioma] || '') || t(ROTULO_TIPO_AVISO[a?.tipo] || 'Aviso');
+  return tituloDeAviso(a?.titulos?.[idioma] || '') || t(ROTULO_TIPO_AVISO[a?.tipo] || 'Aviso');
 }
 
 /** Onde a partida acaba de facto: na greve, a última estação que funciona (ex.: Senhora da Hora em vez de Fórum Maia) */
@@ -104,7 +104,8 @@ import { minutosAtePartida } from '../utils/frescura';
 import { pushSuportado } from '../services/notifications';
 import { EtiquetaAtraso } from './EtiquetaAtraso';
 import { minutosAte } from '../utils/minutos';
-import { semGritar } from '../utils/semGritar';
+import { tituloDeAviso } from '../utils/textoAviso';
+import { abertura } from '../utils/abertura';
 import { AvisoMesmaHora } from './AvisoMesmaHora';
 import { InputPesquisa } from './InputPesquisa';
 import { ConteudoSugestao } from './SugestaoDestino';
@@ -641,6 +642,9 @@ export const PertoView: React.FC<PertoViewProps> = ({
   const [isLoadingNearby, setIsLoadingNearby] = useState<boolean>(lastNearbyStops.length === 0);
   const [isDbLoading, setIsDbLoading] = useState<boolean>(false);
   const [falhouCarregar, setFalhouCarregar] = useState<boolean>(false);
+  // Abertura animada: sai quando há paragens para mostrar, quando falhou, ou logo se não houver localização a caminho
+  const semLocalizacaoACaminho = !userCoords && gpsStatus !== 'requesting' && !localizacaoJaDada;
+  useEffect(() => { abertura(stops.length > 0 || falhouCarregar || isDbLoading || semLocalizacaoACaminho); }, [stops.length, falhouCarregar, isDbLoading, semLocalizacaoACaminho]);
   const [dbLoadingMessage, setDbLoadingMessage] = useState<string>('A carregar horários…');
   const [selectedRadius, setSelectedRadius] = useState<number>(1000);
   const [raioUsado, setRaioUsado] = useState<number>(ultimoRaioUsado);
@@ -3233,9 +3237,13 @@ export const PertoView: React.FC<PertoViewProps> = ({
               <span>{traduzirCarregamento(dbLoadingMessage || 'A carregar horários…')}</span>
             </div>
           ) : isLoadingNearby && filteredStops.length === 0 ? (
-            <div className="p-8 text-center text-sm text-[#5C5C5C] flex items-center justify-center gap-2">
-              <RefreshCw className="w-4 h-4 animate-spin stroke-[2]" />
-              <span>{t('A procurar paragens próximas…')}</span>
+            <div role="status" aria-label={t('A procurar paragens próximas…')} className="pt-1">
+              {[0, 1, 2].map((i) => (
+                <div key={i} aria-hidden="true" style={{ opacity: 1 - i * 0.3 }}>
+                  <div className="flex items-center gap-3 px-1 py-2"><div className="parou-esqueleto h-4 w-2/5 rounded-full" /><div className="parou-esqueleto h-5 w-16 rounded-full ml-auto" /></div>
+                  <div className="parou-esqueleto h-[64px] rounded-[16px] mb-2" />
+                </div>
+              ))}
             </div>
           ) : filteredStops.length > 0 ? (
             <>
@@ -3337,7 +3345,7 @@ export const PertoView: React.FC<PertoViewProps> = ({
                                 <>
                                   {parsed.delayMinutes != null && <EtiquetaAtraso discreto minutos={parsed.delayMinutes} horario={dep.scheduledTime} aindaNaOrigem={Boolean(dep.aindaNaOrigem || dep.ainda_na_origem)} />}
                                   {parsed.delayMinutes != null && (seguintes.length > 0 || dep.operatorName || stop.operatorName) ? ' · ' : ''}
-                                  {seguintes.length > 0 ? t('depois às {h}', { h: seguintes.slice(0, parsed.delayMinutes != null ? 1 : 2).join(', ') }) : dep.operatorName || stop.operatorName || ''}
+                                  {seguintes.length > 0 ? <>{t('depois às {h}', { h: seguintes[0] })}{seguintes[1] && parsed.delayMinutes == null ? <span className="max-[374px]:hidden">, {seguintes[1]}</span> : null}</> : dep.operatorName || stop.operatorName || ''}
                                   {etiquetaGreve(dep, destination)}
                                   {!dep.greve && <AvisoMesmaHora linha={dep.mesmaHoraQue} />}
                                 </>
@@ -4041,12 +4049,13 @@ export const PertoView: React.FC<PertoViewProps> = ({
                 type="button"
                 onClick={handleRecenterClick}
                 data-teste="gps-pilula"
-                className="d6-mapa-pill shrink-0 h-11 px-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--d6-ink)] cursor-pointer active:scale-95 transition-transform duration-150"
+                className="d6-mapa-pill shrink-0 h-11 px-3 max-[349px]:w-11 max-[349px]:px-0 inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold text-[var(--d6-ink)] cursor-pointer active:scale-95 transition-transform duration-150"
                 title={t('Centrar na minha posição')}
                 aria-label={t('Centrar na minha posição')}
               >
-                <span className={`w-2 h-2 rounded-full ${gpsStatus === 'active' ? 'bg-[#2563EB]' : 'bg-[#94A3B8]'}`} aria-hidden="true" />
-                {t(gpsStatus === 'active' ? (userCoords?.isManual ? 'Local' : 'GPS') : gpsStatus === 'requesting' ? 'A localizar…' : 'GPS')}
+                <span className={`w-2 h-2 rounded-full max-[349px]:hidden ${gpsStatus === 'active' ? 'bg-[#2563EB]' : 'bg-[#94A3B8]'}`} aria-hidden="true" />
+                <LocateFixed className="w-4 h-4 stroke-[2.2] min-[350px]:hidden" aria-hidden="true" />
+                <span className="max-[349px]:hidden">{t(gpsStatus === 'active' ? (userCoords?.isManual ? 'Local' : 'GPS') : gpsStatus === 'requesting' ? 'A localizar…' : 'GPS')}</span>
               </button>
             </div>
           </div>

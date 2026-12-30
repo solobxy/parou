@@ -299,14 +299,14 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
   };
 
   return (
-    <div className="space-y-4 max-w-6xl mx-auto py-3 px-4">
+    <div className="space-y-4 pagina-raiz max-w-6xl mx-auto py-2 px-1 sm:px-0">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E6E6E3] pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 ">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
-            Cobertura de Feeds
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight text-[#111111]">
+            Cobertura
           </h1>
-          <p className="text-xs text-[#5C5C5C] mt-0.5">
+          <p className="text-[14px] text-[#5C5C5C] mt-1">
             {getParouDadosStatus()}
           </p>
         </div>
@@ -358,7 +358,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
       {report?.totals && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div className="p-3 bg-[#F4F4F2] rounded-[8px] border border-[#E6E6E3]">
-            <span className="text-[12px] text-[#5C5C5C]">Feeds registados</span>
+            <span className="text-[12px] text-[#5C5C5C]">Operadores e redes</span>
             <div className="font-condensada text-2xl font-bold text-[#111111] tabular-nums mt-0.5">
               {report.totals.totalFeeds}
             </div>
@@ -379,7 +379,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
           </div>
 
           <div className="p-3 bg-[#F4F4F2] rounded-[8px] border border-[#E6E6E3]">
-            <span className="text-[12px] text-[#5C5C5C]">Operacionais</span>
+            <span className="text-[12px] text-[#5C5C5C]">A funcionar</span>
             <div className="font-condensada text-2xl font-bold text-[#111111] tabular-nums mt-0.5">
               {report.totals.okCount}
             </div>
@@ -388,13 +388,13 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
       )}
 
       {/* Tabs */}
-      <div className="flex items-center gap-1 border-b border-[#E6E6E3] pb-1">
+      <div className={admin ? 'flex items-center gap-1 border-b border-[#E6E6E3] pb-1' : 'hidden'}>
         {[
           { id: 'tabela' as const, label: 'Tabela' },
           { id: 'checklist' as const, label: 'Checklist' },
           { id: 'adicionar' as const, label: 'Adicionar' },
           { id: 'logs' as const, label: 'Registos' },
-        ].filter((tab) => admin || (tab.id !== 'adicionar' && tab.id !== 'logs')).map((tab) => {
+        ].filter((tab) => admin || tab.id === 'tabela').map((tab) => {
           const isActive = activeTab === tab.id;
           return (
             <button
@@ -435,7 +435,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
                   <th className="py-2.5 px-3">Estado</th>
                   <th className="py-2.5 px-3 text-right">Linhas</th>
                   <th className="py-2.5 px-3 text-right">Paragens</th>
-                  <th className="py-2.5 px-3 text-right">Ação</th>
+                  {admin && <th className="py-2.5 px-3 text-right">Ação</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E6E6E3]">
@@ -456,8 +456,8 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
                     <td className="py-3 px-3 text-right font-condensada font-bold tabular-nums text-[#111111]">
                       {feed.stops_count ?? 0}
                     </td>
-                    <td className="py-3 px-3 text-right">
-                      {feed.url && admin && (
+                    {admin && <td className="py-3 px-3 text-right">
+                      {feed.url && (
                         <button
                           onClick={() => handleRefreshSingle(feed.id)}
                           className="px-2.5 py-1 bg-[#F4F4F2] hover:bg-[#E6E6E3] border border-[#E6E6E3] rounded-[6px] text-xs font-semibold text-[#111111] cursor-pointer min-h-[32px]"
@@ -465,7 +465,7 @@ export const CoverageView: React.FC<CoverageViewProps> = ({ onBackToMap }) => {
                           Atualizar
                         </button>
                       )}
-                    </td>
+                    </td>}
                   </tr>
                 ))}
               </tbody>

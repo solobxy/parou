@@ -90,7 +90,7 @@ export function ViagemPartilhada({ id }: { id: string }) {
   return (
     <div className="min-h-[100dvh] bg-[#FFFFFF] text-[#111111] flex flex-col">
       <header className="shrink-0 h-14 px-4 flex items-center border-b border-[#E6E6E3]">
-        <a href="/" aria-label="PAROU"><Logo size={24} /></a>
+        <a href="/" aria-label="PAROU"><Logo size={34} /></a>
       </header>
 
       {estado === 'a-carregar' && <p className="p-6 text-[14px] text-[#5C5C5C]">{t('A abrir a viagem…')}</p>}

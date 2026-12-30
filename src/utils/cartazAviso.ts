@@ -2,7 +2,6 @@
 // o assunto em letra grande, uma linha de texto e um motivo feito só com linhas e paragens, como num mapa de rede
 // (src/utils/cenas). O texto é escrito por cima na língua de quem vê, por isso as imagens também mudam de língua.
 // As funções de cima são puras (testadas sem browser); o desenho usa a Canvas 2D do browser.
-import { MARCA_AROU } from '../marca';
 import { eCena, paletaDaCena, svgDaCena, type CenaId } from './cenas/cenas';
 import type { CentralAlert } from '../types/alerts';
 import { categoriaDoAviso, type CategoriaAviso } from './imagemAviso';
@@ -360,16 +359,17 @@ export function desenharCartaz(ctx: Ctx, d: DadosCartaz, motivo: CanvasImageSour
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = k.texto;
 
-  // marca (a palavra PAROU, com o nosso P) à esquerda, dia à direita
+  // marca (o símbolo da PAROU) à esquerda, dia à direita
   ctx.save();
   ctx.translate(M - 14, 46);
   ctx.scale(0.62, 0.62);
   ctx.strokeStyle = k.texto; ctx.lineWidth = 10; ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
   ctx.stroke(new Path2D('M34 80V25H56L66 35V57H57'));
-  ctx.stroke(new Path2D(MARCA_AROU));
   ctx.fillStyle = k.fundo === '#FF6B1A' ? '#FFFFFF' : '#FF6B1A';
   ctx.beginPath(); ctx.arc(49, 57, 6.5, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
+  ctx.font = `800 32px ${LETRA}`; comEspaco(ctx, '-0.6px');
+  ctx.fillText('parou.pt', M + 44, 92);
   if (x.quando) {
     ctx.font = `700 34px ${LETRA}`; comEspaco(ctx, '-0.4px');
     ctx.textAlign = 'right';

@@ -1,6 +1,8 @@
 import React from 'react';
 import { SeloModoLinha, estiloTintaLinha, codigoLinhaCurto } from './SeloLinha';
 
+const igual = (s: string) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
 /** Cartão de partida Direction 6: fundo pastel da linha, selo circular, ETA na cor da linha. */
 export const CartaoPartida: React.FC<{
   modo?: string;
@@ -46,6 +48,9 @@ export const CartaoPartida: React.FC<{
   lineName,
 }) => {
   const pedido = { operatorId, feedId: operatorId, operatorName, lineCode, lineName, routeColor: color };
+  const codigo = codigoLinhaCurto(lineCode);
+  // Comboios sem número: a linha chama-se como o destino e lia-se «Aveiro Aveiro». Aparece uma vez só.
+  const soDestino = typeof destination === 'string' && igual(destination) === igual(codigo);
   return (
   <div
     data-teste={dataTeste}
@@ -60,7 +65,7 @@ export const CartaoPartida: React.FC<{
     <SeloModoLinha modo={modo} color={color} operatorId={operatorId} operatorName={operatorName} lineCode={lineCode} lineName={lineName} />
     <div className="d6-partida-meio min-w-0">
       {/* Número e destino na mesma linha: cabem mais partidas no ecrã. Um destino comprido passa para a linha de baixo */}
-      <div className="d6-partida-destino"><span className="d6-codigo-linha">{codigoLinhaCurto(lineCode)}</span> {destination}</div>
+      <div className="d6-partida-destino"><span className={`d6-codigo-linha ${soDestino ? 'd6-codigo-nome' : ''}`}>{codigo}</span>{soDestino ? null : <> {destination}</>}</div>
       {subtitle ? <div className="d6-partida-sub">{subtitle}</div> : null}
     </div>
     <div className="d6-partida-direita">

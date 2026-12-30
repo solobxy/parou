@@ -1,4 +1,5 @@
 import { AbasAlertas } from './AbasAlertas';
+import { textoDeAviso, tituloDeAviso } from '../utils/textoAviso';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Sun,
@@ -563,8 +564,8 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
         filtro: filtroItem,
         etiqueta,
         cor: o.categoria === 'greve' ? '#D92D20' : o.gravidade === 'Grave' ? '#D92D20' : '#FF6B1A',
-        titulo: naLingua(o.titulo, (o as any).titulos),
-        resumo: o.resumo ? naLingua(o.resumo, (o as any).resumos) : o.resumo,
+        titulo: tituloDeAviso(naLingua(o.titulo, (o as any).titulos)),
+        resumo: o.resumo ? textoDeAviso(naLingua(o.resumo, (o as any).resumos)) : o.resumo,
         meta: [o.operador, o.fim ? quandoTermina(o.fim) : futuro ? t('a partir de {d}', { d: dataCurta(o.inicio) }) : ''].filter(Boolean).join(' · '),
         quando: Date.parse(o.inicio) || 0,
         url: o.url || undefined,
@@ -725,7 +726,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
         <label className="relative inline-flex items-center gap-1.5 pl-2.5 pr-2 h-9 rounded-full border border-[#E6E6E3] bg-[#FFFFFF] text-[13px] font-semibold text-[#111111] cursor-pointer">
           <MapPin className="w-3.5 h-3.5 stroke-[2] text-[#FF6B1A]" />
           <span>{dados?.local.distrito || t('A localizar…')}</span>
-          {dados?.local.porGps && !area && <span className="font-normal text-[#5C5C5C]">{t('· perto de ti')}</span>}
+          {dados?.local.porGps && !area && <span className="font-normal text-[#5C5C5C] whitespace-nowrap max-[349px]:hidden">{t('· perto de ti')}</span>}
           <ChevronDown className="w-3.5 h-3.5 stroke-[2] text-[#5C5C5C]" />
           <select
             value={area}
@@ -745,7 +746,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
           className="-mr-2 px-2 h-10 rounded-full inline-flex items-center gap-1.5 tabular-nums text-[#5C5C5C] cursor-pointer active:bg-[#F4F4F2]"
           aria-label={t('Atualizar notícias')}
         >
-          {dados && t('Atualizado às {h}', { h: horaLisboa(dados.atualizado) })}
+          {dados && <span className="whitespace-nowrap">{t('Atualizado às {h}', { h: horaLisboa(dados.atualizado) })}</span>}
           <RefreshCw className={`w-4 h-4 stroke-[2] ${aCarregar ? 'animate-spin' : ''}`} aria-hidden="true" />
         </button>
       </div>
@@ -809,7 +810,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
                 ) : null}
               </div>
               <div className="text-[15px] font-semibold mt-2 truncate">{t(agora?.descricao || hoje?.descricao || '')}</div>
-              <div className="text-xs text-white/75 mt-0.5 flex items-center gap-2">
+              <div className="text-xs text-white/75 mt-0.5 flex flex-wrap items-center gap-x-2 [&>span]:whitespace-nowrap">
                 {agora?.sensacao !== undefined && <span>{t('Sensação {t}°', { t: agora.sensacao })}</span>}
                 {agora?.vento !== undefined && (
                   <span className="inline-flex items-center gap-1"><Wind className="w-3 h-3" /> {agora.vento} km/h</span>
@@ -823,7 +824,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
           {dias.length > 1 && (
             <div className="grid grid-cols-3 border-t border-white/10">
               {dias.slice(0, 3).map((d) => (
-                <div key={d.data} className="px-3 py-2.5 flex items-center gap-2 border-r border-white/10 last:border-r-0 min-w-0">
+                <div key={d.data} className="px-3 max-[349px]:px-2 py-2.5 flex items-center gap-2 max-[349px]:gap-1.5 border-r border-white/10 last:border-r-0 min-w-0">
                   <IconeTempo icone={d.icone} className="w-5 h-5 text-white/80 shrink-0" />
                   <div className="min-w-0">
                     <div className="text-[12px] text-white/75 capitalize truncate">{t(d.rotulo)}</div>
@@ -1040,7 +1041,7 @@ export const AlertasView: React.FC<AlertasViewProps> = ({ ocorrenciasComunidade 
                     {n.local && <span className="text-[#111111]">· {dados?.local.distrito}</span>}
                     {eNovo(n.id) && <span className="ml-auto text-[12px] font-bold uppercase tracking-wide px-1.5 min-h-[22px] py-0.5 inline-flex items-center rounded-full bg-[#FF6B1A] text-[#111111]">{t('Novo')}</span>}
                   </div>
-                  <div className="text-[15px] font-semibold text-[#111111] leading-snug mt-0.5 line-clamp-2">{naLingua(n.titulo, (n as any).titulos)}</div>
+                  <div className="text-[15px] font-semibold text-[#111111] leading-snug mt-0.5 line-clamp-2">{tituloDeAviso(naLingua(n.titulo, (n as any).titulos))}</div>
                   <div className="text-[12px] text-[#5C5C5C] mt-1 flex items-center gap-1">
                     {n.fonte} · {haQuanto(Date.parse(n.data))}
                     {url && <ExternalLink className="w-3 h-3 ml-0.5" />}

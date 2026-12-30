@@ -82,14 +82,14 @@ export const NationalTransitCatalogView: React.FC<NationalTransitCatalogViewProp
   };
 
   return (
-    <div className="space-y-4 max-w-5xl mx-auto py-2 px-3 sm:px-0">
+    <div className="space-y-4 pagina-raiz max-w-5xl mx-auto py-2 px-1 sm:px-0">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E6E6E3] pb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 ">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight text-[#111111]">
             {t('Catálogo de Operadores')}
           </h1>
-          <p className="text-xs text-[#5C5C5C] mt-0.5">
+          <p className="text-[14px] text-[#5C5C5C] mt-1">
             {t('Operadores e fontes oficiais em Portugal.')}
           </p>
         </div>
@@ -104,7 +104,7 @@ export const NationalTransitCatalogView: React.FC<NationalTransitCatalogViewProp
       </div>
 
       {/* Search & Region Filters */}
-      <div className="p-3 bg-[#F4F4F2] border border-[#E6E6E3] rounded-[8px] space-y-2">
+      <div className="space-y-2.5">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5C5C5C] stroke-[2]" />
           <input
@@ -116,7 +116,7 @@ export const NationalTransitCatalogView: React.FC<NationalTransitCatalogViewProp
           />
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <div className="-mx-4 px-4 sm:mx-0 sm:px-0 flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {uniqueRegions.slice(0, 8).map((reg) => (
             <button
               key={reg}

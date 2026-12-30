@@ -9,7 +9,7 @@ Code, tests and production decide what is true. Comments and docs (this file too
 - Tokens `--d6-*` in `src/index.css` and `src/temas.css`. Font: Plus Jakarta Sans, everywhere. No new Barlow.
 - Light theme has no `data-tema`; the others are escuro, ambar, porto, vermelho, verde, xp, natal. Old hex classes such as `bg-[#F4F4F2]` are swapped per theme by `vite.temas.ts`: new code uses the tokens.
 - Unlayered CSS in `index.css` beats Tailwind classes on the same element (`.d6-titulo`, for one).
-- Logo: `src/marca.ts` (the P is the first letter of the word; never the symbol next to a typed "PAROU"). `index.html` has a copy.
+- Logo: only the symbol (`src/marca.ts`), same in every theme. Never next to a typed "PAROU" (it read "P PAROU") and never redrawn letters: the owner rejected both on 30 Dec 2026. The name appears only in the opening animation (`index.html`, `src/utils/abertura.ts`).
 - Pills for actions, 20 px cards, 11 px minimum text, 4.5:1 contrast, 44 px touch area.
 - Every visible text in pt, en, de and fr (`src/i18n`).
 

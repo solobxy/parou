@@ -135,8 +135,7 @@ export const Header: React.FC<HeaderProps> = ({
             className="flex items-center text-left focus:outline-none rounded-full min-h-[44px] cursor-pointer text-[var(--d6-ink)]"
             aria-label={`PAROU · ${t('Página inicial')}`}
           >
-            <Logo size={27} className="max-[419px]:hidden" />
-            <Logo size={24} className="min-[420px]:hidden" />
+            <span data-logo-topo className="inline-flex"><Logo size={34} /></span>
           </button>
         </div>
 

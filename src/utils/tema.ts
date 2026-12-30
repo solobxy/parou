@@ -89,7 +89,9 @@ export function aplicarTema(id: TemaId) {
   if (id === 'claro') html.removeAttribute('data-tema'); else html.setAttribute('data-tema', id);
   const info = TEMAS.find((x) => x.id === id) || TEMAS[0];
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', info.corBarra);
+  // durante a animação de abertura a barra do telemóvel fica preta: a cor do tema entra quando ela acaba (index.html)
+  if (document.documentElement.classList.contains('a-abrir')) (window as any).__parouCor = info.corBarra;
+  else if (meta) meta.setAttribute('content', info.corBarra);
   const esquema = document.querySelector('meta[name="color-scheme"]');
   if (esquema) esquema.setAttribute('content', id === 'escuro' ? 'dark' : 'light');
 }

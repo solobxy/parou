@@ -89,7 +89,7 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
   };
 
   return (
-    <div className="space-y-4 max-w-4xl mx-auto py-2 px-1 sm:px-0">
+    <div className="pagina-raiz space-y-4 max-w-4xl mx-auto py-2 px-1 sm:px-0">
       {onVoltar && (
         <button
           type="button"
@@ -102,12 +102,12 @@ export const FavoritosView: React.FC<FavoritosViewProps> = ({
         </button>
       )}
       {/* Header */}
-      <div className="flex flex-row items-center justify-between gap-3 border-b border-[#E6E6E3] pb-3">
+      <div className="flex flex-row items-center justify-between gap-3 ">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-[#111111]">
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight text-[#111111]">
             {t('Favoritos')}
           </h1>
-          <p className="text-xs text-[#5C5C5C] mt-0.5">
+          <p className="text-[14px] text-[#5C5C5C] mt-1">
             {t('As tuas paragens e linhas guardadas.')}
           </p>
         </div>
