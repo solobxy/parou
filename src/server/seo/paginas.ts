@@ -1316,7 +1316,8 @@ async function paginaLinha(op: Operador, l: Linha): Promise<string> {
   const nome = nomeLinha(l);
   const modo = op.modo !== 'Autocarro' ? op.modo : modoDoTipo(l.tipo);
   const plural = pluralModo(modo);
-  const nParagens = Math.max(0, ...h.sentidos.map((s) => s.paragens.length));
+  // o número do percurso habitual de cada sentido (o primeiro), não o de uma variante rara
+  const nParagens = Math.max(0, ...h.sentidos.filter((s, i) => h.sentidos.findIndex((x) => x.direcao === s.direcao) === i).map((s) => s.paragens.length));
   // Nome da linha vazio ou só com traços (ex.: "-" no Metro do Porto): o percurso vem da primeira e da última paragem
   const percurso = (/[\p{L}\d]/u.test(l.nome || '') ? l.nome : '') || (h.sentidos[0] ? `${h.sentidos[0].paragens[0]?.nome} – ${h.sentidos[0].destino}` : '');
   const daDo = /^linha/i.test(nome) ? 'da' : 'do';
