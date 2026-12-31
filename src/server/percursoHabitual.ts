@@ -56,8 +56,24 @@ export function escolherPercurso(padroes: Padrao[]): Padrao | undefined {
 
 type Base = { prepare(sql: string): { all(...a: any[]): unknown[]; get(...a: any[]): unknown } };
 
+type Viagem = { trip_id: string; trip_headsign: string | null };
+
+// Uma linha da Carris com 1500 viagens leva 60 a 125 ms (e mais de 1 s com o disco frio): calcula-se uma vez por base. A base nova é outra ligação.
+const jaVistas = new WeakMap<object, Map<string, Viagem | undefined>>();
+
 /** A viagem que serve de modelo ao percurso de um sentido da linha (o destino é o dela). */
-export function viagemHabitual(db: Base, rota: string, sentido: number): { trip_id: string; trip_headsign: string | null } | undefined {
+export function viagemHabitual(db: Base, rota: string, sentido: number): Viagem | undefined {
+  let m = jaVistas.get(db);
+  if (!m) jaVistas.set(db, (m = new Map()));
+  const chave = `${rota}|${sentido}`;
+  if (m.has(chave)) return m.get(chave);
+  const v = calcularViagemHabitual(db, rota, sentido);
+  if (m.size > 15_000) m.clear();
+  m.set(chave, v);
+  return v;
+}
+
+function calcularViagemHabitual(db: Base, rota: string, sentido: number): Viagem | undefined {
   const linhas = db.prepare(`
     SELECT percurso, COUNT(*) AS viagens, MIN(trip_id) AS exemplo
     FROM (
@@ -70,5 +86,5 @@ export function viagemHabitual(db: Base, rota: string, sentido: number): { trip_
     GROUP BY percurso
   `).all(rota, sentido) as Array<{ percurso: string; viagens: number; exemplo: string }>;
   const p = escolherPercurso(linhas.map((l) => ({ paragens: String(l.percurso || '').split('|').filter(Boolean), viagens: Number(l.viagens), exemplo: l.exemplo })));
-  return p ? (db.prepare('SELECT trip_id, trip_headsign FROM trips WHERE trip_id = ?').get(p.exemplo) as { trip_id: string; trip_headsign: string | null } | undefined) : undefined;
+  return p ? (db.prepare('SELECT trip_id, trip_headsign FROM trips WHERE trip_id = ?').get(p.exemplo) as Viagem | undefined) : undefined;
 }

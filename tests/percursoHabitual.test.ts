@@ -42,4 +42,6 @@ test('na base: a página do Seixal mostra Seixal – Cais do Sodré e o destino 
   for (let i = 0; i < 12; i++) viagem(`u${i}`, 'Cais do Sodré', ['seixal', 'cais']);
   assert.equal(viagemHabitual(db as any, 'SX', 0)?.trip_headsign, 'Cais do Sodré');
   assert.equal(viagemHabitual(db as any, 'nenhuma', 0), undefined);
+  db.exec('DELETE FROM trips');
+  assert.equal(viagemHabitual(db as any, 'SX', 0)?.trip_headsign, 'Cais do Sodré', 'a segunda vez não volta a ler a base');
 });
