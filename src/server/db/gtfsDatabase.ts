@@ -1523,9 +1523,11 @@ function foraDasDatasPublicadas(db: ReturnType<typeof getDatabase>, feedId: stri
   const c = db.prepare(`SELECT MIN(start_date) AS s, MAX(end_date) AS e FROM calendar WHERE feed_id = ?
     AND (monday + tuesday + wednesday + thursday + friday + saturday + sunday) > 0`).get(feedId) as { s?: string; e?: string } | undefined;
   const d = db.prepare(`SELECT MIN(date) AS s, MAX(date) AS e FROM calendar_dates WHERE feed_id = ? AND exception_type = 1 AND ${SEM_APARTE}`).get(feedId) as { s?: string; e?: string } | undefined;
-  const inicios = [c?.s, d?.s].filter(Boolean).map(String).sort(), fins = [c?.e, d?.e].filter(Boolean).map(String).sort();
-  if (!inicios.length || !fins.length) return true;
-  return dateStr < inicios[0] || dateStr > fins[fins.length - 1];
+  const fins = [c?.e, d?.e].filter(Boolean).map(String).sort();
+  if (!fins.length) return true;
+  // Antes do primeiro dia também não se adivinha: o construtor já junta o horário anterior quando o novo ainda não começou. A 31/12/2026 as
+  // carreiras de Ponte de Lima (paradas nesse dia, por aviso da Transdev) e as de Melgaço apareciam com as horas de uma quinta de fevereiro.
+  return dateStr > fins[fins.length - 1];
 }
 
 /**

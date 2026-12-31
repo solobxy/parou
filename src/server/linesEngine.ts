@@ -1,4 +1,5 @@
 import { semVersaoCM } from './codigosCM';
+import { escolherPercurso } from './percursoHabitual';
 import { partidasEmVoltaDaMeiaNoite, segundosDeHoje } from './horaDeServico';
 import { carregarFinsDeCarreiraCM, chegadaSemEntradaCM } from './cmChegadas';
 import { getDatabase, getAllFeeds, getFeedCalendarBounds, registerCacheClearCallback } from './db/gtfsDatabase';
@@ -1417,16 +1418,22 @@ export class LinesEngine {
     const directions: LineDetail['directions'] = [];
 
     for (const dir of directionRows) {
-      // Find a representative trip that has maximum stops for this direction
-      const repTrip = db.prepare(`
-        SELECT t.trip_id, COUNT(st.stop_id) as stop_count
-        FROM trips t
-        JOIN stop_times st ON t.trip_id = st.trip_id
-        WHERE t.route_id = ? AND t.direction_id = ?
-        GROUP BY t.trip_id
-        ORDER BY stop_count DESC
-        LIMIT 1
-      `).get(rotaDasViagens, dir.direction_id) as { trip_id: string; stop_count: number } | undefined;
+      // A viagem que serve de modelo é a do percurso habitual, não a mais comprida (ver percursoHabitual.ts)
+      const padroes = db.prepare(`
+        SELECT percurso, COUNT(*) AS viagens, MIN(trip_id) AS exemplo
+        FROM (
+          SELECT t.trip_id, group_concat(st.stop_id, '|' ORDER BY st.stop_sequence) AS percurso
+          FROM trips t
+          JOIN stop_times st ON t.trip_id = st.trip_id
+          WHERE t.route_id = ? AND t.direction_id = ?
+          GROUP BY t.trip_id
+        )
+        GROUP BY percurso
+      `).all(rotaDasViagens, dir.direction_id) as Array<{ percurso: string; viagens: number; exemplo: string }>;
+      const habitual = escolherPercurso(padroes.map((p) => ({ paragens: String(p.percurso || '').split('|').filter(Boolean), viagens: Number(p.viagens), exemplo: p.exemplo })));
+      const repTrip = habitual
+        ? (db.prepare('SELECT trip_id, trip_headsign FROM trips WHERE trip_id = ?').get(habitual.exemplo) as { trip_id: string; trip_headsign: string | null } | undefined)
+        : undefined;
 
       const stops: LineDetail['directions'][0]['stops'] = [];
 
@@ -1496,7 +1503,7 @@ export class LinesEngine {
 
       directions.push({
         direction_id: dir.direction_id,
-        headsign: dir.trip_headsign || route.route_long_name || `Sentido ${dir.direction_id}`,
+        headsign: repTrip?.trip_headsign || dir.trip_headsign || route.route_long_name || `Sentido ${dir.direction_id}`,
         stops,
       });
     }

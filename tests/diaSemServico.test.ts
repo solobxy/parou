@@ -25,6 +25,11 @@ test('um feriado sem serviço fica sem viagens; só fora das datas publicadas se
   assert.deepEqual([...getActiveServiceIds('barcelos', '20270101', 'friday')], [], '1 de janeiro sem serviço');
   assert.deepEqual([...getActiveServiceIds('leiria', '20270203', 'wednesday')], ['util'], 'calendário acabado: usa o último dia igual');
   assert.deepEqual([...getActiveServiceIds('barcelos', '20270106', 'wednesday')], ['u'], 'datas acabadas: usa o último dia útil');
+  // Ponte de Lima a 31/12/2026: parada por aviso da Transdev, com viagens só a partir de 4/1: não se mostra nada antes
+  exc.run('ponte_de_lima', 'aulas', '20270104', 1);
+  exc.run('ponte_de_lima', 'aulas', '20270211', 1);
+  db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('pl1','ponte_de_lima','r','aulas')").run();
+  assert.deepEqual([...getActiveServiceIds('ponte_de_lima', '20261231', 'thursday')], [], 'antes do primeiro dia publicado não se adivinha');
   // Portalegre só tem o horário de Natal (até 3/1): a partir de 4/1 volta o normal, que é outro, por isso não se adivinha
   for (const d of ['20261230', '20270102']) exc.run('smat_portalegre', 'natal', d, 1);
   db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('p1','smat_portalegre','r','natal')").run();

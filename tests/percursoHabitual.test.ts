@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { escolherPercurso } from '../src/server/percursoHabitual';
+
+const p = (paragens: string, viagens: number) => ({ paragens: paragens.split(' '), viagens, exemplo: `${paragens}#${viagens}` });
+
+test('Seixal: 2 barcos de sábado pelo Barreiro não mandam no percurso', () => {
+  const r = escolherPercurso([p('CaisSodre Seixal Barreiro CaisSodre', 2), p('CaisSodre Barreiro Seixal CaisSodre', 1), p('Seixal Barreiro', 1), p('Seixal CaisSodre', 49)]);
+  assert.deepEqual(r?.paragens, ['Seixal', 'CaisSodre']);
+});
+
+test('a rápida com 4 paragens ganha às 3 viagens que param em todas', () => {
+  const r = escolherPercurso([p('A B C D', 172), p('A a1 a2 a3 a4 a5 a6 B b1 b2 b3 C c1 c2 D', 3)]);
+  assert.equal(r?.paragens.length, 4);
+});
+
+test('um prolongamento feito só por algumas viagens continua à vista', () => {
+  const r = escolherPercurso([p('A B C D E F G H I J', 90), p('A B C D E F G H I J K L', 10)]);
+  assert.equal(r?.paragens.length, 12);
+});
+
+test('metade das viagens começa mais à frente: fica o percurso inteiro', () => {
+  const r = escolherPercurso([p('A B C D E F', 20), p('C D E F', 20)]);
+  assert.equal(r?.paragens.length, 6);
+});
+
+test('um só percurso, ou nenhum', () => {
+  assert.equal(escolherPercurso([p('A B', 3)])?.viagens, 3);
+  assert.equal(escolherPercurso([]), undefined);
+});
