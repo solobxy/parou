@@ -95,6 +95,7 @@ export const COR_MARCA_OPERADOR: Record<string, string> = {
   flexibus_almada: '#00A3AD',
   nisa_social: '#8E0F55',
   moura_urbano: '#0A6E4F',
+  montemor_urbano: '#7A1F3D',
   atlanticoline: '#0067B1',
   atlantic_ferries: '#00508F',
   porto_santo_line: '#0B3C7D',
@@ -298,6 +299,7 @@ export function chaveOperador(feedId?: string | null, operatorName?: string | nu
   if (/flexibus/.test(nome)) return 'flexibus_almada';
   if (/nisa transporte social/.test(nome)) return 'nisa_social';
   if (/transporte urbano de moura/.test(nome)) return 'moura_urbano';
+  if (/transporte urbano de montemor/.test(nome)) return 'montemor_urbano';
   if (/atlanticoline/.test(nome)) return 'atlanticoline';
   if (/atlantic ferries/.test(nome)) return 'atlantic_ferries';
   if (/porto santo line/.test(nome)) return 'porto_santo_line';

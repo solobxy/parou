@@ -109,6 +109,7 @@ export const DIRECT_GTFS_ZIP_URLS: Record<string, string> = {
   flexibus_almada: 'https://www.wemob.pt/flexibus',
   nisa_social: 'https://www.cm-nisa.pt/index.php/areas-atividades/acaosocial/nisa-transporte-social',
   moura_urbano: 'https://www.cm-moura.pt/',
+  montemor_urbano: 'https://www.rodalentejo.pt/',
   barcos_algarve: 'https://www.rioguadiana.net/',
   barco_figueira: 'https://www.cm-figfoz.pt/',
   tua_casa_arruda: 'https://www.cm-arruda.pt/',
