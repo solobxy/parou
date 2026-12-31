@@ -1,6 +1,6 @@
 // Estatísticas de utilizadores para a administração (conta do Criador ou chave de administração).
 // Só números agregados: quantas pessoas abrem a app, quantas contas há, o que se faz na Comunidade.
-import { cabecalhosAdmin } from '../utils/admin';
+import { pedirAdmin, type OpcoesPedidoAdmin } from './pedidoAdmin';
 
 interface DiaPessoas { dia: string; pessoas: number; novas: number; aberturas: number; viaPaginas?: number }
 interface Periodo { desde: string; pessoas: number; novas: number; queJaConheciamos: number; aberturas: number; novasViaPaginas: number }
@@ -79,12 +79,8 @@ export interface EstatisticasAdmin {
   };
 }
 
-export async function fetchEstatisticasAdmin(): Promise<EstatisticasAdmin> {
-  const r = await fetch('/api/comunidade/admin/estatisticas', {
-    headers: cabecalhosAdmin(),
-    credentials: 'same-origin',
-    cache: 'no-store',
-  });
+export async function fetchEstatisticasAdmin(opcoes?: OpcoesPedidoAdmin): Promise<EstatisticasAdmin> {
+  const r = await pedirAdmin('/api/comunidade/admin/estatisticas', opcoes);
   if (r.status === 403) throw new Error('Esta conta não tem acesso às estatísticas.');
   if (!r.ok) throw new Error('Não foi possível carregar as estatísticas.');
   return (await r.json()) as EstatisticasAdmin;

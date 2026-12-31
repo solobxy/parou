@@ -192,13 +192,18 @@ function aParte(args: string[]): Promise<any> {
 }
 
 const cacheRelatorios = new Map<string, { t: number; r: unknown }>();
+const relatoriosEmCurso = new Map<Periodo, Promise<unknown>>();
 /** O relatório de um período, feito à parte e guardado 10 min em memória */
 export async function relatorioAParte(periodo: Periodo): Promise<unknown> {
   const c = cacheRelatorios.get(periodo);
   if (c && Date.now() - c.t < 10 * 60_000) return c.r;
-  const m = await aParte(['gerar', periodo]);
-  cacheRelatorios.set(periodo, { t: Date.now(), r: m.relatorio });
-  return m.relatorio;
+  // Dois pedidos ao mesmo tempo (ou uma nova tentativa do ecrã) esperam pelo mesmo trabalho
+  let p = relatoriosEmCurso.get(periodo);
+  if (!p) {
+    p = aParte(['gerar', periodo]).then((m) => { cacheRelatorios.set(periodo, { t: Date.now(), r: m.relatorio }); return m.relatorio; }).finally(() => relatoriosEmCurso.delete(periodo));
+    relatoriosEmCurso.set(periodo, p);
+  }
+  return p;
 }
 
 let iniciado = false;

@@ -1,5 +1,5 @@
 // Documentos privados da administração (ver src/server/documentosPrivados.ts)
-import { cabecalhosAdmin } from '../utils/admin';
+import { pedirAdmin } from './pedidoAdmin';
 
 export interface ResumoDocumento { id: string; titulo: string; subtitulo?: string }
 export interface ItemLista {
@@ -17,7 +17,7 @@ export type Bloco =
 export interface DocumentoPrivado { id: string; titulo: string; subtitulo?: string; aviso?: string; blocos: Bloco[] }
 
 async function pedir<T>(caminho: string): Promise<T> {
-  const r = await fetch(`/api/comunidade/admin/documentos${caminho}`, { headers: cabecalhosAdmin(), credentials: 'same-origin', cache: 'no-store' });
+  const r = await pedirAdmin(`/api/comunidade/admin/documentos${caminho}`);
   if (r.status === 403) throw new Error('Esta conta não tem acesso aos documentos.');
   if (r.status === 404) throw new Error('Este documento já não existe.');
   if (!r.ok) throw new Error('Não foi possível abrir o documento.');

@@ -1,5 +1,5 @@
 // Relatórios da PAROU para a administração (ver src/server/relatorios.ts)
-import { cabecalhosAdmin } from '../utils/admin';
+import { pedirAdmin, type OpcoesPedidoAdmin } from './pedidoAdmin';
 
 export type PeriodoRelatorio = 'dia' | 'semana' | 'mes' | 'trimestre' | 'ano' | '2anos' | '3anos' | 'sempre';
 export interface Histograma { amostras: number; mediana_min: number | null; pct_2min_ou_mais: number | null; pct_5min_ou_mais: number | null; pct_10min_ou_mais: number | null; pct_adiantado_1min_ou_mais: number | null }
@@ -12,8 +12,9 @@ export interface Relatorio {
   noticias: Record<string, number>;
 }
 
-export async function fetchRelatorio(periodo: PeriodoRelatorio): Promise<Relatorio> {
-  const r = await fetch(`/api/comunidade/admin/relatorio?periodo=${periodo}`, { headers: cabecalhosAdmin(), credentials: 'same-origin', cache: 'no-store' });
+export async function fetchRelatorio(periodo: PeriodoRelatorio, opcoes?: OpcoesPedidoAdmin): Promise<Relatorio> {
+  // Somar anos de dados pode levar mais; se o prazo passar, a tentativa seguinte apanha o mesmo relatório já a meio
+  const r = await pedirAdmin(`/api/comunidade/admin/relatorio?periodo=${periodo}`, { prazoMs: 40_000, ...opcoes });
   if (r.status === 403) throw new Error('Esta conta não tem acesso aos relatórios.');
   if (!r.ok) throw new Error('Não foi possível fazer o relatório.');
   return (await r.json()) as Relatorio;

@@ -1,5 +1,5 @@
 // Registo de segurança para a administração: só totais, rotas e códigos de origem do dia (nunca IPs).
-import { cabecalhosAdmin } from '../utils/admin';
+import { pedirAdmin } from './pedidoAdmin';
 
 export interface AvisoSeguranca { nivel: 'alta' | 'media' | 'baixa'; codigo: string; texto: string; n: number; desde: string }
 export interface ResumoSeguranca {
@@ -14,7 +14,7 @@ export interface ResumoSeguranca {
 }
 
 export async function fetchSegurancaAdmin(): Promise<ResumoSeguranca> {
-  const r = await fetch('/api/comunidade/admin/seguranca', { headers: cabecalhosAdmin(), credentials: 'same-origin', cache: 'no-store' });
+  const r = await pedirAdmin('/api/comunidade/admin/seguranca');
   if (r.status === 403) throw new Error('Esta conta não tem acesso ao registo de segurança.');
   if (!r.ok) throw new Error('Não foi possível carregar o registo de segurança.');
   return (await r.json()) as ResumoSeguranca;

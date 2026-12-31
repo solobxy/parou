@@ -33,14 +33,16 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
   const [dados, setDados] = useState<EstatisticasAdmin | null>(null);
   const [erro, setErro] = useState('');
   const [aCarregar, setACarregar] = useState(true);
+  const [aRepetir, setARepetir] = useState(false);
   const [verContas, setVerContas] = useState(false);
 
   const carregar = useCallback(async () => {
     setACarregar(true);
     setErro('');
-    try { setDados(await fetchEstatisticasAdmin()); }
+    setARepetir(false);
+    try { setDados(await fetchEstatisticasAdmin({ aoRepetir: () => setARepetir(true) })); }
     catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível carregar as estatísticas.'); }
-    finally { setACarregar(false); }
+    finally { setACarregar(false); setARepetir(false); }
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -50,7 +52,7 @@ const Conteudo: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
       <div className="space-y-4 pt-3" data-teste="painel-estatisticas">
         <div className="flex items-center justify-between gap-3">
           <p className="text-[14px] text-[#5C5C5C]" aria-live="polite">
-            {dados ? `Atualizado às ${hora(dados.geradoEm)}` : aCarregar ? 'A carregar…' : ''}
+            {aRepetir ? 'A app está a arrancar. A tentar outra vez…' : dados ? `Atualizado às ${hora(dados.geradoEm)}` : aCarregar ? 'A carregar…' : ''}
           </p>
           <button
             type="button"

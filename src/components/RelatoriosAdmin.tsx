@@ -1,6 +1,6 @@
 // Relatórios no painel de estatísticas (só administração): escolhe-se o período e vêem-se os números principais; o relatório
 // inteiro (por hora, por linha, todas as greves) descarrega-se em JSON para reportar aos operadores ou mandar a jornalistas.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { fetchRelatorio, type PeriodoRelatorio, type Relatorio } from '../services/relatoriosAdmin';
 
@@ -27,9 +27,15 @@ export const RelatoriosAdmin: React.FC = () => {
   const [r, setR] = useState<Relatorio | null>(null);
   const [erro, setErro] = useState('');
   const [aCarregar, setACarregar] = useState(false);
+  const [aRepetir, setARepetir] = useState(false);
+  const pedido = useRef(0);
   const carregar = useCallback(async (p: PeriodoRelatorio) => {
-    setACarregar(true); setErro('');
-    try { setR(await fetchRelatorio(p)); } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível fazer o relatório.'); setR(null); } finally { setACarregar(false); }
+    const n = ++pedido.current; // se se mudar de período a meio, só conta a última resposta
+    const vale = () => n === pedido.current;
+    setACarregar(true); setErro(''); setARepetir(false);
+    try { const x = await fetchRelatorio(p, { aoRepetir: () => { if (vale()) setARepetir(true); } }); if (vale()) setR(x); }
+    catch (e) { if (vale()) { setErro(e instanceof Error ? e.message : 'Não foi possível fazer o relatório.'); setR(null); } }
+    finally { if (vale()) { setACarregar(false); setARepetir(false); } }
   }, []);
   useEffect(() => { void carregar(periodo); }, [periodo, carregar]);
 
@@ -53,8 +59,8 @@ export const RelatoriosAdmin: React.FC = () => {
           </button>
         ))}
       </div>
-      {aCarregar && <p className="text-[14px] text-[#5C5C5C]" aria-live="polite">A fazer o relatório…</p>}
-      {erro && <p role="alert" className="rounded-[12px] border border-[#F2B8B2] bg-[#FDECEA] px-3 py-2.5 text-[14px] text-[#9F1D14]">{erro}</p>}
+      {aCarregar && <p className="text-[14px] text-[#5C5C5C]" aria-live="polite">{aRepetir ? 'A app está a arrancar. A tentar outra vez…' : 'A fazer o relatório…'}</p>}
+      {erro && <p role="alert" className="rounded-[12px] border border-[#F2B8B2] bg-[#FDECEA] px-3 py-2.5 text-[14px] text-[#9F1D14]">{erro} <button type="button" onClick={() => void carregar(periodo)} className="ml-1 min-h-[24px] font-semibold underline cursor-pointer">Tentar outra vez</button></p>}
       {r && !aCarregar && (
         <>
           <div className="flex items-center justify-between gap-3">
