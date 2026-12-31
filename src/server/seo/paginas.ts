@@ -1105,8 +1105,12 @@ async function horarioLinhaCM(l: Linha): Promise<HorarioLinha> {
   const info = (await linhasCM()).get(idLinha);
   const hoje = DateTime.now().setZone(ZONA);
   const sentidos: HorarioLinha['sentidos'] = [];
-  const pads = (await Promise.all((info?.padroes || []).slice(0, 4).map((id) => padraoCM(id)))).filter(Boolean) as any[];
-  pads.sort((a, b) => a.direcao - b.direcao || b.paragens.length - a.paragens.length);
+  const lidos = (await Promise.all((info?.padroes || []).slice(0, 8).map((id) => padraoCM(id)))).filter(Boolean) as any[];
+  // Em cada sentido, primeiro o percurso com mais partidas: a 2801 (rápida, 4 paragens) abria com a variante de 18 paragens, que faz 3 das 181 viagens
+  const partidasDe = (p: any) => { let n = 0; for (const d of p.dias?.values?.() || []) n += d.length; return n; };
+  lidos.sort((a, b) => a.direcao - b.direcao || partidasDe(b) - partidasDe(a) || b.paragens.length - a.paragens.length);
+  const porSentido = new Map<number, number>();
+  const pads = lidos.filter((p) => { const n = (porSentido.get(p.direcao) || 0) + 1; porSentido.set(p.direcao, n); return n <= 2; });
   const nomes = nomesParagens(Array.from(new Set(pads.flatMap((p) => p.paragens.map((x: any) => `cm:${x.stopId}`)))));
   // Horário do GTFS da Carris Metropolitana (feed "cmh": linha "cmh:<id>", paragens "cmh:<id>"), na 1.ª paragem do padrão
   const doHorario = (p: any, dia: DateTime): number[] => {
@@ -1123,8 +1127,11 @@ async function horarioLinhaCM(l: Linha): Promise<HorarioLinha> {
         const dia = proximoDia(tipo, hoje);
         const r = partidasPadrao(p, dia);
         if (r.partidas.length) return { tipo, data: r.data, partidas: r.partidas };
-        // A API nem sempre tem a versão em vigor (ex.: 4562 só tinha agosto e 2027): usa o horário do GTFS
-        return { tipo, data: dia.toISODate() || '', partidas: doHorario(p, dia) };
+        // A API nem sempre tem a versão em vigor (ex.: 4562 só tinha agosto e 2027): usa o horário do GTFS. Mas o GTFS conta todas as variantes do
+        // sentido: se outra variante tem horas nesse dia, esta não anda mesmo (a variante rara da 2801 dizia «21 partidas», que são da rápida)
+        const irmas = pads.filter((x) => x.direcao === p.direcao);
+        const semHoras = irmas[0] !== p || irmas.some((x) => x !== p && partidasPadrao(x, dia).partidas.length > 0);
+        return { tipo, data: dia.toISODate() || '', partidas: semHoras ? [] : doHorario(p, dia) };
       }),
     });
   }
