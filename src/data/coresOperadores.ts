@@ -91,6 +91,8 @@ export const COR_MARCA_OPERADOR: Record<string, string> = {
   transfer_golega: '#00803A',
   pdl_minibus: '#00964C',
   atf_fundao: '#1D70B8',
+  sintra_434: '#00843D',
+  flexibus_almada: '#00A3AD',
   atlanticoline: '#0067B1',
   atlantic_ferries: '#00508F',
   porto_santo_line: '#0B3C7D',
@@ -290,6 +292,8 @@ export function chaveOperador(feedId?: string | null, operatorName?: string | nu
   if (/transfer da golega/.test(nome)) return 'transfer_golega';
   if (/minibus de ponta delgada/.test(nome)) return 'pdl_minibus';
   if (/auto transportes do fundao|\batf\b/.test(nome)) return 'atf_fundao';
+  if (/sintra 434|scotturb/.test(nome)) return 'sintra_434';
+  if (/flexibus/.test(nome)) return 'flexibus_almada';
   if (/atlanticoline/.test(nome)) return 'atlanticoline';
   if (/atlantic ferries/.test(nome)) return 'atlantic_ferries';
   if (/porto santo line/.test(nome)) return 'porto_santo_line';

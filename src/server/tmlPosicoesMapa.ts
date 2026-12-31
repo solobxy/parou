@@ -39,7 +39,7 @@ export const OPERADORES_TML_MAPA: Record<string, OperadorTmlMapa> = {
   REUCE: { agencyId: 'REUCE', operator: 'Horários do Funchal', op: 'hf', feedId: 'horarios_funchal' },
   A3H3M: { agencyId: 'A3H3M', operator: 'TCB', op: 'tcb', feedId: 'tcb_barreiro' },
   KB1F6: { agencyId: 'KB1F6', operator: 'Metro Sul do Tejo', op: 'mts', feedId: 'mts' },
-  ZVBA1: { agencyId: 'ZVBA1', operator: 'Scotturb', op: 'scotturb', feedId: 'scotturb' },
+  ZVBA1: { agencyId: 'ZVBA1', operator: 'Scotturb', op: 'scotturb', feedId: 'sintra_434' },
   N18KL: { agencyId: 'N18KL', operator: 'CP', op: 'cp', feedId: 'cp' },
 };
 

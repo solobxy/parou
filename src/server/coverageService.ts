@@ -105,6 +105,8 @@ export const DIRECT_GTFS_ZIP_URLS: Record<string, string> = {
   atlanticoline: 'https://www.atlanticoline.pt/',
   pdl_minibus: 'https://www.cm-pontadelgada.pt/municipe/transportes-e-mobilidade/mini-bus',
   atf_fundao: 'https://atf.pt/horarios/',
+  sintra_434: 'https://www.sintra434.com/pt',
+  flexibus_almada: 'https://www.wemob.pt/flexibus',
   barcos_algarve: 'https://www.rioguadiana.net/',
   barco_figueira: 'https://www.cm-figfoz.pt/',
   tua_casa_arruda: 'https://www.cm-arruda.pt/',
