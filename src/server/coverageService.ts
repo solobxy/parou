@@ -103,6 +103,8 @@ export const DIRECT_GTFS_ZIP_URLS: Record<string, string> = {
   trancoso_sim: 'https://www.cm-trancoso.pt/municipio/transportes-trancoso-sim/',
   transfer_golega: 'https://www.cm-golega.pt/apoio-ao-municipe/horario-do-transfer',
   atlanticoline: 'https://www.atlanticoline.pt/',
+  pdl_minibus: 'https://www.cm-pontadelgada.pt/municipe/transportes-e-mobilidade/mini-bus',
+  atf_fundao: 'https://atf.pt/horarios/',
   barcos_algarve: 'https://www.rioguadiana.net/',
   barco_figueira: 'https://www.cm-figfoz.pt/',
   tua_casa_arruda: 'https://www.cm-arruda.pt/',

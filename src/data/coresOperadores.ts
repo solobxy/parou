@@ -89,6 +89,8 @@ export const COR_MARCA_OPERADOR: Record<string, string> = {
   nonio_alcacer: '#4D7C0F',
   trancoso_sim: '#5F7A1F',
   transfer_golega: '#00803A',
+  pdl_minibus: '#00964C',
+  atf_fundao: '#1D70B8',
   atlanticoline: '#0067B1',
   atlantic_ferries: '#00508F',
   porto_santo_line: '#0B3C7D',
@@ -286,6 +288,8 @@ export function chaveOperador(feedId?: string | null, operatorName?: string | nu
   if (/\bnonio\b/.test(nome)) return 'nonio_alcacer';
   if (/trancoso sim/.test(nome)) return 'trancoso_sim';
   if (/transfer da golega/.test(nome)) return 'transfer_golega';
+  if (/minibus de ponta delgada/.test(nome)) return 'pdl_minibus';
+  if (/auto transportes do fundao|\batf\b/.test(nome)) return 'atf_fundao';
   if (/atlanticoline/.test(nome)) return 'atlanticoline';
   if (/atlantic ferries/.test(nome)) return 'atlantic_ferries';
   if (/porto santo line/.test(nome)) return 'porto_santo_line';

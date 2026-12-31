@@ -104,6 +104,8 @@ const OPERADORES: Record<string, string[]> = {
   nonio_alcacer: ['nonio'],
   trancoso_sim: ['trancoso sim'],
   transfer_golega: ['transfer da golega'],
+  pdl_minibus: ['minibus de ponta delgada'],
+  atf_fundao: ['auto transportes do fundao', 'atf'],
   barcos_algarve: ['barcos do algarve', 'barcos de olhao', 'silnido', 'animaris', 'transportes rio guadiana'],
   barco_figueira: ['barco da figueira da foz'],
   tua_casa_arruda: ['tua-c.a.s.a.', 'arruda dos vinhos'],
