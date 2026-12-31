@@ -30,6 +30,13 @@ test('um feriado sem serviço fica sem viagens; só fora das datas publicadas se
   exc.run('ponte_de_lima', 'aulas', '20270211', 1);
   db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('pl1','ponte_de_lima','r','aulas')").run();
   assert.deepEqual([...getActiveServiceIds('ponte_de_lima', '20261231', 'thursday')], [], 'antes do primeiro dia publicado não se adivinha');
+  // o mesmo aviso como o construtor o grava: o serviço fica publicado mas oco, e as viagens passam para um «~fest» retirado nesse dia
+  for (const d of ['20261230', '20261231', '20270104']) exc.run('transdev_pl', 's1', d, 1);
+  for (const d of ['20261230', '20270104']) exc.run('transdev_pl', 's1~fest0', d, 1);
+  exc.run('transdev_pl', 's1~fest0', '20261231', 2);
+  db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('tp1','transdev_pl','r','s1~fest0')").run();
+  assert.deepEqual([...getActiveServiceIds('transdev_pl', '20261231', 'thursday')], [], 'dia retirado por aviso do operador fica sem autocarros');
+  assert.deepEqual([...getActiveServiceIds('transdev_pl', '20270104', 'monday')], ['s1~fest0']);
   // Portalegre só tem o horário de Natal (até 3/1): a partir de 4/1 volta o normal, que é outro, por isso não se adivinha
   for (const d of ['20261230', '20270102']) exc.run('smat_portalegre', 'natal', d, 1);
   db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('p1','smat_portalegre','r','natal')").run();

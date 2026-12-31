@@ -1548,7 +1548,9 @@ export function getActiveServiceIds(feedId: string, dateStr: string, dayOfWeekNa
     // nacional, continua vazio. A procura do dia da mesma classe salta datas também sem viagens.
     if (active.size === 0) {
       const temViagens = db.prepare('SELECT 1 AS x FROM trips WHERE feed_id = ? LIMIT 1').get(feedId);
-      const oco = publicados.size > 0;
+      // Um aviso do operador que tirou as viagens desse dia (serviços «~fest» do construtor) também deixa o serviço oco, mas aí não há mesmo autocarros
+      const tiradoPorAviso = !!db.prepare("SELECT 1 AS x FROM calendar_dates WHERE feed_id = ? AND date = ? AND exception_type = 2 AND service_id LIKE '%~fest%' LIMIT 1").get(feedId, dateStr);
+      const oco = publicados.size > 0 && !tiradoPorAviso;
       const podeFallback = (foraDasDatasPublicadas(db, feedId, dateStr) && !SO_NAS_DATAS_PUBLICADAS.has(feedId)) || (oco && !feriadoNacionalYmd(dateStr));
       if (temViagens && podeFallback) {
         const fallback = dataFallbackMesmaClasse(db, feedId, dateStr, dayOfWeekName);
