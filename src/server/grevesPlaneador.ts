@@ -108,6 +108,8 @@ const OPERADORES: Record<string, string[]> = {
   atf_fundao: ['auto transportes do fundao', 'atf'],
   sintra_434: ['sintra 434', 'scotturb'],
   flexibus_almada: ['flexibus'],
+  nisa_social: ['nisa transporte social'],
+  moura_urbano: ['transporte urbano de moura'],
   barcos_algarve: ['barcos do algarve', 'barcos de olhao', 'silnido', 'animaris', 'transportes rio guadiana'],
   barco_figueira: ['barco da figueira da foz'],
   tua_casa_arruda: ['tua-c.a.s.a.', 'arruda dos vinhos'],
