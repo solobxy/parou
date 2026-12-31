@@ -89,6 +89,16 @@ export const COR_MARCA_OPERADOR: Record<string, string> = {
   nonio_alcacer: '#4D7C0F',
   trancoso_sim: '#5F7A1F',
   transfer_golega: '#00803A',
+  atlanticoline: '#0067B1',
+  atlantic_ferries: '#00508F',
+  porto_santo_line: '#0B3C7D',
+  barcos_algarve: '#1B5E9E',
+  barco_figueira: '#003A70',
+  tua_casa_arruda: '#0A7E8C',
+  moimenta_sim: '#5B3F98',
+  armamar_sim: '#24892E',
+  tarouca_municipal: '#8A1538',
+  melgaco_municipal: '#2C7A3F',
   trevo_evora: '#017682',
   urbanas_beja: '#E30613',
   guarda: '#1D6F42',
@@ -276,6 +286,16 @@ export function chaveOperador(feedId?: string | null, operatorName?: string | nu
   if (/\bnonio\b/.test(nome)) return 'nonio_alcacer';
   if (/trancoso sim/.test(nome)) return 'trancoso_sim';
   if (/transfer da golega/.test(nome)) return 'transfer_golega';
+  if (/atlanticoline/.test(nome)) return 'atlanticoline';
+  if (/atlantic ferries/.test(nome)) return 'atlantic_ferries';
+  if (/porto santo line/.test(nome)) return 'porto_santo_line';
+  if (/barcos do algarve|barcos de olhao|rio guadiana|animaris|silnido|praia de faro \(barco\)/.test(nome)) return 'barcos_algarve';
+  if (/barco da figueira/.test(nome)) return 'barco_figueira';
+  if (/tua-c\.?a\.?s\.?a|arruda dos vinhos/.test(nome)) return 'tua_casa_arruda';
+  if (/moimenta sim/.test(nome)) return 'moimenta_sim';
+  if (/armamar ?sim/.test(nome)) return 'armamar_sim';
+  if (/transportes de tarouca/.test(nome)) return 'tarouca_municipal';
+  if (/carreiras de melgaco|mobilytour|transportes santa barbara/.test(nome)) return 'melgaco_municipal';
   if (/\bmuv\b|viana do castelo/.test(nome)) return 'muv_viana';
   if (/\btut\b|torres vedras/.test(nome)) return 'tut_torres_vedras';
   if (/covilha|movicovilha/.test(nome)) return 'covilha_mobilidade';

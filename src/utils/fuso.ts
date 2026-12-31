@@ -4,7 +4,7 @@
 
 /** Operadores (feeds) dos Açores. O teste fusoAcores confirma que todos os da região «Açores» estão aqui. */
 export const OPERADORES_ACORES: ReadonlySet<string> = new Set([
-  'azoresbus', 'farias_faial', 'utc_pico', 'tsm_santa_maria', 'mobiazores', 'sao_jorge', 'flores_utc',
+  'azoresbus', 'atlanticoline', 'farias_faial', 'utc_pico', 'tsm_santa_maria', 'mobiazores', 'sao_jorge', 'flores_utc',
 ]);
 export const ZONA_LISBOA = 'Europe/Lisbon';
 export const ZONA_ACORES = 'Atlantic/Azores';
