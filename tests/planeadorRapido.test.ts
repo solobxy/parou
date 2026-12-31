@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { construirIndice, prepararVizinhos, procurar, aprenderTransbordo } from '../src/server/planeadorIndice';
+import { construirIndice, prepararVizinhos, procurar, procurarPassos, mesasGuardadas, aprenderTransbordo } from '../src/server/planeadorIndice';
 
 /** Uma cidade com duas linhas que se cruzam a pé, e a mesma cidade ligada a outra a 400 km por uma linha comprida */
 function base() {
@@ -49,4 +49,22 @@ test('o tempo a pé medido nas ruas também muda nas vizinhas já calculadas', a
   assert.equal(aprenderTransbordo(ix, 'B', 'B2', 40), true);
   // 40 min a pé: chega a B às 08:10 e já não apanha o das 08:40
   assert.ok(!linhas(ix, procurar(ix, pedido(ix))).some((l) => /L1>L2/.test(l)));
+});
+
+test('as tabelas de trabalho reaproveitam-se sem misturar pesquisas, mesmo a meio umas das outras', async () => {
+  const ix = await construirIndice(base());
+  aprenderTransbordo(ix, 'B', 'B2', 3); // o teste anterior ensinou 40 min
+  const outro = (i: any) => ({ ...pedido(i), origens: [{ stop: i.stopIdx.get('A'), t: 28000 }], destinos: new Map([[i.stopIdx.get('LONGE'), 60]]) });
+  const a = linhas(ix, procurar(ix, pedido(ix))), b = linhas(ix, procurar(ix, outro(ix)));
+  assert.ok(a.length && b.length && String(a) !== String(b), JSON.stringify([a, b]));
+  for (let v = 0; v < 5; v++) {
+    const g = [procurarPassos(ix, pedido(ix)), procurarPassos(ix, outro(ix)), procurarPassos(ix, pedido(ix))];
+    const r: any[] = [];
+    while (r.filter(Boolean).length < 3) g.forEach((x, i) => { if (!r[i]) { const p = x.next(); if (p.done) r[i] = p.value; } });
+    assert.deepEqual(r.map((x) => linhas(ix, x)), [a, b, a]);
+  }
+  assert.ok(mesasGuardadas() >= 1 && mesasGuardadas() <= 2, String(mesasGuardadas()));
+  // uma pesquisa largada a meio devolve as dela, e a seguinte não herda nada
+  const g = procurarPassos(ix, outro(ix)); g.next(); g.return([]);
+  assert.deepEqual(linhas(ix, procurar(ix, pedido(ix))), a);
 });

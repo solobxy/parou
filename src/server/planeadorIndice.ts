@@ -581,17 +581,16 @@ function vizinhos(ix: Indice, s: number, sint = false): { ids: Int32Array; min: 
 /** Mais depressa do que qualquer transporte do país (o Alfa Pendular chega aos 220 km/h), para o corte não tirar percursos bons */
 const M_POR_SEG_MAX = 70;
 /**
- * O que vale a pena visitar entre a partida e o destino. `fora`: paragens a que nenhum percurso sensato vai (ida e volta até lá mais
+ * O que vale a pena visitar entre a partida e o destino (escreve em `fora` e `falta`, que vêm a zeros). `fora`: paragens a que nenhum percurso sensato vai (ida e volta até lá mais
  * comprida do que duas vezes a viagem e 150 km). `falta`: os segundos que, no mínimo, faltam de cada paragem ao destino. Sem isto,
  * quando ao pé do destino passavam poucos autocarros, a pesquisa corria o país inteiro para ir de um lado ao outro da mesma cidade.
  */
-function zonaDaViagem(ix: Indice, origem: number, destino: number): { fora: Uint8Array | null; falta: Int32Array } | null {
+function zonaDaViagem(ix: Indice, origem: number, destino: number, fora: Uint8Array, falta: Int32Array): void {
   const la1 = ix.lat[origem], lo1 = ix.lon[origem], la2 = ix.lat[destino], lo2 = ix.lon[destino];
-  if (![la1, lo1, la2, lo2].every(Number.isFinite)) return null;
+  if (![la1, lo1, la2, lo2].every(Number.isFinite)) return;
   const S = ix.stopId.length, ky = 111_000, kx = 111_000 * Math.cos((((la1 + la2) / 2) * Math.PI) / 180);
   const plano = (la: number, lo: number, lb: number, lc: number) => Math.hypot((la - lb) * ky, (lo - lc) * kx);
   const limite = 2 * plano(la1, lo1, la2, lo2) + 150_000;
-  const fora = new Uint8Array(S), falta = new Int32Array(S);
   for (let s = 0; s < S; s++) {
     const la = ix.lat[s], lo = ix.lon[s];
     if (!(la === la) || !(lo === lo)) continue;
@@ -600,7 +599,6 @@ function zonaDaViagem(ix: Indice, origem: number, destino: number): { fora: Uint
     if (ate + Math.sqrt(ey * ey + ex * ex) > limite) fora[s] = 1;
     if (ate > 5000) falta[s] = Math.floor((ate - 5000) / M_POR_SEG_MAX); // 5 km de folga: as várias paragens à volta do destino
   }
-  return { fora, falta };
 }
 
 // ------------------------------------------------------------------------------------
@@ -654,10 +652,60 @@ export function paragensProximas(ix: Indice, lat: number, lon: number, raio: num
 }
 
 /**
+ * As tabelas de trabalho de uma pesquisa (~20 MB com 106 mil paragens). Reaproveitam-se: criá-las de novo em cada pesquisa (dezenas por
+ * percurso) obrigava o motor a limpar a memória toda a cada percurso, e com a app ligada há horas um percurso de 0,5 s passava a
+ * demorar 3 s (31/12/2026).
+ */
+interface Mesa {
+  S: number; P: number; K: number;
+  tau: Int32Array[]; kind: Uint8Array[]; pPat: Int32Array[]; pT: Int32Array[]; pB: Int32Array[]; pA: Int32Array[]; pFrom: Int32Array[]; rk: Int32Array[]; pDesvio: Int32Array[];
+  best: Int32Array; bestTransit: Int32Array; qPos: Int32Array; marca: Int32Array; transito: Uint8Array; fora: Uint8Array; falta: Int32Array;
+}
+/** As tabelas livres. Cada pesquisa a decorrer tem as suas; guardam-se no máximo estas quando acabam */
+const mesasLivres: Mesa[] = [];
+const MAX_MESAS = 2;
+
+function pegarMesa(S: number, P: number, K: number): Mesa {
+  for (let i = mesasLivres.length - 1; i >= 0; i--) {
+    const m = mesasLivres[i];
+    if (m.S !== S || m.P !== P) { mesasLivres.splice(i, 1); continue; } // de uma base anterior
+    if (m.K < K) continue;
+    mesasLivres.splice(i, 1);
+    m.qPos.fill(-1); m.marca.fill(0); m.fora.fill(0); m.falta.fill(0);
+    return m;
+  }
+  const i32 = () => Array.from({ length: K + 1 }, () => new Int32Array(S));
+  return {
+    S, P, K, tau: i32(), kind: Array.from({ length: K + 1 }, () => new Uint8Array(S)), pPat: i32(), pT: i32(), pB: i32(), pA: i32(), pFrom: i32(), rk: i32(), pDesvio: i32(),
+    best: new Int32Array(S), bestTransit: new Int32Array(S), qPos: new Int32Array(P).fill(-1), marca: new Int32Array(S),
+    transito: new Uint8Array(S), fora: new Uint8Array(S), falta: new Int32Array(S),
+  };
+}
+
+function largarMesa(m: Mesa): void {
+  // Entre duas do mesmo tamanho fica a que serve mais pesquisas (K maior)
+  if (mesasLivres.length < MAX_MESAS) mesasLivres.push(m);
+  else {
+    const i = mesasLivres.findIndex((x) => x.K < m.K || x.S !== m.S || x.P !== m.P);
+    if (i >= 0) mesasLivres[i] = m;
+  }
+}
+export const mesasGuardadas = (): number => mesasLivres.length;
+
+/**
  * A pesquisa em passos: cede o controlo (yield) entre rondas e de vez em quando dentro de cada ronda, para o servidor poder
- * responder a outros pedidos (e ao /health) durante uma pesquisa longa. Todo o estado é local a esta chamada.
+ * responder a outros pedidos (e ao /health) durante uma pesquisa longa. Todo o estado é desta chamada (tem uma `Mesa` só para ela).
  */
 export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<void, Jornada[], void> {
+  const mesa = pegarMesa(ix.stopId.length, ix.padroes.length, pedido.maxK);
+  try {
+    return yield* procurarNaMesa(ix, pedido, mesa);
+  } finally {
+    largarMesa(mesa);
+  }
+}
+
+function* procurarNaMesa(ix: Indice, pedido: PedidoPesquisa, mesa: Mesa): Generator<void, Jornada[], void> {
   const { origens, destinos, ativo, maxK, limiteSaida } = pedido;
   const sint = !!pedido.sint;
   const prazo = Date.now() + pedido.orcamentoMs;
@@ -665,15 +713,8 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
   const diasPedido = pedido.dias && pedido.dias.length ? pedido.dias : [{ desvio: 0, ativo }];
   const baseSaida = origens.length ? Math.min(...origens.map((o) => o.t)) : 0;
   const limiteDaRonda = (k: number) => (k <= 1 ? limiteSaida : Math.max(limiteSaida, baseSaida + 12 * 3600));
-  const tau: Int32Array[] = [], kind: Uint8Array[] = [], pPat: Int32Array[] = [], pT: Int32Array[] = [], pB: Int32Array[] = [], pA: Int32Array[] = [], pFrom: Int32Array[] = [], rk: Int32Array[] = [], pDesvio: Int32Array[] = [];
-  for (let k = 0; k <= K; k++) {
-    tau.push(new Int32Array(S)); kind.push(new Uint8Array(S)); pPat.push(new Int32Array(S)); pT.push(new Int32Array(S));
-    pB.push(new Int32Array(S)); pA.push(new Int32Array(S)); pFrom.push(new Int32Array(S)); rk.push(new Int32Array(S)); pDesvio.push(new Int32Array(S));
-  }
-  const best = new Int32Array(S);
-  const bestTransit = new Int32Array(S);
-  const qPos = new Int32Array(P).fill(-1);
-  const marca = new Int32Array(S); // carimbo para não repetir paragens numa ronda
+  const { tau, kind, pPat, pT, pB, pA, pFrom, rk, pDesvio, best, bestTransit, qPos } = mesa;
+  const marca = mesa.marca; // carimbo para não repetir paragens numa ronda
   let carimbo = 0;
   const masks: Array<Array<Uint8Array | undefined>> = diasPedido.map(() => new Array(P));
   const mascara = (p: number, di: number): Uint8Array => {
@@ -688,8 +729,8 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
     return m;
   };
   // Só nas pesquisas com um destino (no modo «todos os alvos» os destinos estão espalhados)
-  const zona = !pedido.todosAlvos && origens.length && destinos.size ? zonaDaViagem(ix, origens[0].stop, destinos.keys().next().value as number) : null;
-  const fora = zona?.fora ?? new Uint8Array(S), falta = zona?.falta ?? new Int32Array(S);
+  const { fora, falta } = mesa;
+  if (!pedido.todosAlvos && origens.length && destinos.size) zonaDaViagem(ix, origens[0].stop, destinos.keys().next().value as number, fora, falta);
   const podeSair = (pd: Padrao, t: number, pos: number) => !pd.drop || !pd.drop[t * pd.stops.length + pos];
 
   type ViagemAchada = { t: number; desvio: number; dep: number };
@@ -820,7 +861,7 @@ export function* procurarPassos(ix: Indice, pedido: PedidoPesquisa): Generator<v
       yield;
       tau[k].set(tau[k - 1]); rk[k].set(rk[k - 1]);
       const tocados: number[] = [];
-      const transitoNesta = new Uint8Array(S);
+      const transitoNesta = mesa.transito.fill(0);
       for (const s of marcados) {
         for (let j = ix.psStart[s]; j < ix.psStart[s + 1]; j++) {
           const p = ix.psPat[j], pos = ix.psPos[j];
