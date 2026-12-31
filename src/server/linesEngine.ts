@@ -1,5 +1,5 @@
 import { semVersaoCM } from './codigosCM';
-import { escolherPercurso } from './percursoHabitual';
+import { viagemHabitual } from './percursoHabitual';
 import { partidasEmVoltaDaMeiaNoite, segundosDeHoje } from './horaDeServico';
 import { carregarFinsDeCarreiraCM, chegadaSemEntradaCM } from './cmChegadas';
 import { getDatabase, getAllFeeds, getFeedCalendarBounds, registerCacheClearCallback } from './db/gtfsDatabase';
@@ -1419,21 +1419,7 @@ export class LinesEngine {
 
     for (const dir of directionRows) {
       // A viagem que serve de modelo é a do percurso habitual, não a mais comprida (ver percursoHabitual.ts)
-      const padroes = db.prepare(`
-        SELECT percurso, COUNT(*) AS viagens, MIN(trip_id) AS exemplo
-        FROM (
-          SELECT t.trip_id, group_concat(st.stop_id, '|' ORDER BY st.stop_sequence) AS percurso
-          FROM trips t
-          JOIN stop_times st ON t.trip_id = st.trip_id
-          WHERE t.route_id = ? AND t.direction_id = ?
-          GROUP BY t.trip_id
-        )
-        GROUP BY percurso
-      `).all(rotaDasViagens, dir.direction_id) as Array<{ percurso: string; viagens: number; exemplo: string }>;
-      const habitual = escolherPercurso(padroes.map((p) => ({ paragens: String(p.percurso || '').split('|').filter(Boolean), viagens: Number(p.viagens), exemplo: p.exemplo })));
-      const repTrip = habitual
-        ? (db.prepare('SELECT trip_id, trip_headsign FROM trips WHERE trip_id = ?').get(habitual.exemplo) as { trip_id: string; trip_headsign: string | null } | undefined)
-        : undefined;
+      const repTrip = viagemHabitual(db, rotaDasViagens, Number(dir.direction_id) || 0);
 
       const stops: LineDetail['directions'][0]['stops'] = [];
 

@@ -1,5 +1,6 @@
 // Horários para as páginas públicas: tabela de partidas de uma linha (dias úteis, sábados,
 // domingos) e resumo das linhas que passam numa paragem.
+import { viagemHabitual } from '../percursoHabitual';
 import { DateTime } from 'luxon';
 import { getDatabase } from '../db/gtfsDatabase';
 import { getActiveServices, isServiceActive } from '../dadosProntos';
@@ -131,11 +132,7 @@ export function horarioDaLinha(linha: Linha): HorarioLinha {
   for (const dir of direcoes) {
     if (vistas.has(dir.d)) continue;
     vistas.add(dir.d);
-    const rep = db.prepare(`
-      SELECT t.trip_id FROM trips t JOIN stop_times st ON st.trip_id = t.trip_id
-      WHERE t.route_id = ? AND COALESCE(t.direction_id, 0) = ?
-      GROUP BY t.trip_id ORDER BY COUNT(*) DESC LIMIT 1
-    `).get(rota, dir.d) as { trip_id: string } | undefined;
+    const rep = viagemHabitual(db, rota, dir.d); // o percurso habitual, não o da viagem mais comprida
     if (!rep) continue;
     const paragens = db.prepare(`
       SELECT s.stop_id AS id, st.stop_id AS idViagem, s.stop_name AS nome, st.departure_secs AS s

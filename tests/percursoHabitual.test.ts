@@ -28,3 +28,18 @@ test('um só percurso, ou nenhum', () => {
   assert.equal(escolherPercurso([p('A B', 3)])?.viagens, 3);
   assert.equal(escolherPercurso([]), undefined);
 });
+
+test('na base: a página do Seixal mostra Seixal – Cais do Sodré e o destino certo', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { viagemHabitual } = await import('../src/server/percursoHabitual');
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE trips (trip_id TEXT, route_id TEXT, direction_id INTEGER, trip_headsign TEXT); CREATE TABLE stop_times (trip_id TEXT, stop_id TEXT, stop_sequence INTEGER)');
+  const viagem = (id: string, destino: string, paragens: string[]) => {
+    db.prepare('INSERT INTO trips VALUES (?,?,?,?)').run(id, 'SX', 0, destino);
+    paragens.forEach((p, i) => db.prepare('INSERT INTO stop_times VALUES (?,?,?)').run(id, p, i + 1));
+  };
+  viagem('s1', 'Barreiro', ['cais', 'seixal', 'barreiro', 'cais']);
+  for (let i = 0; i < 12; i++) viagem(`u${i}`, 'Cais do Sodré', ['seixal', 'cais']);
+  assert.equal(viagemHabitual(db as any, 'SX', 0)?.trip_headsign, 'Cais do Sodré');
+  assert.equal(viagemHabitual(db as any, 'nenhuma', 0), undefined);
+});
