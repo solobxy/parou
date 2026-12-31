@@ -1301,12 +1301,18 @@ function dataFallbackMesmaClasse(db: ReturnType<typeof getDatabase>, feedId: str
     }
   } catch { /* tabela em falta */ }
   const ordenadas = Array.from(candidatas).filter((d) => d !== dateStr).sort().reverse();
+  // O mais recente que esteja completo. O ficheiro da Carris Metropolitana só traz 8 dias inteiros e, para domingos mais à frente, o último
+  // dia com «alguma coisa» era um com 53 viagens em vez de 9500.
+  const comViagens: Array<{ dia: string; n: number }> = [];
   for (const d of ordenadas) {
     if (classeDe(d, nomeDoDiaUtc(d)) !== classe) continue;
-    const s = servicosComViagens(db, feedId, semAparte(servicosNaData(db, feedId, d, nomeDoDiaUtc(d))));
-    if (s.size > 0) return d;
+    let n = 0;
+    for (const sid of semAparte(servicosNaData(db, feedId, d, nomeDoDiaUtc(d)))) n += nViagensDoServico(db, feedId, sid);
+    if (n > 0) comViagens.push({ dia: d, n });
+    if (comViagens.length >= 15) break;
   }
-  return null;
+  const maximo = Math.max(0, ...comViagens.map((x) => x.n));
+  return comViagens.find((x) => x.n >= 0.5 * maximo)?.dia ?? null;
 }
 
 const RE_EMPRESA_SERVICO = /^\[[^\]]*\]\[([^\]]+)\]/;

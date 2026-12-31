@@ -37,6 +37,11 @@ test('um feriado sem serviço fica sem viagens; só fora das datas publicadas se
   db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('tp1','transdev_pl','r','s1~fest0')").run();
   assert.deepEqual([...getActiveServiceIds('transdev_pl', '20261231', 'thursday')], [], 'dia retirado por aviso do operador fica sem autocarros');
   assert.deepEqual([...getActiveServiceIds('transdev_pl', '20270104', 'monday')], ['s1~fest0']);
+  // Carris Metropolitana: depois da janela completa há domingos com um só serviço solto; serve de modelo o último domingo inteiro
+  exc.run('cm_teste', 'domingo', '20270103', 1);
+  for (const d of ['20270110', '20270117']) exc.run('cm_teste', 'solto', d, 1);
+  db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('cd1','cm_teste','r','domingo'),('cd2','cm_teste','r','domingo'),('cd3','cm_teste','r','domingo'),('cs1','cm_teste','r','solto')").run();
+  assert.deepEqual([...getActiveServiceIds('cm_teste', '20270124', 'sunday')], ['domingo'], 'domingo inteiro e não o serviço solto');
   // Portalegre só tem o horário de Natal (até 3/1): a partir de 4/1 volta o normal, que é outro, por isso não se adivinha
   for (const d of ['20261230', '20270102']) exc.run('smat_portalegre', 'natal', d, 1);
   db.prepare("INSERT INTO trips (trip_id, feed_id, route_id, service_id) VALUES ('p1','smat_portalegre','r','natal')").run();
