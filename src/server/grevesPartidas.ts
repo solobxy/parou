@@ -136,16 +136,17 @@ function ateOndeVai(db: any, p: PartidaParaGreve, aviso: AvisoGreve | undefined)
   const aqui = chaveEstacao(p.paragem);
   const i = nomes.findIndex((x) => chaveEstacao(x.nome) === aqui);
   if (i < 0) return undefined;
+  // Uma estação pode estar em dois troços (a Trindade está no da Linha D e no tronco comum): vale o que leva esta viagem mais longe
+  let longe = i;
   for (const [a, b] of trocos) {
     const est = estacoesEntre(db, p.feed, a, b);
     if (!est || !est.has(aqui)) continue;
     let j = i;
     while (j + 1 < nomes.length && est.has(chaveEstacao(nomes[j + 1].nome))) j++;
-    // fica tudo dentro: vai até ao destino de sempre
-    if (j === nomes.length - 1) return undefined;
-    return j > i ? nomes[j].nome : undefined;
+    longe = Math.max(longe, j);
   }
-  return undefined;
+  // no fim da viagem fica tudo dentro: vai até ao destino de sempre
+  return longe > i && longe < nomes.length - 1 ? nomes[longe].nome : undefined;
 }
 
 function greveDoTrocoDaPartida(db: any, p: PartidaParaGreve, greves: AvisoGreve[]): GreveTroco | undefined {
