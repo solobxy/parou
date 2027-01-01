@@ -1330,7 +1330,9 @@ export const LIMITE_SEM_CONFIRMACAO_MS = 30 * 60_000;
 const falhaDesde = new Map<string, number>();
 /** Atualiza as fontes em falha a partir dos erros desta leitura */
 export function atualizarFalhas(falhas: Map<string, number>, comErro: Set<string>, todas: Iterable<string>, agoraMs: number): void {
-  for (const f of todas) {
+  // As que estavam em falha contam sempre: uma fonte sem avisos neste momento não vinha em `todas` e ficava em falha para sempre depois
+  // de falhar uma vez (as notícias de greves e a Transtejo, 1/1/2027).
+  for (const f of new Set([...todas, ...falhas.keys()])) {
     if (comErro.has(f)) { if (!falhas.has(f)) falhas.set(f, agoraMs); } else falhas.delete(f);
   }
 }
