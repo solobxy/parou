@@ -1474,9 +1474,33 @@ export function eGreveGeral(texto: string, operadoresNomeados: string[]): boolea
   return /greve geral/.test(t) && !/greve geral (no|na|nos|nas|da|do|dos|das) (metro|comboio|cp\b|carris|stcp|fertagus|transtejo|soflusa|unir|metro sul|mts)/.test(t);
 }
 
+/** Menos serviço anunciado por causa da greve do próprio operador (greve parcial com horário especial): nas páginas de greves conta
+ *  como greve. A 1/1/2027 a do Metro do Porto seguia parcial até dia 8, só estava nos avisos como «alteração de horário» e no dia 2 a
+ *  página ia dizer que não havia greve. Quem muda o serviço por causa da greve de outro operador não está em greve. */
+const TIPOS_MENOS_SERVICO = new Set(['alteração de horário', 'novo horário', 'cancelamento', 'linha suspensa', 'interrupção']);
+export function mudancaPorGreve(a: { tipo?: string; operador?: string; 'título'?: string; 'descrição'?: string }): boolean {
+  if (!TIPOS_MENOS_SERVICO.has(String(a.tipo || ''))) return false;
+  const t = semAcentos(`${a['título'] || ''}. ${a['descrição'] || ''}`);
+  const proprias = operadoresNoTexto(String(a.operador || ''));
+  for (const m of t.matchAll(/\b(?:por causa|devido|em (?:virtude|consequencia|resultado)|na sequencia|por motivos?|face)\s+(?:(?:d[aeo]s?|as?)\s+)?(?:uma\s+)?(?:greves?|paralisac(?:ao|oes))\b(?:\s+(?:parcial|total|geral))?([^.;]{0,60})/g)) {
+    // «greve do Metro do Porto»: de quem é. «greve dos maquinistas» não diz o operador (e «maquinistas» não é sempre a CP)
+    const deQuem = /^\s+(?:d[aeo]s?|n[aeo]s?|em)\s/.test(m[1]) ? operadoresNoTexto(m[1].split(',')[0].replace(/maquinistas|revisores/g, '')) : [];
+    if (!deQuem.length || deQuem.some((c) => proprias.includes(c))) return true;
+  }
+  return false;
+}
+
+/** O operador já diz o que muda por causa da greve e isso já está a decorrer: o aviso feito das notícias («o operador ainda não publicou
+ *  aviso no site») sai, para não haver duas versões da mesma greve. Antes de começar ficam os dois: a notícia pode ser a da greve total. */
+export function semNoticiaRepetida(greves: GreveResumo[], mudancas: Set<string>): GreveResumo[] {
+  const emVigor = greves.filter((g) => mudancas.has(g.id) && g.aDecorrer);
+  return greves.filter((g) => !(g.origem === 'operador' && g.aDecorrer && /^Not[ií]cia\b/.test(g.fonte) && emVigor.some((m) => m.chaves.some((c) => g.chaves.includes(c)))));
+}
+
 export async function obterGreves(): Promise<{ atualizado: string; greves: GreveResumo[]; completo: boolean }> {
   const agora = Date.now();
   const greves: GreveResumo[] = [];
+  const mudancas = new Set<string>();
   // "completo" = os avisos dos operadores responderam a tempo: sem isso não se pode dizer que não há greves
   let oficiaisOk = false;
   const oficiais = await Promise.race([
@@ -1486,7 +1510,8 @@ export async function obterGreves(): Promise<{ atualizado: string; greves: Greve
   const completo = oficiaisOk;
   for (const a of oficiais as any[]) {
     const constrangimento = ePlenarioOuConstrangimento(String(a.título || ''), String(a.descrição || '')) && !/\bgreve/i.test(String(a.título || ''));
-    if (a.tipo !== 'greve' && !constrangimento) continue;
+    const mudanca = a.tipo !== 'greve' && !constrangimento && mudancaPorGreve(a);
+    if (a.tipo !== 'greve' && !constrangimento && !mudanca) continue;
     if (a.status !== 'Ativo' && a.status !== 'Futuro') continue;
     const fimMs = a.end_datetime ? Date.parse(String(a.end_datetime)) : NaN;
     if (Number.isFinite(fimMs) && fimMs < agora) continue;
@@ -1501,6 +1526,7 @@ export async function obterGreves(): Promise<{ atualizado: string; greves: Greve
     const cortesia = a.tipo === 'greve' && chavesTitulo.length > 0 && chavesOp.length > 0 && !chavesTitulo.some((c) => chavesOp.includes(c));
     const chavesOf = cortesia ? chavesTitulo : (chavesOp.length ? chavesOp : operadoresNoTexto(`${tituloOf} ${resumo}`));
     const operadorMostra = cortesia ? (chavesTitulo[0] === 'mts' ? 'Metro Sul do Tejo' : String(a.operador || '')) : String(a.operador || '');
+    if (mudanca) mudancas.add(`oficial:${a.id}`);
     greves.push({
       id: `oficial:${a.id}`,
       chaves: chavesOf,
@@ -1558,7 +1584,7 @@ export async function obterGreves(): Promise<{ atualizado: string; greves: Greve
   // A mesma greve chega pelo operador e por um aviso de cortesia de outro feed: fica uma
   const vistas = new Set<string>();
   const unicas: GreveResumo[] = [];
-  for (const g of greves) {
+  for (const g of semNoticiaRepetida(greves, mudancas)) {
     if (g.origem === 'operador' && g.tipo === 'greve' && g.chaves.length) {
       const k = `${g.chaves.slice().sort().join(',')}|${String(g.inicio || '').slice(0, 10)}|${String(g.fim || '').slice(0, 10)}`;
       if (vistas.has(k)) continue;

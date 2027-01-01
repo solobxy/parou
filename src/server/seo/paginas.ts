@@ -1715,7 +1715,10 @@ function diasCurtos(g: GreveResumo): string {
 /** Os períodos de greve de um operador (até três), p. ex. «22/12 a 23/12 e 31/12 a 01/01» */
 function diasDasGreves(gs: GreveResumo[]): string {
   const vistos: string[] = [];
-  for (const g of gs) { const d = diasCurtos(g); if (d && !vistos.includes(d)) vistos.push(d); if (vistos.length >= 3) break; }
+  // duas a decorrer ao mesmo tempo (a greve e o horário reduzido por causa dela): conta a que acaba mais tarde, nunca «até 09/01 e até 08/01»
+  const fimDe = (g: GreveResumo) => Date.parse(String(g.fim || '')) || 0;
+  const ultima = gs.filter((g) => g.aDecorrer && fimDe(g)).sort((a, b) => fimDe(b) - fimDe(a))[0];
+  for (const g of gs) { if (ultima && g !== ultima && g.aDecorrer && fimDe(g)) continue; const d = diasCurtos(g); if (d && !vistos.includes(d)) vistos.push(d); if (vistos.length >= 3) break; }
   return vistos.length <= 1 ? (vistos[0] || '') : `${vistos.slice(0, -1).join(', ')} ${L('e', 'and', 'und', 'et')} ${vistos[vistos.length - 1]}`;
 }
 
