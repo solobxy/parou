@@ -7,6 +7,7 @@
 // recente — nunca a janela mais larga.
 // =====================================================================================
 import { DateTime } from 'luxon';
+import { anoMaisPerto } from './anoDaData';
 import type { CentralAlert } from '../types/alerts';
 
 const ZONA = 'Europe/Lisbon';
@@ -99,6 +100,7 @@ export function tituloRelevanteParaGreve(titulo: string): boolean {
   return /\bgreves?\b|\bparalisac/.test(t) || eEncerramentoDeGreve(titulo);
 }
 
+/** Data que ainda vem («adiada para 5 de janeiro»): para a frente */
 function comAno(dia: number, mes: number, base: DateTime): DateTime {
   let d = DateTime.fromObject({ year: base.year, month: mes, day: dia }, { zone: ZONA });
   if (d.isValid && d < base.minus({ months: 6 })) d = d.plus({ years: 1 });
@@ -112,7 +114,7 @@ export function horaFimAntecipado(texto: string, publicada: DateTime): DateTime 
   const base = publicada.setZone(ZONA);
   const comDia = new RegExp(`\\b(?:as|pelas)\\s+(\\d{1,2})h(\\d{2})?\\s+(?:de\\s+|do\\s+)?(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MESES.join('|')})`).exec(t);
   if (comDia) {
-    const d = comAno(Number(comDia[3]), MESES.indexOf(comDia[4]) + 1, base).set({ hour: Number(comDia[1]) % 24, minute: Number(comDia[2] || 0) });
+    const d = anoMaisPerto(DateTime.fromObject({ year: base.year, month: MESES.indexOf(comDia[4]) + 1, day: Number(comDia[3]) }, { zone: ZONA }), base).set({ hour: Number(comDia[1]) % 24, minute: Number(comDia[2] || 0) });
     return d.isValid ? d : null;
   }
   const soHora = /\b(?:as|pelas|a partir das)\s+(\d{1,2})h(\d{2})?/.exec(t);

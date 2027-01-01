@@ -4,6 +4,7 @@
 //  - «o Metro estará encerrado entre as 06h30 e as 19h00 do dia 31 de dezembro» (Metro de Lisboa);
 //  - «dia 02 de janeiro e do dia 04 ao dia 08, altura em que haverá pequenos ajustes na operação»: dias de perturbação, não de greve.
 import { DateTime } from 'luxon';
+import { anoMaisPerto } from './anoDaData';
 import type { ServicoNaGreve } from './grevesNoticias';
 
 const ZONA = 'Europe/Lisbon';
@@ -17,10 +18,10 @@ const frasesDe = (t: string) => t.split(/(?<=[.;!?])\s+/);
 /** Linha anunciada só até uma estação («Linha Amarela (D) (até Santo Ovídio)»): a outra ponta (Metro do Porto) */
 const PONTA_DA_LINHA: Record<string, string> = { amarela: 'hospital sao joao' };
 
-/** Dia e mês escritos num texto publicado em `base` (dezembro → janeiro é o ano seguinte) */
+/** Dia e mês escritos num texto publicado em `base` (o ano mais perto: dezembro → janeiro é o seguinte, janeiro → dezembro o anterior) */
 function dataDe(dia: string, mes: string, base: DateTime): DateTime {
   const d = DateTime.fromObject({ year: base.year, month: MESES.indexOf(mes) + 1, day: Number(dia) }, { zone: ZONA });
-  return d.isValid && d < base.minus({ months: 6 }) ? d.plus({ years: 1 }) : d;
+  return anoMaisPerto(d, base);
 }
 
 /** O dia de que a frase fala, se for um só: «no dia 31 de dezembro», «no primeiro dia de 2027» */

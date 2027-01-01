@@ -16,6 +16,7 @@ import { comPrazoCerto } from './prazoCerto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DateTime } from 'luxon';
+import { anoMaisPerto } from './anoDaData';
 import { servicoPorExcecao, periodosEncerrados, diasComAjustes, semDiaDaDeclaracao } from './greveServico';
 import type { CentralAlert } from '../types/alerts';
 import {
@@ -199,11 +200,12 @@ export function diasDaGreve(texto: string, publicada: DateTime): DateTime[] {
   t = semDiaDaDeclaracao(t, base);
   const dias = new Map<string, DateTime>();
   const juntar = (d: DateTime) => { if (d.isValid) dias.set(d.toISODate()!, d.startOf('day')); };
-  const comAno = (dia: number, mes: number) => {
-    let d = DateTime.fromObject({ year: base.year, month: mes, day: dia }, { zone: ZONA });
-    // notícia de dezembro sobre janeiro: ano seguinte; datas muito antigas não contam
-    if (d.isValid && d < base.minus({ months: 6 })) d = d.plus({ years: 1 });
-    return d;
+  // notícia de dezembro sobre janeiro: ano seguinte; notícia de janeiro sobre dezembro: ano anterior (não o dezembro que vem)
+  const comAno = (dia: number, mes: number) => anoMaisPerto(DateTime.fromObject({ year: base.year, month: mes, day: dia }, { zone: ZONA }), base);
+  // fim de prazo («até 31 de dezembro»): para a frente
+  const fimComAno = (dia: number, mes: number) => {
+    const d = DateTime.fromObject({ year: base.year, month: mes, day: dia }, { zone: ZONA });
+    return d.isValid && d < base.minus({ months: 6 }) ? d.plus({ years: 1 }) : d;
   };
   const meses = MESES.join('|');
   // Dias com nome: «passagem de ano» (31/12 e 1/1), «véspera de Natal»/«consoada» (24/12), «dia de Natal» (25/12). Só os
@@ -242,7 +244,7 @@ export function diasDaGreve(texto: string, publicada: DateTime): DateTime[] {
     const ate = /\b(?:ate|termina\w*|prolonga\w* ate)(?: a| ao| o)?(?: dia)?\s*$/.test(t.slice(0, m.index ?? 0)) && !/(?:,|\be\b)/.test(m[1]);
     for (const n of m[1].split(/\s*(?:,|e)\s*/).map(Number)) {
       if (!(n >= 1 && n <= 31)) continue;
-      const d = comAno(n, mes);
+      const d = ate ? fimComAno(n, mes) : comAno(n, mes);
       if (ate) { if (d.isValid && (!ateFim || d > ateFim)) ateFim = d.startOf('day'); } else juntar(d);
     }
   }
@@ -471,8 +473,8 @@ export function periodosTotais(texto: string, publicada: DateTime, comEntre = fa
   const out: Array<[string, string]> = [];
   const m = MESES.join('|');
   const quando = (h: string, min: string | undefined, dia: string, mes: string, ano: string | undefined) => {
-    let d = DateTime.fromObject({ year: Number(ano) || base.year, month: MESES.indexOf(mes) + 1, day: Number(dia), hour: Number(h) % 24, minute: Number(min || 0) }, { zone: ZONA });
-    if (!ano && d.isValid && d < base.minus({ months: 6 })) d = d.plus({ years: 1 });
+    let d: DateTime = DateTime.fromObject({ year: Number(ano) || base.year, month: MESES.indexOf(mes) + 1, day: Number(dia), hour: Number(h) % 24, minute: Number(min || 0) }, { zone: ZONA });
+    if (!ano) d = anoMaisPerto(d, base);
     return d;
   };
   // a janela parcial («greve parcial entre as 4h00 de 2 de janeiro e as 4h00 de 9 de janeiro») não é greve total.
@@ -497,8 +499,8 @@ export function horaFimEscrita(texto: string, publicada: DateTime): DateTime | n
   const dia = `(?:de\\s+|do\\s+)?(?:dia\\s+)?\\d{1,2}(?:\\s+de\\s+(?:${MESES.join('|')}))?`;
   const re2 = new RegExp(`\\bdas\\s+\\d{1,2}h(?:\\d{2})?\\s+${dia},?\\s+as\\s+(\\d{1,2})h(\\d{2})?,?\\s+(?:de\\s+|do\\s+)?(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MESES.join('|')})(?:\\s+de\\s+(\\d{4}))?`, 'g');
   for (const m of [...t.matchAll(re), ...t.matchAll(re2)]) {
-    let d = DateTime.fromObject({ year: m[5] ? Number(m[5]) : base.year, month: MESES.indexOf(m[4]) + 1, day: Number(m[3]), hour: Number(m[1]) % 24, minute: Number(m[2] || 0) }, { zone: ZONA });
-    if (!m[5] && d.isValid && d < base.minus({ months: 6 })) d = d.plus({ years: 1 });
+    let d: DateTime = DateTime.fromObject({ year: m[5] ? Number(m[5]) : base.year, month: MESES.indexOf(m[4]) + 1, day: Number(m[3]), hour: Number(m[1]) % 24, minute: Number(m[2] || 0) }, { zone: ZONA });
+    if (!m[5]) d = anoMaisPerto(d, base);
     if (d.isValid && (!melhor || d > melhor)) melhor = d;
   }
   return melhor;
@@ -515,8 +517,8 @@ export function horaInicioEscrita(texto: string, publicada: DateTime): DateTime 
     if (/\bservicos minimos\b/.test(antes)) continue;
     // «o Metro vai funcionar das 19h de 31 de dezembro às 2h» também é a janela com metro (Expresso, 29/12/2026)
     if (/\b(?:funcion|circul|oper[ao]|abert|assegurad)\w*\b(?:(?!\b(?:greve|paralisa|encerrad|fechad|suspens|sem )\w*)[^.;]){0,40}$/.test(antes)) continue;
-    let d = DateTime.fromObject({ year: m[5] ? Number(m[5]) : base.year, month: MESES.indexOf(m[4]) + 1, day: Number(m[3]), hour: Number(m[1]) % 24, minute: Number(m[2] || 0) }, { zone: ZONA });
-    if (!m[5] && d.isValid && d < base.minus({ months: 6 })) d = d.plus({ years: 1 });
+    let d: DateTime = DateTime.fromObject({ year: m[5] ? Number(m[5]) : base.year, month: MESES.indexOf(m[4]) + 1, day: Number(m[3]), hour: Number(m[1]) % 24, minute: Number(m[2] || 0) }, { zone: ZONA });
+    if (!m[5]) d = anoMaisPerto(d, base);
     if (d.isValid) return d;
   }
   return null;

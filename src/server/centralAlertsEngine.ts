@@ -15,6 +15,7 @@ import {
 } from '../types/alerts';
 import { getTmlAlerts, getTmlAgencies, getTmlLines, TmlAlertRaw, alertasTmlEmFalha } from './tmlGoHubService';
 import { DateTime } from 'luxon';
+import { anoMaisPerto } from './anoDaData';
 import { arquivarAvisos } from './historico';
 import { grevesDasNoticias, noticiasDeGreves, avisoGreveOficial, estadoDasFontesDeGreves, encerramentosDasNoticias, afinarFimOficialComFontes, DIAS_NA_MEMORIA } from './grevesNoticias';
 import { avisosFixos, completarDaImagem, FONTE_AVISOS_FIXOS } from './avisosFixos';
@@ -819,9 +820,8 @@ export function diasDePerturbacao(texto: string, inicio: DateTime, fim: DateTime
       const mes = MESES_PT.indexOf(m[2]) + 1;
       for (const n of m[1].split(/\s*(?:,|e)\s*/).map(Number)) {
         if (!(n >= 1 && n <= 31)) continue;
-        // o ano é o do período principal (ou o seguinte, se o mês já passou: aviso de dezembro para janeiro)
-        let d = DateTime.fromObject({ year: inicio.year, month: mes, day: n }, { zone: 'Europe/Lisbon' });
-        if (d.isValid && d < inicio.minus({ months: 6 })) d = d.plus({ years: 1 });
+        // o ano é o do período principal (ou o mais perto: aviso de dezembro para janeiro, ou de janeiro sobre dezembro)
+        const d: DateTime = anoMaisPerto(DateTime.fromObject({ year: inicio.year, month: mes, day: n }, { zone: 'Europe/Lisbon' }), inicio);
         if (!d.isValid || (d >= inicio.startOf('day') && d <= fim)) continue;
         dias.add(d.toISODate()!);
       }

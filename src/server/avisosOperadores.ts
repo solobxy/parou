@@ -9,6 +9,7 @@
 // mantêm-se até essa data e as notícias dos jornais continuam a cobrir o operador.
 // =====================================================================================
 import { DateTime } from 'luxon';
+import { anoMaisPerto } from './anoDaData';
 import { avisoGreveOficial } from './grevesNoticias';
 import type { CentralAlert } from '../types/alerts';
 
@@ -101,6 +102,7 @@ export function avisoPlenarioOficial(o: { operador: string; regiao: string; muni
   let dia = DateTime.fromObject({ year: m[3] ? Number(m[3]) : pub.year, month: MESES_P.indexOf(m[2]) + 1, day: Number(m[1]) }, { zone: 'Europe/Lisbon' });
   if (!dia.isValid) return null;
   if (!m[3] && dia < pub.startOf('day').minus({ days: 7 })) dia = dia.plus({ years: 1 });
+  if (!m[3] && dia > pub.plus({ months: 6 })) dia = dia.minus({ years: 1 }); // em janeiro, «31 de dezembro» é o que passou
   // horas: «entre as 13h15 e as 18h15», «das 14h00 às 17h30»
   const t = semAcentosP(texto);
   const h = /\b(?:entre\s+as|das)\s+(\d{1,2})(?:[h:](\d{2})?)?\s*(?:h(?:oras)?)?\s+(?:e\s+as|as)\s+(\d{1,2})(?:[h:](\d{2})?)?/.exec(t);
@@ -358,10 +360,12 @@ export function intervaloDoTexto(t: string, ref: DateTime): { de: DateTime; ate:
   const re = new RegExp(`\\b(?:de|entre|desde)\\s+(?:os?\\s+)?(?:dias?\\s+)?(\\d{1,2})(?:\\s+de\\s+(${MESES_RE})${ano})?\\s+(?:a|e|ate|ate ao)\\s+(?:o\\s+)?(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MESES_RE})${ano}`, 'g');
   let de: DateTime | null = null, ate: DateTime | null = null;
   for (const m of t.matchAll(re)) {
-    const b = diaDe(m[4], m[5], m[6], ref);
-    let a = diaDe(m[1], m[2] || m[5], m[3] || (m[2] ? undefined : m[6]), ref);
+    let b = diaDe(m[4], m[5], m[6], ref, true);
+    let a = diaDe(m[1], m[2] || m[5], m[3] || (m[2] ? undefined : m[6]), ref, true);
     if (!a || !b) continue;
     if (a > b && m[2] && !m[3]) a = a.minus({ years: 1 });
+    // em janeiro, «de 22 a 31 de dezembro» são os dias que passaram, não os de daqui a um ano
+    if (!m[3] && !m[6] && a > ref.plus({ months: 9 })) { a = a.minus({ years: 1 }); b = b.minus({ years: 1 }); }
     // «no dia 25 de dezembro e 1 de janeiro» são dois dias, não um intervalo («de»/«entre» no início já o exclui, mas não «de 25 … e 1»)
     if (b < a || b.diff(a, 'days').days > 200 || (/^de\b/.test(m[0]) && /\s+e\s+(?:o\s+)?(?:dia\s+)?\d{1,2}\s+de\s+[a-z]+/.test(m[0]))) continue;
     if (!de || a < de) de = a;
@@ -383,7 +387,7 @@ export function diasCitadosNoTexto(texto: string, ref: DateTime): DateTime[] {
   };
   for (const m of t.matchAll(new RegExp(`\\b(\\d{1,2})\\s+(?:de\\s+)?(${MESES_RE})\\b(?:\\s+de\\s+(20\\d{2}))?`, 'g'))) {
     if (eNomeDeRua(t, m.index || 0)) continue;
-    juntar(diaDe(m[1], m[2], m[3], ref));
+    juntar(diaDe(m[1], m[2], m[3], ref, /\bate(?: ao?)?(?: dia)?\s*$/.test(t.slice(Math.max(0, (m.index || 0) - 20), m.index || 0))));
   }
   // «nos dias 1, 5, 6, 8, 12, 13 de dezembro e 3 de janeiro»
   for (const m of t.matchAll(new RegExp(`\\bdias?\\s+((?:\\d{1,2}\\s*(?:,|e)\\s*)+\\d{1,2})\\s+de\\s+(${MESES_RE})(?:\\s+de\\s+(20\\d{2}))?`, 'g'))) {
@@ -406,13 +410,14 @@ function fimNaMadrugada(t: string, d: DateTime): DateTime | null {
   return vezes.length ? fim : null;
 }
 
-function diaDe(dia: string, mes: string, ano: string | undefined, ref: DateTime): DateTime | null {
+/** `prazo`: fim de um período («até 31 de dezembro»), sempre para a frente; os outros dias são os mais perto (em janeiro, «31 de dezembro» já passou) */
+function diaDe(dia: string, mes: string, ano: string | undefined, ref: DateTime, prazo = false): DateTime | null {
   const m = MESES.indexOf(mes.replace('ç', 'c')) + 1;
   if (m < 1) return null;
   let d = DateTime.fromObject({ year: ano ? Number(ano) : ref.year, month: m, day: Number(dia) }, { zone: 'Europe/Lisbon' });
   if (!d.isValid) return null;
-  if (!ano && d < ref.minus({ months: 3 })) d = d.plus({ years: 1 });
-  return d;
+  if (ano) return d;
+  return prazo ? (d < ref.minus({ months: 3 }) ? d.plus({ years: 1 }) : d) : anoMaisPerto(d, ref, 3);
 }
 
 /** Tipo de um aviso do serviço pelo título e texto */
@@ -481,7 +486,7 @@ function fimPorMes(t: string, ref: DateTime): DateTime | null {
   const m = new RegExp(`\\bate\\s+(?:(?:ao?|aos)\\s+)?(?:(inicios?|principios?|meados|fim|fins|final|finais)\\s+d[eo]\\s+(?:mes\\s+de\\s+)?)?(${MESES_RE})\\b(?:\\s+de\\s+(20\\d{2}))?`).exec(t);
   if (!m) return null;
   const dia = /^(?:inicio|principio)/.test(m[1] || '') ? 10 : m[1] === 'meados' ? 20 : 0;
-  let d = diaDe('1', m[2], m[3], ref);
+  let d = diaDe('1', m[2], m[3], ref, true);
   if (!d) return null;
   if (!m[3] && d.endOf('month') < ref) d = d.plus({ years: 1 });
   return (dia ? d.set({ day: dia }) : d.endOf('month')).endOf('day');
@@ -534,7 +539,7 @@ export function avisoServicoOficial(site: SiteOperador, url: string, titulo: str
     const ap = new RegExp(`a partir d[eoa]s?\\s+(?:proxim[oa]\\s+)?(?:[a-z-]+(?:-feira)?,?\\s+)?(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MESES_RE})(?:\\s+de\\s+(20\\d{2}))?`).exec(t);
     if (ap) { const d = diaDe(ap[1], ap[2], ap[3], pub); if (d) inicio = d.startOf('day'); }
     const ate = new RegExp(`\\bate\\s+(?:ao\\s+)?(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MESES_RE})(?:\\s+de\\s+(20\\d{2}))?`).exec(t);
-    if (ate) { const d = diaDe(ate[1], ate[2], ate[3], pub); if (d && d >= inicio) fim = d.endOf('day'); }
+    if (ate) { const d = diaDe(ate[1], ate[2], ate[3], pub, true); if (d && d >= inicio) fim = d.endOf('day'); }
     // um só dia («… – 7 de dezembro» no título, «No dia 27 de novembro, entre as 22h00 e as 6h00 do dia seguinte»): esse
     // dia, até às 6h do seguinte (obras e eventos de noite)
     if (!fim && !ap && doTexto && !intervalo) { inicio = pub.startOf('day'); fim = pub.plus({ days: 1 }).set({ hour: 6, minute: 0 }); }
