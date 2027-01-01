@@ -147,7 +147,7 @@ function somarAHora(hora: string, s: number): string {
  * Uma previsão mais de 10 min antes do horário não vale: a 1/1/2027 a API dava «19:22» ao 2754 das 19:51 e ao 2750 das 20:23 (autocarros
  * ainda noutra viagem), e as paragens favoritas ou diziam «a chegar» ou deixavam de os mostrar. Fica a hora do horário.
  */
-export async function corrigirChegadasCm(chegadas: any[], ler: () => Promise<Map<string, ViagemTub> | null> = () => viagensCm(1200)): Promise<void> {
+export async function corrigirChegadasCm(chegadas: any[], ler: () => Promise<Map<string, ViagemTub> | null> = () => viagensCm(1200), agoraS = Date.now() / 1000): Promise<void> {
   if (!chegadas.some((a) => a?.estimated_arrival_unix)) return;
   const viagens = chegadas.some((a) => a?.estimated_arrival_unix && a.trip_id) ? await ler().catch(() => null) : null;
   for (const a of chegadas) {
@@ -157,7 +157,10 @@ export async function corrigirChegadasCm(chegadas: any[], ler: () => Promise<Map
       a.estimated_arrival_unix += mais;
       if (/^\d{1,2}:\d{2}/.test(String(a.estimated_arrival || ''))) a.estimated_arrival = somarAHora(a.estimated_arrival, mais);
     }
-    if (a.scheduled_arrival_unix && a.scheduled_arrival && a.estimated_arrival_unix < a.scheduled_arrival_unix - ADIANTO_MAXIMO_S) {
+    if (!a.scheduled_arrival_unix || !a.scheduled_arrival) continue;
+    // já passou a hora prevista, a do horário ainda não, e a API não o viu passar: não se sabe quando vem
+    const jaPassou = !a.observed_arrival_unix && a.estimated_arrival_unix < agoraS - 30 && a.scheduled_arrival_unix > agoraS;
+    if (jaPassou || a.estimated_arrival_unix < a.scheduled_arrival_unix - ADIANTO_MAXIMO_S) {
       a.estimated_arrival = null;
       a.estimated_arrival_unix = null;
     }
