@@ -2003,11 +2003,18 @@ async function paginaGrevesOperador(o: OperadorGreve): Promise<string> {
   // Resposta curta e direta (texto simples: serve a página, a descrição e o FAQ)
   const resposta = (() => {
     if (estado === 'ativa') {
+      // a de hoje acaba e já há outra a seguir (a greve total e depois a parcial): quem lê só esta frase fica a saber das duas
+      const seguinte = futuras[0];
+      const depois = seguinte?.inicio ? L(
+        ` A seguir, a partir de ${quando(seguinte.inicio)}${entreAspas(seguinte.titulo, '«', '»') || ', há outra'}.`,
+        ` Next, from ${quando(seguinte.inicio)}${entreAspas(seguinte.titulo, '"', '"') || ', there is another one'}.`,
+        ` Danach, ab ${quando(seguinte.inicio)}${entreAspas(seguinte.titulo, '„', '“') || ', folgt ein weiterer'}.`,
+        ` Ensuite, à partir du ${quando(seguinte.inicio)}${entreAspas(seguinte.titulo, '« ', ' »') || ', il y en a une autre'}.`) : '';
       return L(
         `Sim: há uma greve ${o.de} a decorrer${entreAspas(primeira.titulo, '«', '»')}${primeira.fim ? `, prevista até ${quando(primeira.fim)}` : ''}.`,
         `Yes: a strike is under way at ${o.nome}${entreAspas(primeira.titulo, '"', '"')}${primeira.fim ? `, expected until ${quando(primeira.fim)}` : ''}.`,
         `Ja: Bei ${o.nome} läuft ein Streik${entreAspas(primeira.titulo, '„', '“')}${primeira.fim ? `, voraussichtlich bis ${quando(primeira.fim)}` : ''}.`,
-        `Oui : une grève est en cours chez ${o.nome}${entreAspas(primeira.titulo, '« ', ' »')}${primeira.fim ? `, prévue jusqu'à ${quando(primeira.fim)}` : ''}.`);
+        `Oui : une grève est en cours chez ${o.nome}${entreAspas(primeira.titulo, '« ', ' »')}${primeira.fim ? `, prévue jusqu'à ${quando(primeira.fim)}` : ''}.`) + depois;
     }
     if (estado === 'anunciada') {
       const mais = futuras.length > 1 ? L(` Há mais ${futuras.length - 1} anunciada${futuras.length > 2 ? 's' : ''} a seguir.`, ` ${futuras.length - 1} more ${futuras.length > 2 ? 'are' : 'is'} announced after that.`, ` Danach ${futuras.length > 2 ? 'sind' : 'ist'} noch ${futuras.length - 1} ${futuras.length > 2 ? 'weitere Streiks' : 'weiterer Streik'} angekündigt.`, ` ${futuras.length - 1} autre${futuras.length > 2 ? 's sont annoncées' : ' est annoncée'} ensuite.`) : '';

@@ -30,10 +30,14 @@ test('nas páginas: hoje até 1/1 e depois 2/1 a 8/1; com as duas a decorrer só
   const g = (id: string, inicio: string, fim: string, aDecorrer: boolean): any => ({ id, titulo: id, resumo: '', operador: 'Metro do Porto', inicio, fim, aDecorrer, url: '', fonte: '', origem: 'operador', publicada: null, chaves: ['metro-porto'], geral: false, tipo: 'greve', perturbacoes: [] });
   _paginas.semearGreves([g('total', d(-1), d(0.001), true), g('menos metros', d(2), d(8), false)]);
   assert.match(await _paginas.paginaGreves(), new RegExp(`Metro do Porto \\(até ${dm(0.001)} e ${dm(2)} a ${dm(8)}\\)`));
+  const { OPERADORES_GREVE } = await import('../src/server/seo/paginas');
+  const op = await _paginas.paginaGrevesOperador(OPERADORES_GREVE.find((o) => o.slug === 'metro-do-porto')!);
+  assert.match(op.replace(/<[^>]+>/g, ''), /A seguir, a partir de [^.]+ \(«menos metros»\)\./);
   _paginas.semearGreves([g('parcial', d(-3), d(8), true), g('menos metros', d(-1), d(7), true)]);
   const h = await _paginas.paginaGreves();
   assert.match(h, new RegExp(`Metro do Porto \\(até ${dm(8)}\\)`));
   assert.doesNotMatch(h, new RegExp(`até ${dm(8)} e até`));
+  assert.doesNotMatch(await _paginas.paginaGrevesOperador(OPERADORES_GREVE.find((o) => o.slug === 'metro-do-porto')!), /A seguir, a partir de/);
 });
 
 test('o aviso feito das notícias sai quando o do operador já está em vigor, e nunca antes', () => {
