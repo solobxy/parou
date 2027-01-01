@@ -142,16 +142,25 @@ function somarAHora(hora: string, s: number): string {
   return [Math.floor(t / 3600), Math.floor((t % 3600) / 60), t % 60].map((x) => String(x).padStart(2, '0')).join(':');
 }
 
-/** As horas previstas da API da CM vêm cedo demais para os autocarros que ainda estão longe: soma-se o que falta (previsaoTml.ts) */
+/**
+ * As horas previstas da API da CM vêm cedo demais para os autocarros que ainda estão longe: soma-se o que falta (previsaoTml.ts).
+ * Uma previsão mais de 10 min antes do horário não vale: a 1/1/2027 a API dava «19:22» ao 2754 das 19:51 e ao 2750 das 20:23 (autocarros
+ * ainda noutra viagem), e as paragens favoritas ou diziam «a chegar» ou deixavam de os mostrar. Fica a hora do horário.
+ */
 export async function corrigirChegadasCm(chegadas: any[], ler: () => Promise<Map<string, ViagemTub> | null> = () => viagensCm(1200)): Promise<void> {
-  if (!chegadas.some((a) => a?.estimated_arrival_unix && a.trip_id)) return;
-  const viagens = await ler().catch(() => null);
-  if (!viagens) return;
+  if (!chegadas.some((a) => a?.estimated_arrival_unix)) return;
+  const viagens = chegadas.some((a) => a?.estimated_arrival_unix && a.trip_id) ? await ler().catch(() => null) : null;
   for (const a of chegadas) {
-    const mais = a?.estimated_arrival_unix && a.trip_id ? correcaoNaParagem(viagens.get(String(a.trip_id)), Number(a.stop_sequence)) : 0;
-    if (!mais) continue;
-    a.estimated_arrival_unix += mais;
-    if (/^\d{1,2}:\d{2}/.test(String(a.estimated_arrival || ''))) a.estimated_arrival = somarAHora(a.estimated_arrival, mais);
+    if (!a?.estimated_arrival_unix) continue;
+    const mais = viagens && a.trip_id ? correcaoNaParagem(viagens.get(String(a.trip_id)), Number(a.stop_sequence)) : 0;
+    if (mais) {
+      a.estimated_arrival_unix += mais;
+      if (/^\d{1,2}:\d{2}/.test(String(a.estimated_arrival || ''))) a.estimated_arrival = somarAHora(a.estimated_arrival, mais);
+    }
+    if (a.scheduled_arrival_unix && a.scheduled_arrival && a.estimated_arrival_unix < a.scheduled_arrival_unix - ADIANTO_MAXIMO_S) {
+      a.estimated_arrival = null;
+      a.estimated_arrival_unix = null;
+    }
   }
 }
 
